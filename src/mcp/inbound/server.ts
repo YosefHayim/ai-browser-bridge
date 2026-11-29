@@ -5,10 +5,15 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import type { McpToolReply, RepoToolContext } from "./tools.ts";
-import { runTool, toolSchemas } from "./tools.ts";
+import { hostHeaderValidation, toNodeHandler } from "@modelcontextprotocol/node";
+import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import {
+  createToolRateLimiter,
+  type McpToolReply,
+  type RepoToolContext,
+  runTool,
+  toolDefinitions,
+} from "./tools.ts";
 
 export interface InboundMcpServerHandle {
   port: number;
@@ -23,6 +28,12 @@ export async function startInboundMcpServer(
 ): Promise<InboundMcpServerHandle> {
   // 24 bytes is high entropy for the loopback-only MCP endpoint token.
   const token = randomBytes(24).toString("base64url");
+  const rateLimitedContext = { ...toolContext, rateLimiter: createToolRateLimiter() };
+  const mcpHandler = createMcpHandler(() => createProtocolServer(rateLimitedContext), {
+    responseMode: "json",
+  });
+  const nodeHandler = toNodeHandler(mcpHandler);
+  const validateHost = hostHeaderValidation(["127.0.0.1", "localhost", "[::1]"]);
   const server = createServer(answerIncoming);
   await new Promise<void>(listen);
   const port = readBoundPort(server, requestedPort);
@@ -35,7 +46,7 @@ export async function startInboundMcpServer(
   };
 
   function answerIncoming(request: IncomingMessage, reply: ServerResponse): void {
-    void answerRequest(request, reply, toolContext, token);
+    void answerRequest(request, reply);
   }
 
   function listen(finish: () => void, reject: (error: Error) => void): void {
@@ -48,8 +59,9 @@ export async function startInboundMcpServer(
     }
   }
 
-  function closeServer(): Promise<void> {
-    return new Promise<void>(stopServer);
+  async function closeServer(): Promise<void> {
+    await mcpHandler.close();
+    await new Promise<void>(stopServer);
 
     function stopServer(finish: () => void, reject: (error: Error) => void): void {
       server.close(finishClose);
@@ -63,84 +75,113 @@ export async function startInboundMcpServer(
       }
     }
   }
-}
 
-async function answerRequest(
-  request: IncomingMessage,
-  reply: ServerResponse,
-  toolContext: RepoToolContext,
-  token: string,
-): Promise<void> {
-  const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
-  const isWrongPath = requestUrl.pathname != "/mcp";
-  if (isWrongPath) {
-    writeJson(reply, 404, { error: "Not found" });
-    return;
-  }
-
-  const suppliedToken = request.headers["x-bridge-token"] ?? requestUrl.searchParams.get("token");
-  const isTokenInvalid = suppliedToken != token;
-  if (isTokenInvalid) {
-    writeJson(reply, 401, { error: "Invalid bridge token" });
-    return;
-  }
-
-  const allowedOrigins = readAllowedOrigins();
-  const isOriginDenied = checkOrigin(request.headers.origin, allowedOrigins);
-  if (isOriginDenied) {
-    writeJson(reply, 403, { error: "Origin not allowed" });
-    return;
-  }
-
-  const isNotPost = request.method != "POST";
-  if (isNotPost) {
-    reply.writeHead(405, { Allow: "POST" });
-    reply.end("This MCP server is stateless JSON-only; use POST.");
-    return;
-  }
-
-  try {
-    const postedJson = await readPostedJson(request);
-    const protocolServer = createProtocolServer(toolContext);
-    const transport = new StreamableHTTPServerTransport({
-      enableJsonResponse: true,
-      sessionIdGenerator: undefined,
-    });
-
-    reply.once("close", closeProtocol);
-    await protocolServer.connect(transport);
-    await transport.handleRequest(request, reply, postedJson);
-
-    function closeProtocol(): void {
-      void protocolServer.close();
-      void transport.close();
+  async function answerRequest(request: IncomingMessage, reply: ServerResponse): Promise<void> {
+    const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+    const isWrongPath = requestUrl.pathname != "/mcp";
+    if (isWrongPath) {
+      writeJson(reply, 404, { error: "Not found" });
+      return;
     }
-  } catch (error) {
-    if (reply.headersSent == false) {
-      writeJson(reply, 400, { error: error instanceof Error ? error.message : String(error) });
+
+    const isHostDenied = validateHost(request, reply) == false;
+    if (isHostDenied) return;
+
+    // ChatGPT's custom MCP form accepts only a URL, so keep the query token for local testing.
+    const suppliedToken =
+      readBearerToken(readHeader(request.headers.authorization)) ??
+      readHeader(request.headers["x-bridge-token"]) ??
+      requestUrl.searchParams.get("token");
+    const isTokenInvalid = suppliedToken != token;
+    if (isTokenInvalid) {
+      writeJson(reply, 401, { error: "Invalid bridge token" });
+      return;
     }
+
+    const allowedOrigins = readAllowedOrigins();
+    const isOriginDenied = checkOrigin(readHeader(request.headers.origin), allowedOrigins);
+    if (isOriginDenied) {
+      writeJson(reply, 403, { error: "Origin not allowed" });
+      return;
+    }
+
+    const isNotPost = request.method != "POST";
+    if (isNotPost) {
+      reply.writeHead(405, { Allow: "POST" });
+      reply.end("This MCP server is stateless JSON-only; use POST.");
+      return;
+    }
+
+    const contentTypeHeader = readHeader(request.headers["content-type"]) ?? "";
+    const contentType = contentTypeHeader.toLowerCase();
+    const isNotJson = contentType.startsWith("application/json") == false;
+    if (isNotJson) {
+      writeJson(reply, 415, { error: "Content-Type must be application/json" });
+      return;
+    }
+
+    await nodeHandler(request, reply);
   }
 }
 
 function createProtocolServer(toolContext: RepoToolContext): McpServer {
-  const server = new McpServer({ name: "ai-browser-bridge-v1", version: "0.1.0" });
+  const server = new McpServer({ name: "ai-browser-bridge", version: "0.7.15" });
 
-  for (const [toolName, inputSchema] of Object.entries(toolSchemas)) {
-    async function callTool(toolArguments: Record<string, unknown>): Promise<McpToolReply> {
-      return await runTool(toolName, toolArguments, toolContext);
-    }
-
-    server.registerTool(
-      toolName,
-      {
-        description: `Bridge Tool: ${toolName}`,
-        inputSchema,
-      },
-      callTool,
-    );
-  }
+  server.registerTool(
+    "read_file",
+    toolDefinitions.read_file,
+    createToolRunner("read_file", toolContext),
+  );
+  server.registerTool(
+    "grep_code",
+    toolDefinitions.grep_code,
+    createToolRunner("grep_code", toolContext),
+  );
+  server.registerTool(
+    "git_diff",
+    toolDefinitions.git_diff,
+    createToolRunner("git_diff", toolContext),
+  );
+  server.registerTool(
+    "apply_patch",
+    toolDefinitions.apply_patch,
+    createToolRunner("apply_patch", toolContext),
+  );
+  server.registerTool("install", toolDefinitions.install, createToolRunner("install", toolContext));
 
   return server;
+}
+
+function createToolRunner(
+  toolName: string,
+  toolContext: RepoToolContext,
+): (toolArguments: Record<string, unknown>) => Promise<McpToolReply> {
+  return async function runRegisteredTool(
+    toolArguments: Record<string, unknown>,
+  ): Promise<McpToolReply> {
+    return await runTool(toolName, toolArguments, toolContext);
+  };
+}
+
+function readHeader(candidate: string | string[] | undefined): string | undefined {
+  const isText = typeof candidate == "string";
+  if (isText) return candidate;
+
+  // Node combines repeated headers into an array; MCP uses the first value.
+  const [firstValue] = candidate ?? [];
+  return firstValue;
+}
+
+function readBearerToken(candidate: string | undefined): string | undefined {
+  // Authorization uses the standard Bearer scheme; the token follows the scheme.
+  const match = /^Bearer\s+(.+)$/i.exec(candidate ?? "");
+  if (match == null) return undefined;
+
+  // Index 1 is the token captured after the Bearer scheme.
+  const [, token] = match;
+  if (token == null) return undefined;
+
+  return token;
 }
 
 function readAllowedOrigins(): string[] {
@@ -180,19 +221,6 @@ function readBoundPort(server: HttpServer, fallback: number): number {
   if (address == null) return fallback;
 
   return address.port;
-}
-
-async function readPostedJson(request: IncomingMessage): Promise<unknown> {
-  const chunks: Buffer[] = [];
-  for await (const chunk of request) {
-    chunks.push(typeof chunk == "string" ? Buffer.from(chunk) : chunk);
-  }
-
-  const postedText = Buffer.concat(chunks).toString("utf8");
-  const isEmpty = postedText.length == 0;
-  if (isEmpty) return undefined;
-
-  return JSON.parse(postedText);
 }
 
 function writeJson(reply: ServerResponse, status: number, posted: unknown): void {

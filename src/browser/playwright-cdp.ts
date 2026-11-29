@@ -10,6 +10,7 @@ import type {
   ChromeProfileController,
   ChromeTab,
 } from "./browser-controller.ts";
+import { defaultDebugPort } from "./chrome-doctor.ts";
 
 export class PlaywrightTab implements ChromeTab {
   private readonly page: Page;
@@ -125,6 +126,7 @@ export class PlaywrightChromeController implements ChromeProfileController {
   }
 
   async disconnect(): Promise<void> {
+    // For an attached CDP browser, close() disconnects this handle; it does not quit Chrome.
     await this.browser.close();
   }
 }
@@ -134,9 +136,8 @@ function readEndpoint(settings: CdpConnectionSettings): string {
   const hasCdpUrl = cdpUrl != null;
   if (hasCdpUrl) return cdpUrl;
 
-  const debugPort = settings.debugPort;
-  const hasDebugPort = debugPort != null;
-  if (hasDebugPort) return `http://127.0.0.1:${debugPort}`;
-
-  return "chrome";
+  // The HTTP endpoint serves the current browser WebSocket URL. The "chrome" channel reads
+  // a DevToolsActivePort file that can go stale after a debugging session ends.
+  const debugPort = settings.debugPort ?? defaultDebugPort;
+  return `http://127.0.0.1:${debugPort}`;
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { diagnoseChrome, probeDebugPort } from "@/browser/chrome-doctor.ts";
+import { defaultDebugPort, diagnoseChrome, inspectDebugPort } from "@/browser/chrome-doctor.ts";
 
 export async function runDoctor(): Promise<void> {
   const chromeReport = diagnoseChrome();
@@ -31,16 +31,21 @@ function reportChromeVersion(version: string | undefined): void {
 }
 
 async function reportDebugPort(): Promise<void> {
-  // Chrome's conventional remote-debugging port.
-  const debugPort = 9222;
-  const isDebugPortOpen = await probeDebugPort(debugPort);
-  if (isDebugPortOpen) {
-    console.log(`CDP endpoint ${debugPort} is reachable.`);
+  const debugPortStatus = await inspectDebugPort(defaultDebugPort);
+  if (debugPortStatus == "ready") {
+    console.log(`CDP endpoint ${defaultDebugPort} is reachable.`);
+    return;
+  }
+
+  if (debugPortStatus == "awaiting-approval") {
+    console.log(
+      `CDP endpoint ${defaultDebugPort} is listening but not approved. Open chrome://inspect/#remote-debugging and select Allow.`,
+    );
     return;
   }
 
   console.log(
-    `CDP endpoint ${debugPort} is not reachable. Enable chrome://inspect/#remote-debugging and approve the Allow dialog.`,
+    `CDP endpoint ${defaultDebugPort} is not reachable. Enable chrome://inspect/#remote-debugging and approve the Allow dialog.`,
   );
 }
 

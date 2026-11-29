@@ -36,7 +36,7 @@ export class ChatGptProvider implements ChatWebProvider {
     return await waitForReply(page, previousCount, timeoutMs);
   }
 
-  async openConnectorSettings(page: ChromeTab): Promise<void> {
-    await page.goto("https://chatgpt.com/#settings/connectors");
+  async openPluginsPage(page: ChromeTab): Promise<void> {
+    await page.goto("https://chatgpt.com/plugins");
   }
 }

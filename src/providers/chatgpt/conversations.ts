@@ -23,36 +23,30 @@ export async function openConversation(page: ChromeTab, conversationId?: string)
 }
 
 function readConversationLinks(): SidebarConversationRef[] {
-  function createConversationRef(link: Element): SidebarConversationRef | null {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const conversations: SidebarConversationRef[] = [];
+  const links = Array.from(document.querySelectorAll('nav a[href^="/c/"]'));
+
+  for (const link of links) {
     const href = link.getAttribute("href") ?? "";
 
     // The last non-empty path segment of `/c/<id>` is the conversation ID.
-    const pathParts = href.split("/").filter(isNonEmptyPart);
+    const pathParts = href.split("/").filter((part) => part.length > 0);
     const id = pathParts.at(-1) ?? "";
     const isIdMissing = id.length == 0;
-    if (isIdMissing) return null;
+    if (isIdMissing) continue;
 
     // Collapsed DOM whitespace keeps sidebar titles stable.
     const title = (link.textContent ?? "").replace(/\s+/g, " ").trim();
     const isTitleMissing = title.length == 0;
-    if (isTitleMissing) return null;
+    if (isTitleMissing) continue;
 
     const absoluteHref = new URL(href, location.origin).toString();
-    return { id, title, href: absoluteHref };
+    conversations.push({ id, title, href: absoluteHref });
   }
 
-  function isConversationRef(
-    candidate: SidebarConversationRef | null,
-  ): candidate is SidebarConversationRef {
-    return candidate != null;
-  }
-
-  function isNonEmptyPart(part: string): boolean {
-    return part.length > 0;
-  }
-
-  const links = Array.from(document.querySelectorAll('nav a[href^="/c/"]'));
-  return links.map(createConversationRef).filter(isConversationRef);
+  return conversations;
 }
 
 async function openAddress(page: ChromeTab, address: string): Promise<void> {

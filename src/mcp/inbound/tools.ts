@@ -13,21 +13,104 @@ const packageManagers = ["npm", "pnpm", "yarn", "pip", "cargo"] as const;
 
 type PackageManager = (typeof packageManagers)[number];
 
-export const toolSchemas = {
-  read_file: { path: z.string() },
-  grep_code: { query: z.string(), path: z.string().optional() },
-  git_diff: {},
-  apply_patch: { patch: z.string() },
-  install: {
-    manager: z.enum(packageManagers),
-    packages: z.array(z.string()).min(1),
-    path: z.string().optional(),
+export const toolDefinitions = {
+  read_file: {
+    title: "Read repository file",
+    description:
+      "Read a UTF-8 text file from the target repository. Paths are checked against the repo root and symlinks.",
+    inputSchema: z.object({ path: z.string().describe("Repository-relative file path") }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
-};
+  grep_code: {
+    title: "Search repository code",
+    description:
+      "Search repository text with ripgrep. The query and optional path stay inside the target repository.",
+    inputSchema: z.object({
+      query: z.string().describe("Ripgrep pattern"),
+      path: z.string().optional().describe("Repository-relative path to search"),
+    }),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  git_diff: {
+    title: "Read repository diff",
+    description: "Read the current uncommitted Git diff and diff stat for the target repository.",
+    inputSchema: z.object({}),
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+  },
+  apply_patch: {
+    title: "Apply repository patch",
+    description:
+      "Apply a Git patch to the target repository after explicit user approval. Patched files are backed up first.",
+    inputSchema: z.object({ patch: z.string().describe("Unified Git patch") }),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
+  },
+  install: {
+    title: "Install packages",
+    description:
+      "Install packages into the target repository after explicit user approval. Supported managers are npm, pnpm, yarn, pip and cargo.",
+    inputSchema: z.object({
+      manager: z.enum(packageManagers).describe("Package manager to run"),
+      packages: z.array(z.string()).min(1).describe("Package names to install"),
+      path: z.string().optional().describe("Repository-relative install directory"),
+    }),
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
+  },
+} as const;
+
+export interface ToolRateLimiter {
+  allows(toolName: string): boolean;
+}
 
 export interface RepoToolContext {
   repoRoot: string;
   approvals: ToolApprovalGate;
+  rateLimiter?: ToolRateLimiter;
+}
+
+export function createToolRateLimiter(windowMs = 60_000, maxCalls = 60): ToolRateLimiter {
+  const callsByTool = new Map<string, number[]>();
+
+  return {
+    allows(toolName: string): boolean {
+      const now = Date.now();
+      const cutoff = now - windowMs;
+      const recentCalls = (callsByTool.get(toolName) ?? []).filter((calledAt) => calledAt > cutoff);
+      const isLimitReached = recentCalls.length >= maxCalls;
+      if (isLimitReached) {
+        callsByTool.set(toolName, recentCalls);
+        return false;
+      }
+
+      recentCalls.push(now);
+      callsByTool.set(toolName, recentCalls);
+      return true;
+    },
+  };
 }
 
 export interface McpToolReply {
@@ -41,6 +124,11 @@ export async function runTool(
   toolArguments: Record<string, unknown>,
   toolContext: RepoToolContext,
 ): Promise<McpToolReply> {
+  const isRateLimited = toolContext.rateLimiter?.allows(toolName) == false;
+  if (isRateLimited) {
+    return createToolReply(`Tool ${toolName} is rate limited. Try again shortly.`, true);
+  }
+
   try {
     switch (toolName) {
       case "read_file":
@@ -67,14 +155,57 @@ export function createToolReply(message: string, isError = false): McpToolReply 
 }
 
 function boundToolMessage(message: string): string {
+  const sanitizedMessage = sanitizeToolMessage(message);
   const outputLimit = 20_000;
-  const isWithinLimit = message.length <= outputLimit;
-  if (isWithinLimit) return message;
+  const isWithinLimit = sanitizedMessage.length <= outputLimit;
+  if (isWithinLimit) return sanitizedMessage;
 
   // Keep the beginning of long output, where file paths and first errors usually appear.
-  const keptMessage = message.slice(0, outputLimit);
+  const keptMessage = sanitizedMessage.slice(0, outputLimit);
   const trimNotice = `\n\n[trimmed: output exceeded ${outputLimit} chars]`;
   return `${keptMessage}${trimNotice}`;
+}
+
+function sanitizeToolMessage(message: string): string {
+  // ANSI CSI sequences can hide text or rewrite terminal output.
+  const escapeCharacter = String.fromCharCode(27);
+  const ansiPattern = new RegExp(`${escapeCharacter}\\[[0-?]*[ -/]*[@-~]`, "g");
+  const withoutAnsi = message.replace(ansiPattern, "");
+  const withoutControls = stripControlCharacters(withoutAnsi);
+
+  // Redact common inline secret assignments before returning model-visible output.
+  const withoutInlineSecrets = withoutControls.replace(
+    /\b(token|secret|password|api[_-]?key)\b(\s*[:=]\s*)(["']?)([^\s"',;]+)/gi,
+    redactInlineSecret,
+  );
+
+  // Redact well-known provider key prefixes wherever they appear.
+  return withoutInlineSecrets.replace(/\b(?:sk|gh[pousr])[-_][A-Za-z0-9_-]{8,}\b/g, "[redacted]");
+}
+
+function stripControlCharacters(message: string): string {
+  let cleanedMessage = "";
+  for (const character of message) {
+    // Index 0 is the first code point of this single-character string.
+    const codePoint = character.codePointAt(0) ?? 0;
+    const isControlCharacter = codePoint < 32 && character != "\t" && character != "\n";
+    const isDeleteCharacter = codePoint == 127;
+    const isUnsafe = isControlCharacter || isDeleteCharacter;
+    if (isUnsafe) continue;
+
+    cleanedMessage += character;
+  }
+
+  return cleanedMessage;
+}
+
+function redactInlineSecret(
+  _match: string,
+  label: string,
+  separator: string,
+  quote: string,
+): string {
+  return `${label}${separator}${quote}[redacted]`;
 }
 
 async function readFileTool(

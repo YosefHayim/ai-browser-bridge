@@ -42,11 +42,13 @@ async function publishConnectorAddress(
   try {
     const provider = new ChatGptProvider();
     const page = await browser.findOrOpenPage(provider.homeUrl);
-    await provider.openConnectorSettings(page);
+    await provider.openPluginsPage(page);
 
-    console.log("ChatGPT connector URL:");
+    console.log("ChatGPT plugin setup:");
+    console.log("Open https://chatgpt.com/plugins, select +, then Add custom MCP server.");
+    console.log("Use this public endpoint URL, including /mcp:");
     console.log(publicAddress);
-    console.log("\nPaste this URL in ChatGPT settings. Press Ctrl+C to stop.");
+    console.log("Review the tool list, then select Create as a plugin. Press Ctrl+C to stop.");
 
     await waitForStop();
   } finally {

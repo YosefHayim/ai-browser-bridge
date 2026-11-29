@@ -47,19 +47,23 @@ export async function waitForReply(
 }
 
 function readAssistantReplies(): string[] {
-  function readNodeText(node: Element): string {
-    // Collapsed DOM whitespace makes duplicate replies compare reliably.
-    return (node.textContent ?? "").replace(/\s+/g, " ").trim();
-  }
-
-  function isNonEmptyReply(candidate: string): boolean {
-    return candidate.length > 0;
-  }
-
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const replies: string[] = [];
   const nodes = Array.from(
     document.querySelectorAll(
       '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
     ),
   );
-  return nodes.map(readNodeText).filter(isNonEmptyReply);
+
+  for (const node of nodes) {
+    // Collapsed DOM whitespace makes duplicate replies compare reliably.
+    const reply = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    const isReplyEmpty = reply.length == 0;
+    if (isReplyEmpty) continue;
+
+    replies.push(reply);
+  }
+
+  return replies;
 }

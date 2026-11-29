@@ -1,18 +1,23 @@
-import { diagnoseChrome, probeDebugPort } from "@/browser/chrome-doctor.ts";
+import {
+  type DebugPortStatus,
+  defaultDebugPort,
+  diagnoseChrome,
+  inspectDebugPort,
+} from "@/browser/chrome-doctor.ts";
 
 export async function runStatus(): Promise<void> {
-  // Chrome's conventional remote-debugging port.
-  const debugPort = 9222;
   const chromeReport = diagnoseChrome();
-  const isDebugPortOpen = await probeDebugPort(debugPort);
-  const debugPortLabel = readDebugPortLabel(isDebugPortOpen);
+  const debugPortStatus = await inspectDebugPort(defaultDebugPort);
+  const debugPortLabel = readDebugPortLabel(debugPortStatus);
 
   console.log(`Chrome: ${chromeReport.installedVersion ?? "not found"}`);
-  console.log(`CDP ${debugPort}: ${debugPortLabel}`);
+  console.log(`CDP ${defaultDebugPort}: ${debugPortLabel}`);
   console.log("Bridge mode: existing Chrome profile, no login command");
 }
 
-function readDebugPortLabel(isDebugPortOpen: boolean): string {
-  if (isDebugPortOpen) return "reachable";
+function readDebugPortLabel(debugPortStatus: DebugPortStatus): string {
+  if (debugPortStatus == "ready") return "reachable";
+  if (debugPortStatus == "awaiting-approval") return "listening, waiting for Allow";
+
   return "not reachable";
 }

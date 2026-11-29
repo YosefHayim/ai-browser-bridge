@@ -1,5 +1,11 @@
 import { execFileSync } from "node:child_process";
+import { connect } from "node:net";
 import { join } from "node:path";
+
+// Chrome's conventional remote-debugging port, used by doctor, status and CDP attach.
+export const defaultDebugPort = 9222;
+
+export type DebugPortStatus = "closed" | "awaiting-approval" | "ready";
 
 export interface ChromeDiagnosticReport {
   installedVersion?: string;
@@ -28,16 +34,57 @@ export function listChromeExecutablePaths(
   return linuxChromeExecutablePaths();
 }
 
+export async function inspectDebugPort(port: number): Promise<DebugPortStatus> {
+  const isPortOpen = await probeDebugPort(port);
+  if (isPortOpen == false) return "closed";
+
+  const cdpProbeTimeoutMilliseconds = 1_500;
+  const versionUrl = `http://127.0.0.1:${port}/json/version`;
+
+  try {
+    const versionReply = await fetch(versionUrl, {
+      signal: AbortSignal.timeout(cdpProbeTimeoutMilliseconds),
+    });
+    const isReady = versionReply.ok;
+    await versionReply.arrayBuffer();
+    if (isReady) return "ready";
+  } catch {
+    return "awaiting-approval";
+  }
+
+  return "awaiting-approval";
+}
+
 export async function probeDebugPort(port: number): Promise<boolean> {
   const probeTimeoutMilliseconds = 1_500;
 
-  try {
-    const versionReply = await fetch(`http://127.0.0.1:${port}/json/version`, {
-      signal: AbortSignal.timeout(probeTimeoutMilliseconds),
-    });
-    return versionReply.ok;
-  } catch {
-    return false;
+  return await new Promise<boolean>(finishProbe);
+
+  function finishProbe(finish: (isOpen: boolean) => void): void {
+    const socket = connect({ host: "127.0.0.1", port });
+    let isSettled = false;
+
+    socket.setTimeout(probeTimeoutMilliseconds);
+    socket.once("connect", reportOpen);
+    socket.once("timeout", reportClosed);
+    socket.once("error", reportClosed);
+
+    function reportOpen(): void {
+      settle(true);
+    }
+
+    function reportClosed(): void {
+      settle(false);
+    }
+
+    function settle(isOpen: boolean): void {
+      const isAlreadySettled = isSettled;
+      if (isAlreadySettled) return;
+
+      isSettled = true;
+      socket.destroy();
+      finish(isOpen);
+    }
   }
 }
 

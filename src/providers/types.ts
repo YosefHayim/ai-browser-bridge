@@ -16,5 +16,5 @@ export interface ChatWebProvider {
   sendPrompt(page: ChromeTab, prompt: string): Promise<void>;
   readReplies(page: ChromeTab): Promise<string[]>;
   waitForReply(page: ChromeTab, previousCount: number, timeoutMs: number): Promise<string>;
-  openConnectorSettings(page: ChromeTab): Promise<void>;
+  openPluginsPage(page: ChromeTab): Promise<void>;
 }
