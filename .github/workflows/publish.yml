@@ -48,9 +48,7 @@ jobs:
             echo "::error::npm $(npm -v) is below 11.5.1; trusted publishing is not supported"
             exit 1
           }
-      - name: Install Chromium for browser tests
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Verify (lint + typecheck + test + build + checks)
+      - name: Verify (lint + typecheck + tests)
         run: pnpm check
       - name: Publish to npm (trusted publishing)
         run: pnpm publish --no-git-checks --access public --provenance

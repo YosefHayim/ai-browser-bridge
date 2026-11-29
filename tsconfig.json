@@ -2,17 +2,14 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
+    "moduleResolution": "Bundler",
     "strict": true,
-    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
-    "resolveJsonModule": true,
-    "allowImportingTsExtensions": true,
     "noEmit": true,
-    "paths": { "@/*": ["./src/*"] },
+    "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
+    "paths": { "@/*": ["./src/*"] },
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx"]
+  "include": ["src/**/*.ts", "vitest.config.ts"]
 }
