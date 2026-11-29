@@ -5,8 +5,6 @@ Steps an agent needs in this repo. Rules for code style and git live in `~/.clau
 ## Read first
 
 - `PROJECT.md` before changing user-facing behavior.
-- `LANGUAGE.md` before renaming a concept, command, tool, or public API.
-- `CONTEXT.md` before moving code between folders.
 
 ## Commands
 

@@ -47,7 +47,6 @@ Or install the published CLI with `npm install -g ai-browser-bridge`, then use `
 - [Site](https://yosefhayim.github.io/ai-browser-bridge/)
 - Docs: [overview](https://yosefhayim.github.io/ai-browser-bridge/docs/), [usage](https://yosefhayim.github.io/ai-browser-bridge/docs/usage/), [agents and fan-out](https://yosefhayim.github.io/ai-browser-bridge/docs/agents/), [where state lives](https://yosefhayim.github.io/ai-browser-bridge/docs/state/), [permissions and checkpoints](https://yosefhayim.github.io/ai-browser-bridge/docs/permissions/), [limitations](https://yosefhayim.github.io/ai-browser-bridge/docs/limitations/)
 - [MCP tools](https://yosefhayim.github.io/ai-browser-bridge/#mcp)
-- [CONTEXT.md](CONTEXT.md): how the code is laid out
 - [AGENTS.md](AGENTS.md): commands, tests and release steps for contributors and agents
 
 ## License

@@ -1,7 +1,7 @@
 # PROJECT.md — ai-browser-bridge
 
 Purpose and direction. Read this to understand _why_ the project exists and where
-it's going; read `CONTEXT.md` for how it's shaped, and `LANGUAGE.md` for the words.
+it's going.
 
 ## What it is
 
