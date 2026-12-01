@@ -17,6 +17,7 @@ export interface AttachedChrome {
 export interface ChromeDebugAddress {
   cdpUrl?: string;
   debugPort?: number;
+  connectTimeoutMs?: number;
 }
 
 export class PlaywrightChromeController implements AttachedChrome {
@@ -32,9 +33,11 @@ export class PlaywrightChromeController implements AttachedChrome {
     settings: ChromeDebugAddress,
   ): Promise<PlaywrightChromeController> {
     const endpoint = readEndpoint(settings);
+    const connectTimeoutMs = settings.connectTimeoutMs ?? 30_000;
     const browser = await chromium.connectOverCDP(endpoint, {
       isLocal: true,
       noDefaults: true,
+      timeout: connectTimeoutMs,
     });
     // Chrome's first CDP context is the signed-in default profile context.
     const browserContext = browser.contexts()[0];

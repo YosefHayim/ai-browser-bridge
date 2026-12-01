@@ -79,7 +79,6 @@ export async function askChatGpt(
   );
 
   const previousReplies = await askServices.provider.readReplies(page);
-  const previousReplyCount = previousReplies.length;
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
@@ -106,7 +105,7 @@ export async function askChatGpt(
 
   const reply = await askServices.provider.waitForReply(
     page,
-    previousReplyCount,
+    previousReplies,
     timeoutMs,
     askRequest.listener,
   );

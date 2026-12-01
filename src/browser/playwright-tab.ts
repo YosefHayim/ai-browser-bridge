@@ -17,6 +17,7 @@ export interface ChromeTab {
 
 export class PlaywrightTab implements ChromeTab {
   private readonly page: Page;
+  private filledComposer?: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -41,6 +42,7 @@ export class PlaywrightTab implements ChromeTab {
     if (isComposerMissing) return false;
 
     await locator.fill(prompt);
+    this.filledComposer = locator;
 
     return true;
   }
@@ -51,15 +53,30 @@ export class PlaywrightTab implements ChromeTab {
 
     if (isButtonMissing) return false;
 
-    // Composer selectors vary, so fail fast on one candidate and try the next.
+    // The first visible Send button can be covered. Enter still submits the composer.
     const selectorClickTimeoutMilliseconds = 2_000;
-    await locator.click({ timeout: selectorClickTimeoutMilliseconds });
+
+    try {
+      await locator.click({ timeout: selectorClickTimeoutMilliseconds });
+    } catch {
+      return false;
+    }
 
     return true;
   }
 
   async pressEnter(): Promise<void> {
-    await this.page.keyboard.press("Enter");
+    // Enter belongs to the composer that was just filled.
+    // The page keyboard can hit another control and leave the thread.
+    const composer = this.filledComposer;
+
+    if (composer == null) {
+      await this.page.keyboard.press("Enter");
+
+      return;
+    }
+
+    await composer.press("Enter");
   }
 
   async clickLabel(label: string): Promise<boolean> {
@@ -91,18 +108,20 @@ export class PlaywrightTab implements ChromeTab {
     selectors: readonly string[],
   ): Promise<Locator | undefined> {
     for (const selector of selectors) {
-      const locator = this.page.locator(selector).first();
+      const locator = this.page.locator(selector);
       const matchingCount = await locator.count();
-      const isAbsent = matchingCount == 0;
+      // A thread can keep a hidden text box ahead of the visible composer.
+      // The box at the bottom of this ChatGPT page is the second match.
+      let index = 0;
 
-      if (isAbsent) continue;
+      while (index < matchingCount) {
+        const candidate = locator.nth(index);
+        const isVisible = await candidate.isVisible();
 
-      const isVisible = await locator.isVisible();
-      const isHidden = isVisible == false;
+        index += 1;
 
-      if (isHidden) continue;
-
-      return locator;
+        if (isVisible) return candidate;
+      }
     }
 
     return undefined;

@@ -23,7 +23,7 @@ pnpm install
 pnpm bridge doctor
 ```
 
-Open `chrome://inspect/#remote-debugging` and enable remote debugging. **Chrome 144+** does not serve `http://127.0.0.1:9222/json/version`. It writes `DevToolsActivePort`, and the bridge connects to that browser websocket. `bridge doctor` treats the published websocket as ready. A closed port is a separate problem.
+Open `chrome://inspect/#remote-debugging` and enable remote debugging. **Chrome 144+** does not serve `http://127.0.0.1:9222/json/version`. It writes `DevToolsActivePort`, and the bridge connects to that browser websocket. The first ask may show Chrome's Allow dialog. The bridge keeps that connection open, so the next ask does not ask again. A closed port is a separate problem.
 
 ## Commands
 

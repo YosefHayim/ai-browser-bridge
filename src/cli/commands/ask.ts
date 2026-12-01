@@ -2,15 +2,17 @@
 // One prompt prints the reply as JSON, and an open terminal keeps the same conversation while the reply grows.
 
 import type { Interface } from "node:readline/promises";
-import { PlaywrightChromeController } from "@/browser/attach-chrome.ts";
-import type { AskTarget, ChatAskSetup } from "@/chat/ask-chatgpt.ts";
-import { askChatGpt, createChatAsk } from "@/chat/ask-chatgpt.ts";
+import {
+  type AskLimits,
+  askThroughChromeHold,
+  type HeldAsk,
+} from "@/browser/chrome-hold.ts";
+import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
-import { ChatGptProvider } from "@/providers/chatgpt/provider.ts";
-import { readSettings } from "@/settings.ts";
+import { type ResolvedSettings, readSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
 import { TerminalReplyPrinter } from "./terminal-reply.ts";
@@ -52,59 +54,45 @@ export async function runAsk(
 
   const conversationChoice = readAskConversation(flags);
   const settings = await readSettings(flags);
-  const browser = await PlaywrightChromeController.connect(settings);
+  const hasProvidedPrompt = providedPrompt != null;
 
-  try {
-    const provider = new ChatGptProvider();
-    const askServices: ChatAskSetup = {
-      browser,
-      provider,
-      repoRoot: settings.repoPath,
-    };
+  if (hasProvidedPrompt) {
+    const waitingDots = new WaitingDots();
 
-    const hasProvidedPrompt = providedPrompt != null;
+    waitingDots.start();
 
-    if (hasProvidedPrompt) {
-      const waitingDots = new WaitingDots();
-
-      waitingDots.start();
-
-      try {
-        const chatReply = await askChatGpt(
-          askServices,
-          createChatAsk(
-            providedPrompt,
-            undefined,
-            conversationChoice.startNew,
-            timeoutMs,
-            undefined,
-          ),
-          "terminal",
+    try {
+      const outcome = await askThroughChromeHold(
+        buildHeldAsk(
+          settings,
+          providedPrompt,
+          timeoutMs,
+          undefined,
           readAskTarget(flags, conversationChoice),
-        );
+          conversationChoice.startNew,
+        ),
+      );
 
-        console.log(JSON.stringify(chatReply, null, 2));
-      } finally {
-        waitingDots.stop();
-      }
-
-      return;
+      reportFreshHold(outcome.openedHold);
+      console.log(JSON.stringify(outcome.reply, null, 2));
+    } finally {
+      waitingDots.stop();
     }
 
-    await runInteractiveAsk(
-      askServices,
-      timeoutMs,
-      readline,
-      conversationChoice,
-      flags,
-    );
-  } finally {
-    await browser.disconnect();
+    return;
   }
+
+  await runInteractiveAsk(
+    settings,
+    timeoutMs,
+    readline,
+    conversationChoice,
+    flags,
+  );
 }
 
 async function runInteractiveAsk(
-  askServices: ChatAskSetup,
+  settings: ResolvedSettings,
   timeoutMs: number | undefined,
   readline: Interface,
   conversationChoice: AskConversationChoice,
@@ -161,19 +149,20 @@ async function runInteractiveAsk(
     waitingDots.start();
 
     try {
-      const chatReply = await askChatGpt(
-        askServices,
-        createChatAsk(
+      const outcome = await askThroughChromeHold(
+        buildHeldAsk(
+          settings,
           promptFromReader,
-          conversationId,
-          turnStartsNew,
           timeoutMs,
-          printer,
+          conversationId,
+          target,
+          turnStartsNew,
         ),
-        "terminal",
-        target,
+        printer,
       );
-      rememberConversation(active, chatReply.conversationUrl);
+
+      reportFreshHold(outcome.openedHold);
+      rememberConversation(active, outcome.reply.conversationUrl);
 
       process.stdout.write("\n\n");
     } catch (error) {
@@ -186,6 +175,38 @@ async function runInteractiveAsk(
       waitingDots.stop();
     }
   }
+}
+
+function buildHeldAsk(
+  settings: ResolvedSettings,
+  prompt: string,
+  timeoutMs: number | undefined,
+  conversationId: string | undefined,
+  target: AskTarget,
+  startNew: boolean,
+): HeldAsk {
+  const limits: AskLimits = { startNew };
+
+  if (timeoutMs != null) limits.timeoutMs = timeoutMs;
+  if (conversationId != null) limits.conversationId = conversationId;
+  if (settings.cdpUrl != null) limits.cdpUrl = settings.cdpUrl;
+  if (settings.debugPort != null) limits.debugPort = settings.debugPort;
+
+  return {
+    repoRoot: settings.repoPath,
+    prompt,
+    speaker: "terminal",
+    target,
+    limits,
+  };
+}
+
+function reportFreshHold(openedHold: boolean): void {
+  if (openedHold == false) return;
+
+  console.error(
+    "If Chrome shows Allow, click it once. Later asks reuse that connection.",
+  );
 }
 
 function readAskTarget(

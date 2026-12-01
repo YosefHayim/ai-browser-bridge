@@ -14,7 +14,7 @@ import {
   openConversation,
   type SidebarConversation,
 } from "./conversations.ts";
-import { readReplies, waitForReply } from "./reply-reader.ts";
+import { readSettledReplies, waitForReply } from "./reply-reader.ts";
 
 export interface ChatGptPage {
   id: "chatgpt";
@@ -39,7 +39,7 @@ export interface ChatGptPage {
   readReplies(page: ChromeTab): Promise<string[]>;
   waitForReply(
     page: ChromeTab,
-    previousCount: number,
+    previousReplies: readonly string[],
     timeoutMs: number,
     listener?: ReplyListener,
   ): Promise<string>;
@@ -95,16 +95,16 @@ export class ChatGptProvider implements ChatGptPage {
   }
 
   async readReplies(page: ChromeTab): Promise<string[]> {
-    return await readReplies(page);
+    return await readSettledReplies(page);
   }
 
   async waitForReply(
     page: ChromeTab,
-    previousCount: number,
+    previousReplies: readonly string[],
     timeoutMs: number,
     listener?: ReplyListener,
   ): Promise<string> {
-    return await waitForReply(page, previousCount, timeoutMs, listener);
+    return await waitForReply(page, previousReplies, timeoutMs, listener);
   }
 
   async openPluginsPage(page: ChromeTab): Promise<void> {

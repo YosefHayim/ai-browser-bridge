@@ -1,0 +1,111 @@
+// Holds the Chrome debugging connection after the first ask.
+// Later asks talk to this process, so Chrome does not show Allow again.
+
+import { mkdir, rm } from "node:fs/promises";
+import { createServer, type Server, type Socket } from "node:net";
+import { dirname } from "node:path";
+import {
+  ChromeHold,
+  chromeHoldSocketPath,
+  openHoldSocket,
+  parseHeldAsk,
+} from "@/browser/chrome-hold.ts";
+import { ReplyListener } from "@/chat/reply-listener.ts";
+
+class HoldReplyForwarder extends ReplyListener {
+  private readonly socket: Socket;
+
+  constructor(socket: Socket) {
+    super();
+    this.socket = socket;
+  }
+
+  override async receive(replyText: string): Promise<void> {
+    this.socket.write(`${JSON.stringify({ progress: replyText })}\n`);
+  }
+}
+
+const socketPath = chromeHoldSocketPath();
+const existingHold = await openHoldSocket(socketPath);
+
+if (existingHold != null) {
+  existingHold.end();
+  process.exit(0);
+}
+
+await mkdir(dirname(socketPath), { recursive: true });
+await rm(socketPath, { force: true });
+
+const hold = new ChromeHold();
+const server = createServer(acceptHeldAsk);
+
+try {
+  await listen(server, socketPath);
+} catch (error) {
+  const isAlreadyHeld =
+    error instanceof Error && "code" in error && error.code == "EADDRINUSE";
+
+  if (isAlreadyHeld) process.exit(0);
+
+  throw error;
+}
+
+function acceptHeldAsk(socket: Socket): void {
+  void answerHeldAsk(socket);
+}
+
+async function answerHeldAsk(socket: Socket): Promise<void> {
+  try {
+    const request = parseHeldAsk(await readRequestLine(socket));
+    const forwarder = new HoldReplyForwarder(socket);
+    const reply = await hold.handle(request, forwarder);
+
+    socket.write(`${JSON.stringify(reply)}\n`);
+  } catch (error) {
+    let message = String(error);
+
+    if (error instanceof Error) message = error.message;
+
+    socket.write(`${JSON.stringify({ error: message })}\n`);
+  } finally {
+    socket.end();
+  }
+}
+
+function readRequestLine(socket: Socket): Promise<string> {
+  let received = "";
+
+  socket.setEncoding("utf8");
+
+  return new Promise((resolve, reject) => {
+    socket.on("data", readChunk);
+    socket.once("end", reportClosed);
+    socket.once("error", reject);
+
+    function readChunk(chunk: string): void {
+      received += chunk;
+
+      const newline = received.indexOf("\n");
+
+      if (newline < 0) return;
+
+      socket.off("data", readChunk);
+      socket.off("end", reportClosed);
+      resolve(received.slice(0, newline));
+    }
+
+    function reportClosed(): void {
+      reject(new Error("Chrome hold received a closed ask."));
+    }
+  });
+}
+
+function listen(server: Server, path: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(path, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+}

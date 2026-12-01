@@ -190,7 +190,7 @@ class ScriptedChat implements ChatGptPage {
 
   async waitForReply(
     page: ChromeTab,
-    _previousCount: number,
+    _previousReplies: readonly string[],
     _timeoutMs: number,
     _listener?: ReplyListener,
   ): Promise<string> {

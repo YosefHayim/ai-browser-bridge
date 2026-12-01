@@ -1,5 +1,5 @@
 // Prints a saved conversation between ChatGPT and a local agent.
-// The snapshot shows the thread size and the latest local prompt, and follow keeps printing new lines.
+// Each speaker is its own block, with a blank line after the name and between turns.
 
 import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import type { ExchangeLine } from "@/exchange-log.ts";
@@ -136,7 +136,7 @@ export function renderInspect(
 
   if (headerId == null) headerId = "new";
 
-  return `conversation ${headerId}\n${describeContext(exchanges)}${exchanges.map(formatExchange).join("")}`;
+  return `conversation ${headerId}\n\n${describeContext(exchanges)}${exchanges.map(formatExchange).join("")}`;
 }
 
 function createTailState(
@@ -211,6 +211,7 @@ function writeReadyExchange(
   }
 
   if (header != shownHeader) process.stdout.write(`conversation ${header}\n`);
+
   process.stdout.write(formatExchange(exchange));
 }
 
@@ -435,13 +436,37 @@ function latestLocalPrompt(
 }
 
 function formatExchange(exchange: ExchangeLine): string {
-  const text = exchange.text.split("\n").map(prefixLine).join("\n");
+  const speaker = speakerLabel(exchange.from);
+  const text = shownTurnText(exchange.text);
 
-  return `${exchange.from} -> ${exchange.to}\n${text}\n`;
+  return `\n${speaker}:\n\n${text}\n`;
 }
 
-function prefixLine(text: string): string {
-  return `  ${text}`;
+function speakerLabel(name: string): string {
+  if (name == "chatgpt") return "ChatGPT";
+  if (name == "terminal") return "Agent";
+
+  const first = name[0];
+
+  if (first == null) return "Agent";
+
+  return first.toUpperCase() + name.slice(1);
+}
+
+// The page label is not part of the reply.
+// "ChatGPT said:ChatGPTpong" is shown as "pong".
+// A real reply that starts with "ChatGPT" keeps that word when a space follows the label.
+function shownTurnText(text: string): string {
+  const gluedLabel = "ChatGPT said:ChatGPT";
+
+  if (text.startsWith(gluedLabel)) return text.slice(gluedLabel.length).trim();
+
+  const spokenLabel = "ChatGPT said:";
+
+  if (text.startsWith(spokenLabel))
+    return text.slice(spokenLabel.length).trim();
+
+  return text.trim();
 }
 
 function renderInspectJson(exchanges: ExchangeLine[]): string {

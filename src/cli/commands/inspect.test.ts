@@ -42,15 +42,42 @@ describe("inspect", () => {
     expect(text).toBe(
       [
         "conversation kept",
+        "",
         "browser thread 53 characters",
         "latest local prompt 21 characters",
-        "opencode -> chatgpt",
-        "  summarize this branch",
-        "chatgpt -> opencode",
-        "  The branch is two commits ahead.",
+        "",
+        "Opencode:",
+        "",
+        "summarize this branch",
+        "",
+        "ChatGPT:",
+        "",
+        "The branch is two commits ahead.",
         "",
       ].join("\n"),
     );
+  });
+
+  test("prints the terminal as Agent and hides the glued page label", () => {
+    const exchanges = [
+      exchange({
+        from: "terminal",
+        text: "Reply with the single word pong.",
+      }),
+      exchange({
+        at: "2026-12-01T00:00:02.000Z",
+        conversationId: "kept",
+        from: "chatgpt",
+        to: "terminal",
+        text: "ChatGPT said:ChatGPTpong",
+      }),
+    ];
+    const picked = pickExchanges(exchanges, {});
+    const text = renderInspect(picked, tailFor(picked, {}));
+
+    expect(text).toContain("Agent:\n\nReply with the single word pong.");
+    expect(text).toContain("ChatGPT:\n\npong");
+    expect(text).not.toContain("ChatGPT said:");
   });
 
   test("keeps one local model and one conversation", () => {
@@ -119,9 +146,7 @@ describe("inspect", () => {
       };
 
       await runInspect(inspectFlags(repoRoot), undefined);
-      expect(written.join("")).toContain(
-        "opencode -> chatgpt\n  summarize this branch",
-      );
+      expect(written.join("")).toContain("Opencode:\n\nsummarize this branch");
     } finally {
       process.stdout.write = write;
       await rm(repoRoot, { recursive: true, force: true });

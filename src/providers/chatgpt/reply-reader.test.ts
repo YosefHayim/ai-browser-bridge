@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
-import { readReplies, waitForReply } from "./reply-reader.ts";
+import {
+  readReplies,
+  readSettledReplies,
+  waitForReply,
+} from "./reply-reader.ts";
 import { ScriptedPage } from "./scripted-page.ts";
 
 class HeardReplies extends ReplyListener {
@@ -34,17 +38,70 @@ describe("waitForReply", () => {
     ]);
     const heard = new HeardReplies();
 
-    const reply = await waitForReply(page, 1, 5_000, heard);
+    const reply = await waitForReply(page, ["older"], 5_000, heard);
 
     expect(heard.replies).toEqual(["Hi", "Hi there"]);
     expect(reply).toBe("Hi there");
   });
 
+  test("returns a reply added after the known turns", async () => {
+    const page = new ScriptedPage([
+      ["pong", "quiet harbor"],
+      ["pong", "quiet harbor", "open sky"],
+      ["pong", "quiet harbor", "open sky"],
+    ]);
+
+    const reply = await waitForReply(page, ["pong", "quiet harbor"], 5_000);
+
+    expect(reply).toBe("open sky");
+  });
+
+  test("ignores replies already on the page", async () => {
+    const knownReplies = ["pong", "morning light", "quiet harbor"];
+    const page = new ScriptedPage([
+      ["quiet harbor"],
+      knownReplies,
+      ["morning light", "quiet harbor"],
+    ]);
+
+    await expect(waitForReply(page, knownReplies, 600)).rejects.toThrow(
+      "Timed out waiting",
+    );
+  });
+
+  test("keeps waiting when the page navigates", async () => {
+    const page = new ScriptedPage(
+      [
+        ["pong", "quiet harbor", "open sky"],
+        ["pong", "quiet harbor", "open sky"],
+      ],
+      1,
+    );
+
+    const reply = await waitForReply(page, ["pong", "quiet harbor"], 5_000);
+
+    expect(reply).toBe("open sky");
+  });
+
   test("fails when no new reply arrives", async () => {
     const page = new ScriptedPage([[]]);
 
-    await expect(waitForReply(page, 0, 400)).rejects.toThrow(
+    await expect(waitForReply(page, [], 400)).rejects.toThrow(
       "Timed out waiting",
     );
+  });
+});
+
+describe("readSettledReplies", () => {
+  test("waits until the same turns appear twice", async () => {
+    const page = new ScriptedPage([
+      ["pong"],
+      ["pong", "quiet harbor"],
+      ["pong", "quiet harbor"],
+    ]);
+
+    const replies = await readSettledReplies(page);
+
+    expect(replies).toEqual(["pong", "quiet harbor"]);
   });
 });

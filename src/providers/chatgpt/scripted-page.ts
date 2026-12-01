@@ -6,9 +6,11 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 export class ScriptedPage implements ChromeTab {
   private readonly frames: string[][];
   private frameIndex = 0;
+  private remainingNavigation: number;
 
-  constructor(frames: string[][]) {
+  constructor(frames: string[][], navigationCount = 0) {
     this.frames = frames;
+    this.remainingNavigation = navigationCount;
   }
 
   url(): string {
@@ -36,9 +38,20 @@ export class ScriptedPage implements ChromeTab {
   }
 
   async evaluate<Expected>(): Promise<Expected> {
+    // The count throws the destroyed-context error before the scripted frames.
+    if (this.remainingNavigation > 0) {
+      this.remainingNavigation -= 1;
+
+      throw new Error(
+        "page.evaluate: Execution context was destroyed, most likely because of a navigation",
+      );
+    }
+
     const frame =
       this.frames[Math.min(this.frameIndex, this.frames.length - 1)];
+
     this.frameIndex += 1;
+
     if (frame == null) return [] as Expected;
 
     return frame as Expected;

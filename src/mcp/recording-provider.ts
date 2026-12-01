@@ -49,7 +49,7 @@ export class RecordingProvider implements ChatGptPage {
 
   async waitForReply(
     page: ChromeTab,
-    _previousCount: number,
+    _previousReplies: readonly string[],
     _timeoutMs: number,
     listener?: ReplyListener,
   ): Promise<string> {
