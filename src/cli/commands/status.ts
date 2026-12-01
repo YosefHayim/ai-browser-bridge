@@ -21,7 +21,7 @@ export async function runStatus(): Promise<void> {
 function readDebugPortLabel(debugPortStatus: DebugPortStatus): string {
   if (debugPortStatus == "ready") return "reachable";
   if (debugPortStatus == "awaiting-approval")
-    return "listening, waiting for Allow";
+    return "listening, browser websocket not published";
 
   return "not reachable";
 }

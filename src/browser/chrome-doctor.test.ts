@@ -7,10 +7,12 @@ import { createServer as createTcpServer } from "node:net";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
+  chromeUserDataDirectory,
   diagnoseChrome,
   inspectDebugPort,
   listChromeExecutablePaths,
   probeDebugPort,
+  readBrowserSocketAddress,
 } from "./chrome-doctor.ts";
 
 describe("listChromeExecutablePaths", () => {
@@ -108,6 +110,44 @@ describe("probeDebugPort", () => {
     function finishClose(finish: () => void): void {
       listener.close(finish);
     }
+  });
+});
+
+describe("readBrowserSocketAddress", () => {
+  test("builds the websocket from Chrome's two-line port file", () => {
+    const address = readBrowserSocketAddress(
+      "9222\n/devtools/browser/abc",
+      9222,
+    );
+
+    expect(address).toBe("ws://127.0.0.1:9222/devtools/browser/abc");
+  });
+
+  test("ignores a websocket published for a different port", () => {
+    const address = readBrowserSocketAddress(
+      "58134\n/devtools/browser/other",
+      9222,
+    );
+
+    expect(address).toBeUndefined();
+  });
+
+  test("rejects a port that is not a decimal integer", () => {
+    const address = readBrowserSocketAddress("0x10\n/devtools/browser/abc", 16);
+
+    expect(address).toBeUndefined();
+  });
+});
+
+describe("chromeUserDataDirectory", () => {
+  test("uses the macOS directory that holds DevToolsActivePort", () => {
+    const directory = chromeUserDataDirectory("darwin", {
+      HOME: "/Users/ada",
+    });
+
+    expect(directory).toBe(
+      "/Users/ada/Library/Application Support/Google/Chrome",
+    );
   });
 });
 

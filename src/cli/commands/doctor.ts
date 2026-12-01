@@ -71,13 +71,13 @@ async function reportDebugPort(): Promise<void> {
 
   if (debugPortStatus == "awaiting-approval") {
     console.log(
-      `CDP endpoint ${defaultDebugPort} is listening but not approved. Open chrome://inspect/#remote-debugging and select Allow.`,
+      `CDP endpoint ${defaultDebugPort} is listening, but Chrome has not published a browser websocket. Leave chrome://inspect/#remote-debugging enabled.`,
     );
     return;
   }
 
   console.log(
-    `CDP endpoint ${defaultDebugPort} is not reachable. Enable chrome://inspect/#remote-debugging and approve the Allow dialog.`,
+    `CDP endpoint ${defaultDebugPort} is not reachable. Enable remote debugging at chrome://inspect/#remote-debugging.`,
   );
 }
 

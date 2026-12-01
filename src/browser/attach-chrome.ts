@@ -2,7 +2,10 @@
 // It disconnects without quitting Chrome, using a DevTools URL or a debug port.
 
 import { type Browser, type BrowserContext, chromium } from "playwright-core";
-import { defaultDebugPort } from "./chrome-doctor.ts";
+import {
+  defaultDebugPort,
+  readPublishedBrowserSocket,
+} from "./chrome-doctor.ts";
 import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
 
 export interface AttachedChrome {
@@ -75,9 +78,11 @@ function readEndpoint(settings: ChromeDebugAddress): string {
 
   if (hasCdpUrl) return cdpUrl;
 
-  // The HTTP endpoint serves the current browser WebSocket URL. The "chrome" channel reads
-  // a DevToolsActivePort file that can go stale after a debugging session ends.
   const debugPort = settings.debugPort ?? defaultDebugPort;
+  // Chrome 144 inspect mode writes this websocket and does not serve /json/version.
+  const browserSocket = readPublishedBrowserSocket(debugPort);
+
+  if (browserSocket != null) return browserSocket;
 
   return `http://127.0.0.1:${debugPort}`;
 }

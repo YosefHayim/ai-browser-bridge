@@ -23,7 +23,7 @@ pnpm install
 pnpm bridge doctor
 ```
 
-Open `chrome://inspect/#remote-debugging`, enable remote debugging, and approve Chrome's Allow dialog when the bridge connects. Chrome 144+ asks again for each new CDP connection, so a new CLI command can need another approval. `bridge doctor` distinguishes a closed port from a session waiting for approval.
+Open `chrome://inspect/#remote-debugging` and enable remote debugging. **Chrome 144+** does not serve `http://127.0.0.1:9222/json/version`. It writes `DevToolsActivePort`, and the bridge connects to that browser websocket. `bridge doctor` treats the published websocket as ready. A closed port is a separate problem.
 
 ## Commands
 
