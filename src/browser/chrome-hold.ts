@@ -9,7 +9,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import type { ProjectAction } from "@/providers/chatgpt/project-list.ts";
+import {
+  defaultChatScrolls,
+  type FileChats,
+  type ProjectAction,
+  type ProjectEdit,
+} from "@/providers/chatgpt/project-list.ts";
 import {
   type AttachedChrome,
   PlaywrightChromeController,
@@ -424,19 +429,37 @@ function readProjectAction(value: unknown): ProjectAction {
     "Chrome hold received a project action it could not read.",
   );
   const name = readProjectName(record["name"]);
-  const action: ProjectAction = {
-    name,
-    dryRun: record["dryRun"] == true,
-  };
+  const dryRun = record["dryRun"] == true;
+
+  if (name == "file") {
+    const filing: FileChats = {
+      name,
+      dryRun,
+      scrolls: readScrolls(record["scrolls"]),
+    };
+    const title = readOptionalText(record, "title");
+
+    if (title != null) filing.title = title;
+
+    return filing;
+  }
+
+  const action: ProjectEdit = { name, dryRun };
   const project = readOptionalText(record, "project");
   const nextName = readOptionalText(record, "nextName");
-  const title = readOptionalText(record, "title");
 
   if (project != null) action.project = project;
   if (nextName != null) action.nextName = nextName;
-  if (title != null) action.title = title;
 
   return action;
+}
+
+function readScrolls(value: unknown): number {
+  if (typeof value != "number") return defaultChatScrolls;
+  if (Number.isInteger(value) == false) return defaultChatScrolls;
+  if (value < 1) return defaultChatScrolls;
+
+  return value;
 }
 
 function readProjectName(value: unknown): ProjectAction["name"] {

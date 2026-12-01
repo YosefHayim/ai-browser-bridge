@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { readProjectCommand } from "./projects.ts";
+import { defaultChatScrolls } from "@/providers/chatgpt/project-list.ts";
+import { readProjectCommand, readScrollCount } from "./projects.ts";
 
 describe("readProjectCommand", () => {
   test("lists, creates, renames, and files one title", () => {
@@ -25,11 +26,17 @@ describe("readProjectCommand", () => {
       nextName: "Bridge file desk",
       dryRun: false,
     });
-    expect(readProjectCommand(["file", "Bridge file desk"], true)).toEqual({
+    expect(readProjectCommand(["file", "Bridge file desk"], true, 12)).toEqual({
       name: "file",
       title: "Bridge file desk",
       dryRun: true,
+      scrolls: 12,
     });
+    expect(readScrollCount(undefined)).toBe(defaultChatScrolls);
+    expect(readScrollCount("40")).toBe(40);
+    expect(() => readScrollCount("0")).toThrow(
+      "Pass the number of scrolls as a whole number.",
+    );
   });
 
   test("rejects a project command that is missing its name", () => {

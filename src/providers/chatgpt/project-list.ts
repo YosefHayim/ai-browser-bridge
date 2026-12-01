@@ -38,13 +38,21 @@ export interface FileQueueResult {
   stopped?: string;
 }
 
-export interface ProjectAction {
-  name: "list" | "create" | "rename" | "file";
+export interface ProjectEdit {
+  name: "list" | "create" | "rename";
   project?: string;
   nextName?: string;
-  title?: string;
   dryRun: boolean;
 }
+
+export interface FileChats {
+  name: "file";
+  title?: string;
+  dryRun: boolean;
+  scrolls: number;
+}
+
+export type ProjectAction = ProjectEdit | FileChats;
 
 export interface ProjectReport {
   projects: ChatProject[];
@@ -61,6 +69,10 @@ const fileGapMilliseconds = 15_000;
 const maxListPages = 50;
 const minimumProjectNameLength = 3;
 
+// Each scroll asks for the next screen of chats. ChatGPT's total grows by
+// about one page, so a full page means the rest are still unloaded.
+export const defaultChatScrolls = 80;
+
 export async function runProjectAction(
   page: ChromeTab,
   action: ProjectAction,
@@ -71,7 +83,19 @@ export async function runProjectAction(
     return await renameReport(page, action.project, action.nextName);
   }
 
-  return await fileReport(page, action);
+  if (action.name == "file") return await fileReport(page, action);
+
+  throw new Error("Use list, create, rename, or file.");
+}
+
+export function chatPageHasMore(
+  pageCount: number,
+  pagesRead: number,
+  scrolls: number,
+): boolean {
+  if (pageCount < conversationListLimit) return false;
+
+  return pagesRead < scrolls;
 }
 
 export function matchLooseChats(
@@ -183,9 +207,19 @@ export function formatProjectReport(report: ProjectReport): string {
     lines += `${match.title} -> ${match.projectName}\n`;
   }
 
+  var looseCount = 0;
+
   for (const skip of report.skipped) {
+    if (skip.reason == "no project name in the title") {
+      looseCount += 1;
+      continue;
+    }
+
     lines += `skip ${skip.title}: ${skip.reason}\n`;
   }
+
+  if (looseCount == 1) lines += "1 chat stays loose.\n";
+  if (looseCount > 1) lines += `${looseCount} chats stay loose.\n`;
 
   for (const match of report.moved) {
     lines += `moved ${match.title} -> ${match.projectName}\n`;
@@ -235,25 +269,43 @@ async function renameReport(
 
 async function fileReport(
   page: ChromeTab,
-  action: ProjectAction,
+  action: FileChats,
 ): Promise<ProjectReport> {
   const projects = await listProjects(page);
-  const loose = limitChats(await listLooseChats(page), action.title);
+  const history = await listLooseChats(page, action.scrolls);
+  const loose = limitChats(history.chats, action.title);
   const plan = matchLooseChats(loose, projects);
   const report = emptyReport(projects);
+  var notice = "";
 
   report.matches = plan.matches;
   report.skipped = plan.skipped;
 
+  if (history.capped) {
+    notice =
+      `Stopped after ${action.scrolls} scrolls. ` +
+      "More chats may still be unloaded.";
+  }
+
   if (action.dryRun) {
-    report.notice = "Dry run. Nothing was moved.";
+    if (notice.length > 0) notice += " ";
+
+    notice += "Dry run. Nothing was moved.";
+    report.notice = notice;
     return report;
   }
 
   const queue = await fileMatches(page, plan.matches);
 
   report.moved = queue.moved;
-  if (queue.stopped != null) report.notice = queue.stopped;
+
+  if (queue.stopped != null) {
+    if (notice.length > 0) notice += " ";
+
+    notice += queue.stopped;
+  }
+
+  if (notice.length > 0) report.notice = notice;
 
   return report;
 }
@@ -299,14 +351,15 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
   throw new Error(`ChatGPT project list had more than ${maxListPages} pages.`);
 }
 
-async function listLooseChats(page: ChromeTab): Promise<LooseChat[]> {
+async function listLooseChats(
+  page: ChromeTab,
+  scrolls: number,
+): Promise<{ chats: LooseChat[]; capped: boolean }> {
   const chats: LooseChat[] = [];
   var offset = 0;
-  var seen = 0;
   var pagesRead = 0;
-  var total = 0;
 
-  while (pagesRead < maxListPages) {
+  while (pagesRead < scrolls) {
     const apiPath =
       `/backend-api/conversations?offset=${offset}` +
       `&limit=${conversationListLimit}&order=updated`;
@@ -330,18 +383,18 @@ async function listLooseChats(page: ChromeTab): Promise<LooseChat[]> {
     for (const chat of history.chats) chats.push(chat);
 
     pagesRead += 1;
-    total = history.total;
-    seen += history.pageCount;
-    offset = seen;
+    offset += history.pageCount;
 
-    if (history.pageCount == 0 || seen >= total) return chats;
+    const hasMore = chatPageHasMore(history.pageCount, pagesRead, scrolls);
+
+    if (hasMore == false) {
+      return { chats, capped: history.pageCount >= conversationListLimit };
+    }
 
     await delay(listPauseMilliseconds);
   }
 
-  throw new Error(
-    `ChatGPT conversation list had more than ${maxListPages} pages.`,
-  );
+  return { chats, capped: true };
 }
 
 async function moveChat(

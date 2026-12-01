@@ -77,6 +77,7 @@ describe("parseHoldCall", () => {
       name: "file",
       title: "Bridge file desk",
       dryRun: true,
+      scrolls: 80,
     });
     expect(ask.address.debugPort).toBe(9222);
     expect(ask.ask?.target.tools).toEqual({

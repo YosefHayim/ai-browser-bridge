@@ -80,6 +80,8 @@ describe("ask tools and project filing", () => {
       "file",
       "Bridge file desk",
       "--dry-run",
+      "--scrolls",
+      "40",
     ]);
 
     expect(ask.flags.file).toBe("/tmp/paper.txt");
@@ -88,6 +90,7 @@ describe("ask tools and project filing", () => {
     expect(ask.flags.research).toBe(true);
     expect(filing.command).toBe("projects");
     expect(filing.flags.dryRun).toBe(true);
+    expect(filing.flags.scrolls).toBe("40");
     expect(filing.positionals).toEqual(["file", "Bridge file desk"]);
   });
 });

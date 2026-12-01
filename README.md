@@ -8,7 +8,7 @@ A CLI and MCP bridge that drives ChatGPT in a Chrome profile the bridge keeps. T
 - `bridge conversations`: list or fuzzy-search ChatGPT Conversations.
 - `bridge ask`: send a prompt and return the newest reply. `--conversation` continues an id, or a title when one conversation matches. `--model` and `--reasoning` pick a choice shown on the open page. `--new` starts another one. `--file` attaches a local file. `--search`, `--image`, and `--research` turn on Web search, Create image, or Deep research. Interactive mode prints the reply as it grows. A prompt that mostly repeats the open thread is refused.
 - `bridge thread`: print the turns on the open page. Pass an id or a title to open that conversation first.
-- `bridge projects`: list projects, including ones that are not open. `create` and `rename` edit them. `file` moves a loose chat whose title contains one project name. `--dry-run` prints that list and moves nothing. Nothing is deleted.
+- `bridge projects`: list projects, including ones that are not open. `create` and `rename` edit them. `file` moves a loose chat whose title contains one project name. It scrolls for the next screen of chats until a screen comes back short. `--scrolls` caps how many screens to load. `--dry-run` prints the matches and moves nothing. Nothing is deleted.
 - `bridge connect`: publish the local MCP server through ngrok for ChatGPT plugin testing.
 - `bridge serve`: expose the same ask/search abilities to a local coding agent over stdio MCP. `ask_chatgpt` continues the active conversation. When the client sends a progress token, each progress message is the full reply so far. Ask, search, connect, thread, and projects share one Chrome connection.
 - `bridge inspect`: show the saved conversation between ChatGPT and a local agent, including the thread size and the latest local prompt. `--follow` keeps printing new lines as they are sent. `--from` keeps one local agent, such as `opencode`.
@@ -45,7 +45,7 @@ pnpm bridge thread
 pnpm bridge projects
 pnpm bridge projects create "Bridge file desk"
 pnpm bridge projects rename "Bridge file check" "Bridge file desk"
-pnpm bridge projects file --dry-run
+pnpm bridge projects file --dry-run --scrolls 80
 pnpm bridge projects file "Bridge file desk"
 pnpm bridge connect --repo /path/to/target-repo
 pnpm bridge serve

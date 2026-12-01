@@ -4,6 +4,7 @@
 import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
 import {
   type ChatProject,
+  defaultChatScrolls,
   type FileMatch,
   type FileSkip,
   formatProjectReport,
@@ -18,7 +19,8 @@ export async function runProjects(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const action = readProjectCommand(positionals, flags.dryRun == true);
+  const scrolls = readScrollCount(flags.scrolls);
+  const action = readProjectCommand(positionals, flags.dryRun == true, scrolls);
   const settings = await readSettings(flags);
   const outcome = await callThroughChromeHold({
     kind: "projects",
@@ -36,9 +38,23 @@ export async function runProjects(
   process.stdout.write(formatProjectReport(report));
 }
 
+export function readScrollCount(text: string | undefined): number {
+  if (text == null || text.length == 0) return defaultChatScrolls;
+
+  const scrolls = Number(text);
+  const isWholeNumber = Number.isInteger(scrolls) && scrolls > 0;
+
+  if (isWholeNumber == false) {
+    throw new Error("Pass the number of scrolls as a whole number.");
+  }
+
+  return scrolls;
+}
+
 export function readProjectCommand(
   positionals: readonly string[],
   dryRun: boolean,
+  scrolls = defaultChatScrolls,
 ): ProjectAction {
   const verb = positionals[0];
 
@@ -75,7 +91,7 @@ export function readProjectCommand(
 
   if (verb == "file") {
     const title = positionals.slice(1).join(" ").trim();
-    const action: ProjectAction = { name: "file", dryRun };
+    const action: ProjectAction = { name: "file", dryRun, scrolls };
 
     if (title.length > 0) action.title = title;
 

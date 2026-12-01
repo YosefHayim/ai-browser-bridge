@@ -36,6 +36,7 @@ export interface CliOptionValues {
   image?: boolean;
   research?: boolean;
   dryRun?: boolean;
+  scrolls?: string;
 }
 
 export interface ParsedCliInvocation {
@@ -82,6 +83,7 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       image: { type: "boolean" },
       research: { type: "boolean" },
       "dry-run": { type: "boolean" },
+      scrolls: { type: "string" },
     },
   });
 
@@ -160,6 +162,7 @@ function readFlags(parsedValues: {
   image?: boolean;
   research?: boolean;
   "dry-run"?: boolean;
+  scrolls?: string;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -183,6 +186,7 @@ function readFlags(parsedValues: {
   setTextFlag(flags, "model", parsedValues.model);
   setTextFlag(flags, "reasoning", parsedValues.reasoning);
   setTextFlag(flags, "file", parsedValues.file);
+  setTextFlag(flags, "scrolls", parsedValues.scrolls);
 
   return flags;
 }
@@ -200,7 +204,8 @@ type TextFlagName =
   | "from"
   | "model"
   | "reasoning"
-  | "file";
+  | "file"
+  | "scrolls";
 
 function setTextFlag(
   flags: CliOptionValues,
