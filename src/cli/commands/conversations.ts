@@ -2,7 +2,7 @@
 // A fuzzy query ranks titles, and --json prints the same list for a script.
 
 import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
-import type { SidebarConversation } from "@/providers/chatgpt/conversations.ts";
+import type { SidebarConversation } from "@/providers/chat-site.ts";
 import { readSettings } from "@/settings.ts";
 import { readHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
@@ -14,7 +14,7 @@ export async function runConversations(
   const settings = await readSettings(flags);
   const call: HoldCall = {
     kind: "conversations",
-    address: readHoldAddress(settings),
+    address: readHoldAddress(settings, flags.provider),
   };
 
   if (query != null && query.length > 0) call.query = query;

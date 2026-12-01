@@ -6,6 +6,7 @@ import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
 import { SessionApprovals } from "@/mcp/repo-tools/approvals.ts";
 import { startInboundMcpServer } from "@/mcp/repo-tools/server.ts";
 import { startNgrokTunnel } from "@/ngrok-tunnel.ts";
+import { requireChatGptCommand } from "@/providers/open-site.ts";
 import { type ResolvedSettings, readSettings } from "@/settings.ts";
 import { ReadlineApprovalPrompt } from "../approval-prompt.ts";
 import { readHoldAddress } from "../fresh-hold.ts";
@@ -15,13 +16,7 @@ export async function runConnect(
   flags: CliOptionValues,
   readline: Interface,
 ): Promise<void> {
-  const isUnsupportedProvider = isUnsupportedProviderName(flags.provider);
-
-  if (isUnsupportedProvider) {
-    throw new Error(
-      `This slice supports only the chatgpt Provider, received ${flags.provider}`,
-    );
-  }
+  requireChatGptCommand("Connect", flags.provider);
 
   const settings = await readSettings(flags);
   const approvals = new SessionApprovals(new ReadlineApprovalPrompt(readline));
@@ -63,12 +58,6 @@ async function publishConnectorAddress(
   );
 
   await waitForStop();
-}
-
-function isUnsupportedProviderName(candidate: string | undefined): boolean {
-  if (candidate == null) return false;
-
-  return candidate != "chatgpt";
 }
 
 function waitForStop(): Promise<void> {

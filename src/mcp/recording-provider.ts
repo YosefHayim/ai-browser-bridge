@@ -3,10 +3,8 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import {
-  openConversation,
-  type SidebarConversation,
-} from "@/providers/chatgpt/conversations.ts";
+import type { SidebarConversation } from "@/providers/chat-site.ts";
+import { openConversation } from "@/providers/chatgpt/conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
 
 export class RecordingProvider implements ChatGptPage {
@@ -46,6 +44,10 @@ export class RecordingProvider implements ChatGptPage {
   async chooseComposerChoice(): Promise<void> {}
 
   async readReplies(): Promise<string[]> {
+    return [];
+  }
+
+  async readThread(): Promise<[]> {
     return [];
   }
 

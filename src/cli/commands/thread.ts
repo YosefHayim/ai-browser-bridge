@@ -18,7 +18,7 @@ export async function runThread(
   const query = positionals.join(" ").trim();
   const call: HoldCall = {
     kind: "thread",
-    address: readHoldAddress(settings),
+    address: readHoldAddress(settings, flags.provider),
   };
 
   if (query.length > 0) call.query = query;

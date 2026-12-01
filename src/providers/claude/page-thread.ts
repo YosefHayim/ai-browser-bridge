@@ -1,0 +1,52 @@
+// Reads the turns showing on the open Claude page.
+// The text comes from the page, not from the saved exchange log.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
+import { collapsePageText } from "./page-text.ts";
+
+export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
+  const rawTurns = await page.evaluate(readClaudeTurns);
+  const turns: PageTurn[] = [];
+
+  for (const turn of rawTurns) {
+    const text = collapsePageText(turn.text);
+    const isEmpty = text.length == 0;
+
+    if (isEmpty) continue;
+
+    turns.push({ speaker: turn.speaker, text });
+  }
+
+  return turns;
+}
+
+interface RawTurn {
+  speaker: string;
+  text: string;
+}
+
+function readClaudeTurns(): RawTurn[] {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const turns: RawTurn[] = [];
+  const nodes = document.querySelectorAll(
+    '[data-testid="user-message"], .standard-markdown',
+  );
+  var speaker = "";
+
+  for (const node of nodes) {
+    const isUser = node.getAttribute("data-testid") == "user-message";
+    const insideUser = node.closest('[data-testid="user-message"]');
+
+    if (isUser == false && insideUser != null) continue;
+
+    speaker = "Claude";
+
+    if (isUser) speaker = "You";
+
+    turns.push({ speaker, text: node.textContent ?? "" });
+  }
+
+  return turns;
+}

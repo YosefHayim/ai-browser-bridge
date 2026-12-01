@@ -11,6 +11,7 @@ import {
   type ProjectAction,
   type ProjectReport,
 } from "@/providers/chatgpt/project-list.ts";
+import { requireChatGptCommand } from "@/providers/open-site.ts";
 import { readSettings } from "@/settings.ts";
 import { readHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
@@ -19,6 +20,8 @@ export async function runProjects(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
+  requireChatGptCommand("Projects", flags.provider);
+
   const scrolls = readScrollCount(flags.scrolls);
   const action = readProjectCommand(positionals, flags.dryRun == true, scrolls);
   const settings = await readSettings(flags);

@@ -80,6 +80,18 @@ describe("parseHoldCall", () => {
       scrolls: 80,
     });
     expect(ask.address.debugPort).toBe(9222);
+    expect(ask.address.provider).toBeUndefined();
+
+    const claude = parseHoldCall(
+      JSON.stringify({
+        kind: "thread",
+        address: { provider: "claude" },
+        query: "kept",
+      }),
+    );
+
+    expect(claude.address.provider).toBe("claude");
+    expect(claude.query).toBe("kept");
     expect(ask.ask?.target.tools).toEqual({
       search: true,
       image: false,

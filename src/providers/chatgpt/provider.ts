@@ -3,17 +3,15 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import type { SidebarConversation } from "@/providers/chat-site.ts";
 import { sendPrompt } from "./composer.ts";
 import {
   type ComposerMenu,
   chooseComposerOption,
   readComposerMenu,
 } from "./composer-menu.ts";
-import {
-  listConversations,
-  openConversation,
-  type SidebarConversation,
-} from "./conversations.ts";
+import { listConversations, openConversation } from "./conversations.ts";
+import { type PageTurn, readPageThread } from "./page-thread.ts";
 import { readSettledReplies, waitForReply } from "./reply-reader.ts";
 
 export interface ChatGptPage {
@@ -37,6 +35,7 @@ export interface ChatGptPage {
     name: string,
   ): Promise<void>;
   readReplies(page: ChromeTab): Promise<string[]>;
+  readThread(page: ChromeTab): Promise<PageTurn[]>;
   waitForReply(
     page: ChromeTab,
     previousReplies: readonly string[],
@@ -105,6 +104,10 @@ export class ChatGptProvider implements ChatGptPage {
     listener?: ReplyListener,
   ): Promise<string> {
     return await waitForReply(page, previousReplies, timeoutMs, listener);
+  }
+
+  async readThread(page: ChromeTab): Promise<PageTurn[]> {
+    return await readPageThread(page);
   }
 
   async openPluginsPage(page: ChromeTab): Promise<void> {

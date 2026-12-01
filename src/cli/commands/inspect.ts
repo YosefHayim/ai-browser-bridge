@@ -398,7 +398,9 @@ function matchesSpeaker(
 }
 
 function localSpeaker(exchange: ExchangeLine): string {
-  if (exchange.from == "chatgpt") return exchange.to;
+  if (exchange.from == "chatgpt" || exchange.from == "claude") {
+    return exchange.to;
+  }
 
   return exchange.from;
 }
@@ -429,7 +431,7 @@ function latestLocalPrompt(
     index -= 1;
 
     if (exchange == null) continue;
-    if (exchange.to == "chatgpt") return exchange;
+    if (exchange.to == "chatgpt" || exchange.to == "claude") return exchange;
   }
 
   return undefined;
@@ -444,6 +446,7 @@ function formatExchange(exchange: ExchangeLine): string {
 
 function speakerLabel(name: string): string {
   if (name == "chatgpt") return "ChatGPT";
+  if (name == "claude") return "Claude";
   if (name == "terminal") return "Agent";
 
   const first = name[0];

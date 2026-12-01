@@ -1,7 +1,7 @@
 // Ranks ChatGPT conversation titles by how closely they match a query.
 // A closer title comes first.
 
-import type { SidebarConversation } from "./conversations.ts";
+import type { SidebarConversation } from "@/providers/chat-site.ts";
 
 export function fuzzyScore(title: string, query: string): number {
   const haystack = title.toLocaleLowerCase();

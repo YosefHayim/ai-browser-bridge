@@ -137,12 +137,15 @@ export function parseHeldAsk(line: string): HeldAsk {
 export async function askThroughChromeHold(
   request: HeldAsk,
   listener?: ReplyListener,
+  provider?: string,
 ): Promise<HeldAskOutcome> {
   const address: HoldAddress = {};
 
   if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
-  if (request.limits.debugPort != null)
+  if (request.limits.debugPort != null) {
     address.debugPort = request.limits.debugPort;
+  }
+  if (provider != null && provider.length > 0) address.provider = provider;
 
   const outcome = await callThroughChromeHold(
     { kind: "ask", address, ask: request },
@@ -319,18 +322,22 @@ function readReplyRecord(value: unknown): Record<string, unknown> {
 }
 
 function readChatReply(message: Record<string, unknown>): ChatReply {
-  const provider = message["provider"];
+  const providerName = message["provider"];
 
-  if (provider != "chatgpt") {
+  if (typeof providerName != "string") {
     throw new Error("Chrome hold sent a reply from an unknown provider.");
   }
 
-  return {
-    sessionId: readRequiredText(message, "sessionId"),
-    provider: "chatgpt",
-    reply: readRequiredText(message, "reply"),
-    conversationUrl: readRequiredText(message, "conversationUrl"),
-  };
+  if (providerName == "chatgpt" || providerName == "claude") {
+    return {
+      sessionId: readRequiredText(message, "sessionId"),
+      provider: providerName,
+      reply: readRequiredText(message, "reply"),
+      conversationUrl: readRequiredText(message, "conversationUrl"),
+    };
+  }
+
+  throw new Error("Chrome hold sent a reply from an unknown provider.");
 }
 
 function readAskTarget(record: Record<string, unknown>): AskTarget {
@@ -416,9 +423,11 @@ function readHoldAddress(value: unknown): HoldAddress {
   const address: HoldAddress = {};
   const cdpUrl = readOptionalText(record, "cdpUrl");
   const debugPort = readOptionalPort(record, "debugPort");
+  const provider = readOptionalText(record, "provider");
 
   if (cdpUrl != null) address.cdpUrl = cdpUrl;
   if (debugPort != null) address.debugPort = debugPort;
+  if (provider != null) address.provider = provider;
 
   return address;
 }

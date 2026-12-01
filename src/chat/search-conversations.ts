@@ -2,8 +2,7 @@
 // An empty query lists them, and a query ranks the closest titles.
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
-import type { SidebarConversation } from "@/providers/chatgpt/conversations.ts";
-import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
+import type { ChatSite, SidebarConversation } from "@/providers/chat-site.ts";
 
 export interface ConversationSearchRequest {
   query?: string;
@@ -11,7 +10,7 @@ export interface ConversationSearchRequest {
 
 export interface ConversationSearchServices {
   browser: AttachedChrome;
-  provider: ChatGptPage;
+  provider: ChatSite;
 }
 
 export async function searchConversations(

@@ -1,0 +1,192 @@
+// Sends one prompt to the open Claude conversation and records both sides.
+// It types only the new instruction, writes that line, waits for the reply, then writes the reply.
+
+import { randomUUID } from "node:crypto";
+import type { AttachedChrome } from "@/browser/attach-chrome.ts";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import type { ChatSite } from "@/providers/chat-site.ts";
+import { findConversationId } from "@/providers/chatgpt/conversations.ts";
+import { readClaudeConversationId } from "@/providers/claude/conversations.ts";
+import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
+import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
+
+export interface SiteAskSetup {
+  browser: AttachedChrome;
+  provider: ChatSite;
+  repoRoot: string;
+}
+
+export async function askSite(
+  askServices: SiteAskSetup,
+  askRequest: ChatAsk,
+  localClient: string,
+  target?: AskTarget,
+): Promise<ChatReply> {
+  if (askServices.provider.id != "claude") {
+    throw new Error("Use chatgpt or claude.");
+  }
+
+  refuseClaudeAskTarget(target);
+
+  const startNew = askRequest.startNew == true;
+  const homeUrl = askServices.provider.homeUrl;
+  var page: ChromeTab;
+
+  if (startNew) {
+    page = await askServices.browser.openPage(homeUrl);
+  } else {
+    page = await askServices.browser.findOrOpenPage(homeUrl);
+  }
+
+  var conversationId = readClaudeId(askRequest.conversationId);
+
+  if (startNew == false && conversationId == null && target?.query != null) {
+    const fromUrl = readClaudeConversationId(target.query);
+
+    if (fromUrl != null) {
+      conversationId = fromUrl;
+    } else {
+      const listed = await askServices.provider.listConversations(page);
+
+      conversationId = findConversationId(listed, target.query);
+    }
+  }
+
+  await askServices.provider.openConversation(page, conversationId, startNew);
+
+  const signedIn = await askServices.provider.isSignedIn(page);
+
+  if (signedIn == false) {
+    throw new Error(
+      "Claude is not signed in. Sign in once in the bridge Chrome.",
+    );
+  }
+
+  const pageConversationId = readClaudeConversationId(page.url());
+
+  if (pageConversationId != null) conversationId = pageConversationId;
+
+  await refuseRepeatedPrompt(
+    askServices.repoRoot,
+    conversationId,
+    askRequest.prompt,
+  );
+
+  const previousReplies = await askServices.provider.readReplies(page);
+
+  await askServices.provider.sendPrompt(page, askRequest.prompt);
+
+  const turnId = randomUUID();
+  var speaker = localClient.trim();
+
+  if (speaker.length == 0) speaker = "local";
+
+  const promptExchange: ExchangeLine = {
+    at: new Date().toISOString(),
+    turnId,
+    from: speaker,
+    to: "claude",
+    text: askRequest.prompt,
+  };
+
+  if (conversationId != null) promptExchange.conversationId = conversationId;
+
+  await appendExchange(askServices.repoRoot, promptExchange);
+
+  var timeoutMs = 300_000;
+
+  if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
+
+  const reply = await askServices.provider.waitForReply(
+    page,
+    previousReplies,
+    timeoutMs,
+    askRequest.listener,
+  );
+  const conversationUrl = page.url();
+
+  if (startNew)
+    await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
+
+  var settledConversationId = readClaudeConversationId(conversationUrl);
+
+  if (settledConversationId == null) settledConversationId = conversationId;
+
+  const replyExchange: ExchangeLine = {
+    at: new Date().toISOString(),
+    turnId,
+    from: "claude",
+    to: speaker,
+    text: reply,
+  };
+
+  if (settledConversationId != null) {
+    replyExchange.conversationId = settledConversationId;
+  }
+
+  await appendExchange(askServices.repoRoot, replyExchange);
+
+  return {
+    sessionId: turnId,
+    provider: "claude",
+    reply,
+    conversationUrl,
+  };
+}
+
+export function refuseClaudeAskTarget(target: AskTarget | undefined): void {
+  if (target == null) return;
+
+  if (target.model != null) {
+    throw new Error("Claude ask does not take --model.");
+  }
+
+  if (target.reasoning != null) {
+    throw new Error("Claude ask does not take --reasoning.");
+  }
+
+  if (target.tools == null) return;
+
+  if (target.tools.filePath != null) {
+    throw new Error("Claude ask does not take --file.");
+  }
+
+  if (target.tools.search)
+    throw new Error("Claude ask does not take --search.");
+
+  if (target.tools.image) throw new Error("Claude ask does not take --image.");
+
+  if (target.tools.research) {
+    throw new Error("Claude ask does not take --research.");
+  }
+}
+
+function readClaudeId(value: string | undefined): string | undefined {
+  if (value == null) return undefined;
+
+  const fromUrl = readClaudeConversationId(value);
+
+  if (fromUrl != null) return fromUrl;
+
+  return value;
+}
+
+async function requirePromptOnPage(
+  provider: ChatSite,
+  page: ChromeTab,
+  prompt: string,
+): Promise<void> {
+  const turns = await provider.readThread(page);
+
+  for (const turn of turns) {
+    if (turn.speaker != "You") continue;
+    if (turn.text.includes(prompt) == false) continue;
+
+    return;
+  }
+
+  throw new Error(
+    "This reply is from another conversation. Nothing was accepted.",
+  );
+}

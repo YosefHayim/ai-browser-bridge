@@ -1,0 +1,37 @@
+// Names the page methods ask, thread, and the conversation list share.
+// ChatGPT and Claude each implement this, and an omitted name stays ChatGPT.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { ReplyListener } from "@/chat/reply-listener.ts";
+import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
+
+export interface SidebarConversation {
+  id: string;
+  title: string;
+  href: string;
+  score?: number;
+}
+
+export interface ChatSite {
+  id: "chatgpt" | "claude";
+  homeUrl: string;
+  isSignedIn(page: ChromeTab): Promise<boolean>;
+  openConversation(
+    page: ChromeTab,
+    conversationId?: string,
+    startNew?: boolean,
+  ): Promise<void>;
+  listConversations(
+    page: ChromeTab,
+    query?: string,
+  ): Promise<SidebarConversation[]>;
+  sendPrompt(page: ChromeTab, prompt: string): Promise<void>;
+  readReplies(page: ChromeTab): Promise<string[]>;
+  waitForReply(
+    page: ChromeTab,
+    previousReplies: readonly string[],
+    timeoutMs: number,
+    listener?: ReplyListener,
+  ): Promise<string>;
+  readThread(page: ChromeTab): Promise<PageTurn[]>;
+}

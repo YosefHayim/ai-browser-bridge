@@ -4,14 +4,8 @@
 import { setTimeout as delay } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import { rankConversations } from "./rank-conversation-titles.ts";
-
-export interface SidebarConversation {
-  id: string;
-  title: string;
-  href: string;
-  score?: number;
-}
+import type { SidebarConversation } from "@/providers/chat-site.ts";
+import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 export async function listConversations(
   page: ChromeTab,

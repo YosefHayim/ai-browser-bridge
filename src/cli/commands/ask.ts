@@ -57,6 +57,8 @@ export async function runAsk(
   const hasProvidedPrompt = providedPrompt != null;
 
   if (hasProvidedPrompt) {
+    refuseClaudeAskExtras(flags);
+
     const waitingDots = new WaitingDots();
 
     waitingDots.start();
@@ -71,6 +73,8 @@ export async function runAsk(
           readAskTarget(flags, conversationChoice),
           conversationChoice.startNew,
         ),
+        undefined,
+        flags.provider,
       );
 
       console.log(JSON.stringify(outcome.reply, null, 2));
@@ -102,12 +106,21 @@ async function runInteractiveAsk(
   var startNew = conversationChoice.startNew;
   var conversationId: string | undefined;
 
+  refuseClaudeAskExtras(flags);
+
+  const siteName = readSiteName(flags.provider);
+  var promptLabel = "chatgpt";
+
+  if (flags.provider == "claude") promptLabel = "claude";
+
   console.log(
-    "ChatGPT is ready. Type /new for a new conversation, or /exit to leave.",
+    `${siteName} is ready. Type /new for a new conversation, or /exit to leave.`,
   );
 
   while (true) {
-    const promptFromReader = (await readline.question("chatgpt> ")).trim();
+    const promptFromReader = (
+      await readline.question(`${promptLabel}> `)
+    ).trim();
     const isExitRequested = isExitPrompt(promptFromReader);
 
     if (isExitRequested) break;
@@ -117,7 +130,7 @@ async function runInteractiveAsk(
     if (isNewConversation) {
       startNew = true;
       pendingQuery = undefined;
-      console.log("Next prompt starts a new ChatGPT conversation.");
+      console.log(`Next prompt starts a new ${siteName} conversation.`);
       continue;
     }
 
@@ -158,6 +171,7 @@ async function runInteractiveAsk(
           turnStartsNew,
         ),
         printer,
+        flags.provider,
       );
 
       rememberConversation(active, outcome.reply.conversationUrl);
@@ -197,6 +211,37 @@ function buildHeldAsk(
     target,
     limits,
   };
+}
+
+export function refuseClaudeAskExtras(flags: CliOptionValues): void {
+  if (flags.provider != "claude") return;
+
+  if (flags.model != null && flags.model.length > 0) {
+    throw new Error("Claude ask does not take --model.");
+  }
+
+  if (flags.reasoning != null && flags.reasoning.length > 0) {
+    throw new Error("Claude ask does not take --reasoning.");
+  }
+
+  if (flags.file != null && flags.file.length > 0) {
+    throw new Error("Claude ask does not take --file.");
+  }
+
+  if (flags.search == true)
+    throw new Error("Claude ask does not take --search.");
+
+  if (flags.image == true) throw new Error("Claude ask does not take --image.");
+
+  if (flags.research == true) {
+    throw new Error("Claude ask does not take --research.");
+  }
+}
+
+function readSiteName(provider: string | undefined): string {
+  if (provider == "claude") return "Claude";
+
+  return "ChatGPT";
 }
 
 function readAskTarget(
