@@ -12,19 +12,15 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
 jobs:
   check:
-    name: Test and build
+    name: Lint, typecheck and test
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup workspace
         uses: ./.github/actions/setup
-      - name: Install Chromium for browser tests
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Test everything
-        run: pnpm test
-      - name: Build
-        run: pnpm build
+      - name: Check everything
+        run: pnpm check
   gate:
     name: CI Gate
     runs-on: ubuntu-slim

@@ -9,32 +9,44 @@
   "files": {
     "includes": [
       "**",
-      "!!**/dist",
       "!!**/node_modules",
       "!!**/.bridge",
-      "!!**/downloads",
-      "!!**/assets",
       "!**/pnpm-lock.yaml"
     ]
   },
   "formatter": {
     "indentStyle": "space",
-    "lineWidth": 100
+    "lineWidth": 80
   },
   "linter": {
     "rules": {
-      "suspicious": {
-        "noExplicitAny": "error"
+      "complexity": {
+        "noBannedTypes": "error",
+        "useLiteralKeys": "off"
+      },
+      "correctness": {
+        "noUnusedFunctionParameters": "error",
+        "noUnusedVariables": "error"
       },
       "style": {
+        "noCommonJs": "error",
         "noDefaultExport": "error",
+        "noNamespace": "error",
+        "useArrayLiterals": "error",
+        "useAsConstAssertion": "error",
         "useNodejsImportProtocol": "error"
+      },
+      "suspicious": {
+        "noDoubleEquals": "off",
+        "noExplicitAny": "error",
+        "noTsIgnore": "error",
+        "noUnusedExpressions": "error"
       }
     }
   },
   "overrides": [
     {
-      "includes": ["tsup.config.ts", "vitest.config.ts"],
+      "includes": ["vitest.config.ts"],
       "linter": {
         "rules": {
           "style": {

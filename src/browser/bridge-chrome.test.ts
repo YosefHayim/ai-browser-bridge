@@ -1,0 +1,122 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import {
+  type BridgeChromeLaunch,
+  bridgeChromeProfileRoot,
+  bridgeDebugPort,
+  commandForBridgeChrome,
+  ensureBridgeChrome,
+  listBridgeChromeArguments,
+  readBridgePortStatus,
+} from "./bridge-chrome.ts";
+
+describe("listBridgeChromeArguments", () => {
+  test("opens the bridge profile on its own debugging port", () => {
+    const profileRoot = bridgeChromeProfileRoot("/Users/ada");
+    const chromeArguments = listBridgeChromeArguments(
+      profileRoot,
+      bridgeDebugPort,
+    );
+
+    expect(profileRoot).toBe("/Users/ada/.ai-browser-bridge/chrome-profile");
+    expect(chromeArguments).toContain(
+      `--remote-debugging-port=${bridgeDebugPort}`,
+    );
+    expect(chromeArguments).toContain("--remote-allow-origins=*");
+    expect(chromeArguments).toContain(`--user-data-dir=${profileRoot}`);
+    expect(chromeArguments.join(" ")).not.toContain("Application Support");
+  });
+});
+
+describe("commandForBridgeChrome", () => {
+  test("starts a new Chrome on macOS instead of the one already open", () => {
+    const profileRoot = bridgeChromeProfileRoot("/Users/ada");
+    const chromeArguments = listBridgeChromeArguments(
+      profileRoot,
+      bridgeDebugPort,
+    );
+    const command = commandForBridgeChrome("darwin", chromeArguments);
+
+    expect(command.command).toBe("open");
+    expect(command.args.slice(0, 3)).toEqual([
+      "-na",
+      "Google Chrome",
+      "--args",
+    ]);
+    expect(command.args).toContain(`--user-data-dir=${profileRoot}`);
+  });
+});
+
+describe("ensureBridgeChrome", () => {
+  test("does not launch Chrome when the debugging port is already open", async () => {
+    const launch = recordingLaunch(async () => true);
+    const endpoint = await ensureBridgeChrome(launch);
+
+    expect(endpoint).toBe(`http://127.0.0.1:${bridgeDebugPort}`);
+    expect(launch.started).toEqual([]);
+  });
+
+  test("launches Chrome once and waits until the debugging port answers", async () => {
+    let checks = 0;
+    const launch = recordingLaunch(async () => {
+      checks += 1;
+
+      return checks > 1;
+    });
+    const endpoint = await ensureBridgeChrome(launch);
+
+    expect(endpoint).toBe(`http://127.0.0.1:${bridgeDebugPort}`);
+    expect(launch.started).toHaveLength(1);
+    expect(launch.started[0]).toContain(
+      `--user-data-dir=${launch.profileRoot}`,
+    );
+  });
+
+  test("reports a bridge Chrome that never opens its port", async () => {
+    const launch = recordingLaunch(async () => false);
+
+    launch.waitMilliseconds = 0;
+
+    await expect(ensureBridgeChrome(launch)).rejects.toThrow(
+      "The bridge Chrome did not open its debugging port.",
+    );
+    expect(launch.started).toHaveLength(1);
+  });
+});
+
+describe("readBridgePortStatus", () => {
+  test("reports the bridge port ready only when the version page answers", async () => {
+    const open = await readBridgePortStatus({
+      port: bridgeDebugPort,
+      readVersion: async () => true,
+    });
+    const closed = await readBridgePortStatus({
+      port: bridgeDebugPort,
+      readVersion: async () => false,
+    });
+
+    expect(open).toBe("ready");
+    expect(closed).toBe("closed");
+  });
+});
+
+function recordingLaunch(
+  readVersion: (endpoint: string) => Promise<boolean>,
+): BridgeChromeLaunch & { started: string[][] } {
+  const started: string[][] = [];
+  const launch: BridgeChromeLaunch & { started: string[][] } = {
+    port: bridgeDebugPort,
+    profileRoot: join(tmpdir(), "bridge-chrome-unit"),
+    readVersion,
+    launch: remember,
+    waitMilliseconds: 2_000,
+    started,
+  };
+
+  return launch;
+
+  function remember(chromeArguments: string[]): void {
+    started.push(chromeArguments);
+  }
+}

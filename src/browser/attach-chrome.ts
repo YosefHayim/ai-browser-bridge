@@ -1,0 +1,117 @@
+// Attaches Playwright to a Chrome debugging endpoint.
+// Closing the handle disconnects this process and leaves Chrome running.
+
+import {
+  type Browser,
+  type BrowserContext,
+  chromium,
+  type Page,
+} from "playwright-core";
+import { bridgeDebugPort } from "./bridge-chrome.ts";
+import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
+
+export interface AttachedChrome {
+  findOrOpenPage(urlPrefix: string): Promise<ChromeTab>;
+  openPage(url: string): Promise<ChromeTab>;
+  disconnect(): Promise<void>;
+}
+
+export interface ChromeDebugAddress {
+  cdpUrl?: string;
+  debugPort?: number;
+  connectTimeoutMs?: number;
+}
+
+export class PlaywrightChromeController implements AttachedChrome {
+  private readonly browser: Browser;
+  private readonly browserContext: BrowserContext;
+  private lastPage: Page | undefined;
+  private bridgePage: Page | undefined;
+
+  private constructor(browser: Browser, browserContext: BrowserContext) {
+    this.browser = browser;
+    this.browserContext = browserContext;
+  }
+
+  static async connect(
+    settings: ChromeDebugAddress,
+  ): Promise<PlaywrightChromeController> {
+    const endpoint = readEndpoint(settings);
+    const connectTimeoutMs = settings.connectTimeoutMs ?? 30_000;
+    const browser = await chromium.connectOverCDP(endpoint, {
+      isLocal: true,
+      noDefaults: true,
+      timeout: connectTimeoutMs,
+    });
+    // Chrome's first CDP context is the signed-in default profile context.
+    const browserContext = browser.contexts()[0];
+    const isContextMissing = browserContext == null;
+
+    if (isContextMissing) {
+      await browser.close();
+      throw new Error("Chrome exposed no default browser context");
+    }
+
+    return new PlaywrightChromeController(browser, browserContext);
+  }
+
+  async findOrOpenPage(urlPrefix: string): Promise<ChromeTab> {
+    const current = this.lastPage;
+
+    if (current != null && current.isClosed() == false) {
+      if (current.url().startsWith(urlPrefix)) {
+        return new PlaywrightTab(current);
+      }
+    }
+
+    // The home tab is the composer. An older conversation tab stays as the user left it.
+    var home: Page | undefined;
+
+    for (const page of this.browserContext.pages()) {
+      const url = page.url();
+      const isHome = url == urlPrefix || url.startsWith(`${urlPrefix}?`);
+
+      if (isHome) home = page;
+    }
+
+    if (home == null) return await this.openPage(urlPrefix);
+
+    this.lastPage = home;
+
+    return new PlaywrightTab(home);
+  }
+
+  async openPage(url: string): Promise<ChromeTab> {
+    const previous = this.bridgePage;
+
+    if (previous != null && previous.isClosed() == false) {
+      await previous.close();
+    }
+
+    const page = await this.browserContext.newPage();
+
+    await page.goto(url, { waitUntil: "domcontentloaded" });
+    // The next command reads the tab this bridge opened, not an older chat.
+    this.bridgePage = page;
+    this.lastPage = page;
+
+    return new PlaywrightTab(page);
+  }
+
+  async disconnect(): Promise<void> {
+    // For an attached CDP browser, close() disconnects this handle; it does not quit Chrome.
+    await this.browser.close();
+  }
+}
+
+function readEndpoint(settings: ChromeDebugAddress): string {
+  const cdpUrl = settings.cdpUrl;
+
+  if (cdpUrl != null) return cdpUrl;
+
+  const debugPort = settings.debugPort ?? bridgeDebugPort;
+  // An HTTP debugging port does not show Chrome's Allow dialog.
+  // The inspect websocket does, so this path never uses it.
+
+  return `http://127.0.0.1:${debugPort}`;
+}

@@ -1,0 +1,87 @@
+// Prints the latest decision written in the conversation log.
+// A decision is a turn whose text starts with Plan:.
+
+import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import type { ExchangeLine } from "@/exchange-log.ts";
+import { readExchanges } from "@/exchange-log.ts";
+import { readSettings } from "@/settings.ts";
+import type { CliOptionValues } from "../parse-args.ts";
+import { type InspectFilter, pickExchanges } from "./inspect.ts";
+
+export function readPlanConversation(
+  positionals: string[],
+): string | undefined {
+  if (positionals.length > 1) throw new Error("Pass one conversation id.");
+
+  const requested = positionals[0];
+
+  if (requested == null || requested.length == 0) return undefined;
+
+  const idInUrl = readConversationIdFromUrl(requested);
+
+  if (idInUrl != null) return idInUrl;
+
+  return requested;
+}
+
+export async function runPlan(
+  flags: CliOptionValues,
+  requestedConversation: string | undefined,
+): Promise<void> {
+  const settings = await readSettings(flags);
+  const exchanges = await readExchanges(settings.repoPath);
+  const filter: InspectFilter = {};
+
+  if (requestedConversation != null) {
+    filter.conversationId = requestedConversation;
+  }
+
+  const picked = pickExchanges(exchanges, filter);
+  const plan = latestPlan(picked);
+
+  if (plan == null) {
+    process.stdout.write("No plan yet.\n");
+    return;
+  }
+
+  if (flags.asJson) {
+    process.stdout.write(`${JSON.stringify(plan, null, 2)}\n`);
+    return;
+  }
+
+  process.stdout.write(formatPlan(plan));
+}
+
+export function latestPlan(
+  exchanges: ExchangeLine[],
+): ExchangeLine | undefined {
+  let index = exchanges.length - 1;
+
+  while (index >= 0) {
+    const exchange = exchanges[index];
+
+    index -= 1;
+
+    if (exchange == null) continue;
+
+    const text = exchange.text.trim();
+
+    if (text.startsWith("Plan:")) return exchange;
+  }
+
+  return undefined;
+}
+
+function formatPlan(plan: ExchangeLine): string {
+  let conversationId = "new";
+
+  if (plan.conversationId != null) conversationId = plan.conversationId;
+
+  const text = plan.text.split("\n").map(indentLine).join("\n");
+
+  return `conversation ${conversationId}\n${plan.from} -> ${plan.to}\n${text}\n`;
+}
+
+function indentLine(line: string): string {
+  return `  ${line}`;
+}
