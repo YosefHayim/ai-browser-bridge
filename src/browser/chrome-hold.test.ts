@@ -4,7 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
-import { openHoldSocket, parseHeldAsk, sendHeldAsk } from "./chrome-hold.ts";
+import {
+  chooseHoldEndpoint,
+  openHoldSocket,
+  parseHeldAsk,
+  parseHoldCall,
+  sendHeldAsk,
+} from "./chrome-hold.ts";
 
 class HeardProgress extends ReplyListener {
   readonly lines: string[] = [];
@@ -30,6 +36,78 @@ describe("parseHeldAsk", () => {
     expect(request.target.query).toBe("kept");
     expect(request.limits.startNew).toBe(false);
     expect(request.limits.timeoutMs).toBe(90_000);
+  });
+});
+
+describe("parseHoldCall", () => {
+  test("reads a project file and the ask tools", () => {
+    const filing = parseHoldCall(
+      JSON.stringify({
+        kind: "projects",
+        action: {
+          name: "file",
+          title: "Bridge file desk",
+          dryRun: true,
+        },
+      }),
+    );
+    const ask = parseHoldCall(
+      JSON.stringify({
+        kind: "ask",
+        address: { debugPort: 9222 },
+        ask: {
+          repoRoot: "/repo",
+          prompt: "hello",
+          speaker: "terminal",
+          target: {
+            tools: {
+              search: true,
+              image: false,
+              research: false,
+              filePath: "/tmp/paper.txt",
+            },
+          },
+          limits: { startNew: true },
+        },
+      }),
+    );
+
+    expect(filing.kind).toBe("projects");
+    expect(filing.action).toEqual({
+      name: "file",
+      title: "Bridge file desk",
+      dryRun: true,
+    });
+    expect(ask.address.debugPort).toBe(9222);
+    expect(ask.ask?.target.tools).toEqual({
+      search: true,
+      image: false,
+      research: false,
+      filePath: "/tmp/paper.txt",
+    });
+  });
+});
+
+describe("chooseHoldEndpoint", () => {
+  test("uses the bridge Chrome instead of the inspect websocket", async () => {
+    const endpoint = await chooseHoldEndpoint({}, async () => {
+      return "http://127.0.0.1:9333";
+    });
+
+    expect(endpoint).toBe("http://127.0.0.1:9333");
+  });
+
+  test("uses an http port when a command names one", async () => {
+    let started = false;
+    const endpoint = await chooseHoldEndpoint({ debugPort: 9222 }, async () => {
+      started = true;
+
+      return "http://127.0.0.1:9333";
+    });
+
+    expect(endpoint).toBe("http://127.0.0.1:9222");
+    expect(started).toBe(false);
+    expect(endpoint.startsWith("ws://")).toBe(false);
   });
 });
 

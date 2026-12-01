@@ -1,11 +1,13 @@
-// Attaches to the Chrome you already have open.
-// It disconnects without quitting Chrome, using a DevTools URL or a debug port.
+// Attaches Playwright to a Chrome debugging endpoint.
+// Closing the handle disconnects this process and leaves Chrome running.
 
-import { type Browser, type BrowserContext, chromium } from "playwright-core";
 import {
-  defaultDebugPort,
-  readPublishedBrowserSocket,
-} from "./chrome-doctor.ts";
+  type Browser,
+  type BrowserContext,
+  chromium,
+  type Page,
+} from "playwright-core";
+import { bridgeDebugPort } from "./bridge-chrome.ts";
 import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
 
 export interface AttachedChrome {
@@ -23,6 +25,8 @@ export interface ChromeDebugAddress {
 export class PlaywrightChromeController implements AttachedChrome {
   private readonly browser: Browser;
   private readonly browserContext: BrowserContext;
+  private lastPage: Page | undefined;
+  private bridgePage: Page | undefined;
 
   private constructor(browser: Browser, browserContext: BrowserContext) {
     this.browser = browser;
@@ -52,19 +56,44 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 
   async findOrOpenPage(urlPrefix: string): Promise<ChromeTab> {
-    for (const page of this.browserContext.pages()) {
-      const isMatchingPage = page.url().startsWith(urlPrefix);
+    const current = this.lastPage;
 
-      if (isMatchingPage) return new PlaywrightTab(page);
+    if (current != null && current.isClosed() == false) {
+      if (current.url().startsWith(urlPrefix)) {
+        return new PlaywrightTab(current);
+      }
     }
 
-    return await this.openPage(urlPrefix);
+    // The home tab is the composer. An older conversation tab stays as the user left it.
+    var home: Page | undefined;
+
+    for (const page of this.browserContext.pages()) {
+      const url = page.url();
+      const isHome = url == urlPrefix || url.startsWith(`${urlPrefix}?`);
+
+      if (isHome) home = page;
+    }
+
+    if (home == null) return await this.openPage(urlPrefix);
+
+    this.lastPage = home;
+
+    return new PlaywrightTab(home);
   }
 
   async openPage(url: string): Promise<ChromeTab> {
+    const previous = this.bridgePage;
+
+    if (previous != null && previous.isClosed() == false) {
+      await previous.close();
+    }
+
     const page = await this.browserContext.newPage();
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
+    // The next command reads the tab this bridge opened, not an older chat.
+    this.bridgePage = page;
+    this.lastPage = page;
 
     return new PlaywrightTab(page);
   }
@@ -77,15 +106,12 @@ export class PlaywrightChromeController implements AttachedChrome {
 
 function readEndpoint(settings: ChromeDebugAddress): string {
   const cdpUrl = settings.cdpUrl;
-  const hasCdpUrl = cdpUrl != null;
 
-  if (hasCdpUrl) return cdpUrl;
+  if (cdpUrl != null) return cdpUrl;
 
-  const debugPort = settings.debugPort ?? defaultDebugPort;
-  // Chrome 144 inspect mode writes this websocket and does not serve /json/version.
-  const browserSocket = readPublishedBrowserSocket(debugPort);
-
-  if (browserSocket != null) return browserSocket;
+  const debugPort = settings.debugPort ?? bridgeDebugPort;
+  // An HTTP debugging port does not show Chrome's Allow dialog.
+  // The inspect websocket does, so this path never uses it.
 
   return `http://127.0.0.1:${debugPort}`;
 }

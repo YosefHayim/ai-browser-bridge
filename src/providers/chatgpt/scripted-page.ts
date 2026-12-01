@@ -37,6 +37,18 @@ export class ScriptedPage implements ChromeTab {
     return false;
   }
 
+  async hover(): Promise<boolean> {
+    return false;
+  }
+
+  async clickText(): Promise<boolean> {
+    return false;
+  }
+
+  async setInputFiles(): Promise<boolean> {
+    return true;
+  }
+
   async evaluate<Expected>(): Promise<Expected> {
     // The count throws the destroyed-context error before the scripted frames.
     if (this.remainingNavigation > 0) {

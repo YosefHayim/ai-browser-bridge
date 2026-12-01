@@ -1,0 +1,13 @@
+// Copies the Chrome address a command asked for.
+// An empty address means the shared bridge Chrome.
+
+import type { HoldAddress } from "@/browser/hold-call.ts";
+
+export function readHoldAddress(settings: HoldAddress): HoldAddress {
+  const address: HoldAddress = {};
+
+  if (settings.cdpUrl != null) address.cdpUrl = settings.cdpUrl;
+  if (settings.debugPort != null) address.debugPort = settings.debugPort;
+
+  return address;
+}

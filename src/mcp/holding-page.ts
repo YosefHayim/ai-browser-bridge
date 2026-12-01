@@ -5,6 +5,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 export class HoldingPage implements ChromeTab {
   private currentUrl: string;
+  private filledText = "";
 
   constructor(url: string) {
     this.currentUrl = url;
@@ -22,7 +23,9 @@ export class HoldingPage implements ChromeTab {
     return 0;
   }
 
-  async fill(): Promise<boolean> {
+  async fill(_selectors: readonly string[], prompt: string): Promise<boolean> {
+    this.filledText = prompt;
+
     return true;
   }
 
@@ -36,7 +39,31 @@ export class HoldingPage implements ChromeTab {
     return false;
   }
 
-  async evaluate<Expected>(): Promise<Expected> {
+  async clickText(): Promise<boolean> {
+    return false;
+  }
+
+  async hover(): Promise<boolean> {
+    return false;
+  }
+
+  async setInputFiles(): Promise<boolean> {
+    return false;
+  }
+
+  async evaluate<Argument, Expected>(
+    browserFunction: (argument: Argument) => Expected | Promise<Expected>,
+  ): Promise<Expected> {
+    const isThreadRead = browserFunction.name == "readPageTurns";
+    const hasConversation = this.currentUrl.includes("/c/");
+    const hasPrompt = this.filledText.length > 0;
+
+    if (isThreadRead && hasConversation && hasPrompt) {
+      const turns = [{ speaker: "You", text: this.filledText }];
+
+      return turns as Expected;
+    }
+
     return [] as Expected;
   }
 

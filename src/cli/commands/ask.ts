@@ -7,7 +7,7 @@ import {
   askThroughChromeHold,
   type HeldAsk,
 } from "@/browser/chrome-hold.ts";
-import type { AskTarget } from "@/chat/ask-chatgpt.ts";
+import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
 import {
   type RememberedConversation,
   rememberConversation,
@@ -73,7 +73,6 @@ export async function runAsk(
         ),
       );
 
-      reportFreshHold(outcome.openedHold);
       console.log(JSON.stringify(outcome.reply, null, 2));
     } finally {
       waitingDots.stop();
@@ -161,7 +160,6 @@ async function runInteractiveAsk(
         printer,
       );
 
-      reportFreshHold(outcome.openedHold);
       rememberConversation(active, outcome.reply.conversationUrl);
 
       process.stdout.write("\n\n");
@@ -201,14 +199,6 @@ function buildHeldAsk(
   };
 }
 
-function reportFreshHold(openedHold: boolean): void {
-  if (openedHold == false) return;
-
-  console.error(
-    "If Chrome shows Allow, click it once. Later asks reuse that connection.",
-  );
-}
-
 function readAskTarget(
   flags: CliOptionValues,
   conversationChoice: AskConversationChoice,
@@ -229,7 +219,33 @@ function readAskTarget(
 
   if (hasQuery) target.query = query;
 
+  const tools = readAskTools(flags);
+
+  if (tools != null) target.tools = tools;
+
   return target;
+}
+
+function readAskTools(flags: CliOptionValues): AskTools | undefined {
+  const filePath = flags.file;
+  const hasFile = filePath != null && filePath.length > 0;
+  const hasTool =
+    flags.search == true ||
+    flags.image == true ||
+    flags.research == true ||
+    hasFile;
+
+  if (hasTool == false) return undefined;
+
+  const tools: AskTools = {
+    search: flags.search == true,
+    image: flags.image == true,
+    research: flags.research == true,
+  };
+
+  if (filePath != null && filePath.length > 0) tools.filePath = filePath;
+
+  return tools;
 }
 
 function needsTerminal(prompt: string | undefined, asJson: boolean): boolean {

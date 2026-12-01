@@ -169,8 +169,8 @@ function createFoundReport(installedVersion: string): ChromeDiagnosticReport {
     installedVersion,
     guidanceLines: [
       `${installedVersion} found.`,
-      "Open chrome://inspect/#remote-debugging and enable remote debugging.",
-      "The bridge attaches to the browser websocket Chrome writes for that session.",
+      "The bridge starts its own Chrome profile.",
+      "Sign in to ChatGPT there once. Later commands do not ask for debugging permission.",
     ],
   };
 }
@@ -179,7 +179,7 @@ function createMissingReport(): ChromeDiagnosticReport {
   return {
     guidanceLines: [
       "Google Chrome was not found in the usual locations.",
-      "Install Chrome, start it normally, then open chrome://inspect/#remote-debugging.",
+      "Install Chrome, then run a bridge command.",
     ],
   };
 }

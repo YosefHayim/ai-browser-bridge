@@ -5,7 +5,10 @@ import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
+import { chooseAskTools } from "@/providers/chatgpt/composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/conversations.ts";
+import { readPageThread } from "@/providers/chatgpt/page-thread.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
 import { readConversationIdFromUrl } from "./remembered-conversation.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
@@ -32,10 +35,18 @@ export interface ChatReply {
   conversationUrl: string;
 }
 
+export interface AskTools {
+  filePath?: string;
+  search: boolean;
+  image: boolean;
+  research: boolean;
+}
+
 export interface AskTarget {
   query?: string;
   model?: string;
   reasoning?: string;
+  tools?: AskTools;
 }
 
 export async function askChatGpt(
@@ -44,11 +55,17 @@ export async function askChatGpt(
   localClient: string,
   target?: AskTarget,
 ): Promise<ChatReply> {
-  const page = await askServices.browser.findOrOpenPage(
-    askServices.provider.homeUrl,
-  );
-
   const startNew = askRequest.startNew == true;
+  const homeUrl = askServices.provider.homeUrl;
+  var page: ChromeTab;
+
+  // A new ask gets its own tab, so an open conversation is not where the prompt lands.
+  if (startNew) {
+    page = await askServices.browser.openPage(homeUrl);
+  } else {
+    page = await askServices.browser.findOrOpenPage(homeUrl);
+  }
+
   var conversationId: string | undefined;
 
   if (startNew == false && askRequest.conversationId != null) {
@@ -68,6 +85,8 @@ export async function askChatGpt(
   await askServices.provider.openConversation(page, conversationId, startNew);
   await chooseComposer(askServices.provider, page, target);
 
+  if (startNew) await requireBlankChat(page);
+
   const pageConversationId = readConversationIdFromUrl(page.url());
 
   if (pageConversationId != null) conversationId = pageConversationId;
@@ -77,6 +96,13 @@ export async function askChatGpt(
     conversationId,
     askRequest.prompt,
   );
+  await chooseAskTools(page, target?.tools);
+
+  if (target?.tools?.filePath != null) {
+    await attachAskFile(page, target.tools.filePath);
+  }
+
+  if (startNew) await requireBlankChat(page);
 
   const previousReplies = await askServices.provider.readReplies(page);
 
@@ -111,6 +137,9 @@ export async function askChatGpt(
   );
 
   const conversationUrl = page.url();
+
+  if (startNew) await requirePromptOnPage(page, askRequest.prompt);
+
   var settledConversationId = readConversationIdFromUrl(conversationUrl);
 
   if (settledConversationId == null) settledConversationId = conversationId;
@@ -151,6 +180,44 @@ export function createChatAsk(
   if (listener != null) ask.listener = listener;
 
   return ask;
+}
+
+async function requireBlankChat(page: ChromeTab): Promise<void> {
+  const conversationId = readConversationIdFromUrl(page.url());
+
+  if (conversationId != null) {
+    throw new Error(
+      "New chat stayed on an existing conversation. Nothing was sent.",
+    );
+  }
+
+  const turns = await readPageThread(page);
+
+  for (const turn of turns) {
+    if (turn.speaker != "You") continue;
+
+    throw new Error(
+      "New chat stayed on an existing conversation. Nothing was sent.",
+    );
+  }
+}
+
+async function requirePromptOnPage(
+  page: ChromeTab,
+  prompt: string,
+): Promise<void> {
+  const turns = await readPageThread(page);
+
+  for (const turn of turns) {
+    if (turn.speaker != "You") continue;
+    if (turn.text.includes(prompt) == false) continue;
+
+    return;
+  }
+
+  throw new Error(
+    "This reply is from another conversation. Nothing was accepted.",
+  );
 }
 
 async function chooseComposer(

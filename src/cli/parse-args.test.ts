@@ -64,6 +64,34 @@ describe("readQueryInvocation", () => {
   });
 });
 
+describe("ask tools and project filing", () => {
+  test("reads a file, the plus-menu tools, and a dry run", () => {
+    const ask = parseCli([
+      "ask",
+      "--file",
+      "/tmp/paper.txt",
+      "--search",
+      "--image",
+      "--research",
+      "hello",
+    ]);
+    const filing = parseCli([
+      "projects",
+      "file",
+      "Bridge file desk",
+      "--dry-run",
+    ]);
+
+    expect(ask.flags.file).toBe("/tmp/paper.txt");
+    expect(ask.flags.search).toBe(true);
+    expect(ask.flags.image).toBe(true);
+    expect(ask.flags.research).toBe(true);
+    expect(filing.command).toBe("projects");
+    expect(filing.flags.dryRun).toBe(true);
+    expect(filing.positionals).toEqual(["file", "Bridge file desk"]);
+  });
+});
+
 describe("readInspectInvocation", () => {
   test("reads a conversation id, a local model, and follow", () => {
     const invocation = parseCli([

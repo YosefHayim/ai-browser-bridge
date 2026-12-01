@@ -85,6 +85,30 @@ describe("askChatGpt", () => {
     }
   });
 
+  test("does not accept a reply from another conversation", async () => {
+    const repoRoot = await mkdtemp(join(tmpdir(), "bridge-ask-"));
+    const chat = new ScriptedChat();
+
+    try {
+      await expect(
+        askChatGpt(
+          { browser: new HoldingBrowser(), provider: chat, repoRoot },
+          createChatAsk(
+            "Reply with the two words blank slate.",
+            undefined,
+            true,
+            undefined,
+            undefined,
+          ),
+          "terminal",
+        ),
+      ).rejects.toThrow("Nothing was accepted");
+      expect(chat.sent).toEqual(["Reply with the two words blank slate."]);
+    } finally {
+      await rm(repoRoot, { recursive: true, force: true });
+    }
+  });
+
   test("stops when several titles match and does not send", async () => {
     const repoRoot = await mkdtemp(join(tmpdir(), "bridge-ask-"));
     const chat = new ScriptedChat();

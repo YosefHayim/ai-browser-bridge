@@ -2,13 +2,13 @@
 // It starts the MCP server, opens an ngrok HTTPS address, and shows that address on the plugins page.
 
 import type { Interface } from "node:readline/promises";
-import { PlaywrightChromeController } from "@/browser/attach-chrome.ts";
+import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
 import { SessionApprovals } from "@/mcp/repo-tools/approvals.ts";
 import { startInboundMcpServer } from "@/mcp/repo-tools/server.ts";
 import { startNgrokTunnel } from "@/ngrok-tunnel.ts";
-import { ChatGptProvider } from "@/providers/chatgpt/provider.ts";
 import { type ResolvedSettings, readSettings } from "@/settings.ts";
 import { ReadlineApprovalPrompt } from "../approval-prompt.ts";
+import { readHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runConnect(
@@ -47,28 +47,22 @@ async function publishConnectorAddress(
   publicAddress: string,
   settings: ResolvedSettings,
 ): Promise<void> {
-  const browser = await PlaywrightChromeController.connect(settings);
+  await callThroughChromeHold({
+    kind: "plugins",
+    address: readHoldAddress(settings),
+  });
 
-  try {
-    const provider = new ChatGptProvider();
-    const page = await browser.findOrOpenPage(provider.homeUrl);
+  console.log("ChatGPT plugin setup:");
+  console.log(
+    "Open https://chatgpt.com/plugins, select +, then Add custom MCP server.",
+  );
+  console.log("Use this public endpoint URL, including /mcp:");
+  console.log(publicAddress);
+  console.log(
+    "Review the tool list, then select Create as a plugin. Press Ctrl+C to stop.",
+  );
 
-    await provider.openPluginsPage(page);
-
-    console.log("ChatGPT plugin setup:");
-    console.log(
-      "Open https://chatgpt.com/plugins, select +, then Add custom MCP server.",
-    );
-    console.log("Use this public endpoint URL, including /mcp:");
-    console.log(publicAddress);
-    console.log(
-      "Review the tool list, then select Create as a plugin. Press Ctrl+C to stop.",
-    );
-
-    await waitForStop();
-  } finally {
-    await browser.disconnect();
-  }
+  await waitForStop();
 }
 
 function isUnsupportedProviderName(candidate: string | undefined): boolean {

@@ -5,6 +5,8 @@ import { findConversationId, openConversation } from "./conversations.ts";
 
 class NavigationPage implements ChromeTab {
   readonly navigations: string[] = [];
+  clearOnClick = false;
+  holdUrl = false;
   private currentUrl: string;
 
   constructor(currentUrl: string) {
@@ -16,8 +18,11 @@ class NavigationPage implements ChromeTab {
   }
 
   async goto(url: string): Promise<void> {
-    this.currentUrl = url;
     this.navigations.push(url);
+
+    if (this.holdUrl) return;
+
+    this.currentUrl = url;
   }
 
   async count(): Promise<number> {
@@ -38,7 +43,25 @@ class NavigationPage implements ChromeTab {
     return false;
   }
 
+  async clickText(): Promise<boolean> {
+    return false;
+  }
+
+  async hover(): Promise<boolean> {
+    return false;
+  }
+
+  async setInputFiles(): Promise<boolean> {
+    return false;
+  }
+
   async evaluate<Expected>(): Promise<Expected> {
+    if (this.clearOnClick) {
+      this.currentUrl = "https://chatgpt.com/";
+
+      return true as Expected;
+    }
+
     return [] as Expected;
   }
 
@@ -68,6 +91,27 @@ describe("openConversation", () => {
     await openConversation(page, undefined, true);
 
     expect(page.navigations).toEqual(["https://chatgpt.com/"]);
+  });
+
+  test("leaves the current conversation when New chat clears the address", async () => {
+    const page = new NavigationPage("https://chatgpt.com/c/existing");
+
+    page.clearOnClick = true;
+
+    await openConversation(page, undefined, true);
+
+    expect(page.navigations).toEqual([]);
+    expect(page.url()).toBe("https://chatgpt.com/");
+  });
+
+  test("sends nothing when a new chat stays on the open conversation", async () => {
+    const page = new NavigationPage("https://chatgpt.com/c/existing");
+
+    page.holdUrl = true;
+
+    await expect(openConversation(page, undefined, true)).rejects.toThrow(
+      "Nothing was sent",
+    );
   });
 
   test("continues one matching title and keeps an id", () => {

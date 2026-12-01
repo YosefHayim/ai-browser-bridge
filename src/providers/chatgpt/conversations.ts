@@ -1,6 +1,7 @@
 // Opens a ChatGPT conversation and lists the sidebar.
-// A title continues only when one conversation matches; an id is used as given.
+// A new chat leaves the current one, and a title continues only when one conversation matches.
 
+import { setTimeout as delay } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { rankConversations } from "./rank-conversation-titles.ts";
@@ -28,7 +29,7 @@ export async function openConversation(
 ): Promise<void> {
   const homeAddress = "https://chatgpt.com/";
   if (startNew) {
-    await openAddress(page, homeAddress);
+    await openFreshConversation(page, homeAddress);
     return;
   }
 
@@ -93,6 +94,70 @@ function readConversationLinks(): SidebarConversation[] {
   }
 
   return conversations;
+}
+
+async function openFreshConversation(
+  page: ChromeTab,
+  homeAddress: string,
+): Promise<void> {
+  // Home can restore the last conversation after the address loads.
+  // New chat has to leave that conversation before any prompt is typed.
+  const clicked = await page.evaluate(clickExactNewChat, "New chat");
+
+  if (clicked != true) {
+    await page.clickFirst([
+      'a[aria-label="New chat"]',
+      'button[aria-label="New chat"]',
+    ]);
+  }
+
+  const stillOpen = readConversationIdFromUrl(page.url()) != null;
+
+  if (stillOpen) await openAddress(page, homeAddress);
+
+  const blank = await waitForBlankChat(page);
+
+  if (blank) return;
+
+  throw new Error(
+    "New chat stayed on an existing conversation. Nothing was sent.",
+  );
+}
+
+function clickExactNewChat(label: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const nodes = document.querySelectorAll("a, button");
+  var name = "";
+
+  for (const node of nodes) {
+    name = node.getAttribute("aria-label") ?? "";
+
+    if (name != label) continue;
+    if (node instanceof HTMLElement) node.click();
+
+    return true;
+  }
+
+  return false;
+}
+
+async function waitForBlankChat(page: ChromeTab): Promise<boolean> {
+  var attempt = 0;
+
+  while (attempt < 8) {
+    const conversationId = readConversationIdFromUrl(page.url());
+
+    if (conversationId == null) return true;
+
+    attempt += 1;
+
+    if (attempt == 8) return false;
+
+    await delay(250);
+  }
+
+  return false;
 }
 
 async function openAddress(page: ChromeTab, address: string): Promise<void> {

@@ -1,18 +1,20 @@
 # ai-browser-bridge
 
-A CLI and MCP bridge that drives a web AI subscription in the Chrome profile you already use. This branch is a thin ChatGPT-first rebuild: it keeps the broad product direction, but the code lives directly in `src/` so the next slices can extend one readable pattern.
+A CLI and MCP bridge that drives ChatGPT in a Chrome profile the bridge keeps. This branch is a thin ChatGPT-first rebuild: it keeps the broad product direction, but the code lives directly in `src/` so the next slices can extend one readable pattern.
 
 ## What this slice does
 
 - `bridge doctor` and `bridge status`: check Chrome, CDP and ngrok.
 - `bridge conversations`: list or fuzzy-search ChatGPT Conversations.
-- `bridge ask`: send a prompt and return the newest reply. `--conversation` continues an id, or a title when one conversation matches. `--model` and `--reasoning` pick a choice shown on the open page. `--new` starts another one. Interactive mode prints the reply as it grows. A prompt that mostly repeats the open thread is refused.
+- `bridge ask`: send a prompt and return the newest reply. `--conversation` continues an id, or a title when one conversation matches. `--model` and `--reasoning` pick a choice shown on the open page. `--new` starts another one. `--file` attaches a local file. `--search`, `--image`, and `--research` turn on Web search, Create image, or Deep research. Interactive mode prints the reply as it grows. A prompt that mostly repeats the open thread is refused.
+- `bridge thread`: print the turns on the open page. Pass an id or a title to open that conversation first.
+- `bridge projects`: list projects, including ones that are not open. `create` and `rename` edit them. `file` moves a loose chat whose title contains one project name. `--dry-run` prints that list and moves nothing. Nothing is deleted.
 - `bridge connect`: publish the local MCP server through ngrok for ChatGPT plugin testing.
-- `bridge serve`: expose the same ask/search abilities to a local coding agent over stdio MCP. `ask_chatgpt` continues the active conversation. When the client sends a progress token, each progress message is the full reply so far.
+- `bridge serve`: expose the same ask/search abilities to a local coding agent over stdio MCP. `ask_chatgpt` continues the active conversation. When the client sends a progress token, each progress message is the full reply so far. Ask, search, connect, thread, and projects share one Chrome connection.
 - `bridge inspect`: show the saved conversation between ChatGPT and a local agent, including the thread size and the latest local prompt. `--follow` keeps printing new lines as they are sent. `--from` keeps one local agent, such as `opencode`.
 - `bridge plan`: print the latest turn whose text starts with `Plan:`.
 
-Both MCP directions use the MCP TypeScript SDK v2 and serve the `2026-07-28` protocol revision, with legacy stateless fallback for existing clients. There is no separate login command. **Chrome 144+** remote debugging reuses the signed-in profile. Firefox and Safari are not tested.
+Both MCP directions use the MCP TypeScript SDK v2 and serve the `2026-07-28` protocol revision, with legacy stateless fallback for existing clients. There is no separate login command. The bridge starts Chrome with the profile at `~/.ai-browser-bridge/chrome-profile`. Sign in to ChatGPT there once. Later commands reuse that Chrome and do not ask for debugging permission. Firefox and Safari are not tested.
 
 ## Setup
 
@@ -23,7 +25,7 @@ pnpm install
 pnpm bridge doctor
 ```
 
-Open `chrome://inspect/#remote-debugging` and enable remote debugging. **Chrome 144+** does not serve `http://127.0.0.1:9222/json/version`. It writes `DevToolsActivePort`, and the bridge connects to that browser websocket. The first ask may show Chrome's Allow dialog. The bridge keeps that connection open, so the next ask does not ask again. A closed port is a separate problem.
+The first bridge command starts Chrome on its own profile. If ChatGPT is not signed in there yet, sign in once in that window. Later commands reuse it. The bridge does not attach to the everyday Chrome inspect session, because that session asks for Allow on every new connection.
 
 ## Commands
 
@@ -35,6 +37,16 @@ pnpm bridge ask "summarize this branch"
 pnpm bridge ask --conversation "bridge notes" "continue from the decision"
 pnpm bridge ask --model "<name on the page>" --reasoning "<level on the page>" "only the new instruction"
 pnpm bridge ask --new "start a new conversation"
+pnpm bridge ask --file ./notes.txt "Reply with the single word paper."
+pnpm bridge ask --search "What changed in this repo today?"
+pnpm bridge ask --image "Draw a small paper boat."
+pnpm bridge ask --research "Compare two ways to queue chat moves."
+pnpm bridge thread
+pnpm bridge projects
+pnpm bridge projects create "Bridge file desk"
+pnpm bridge projects rename "Bridge file check" "Bridge file desk"
+pnpm bridge projects file --dry-run
+pnpm bridge projects file "Bridge file desk"
 pnpm bridge connect --repo /path/to/target-repo
 pnpm bridge serve
 pnpm bridge inspect --follow

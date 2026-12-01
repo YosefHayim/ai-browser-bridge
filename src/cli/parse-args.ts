@@ -11,7 +11,9 @@ export type CliCommandName =
   | "connect"
   | "serve"
   | "inspect"
-  | "plan";
+  | "plan"
+  | "thread"
+  | "projects";
 
 export interface CliOptionValues {
   repo?: string;
@@ -29,6 +31,11 @@ export interface CliOptionValues {
   follow: boolean;
   model?: string;
   reasoning?: string;
+  file?: string;
+  search?: boolean;
+  image?: boolean;
+  research?: boolean;
+  dryRun?: boolean;
 }
 
 export interface ParsedCliInvocation {
@@ -46,6 +53,8 @@ const commandNames: CliCommandName[] = [
   "serve",
   "inspect",
   "plan",
+  "thread",
+  "projects",
 ];
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
@@ -68,6 +77,11 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       follow: { type: "boolean" },
       model: { type: "string" },
       reasoning: { type: "string" },
+      file: { type: "string" },
+      search: { type: "boolean" },
+      image: { type: "boolean" },
+      research: { type: "boolean" },
+      "dry-run": { type: "boolean" },
     },
   });
 
@@ -141,11 +155,20 @@ function readFlags(parsedValues: {
   follow?: boolean;
   model?: string;
   reasoning?: string;
+  file?: string;
+  search?: boolean;
+  image?: boolean;
+  research?: boolean;
+  "dry-run"?: boolean;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
     startNew: parsedValues.new ?? false,
     follow: parsedValues.follow ?? false,
+    search: parsedValues.search ?? false,
+    image: parsedValues.image ?? false,
+    research: parsedValues.research ?? false,
+    dryRun: parsedValues["dry-run"] ?? false,
   };
   setTextFlag(flags, "repo", parsedValues.repo);
   setTextFlag(flags, "port", parsedValues.port);
@@ -159,6 +182,7 @@ function readFlags(parsedValues: {
   setTextFlag(flags, "from", parsedValues.from);
   setTextFlag(flags, "model", parsedValues.model);
   setTextFlag(flags, "reasoning", parsedValues.reasoning);
+  setTextFlag(flags, "file", parsedValues.file);
 
   return flags;
 }
@@ -175,7 +199,8 @@ type TextFlagName =
   | "prompt"
   | "from"
   | "model"
-  | "reasoning";
+  | "reasoning"
+  | "file";
 
 function setTextFlag(
   flags: CliOptionValues,

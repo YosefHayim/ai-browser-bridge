@@ -35,7 +35,9 @@ export class RecordingProvider implements ChatGptPage {
     return [];
   }
 
-  async sendPrompt(): Promise<void> {}
+  async sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
+    await page.fill([], prompt);
+  }
 
   async listComposerChoices(): Promise<string[]> {
     return [];

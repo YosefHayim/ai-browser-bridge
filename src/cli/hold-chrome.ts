@@ -1,5 +1,5 @@
-// Holds the Chrome debugging connection after the first ask.
-// Later asks talk to this process, so Chrome does not show Allow again.
+// Holds the bridge Chrome connection after the first command.
+// Later commands talk to this process over a local socket.
 
 import { mkdir, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
@@ -8,7 +8,7 @@ import {
   ChromeHold,
   chromeHoldSocketPath,
   openHoldSocket,
-  parseHeldAsk,
+  parseHoldCall,
 } from "@/browser/chrome-hold.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 
@@ -56,11 +56,12 @@ function acceptHeldAsk(socket: Socket): void {
 
 async function answerHeldAsk(socket: Socket): Promise<void> {
   try {
-    const request = parseHeldAsk(await readRequestLine(socket));
+    const request = parseHoldCall(await readRequestLine(socket));
     const forwarder = new HoldReplyForwarder(socket);
     const reply = await hold.handle(request, forwarder);
+    const message = request.kind == "ask" ? reply : { result: reply };
 
-    socket.write(`${JSON.stringify(reply)}\n`);
+    socket.write(`${JSON.stringify(message)}\n`);
   } catch (error) {
     let message = String(error);
 

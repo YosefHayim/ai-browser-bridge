@@ -7,12 +7,16 @@ import {
   McpServer,
 } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import {
-  type AttachedChrome,
-  PlaywrightChromeController,
-} from "@/browser/attach-chrome.ts";
+  type AskLimits,
+  askThroughChromeHold,
+  callThroughChromeHold,
+  type HoldCall,
+} from "@/browser/chrome-hold.ts";
 import {
   type AskTarget,
+  type AskTools,
   askChatGpt,
   createChatAsk,
 } from "@/chat/ask-chatgpt.ts";
@@ -43,11 +47,15 @@ import { describeToolInput } from "./tool-input.ts";
 
 export async function startOutboundServe(): Promise<void> {
   const repoPath = await findRepoRoot(process.cwd());
-  const browser = await PlaywrightChromeController.connect({});
-  const provider = new ChatGptProvider();
   const active: RememberedConversation = {};
   const handle = serveStdio(() =>
-    createOutboundMcpServer(browser, provider, repoPath, active),
+    createOutboundMcpServer(
+      sharedChrome(),
+      new ChatGptProvider(),
+      repoPath,
+      active,
+      true,
+    ),
   );
 
   process.once("SIGINT", stopServer);
@@ -56,8 +64,21 @@ export async function startOutboundServe(): Promise<void> {
 
   function stopServer(): void {
     void handle.close();
-    void browser.disconnect();
   }
+}
+
+function sharedChrome(): AttachedChrome {
+  return {
+    findOrOpenPage: refusePrivateChrome,
+    openPage: refusePrivateChrome,
+    async disconnect() {},
+  };
+}
+
+function refusePrivateChrome(): Promise<never> {
+  return Promise.reject(
+    new Error("bridge serve uses the shared Chrome connection."),
+  );
 }
 
 export function createOutboundMcpServer(
@@ -65,6 +86,7 @@ export function createOutboundMcpServer(
   provider: ChatGptPage,
   repoRoot: string,
   active: RememberedConversation,
+  throughHold = false,
 ): McpServer {
   const server = new McpServer({
     name: "ai-browser-bridge-outbound",
@@ -109,6 +131,22 @@ export function createOutboundMcpServer(
               description:
                 "Reasoning level shown on the open ChatGPT page. Omit to leave the page as it is.",
             },
+            file: {
+              type: "string",
+              description: "Local file to attach from this computer",
+            },
+            search: {
+              type: "boolean",
+              description: "Turn on Web search for this ask",
+            },
+            image: {
+              type: "boolean",
+              description: "Turn on Create image for this ask",
+            },
+            research: {
+              type: "boolean",
+              description: "Turn on Deep research for this ask",
+            },
           },
           required: ["prompt"],
         },
@@ -124,7 +162,7 @@ export function createOutboundMcpServer(
     async (toolArguments, ctx) =>
       await runAskTool(
         toolArguments,
-        { browser, provider, repoRoot, active },
+        { browser, provider, repoRoot, active, throughHold },
         ctx.mcpReq,
       ),
   );
@@ -155,7 +193,11 @@ export function createOutboundMcpServer(
       },
     },
     async (toolArguments) =>
-      await searchChatGptConversations(toolArguments, { browser, provider }),
+      await searchChatGptConversations(toolArguments, {
+        browser,
+        provider,
+        throughHold,
+      }),
   );
 
   return server;
@@ -191,11 +233,13 @@ interface AskServices {
   provider: ChatGptPage;
   repoRoot: string;
   active: RememberedConversation;
+  throughHold: boolean;
 }
 
 interface SearchServices {
   browser: AttachedChrome;
   provider: ChatGptPage;
+  throughHold: boolean;
 }
 
 async function runAskTool(
@@ -216,6 +260,10 @@ async function runAskTool(
     target.reasoning = toolArguments.target.reasoning;
   }
 
+  if (toolArguments.target.tools != null) {
+    target.tools = toolArguments.target.tools;
+  }
+
   if (startNew) {
     delete services.active.conversationId;
   } else if (requested != null && requested.length > 0) {
@@ -226,6 +274,18 @@ async function runAskTool(
 
   const progressToken = readProgressToken(toolRequest._meta);
   const listener = readReplyListener(progressToken, toolRequest);
+
+  if (services.throughHold) {
+    return await askThroughHold(
+      toolArguments,
+      services,
+      target,
+      startNew,
+      rememberedId,
+      listener,
+      toolRequest,
+    );
+  }
 
   const chatReply = await askChatGpt(
     services,
@@ -244,10 +304,52 @@ async function runAskTool(
   return createMcpTextReply(chatReply);
 }
 
+async function askThroughHold(
+  toolArguments: AskToolArguments,
+  services: AskServices,
+  target: AskTarget,
+  startNew: boolean,
+  rememberedId: string | undefined,
+  listener: ReplyListener | undefined,
+  toolRequest: ToolRequestMeta,
+): Promise<CallToolResult> {
+  const limits: AskLimits = { startNew };
+
+  if (toolArguments.timeoutMs != null) {
+    limits.timeoutMs = toolArguments.timeoutMs;
+  }
+  if (rememberedId != null) limits.conversationId = rememberedId;
+
+  const outcome = await askThroughChromeHold(
+    {
+      repoRoot: services.repoRoot,
+      prompt: requirePrompt(toolArguments.prompt),
+      speaker: readLocalClientName(toolRequest.envelope),
+      target,
+      limits,
+    },
+    listener,
+  );
+
+  rememberConversation(services.active, outcome.reply.conversationUrl);
+
+  return createMcpTextReply(outcome.reply);
+}
+
 async function searchChatGptConversations(
   toolArguments: SearchToolArguments,
   services: SearchServices,
 ): Promise<CallToolResult> {
+  if (services.throughHold) {
+    const call: HoldCall = { kind: "conversations", address: {} };
+
+    if (toolArguments.query != null) call.query = toolArguments.query;
+
+    const outcome = await callThroughChromeHold(call);
+
+    return createMcpTextReply(outcome.body);
+  }
+
   const search: ConversationSearchRequest = {};
 
   if (toolArguments.query != null) search.query = toolArguments.query;
@@ -292,6 +394,10 @@ function readAskArguments(value: unknown): AskToolArguments {
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
 
+  const tools = readAskTools(record);
+
+  if (tools != null) target.tools = tools;
+
   const ask: AskToolArguments = {
     prompt: readRequiredString(record, "prompt"),
     target,
@@ -305,6 +411,23 @@ function readAskArguments(value: unknown): AskToolArguments {
   if (timeoutMs != null) ask.timeoutMs = timeoutMs;
 
   return ask;
+}
+
+function readAskTools(record: Record<string, unknown>): AskTools | undefined {
+  const filePath = readOptionalString(record, "file");
+  const search = readOptionalBoolean(record, "search") == true;
+  const image = readOptionalBoolean(record, "image") == true;
+  const research = readOptionalBoolean(record, "research") == true;
+  const hasFile = filePath != null && filePath.length > 0;
+  const hasTool = search || image || research || hasFile;
+
+  if (hasTool == false) return undefined;
+
+  const tools: AskTools = { search, image, research };
+
+  if (filePath != null && filePath.length > 0) tools.filePath = filePath;
+
+  return tools;
 }
 
 function readComposerName(

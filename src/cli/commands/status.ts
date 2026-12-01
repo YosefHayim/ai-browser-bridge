@@ -2,26 +2,23 @@
 // It uses the same checks as doctor.
 
 import {
-  type DebugPortStatus,
-  defaultDebugPort,
-  diagnoseChrome,
-  inspectDebugPort,
-} from "@/browser/chrome-doctor.ts";
+  bridgeDebugPort,
+  readBridgePortStatus,
+} from "@/browser/bridge-chrome.ts";
+import { diagnoseChrome } from "@/browser/chrome-doctor.ts";
 
 export async function runStatus(): Promise<void> {
   const chromeReport = diagnoseChrome();
-  const debugPortStatus = await inspectDebugPort(defaultDebugPort);
+  const debugPortStatus = await readBridgePortStatus();
   const debugPortLabel = readDebugPortLabel(debugPortStatus);
 
   console.log(`Chrome: ${chromeReport.installedVersion ?? "not found"}`);
-  console.log(`CDP ${defaultDebugPort}: ${debugPortLabel}`);
-  console.log("Bridge mode: existing Chrome profile, no login command");
+  console.log(`Bridge Chrome ${bridgeDebugPort}: ${debugPortLabel}`);
+  console.log("Bridge mode: shared Chrome profile, sign in once");
 }
 
-function readDebugPortLabel(debugPortStatus: DebugPortStatus): string {
+function readDebugPortLabel(debugPortStatus: "ready" | "closed"): string {
   if (debugPortStatus == "ready") return "reachable";
-  if (debugPortStatus == "awaiting-approval")
-    return "listening, browser websocket not published";
 
-  return "not reachable";
+  return "not running";
 }

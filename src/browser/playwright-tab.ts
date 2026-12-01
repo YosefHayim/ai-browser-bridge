@@ -11,7 +11,13 @@ export interface ChromeTab {
   clickFirst(selectors: readonly string[]): Promise<boolean>;
   pressEnter(): Promise<void>;
   clickLabel(label: string): Promise<boolean>;
-  evaluate<Expected>(browserFunction: () => Expected): Promise<Expected>;
+  clickText(label: string): Promise<boolean>;
+  hover(selector: string): Promise<boolean>;
+  setInputFiles(selector: string, paths: readonly string[]): Promise<boolean>;
+  evaluate<Argument, Expected>(
+    browserFunction: (argument: Argument) => Expected | Promise<Expected>,
+    argument?: Argument,
+  ): Promise<Expected>;
   close(): Promise<void>;
 }
 
@@ -79,6 +85,52 @@ export class PlaywrightTab implements ChromeTab {
     await composer.press("Enter");
   }
 
+  async clickText(label: string): Promise<boolean> {
+    const roles = ["menuitem", "button", "option"] as const;
+
+    for (const role of roles) {
+      const locator = this.page.getByRole(role, { name: label, exact: false });
+      const didClick = await this.clickVisible(locator);
+
+      if (didClick) return true;
+    }
+
+    return await this.clickVisible(
+      this.page.getByText(label, { exact: false }),
+    );
+  }
+
+  async hover(selector: string): Promise<boolean> {
+    const locator = this.page.locator(selector).first();
+    const matchingCount = await locator.count();
+
+    if (matchingCount == 0) return false;
+
+    try {
+      await locator.hover({ timeout: 2_000 });
+    } catch {
+      return false;
+    }
+
+    return true;
+  }
+
+  async setInputFiles(
+    selector: string,
+    paths: readonly string[],
+  ): Promise<boolean> {
+    // The composer file input stays hidden. Playwright can still set its files.
+    // The composer file input is the last match. An earlier input can be a hidden template.
+    const locator = this.page.locator(selector).last();
+    const matchingCount = await locator.count();
+
+    if (matchingCount == 0) return false;
+
+    await locator.setInputFiles([...paths]);
+
+    return true;
+  }
+
   async clickLabel(label: string): Promise<boolean> {
     const roles = ["menuitemradio", "option", "radio", "menuitem"] as const;
 
@@ -96,12 +148,48 @@ export class PlaywrightTab implements ChromeTab {
     return false;
   }
 
-  async evaluate<Expected>(browserFunction: () => Expected): Promise<Expected> {
-    return await this.page.evaluate(browserFunction);
+  async evaluate<Argument, Expected>(
+    browserFunction: (argument: Argument) => Expected | Promise<Expected>,
+    argument?: Argument,
+  ): Promise<Expected> {
+    // Playwright's evaluate overloads reject a generic argument.
+    const evaluate = this.page.evaluate.bind(this.page) as (
+      pageFunction: (argument: Argument) => Expected | Promise<Expected>,
+      pageArgument?: Argument,
+    ) => Promise<Expected>;
+
+    if (argument === undefined) return await evaluate(browserFunction);
+
+    return await evaluate(browserFunction, argument);
   }
 
   async close(): Promise<void> {
     await this.page.close();
+  }
+
+  private async clickVisible(locator: Locator): Promise<boolean> {
+    const matchingCount = await locator.count();
+    let index = 0;
+
+    while (index < matchingCount) {
+      const candidate = locator.nth(index);
+
+      index += 1;
+
+      const isVisible = await candidate.isVisible();
+
+      if (isVisible == false) continue;
+
+      try {
+        await candidate.click({ timeout: 2_000 });
+      } catch {
+        continue;
+      }
+
+      return true;
+    }
+
+    return false;
   }
 
   private async findFirstUsable(

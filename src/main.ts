@@ -9,7 +9,9 @@ import { runConversations } from "./cli/commands/conversations.ts";
 import { runDoctor } from "./cli/commands/doctor.ts";
 import { runInspect } from "./cli/commands/inspect.ts";
 import { readPlanConversation, runPlan } from "./cli/commands/plan.ts";
+import { runProjects } from "./cli/commands/projects.ts";
 import { runStatus } from "./cli/commands/status.ts";
+import { runThread } from "./cli/commands/thread.ts";
 import {
   parseCli,
   readInspectInvocation,
@@ -57,6 +59,12 @@ async function main(): Promise<void> {
         invocation.flags,
         readPlanConversation(invocation.positionals),
       );
+      return;
+    case "thread":
+      await runThread(invocation.flags, invocation.positionals);
+      return;
+    case "projects":
+      await runProjects(invocation.flags, invocation.positionals);
       return;
   }
 }
