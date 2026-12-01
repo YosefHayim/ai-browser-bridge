@@ -1,11 +1,21 @@
+// Starts the bridge command the terminal asked for.
+// It parses the arguments, runs that command, and prints a short error if the command fails.
+
 import { createInterface, type Interface } from "node:readline/promises";
-import { startOutboundServe } from "@/mcp/serve.ts";
+import { startOutboundServe } from "@/mcp/local-agent.ts";
 import { runAsk } from "./cli/commands/ask.ts";
 import { runConnect } from "./cli/commands/connect.ts";
 import { runConversations } from "./cli/commands/conversations.ts";
 import { runDoctor } from "./cli/commands/doctor.ts";
+import { runInspect } from "./cli/commands/inspect.ts";
+import { readPlanConversation, runPlan } from "./cli/commands/plan.ts";
 import { runStatus } from "./cli/commands/status.ts";
-import { parseCli, readPromptInvocation, readQueryInvocation } from "./cli/parse-args.ts";
+import {
+  parseCli,
+  readInspectInvocation,
+  readPromptInvocation,
+  readQueryInvocation,
+} from "./cli/parse-args.ts";
 
 let readlineInterface: Interface | undefined;
 
@@ -24,7 +34,11 @@ async function main(): Promise<void> {
       await runStatus();
       return;
     case "ask":
-      await runAsk(invocation.flags, readPromptInvocation(invocation), getReadline());
+      await runAsk(
+        invocation.flags,
+        readPromptInvocation(invocation),
+        getReadline(),
+      );
       return;
     case "conversations":
       await runConversations(invocation.flags, readQueryInvocation(invocation));
@@ -35,15 +49,34 @@ async function main(): Promise<void> {
     case "serve":
       await startOutboundServe();
       return;
+    case "inspect":
+      await runInspect(invocation.flags, readInspectInvocation(invocation));
+      return;
+    case "plan":
+      await runPlan(
+        invocation.flags,
+        readPlanConversation(invocation.positionals),
+      );
+      return;
   }
 }
 
 function getReadline(): Interface {
-  readlineInterface ??= createInterface({ input: process.stdin, output: process.stderr });
+  if (readlineInterface == null) {
+    readlineInterface = createInterface({
+      input: process.stdin,
+      output: process.stderr,
+    });
+  }
+
   return readlineInterface;
 }
 
 function reportFailure(error: unknown): void {
-  console.error(error instanceof Error ? error.message : String(error));
+  let message = String(error);
+
+  if (error instanceof Error) message = error.message;
+
+  console.error(message);
   process.exitCode = 1;
 }

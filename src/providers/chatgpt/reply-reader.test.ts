@@ -1,47 +1,50 @@
 import { describe, expect, test } from "vitest";
-import type { ChromeTab } from "@/browser/browser-controller.ts";
-import { readReplies } from "./reply-reader.ts";
+import { ReplyListener } from "@/chat/reply-listener.ts";
+import { readReplies, waitForReply } from "./reply-reader.ts";
+import { ScriptedPage } from "./scripted-page.ts";
 
-class FakePage implements ChromeTab {
-  private readonly replies: string[];
+class HeardReplies extends ReplyListener {
+  readonly replies: string[] = [];
 
-  constructor(replies: string[]) {
-    this.replies = replies;
+  override async receive(replyText: string): Promise<void> {
+    this.replies.push(replyText);
   }
-
-  url(): string {
-    return "https://chatgpt.com/";
-  }
-
-  async goto(): Promise<void> {}
-
-  async count(): Promise<number> {
-    return this.replies.length;
-  }
-
-  async fill(): Promise<boolean> {
-    return true;
-  }
-
-  async clickFirst(): Promise<boolean> {
-    return true;
-  }
-
-  async pressEnter(): Promise<void> {}
-
-  async evaluate<Expected>(): Promise<Expected> {
-    return this.replies as Expected;
-  }
-
-  async close(): Promise<void> {}
 }
 
 describe("readReplies", () => {
   test("removes duplicate nested nodes", async () => {
-    const page = new FakePage(["first reply", "first reply", "second reply"]);
+    const page = new ScriptedPage([
+      ["first reply", "first reply", "second reply"],
+    ]);
 
     const replies = await readReplies(page);
 
     expect(replies).toEqual(["first reply", "second reply"]);
+  });
+});
+
+describe("waitForReply", () => {
+  test("reports the reply as it grows and returns the settled text", async () => {
+    const page = new ScriptedPage([
+      ["older"],
+      ["older", "Hi"],
+      ["older", "Hi there"],
+      ["older", "Hi there"],
+      ["older", "Hi there"],
+    ]);
+    const heard = new HeardReplies();
+
+    const reply = await waitForReply(page, 1, 5_000, heard);
+
+    expect(heard.replies).toEqual(["Hi", "Hi there"]);
+    expect(reply).toBe("Hi there");
+  });
+
+  test("fails when no new reply arrives", async () => {
+    const page = new ScriptedPage([[]]);
+
+    await expect(waitForReply(page, 0, 400)).rejects.toThrow(
+      "Timed out waiting",
+    );
   });
 });

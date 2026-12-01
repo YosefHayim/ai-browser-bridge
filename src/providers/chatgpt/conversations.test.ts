@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import type { ChromeTab } from "@/browser/browser-controller.ts";
-import { openConversation } from "./conversations.ts";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { SidebarConversation } from "./conversations.ts";
+import { findConversationId, openConversation } from "./conversations.ts";
 
 class NavigationPage implements ChromeTab {
   readonly navigations: string[] = [];
@@ -33,6 +34,10 @@ class NavigationPage implements ChromeTab {
 
   async pressEnter(): Promise<void> {}
 
+  async clickLabel(): Promise<boolean> {
+    return false;
+  }
+
   async evaluate<Expected>(): Promise<Expected> {
     return [] as Expected;
   }
@@ -41,12 +46,56 @@ class NavigationPage implements ChromeTab {
 }
 
 describe("openConversation", () => {
-  test("opens the home page from an existing Conversation", async () => {
+  test("keeps the open Conversation when no id is requested", async () => {
     const page = new NavigationPage("https://chatgpt.com/c/existing");
 
     await openConversation(page);
 
+    expect(page.navigations).toEqual([]);
+  });
+
+  test("opens home when the page is not a Conversation", async () => {
+    const page = new NavigationPage("https://chatgpt.com/plugins");
+
+    await openConversation(page);
+
     expect(page.navigations).toEqual(["https://chatgpt.com/"]);
+  });
+
+  test("starts a new Conversation from the open one when asked", async () => {
+    const page = new NavigationPage("https://chatgpt.com/c/existing");
+
+    await openConversation(page, undefined, true);
+
+    expect(page.navigations).toEqual(["https://chatgpt.com/"]);
+  });
+
+  test("continues one matching title and keeps an id", () => {
+    const conversations = [
+      sidebar("aaa", "Bridge notes"),
+      sidebar("bbb", "Bridge plan"),
+      sidebar("ccc", "Release checklist"),
+    ];
+
+    expect(findConversationId(conversations, "aaa")).toBe("aaa");
+    expect(findConversationId(conversations, "Release checklist")).toBe("ccc");
+    expect(findConversationId(conversations, "notes")).toBe("aaa");
+    expect(() => findConversationId(conversations, "bridge")).toThrow(
+      "aaa Bridge notes 1000",
+    );
+    expect(() => findConversationId(conversations, "bridge")).toThrow("bbb");
+    expect(() => findConversationId(conversations, "missing title")).toThrow(
+      "No conversation matches",
+    );
+  });
+
+  test("uses a conversation id that is not in the sidebar", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+
+    expect(findConversationId([], id)).toBe(id);
+    expect(
+      findConversationId([], `https://chatgpt.com/c/${id}?model=gpt`),
+    ).toBe(id);
   });
 
   test("keeps the requested Conversation open", async () => {
@@ -57,3 +106,7 @@ describe("openConversation", () => {
     expect(page.navigations).toEqual([]);
   });
 });
+
+function sidebar(id: string, title: string): SidebarConversation {
+  return { id, title, href: `https://chatgpt.com/c/${id}` };
+}

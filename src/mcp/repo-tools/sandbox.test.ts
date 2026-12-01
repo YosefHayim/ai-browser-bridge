@@ -1,4 +1,11 @@
-import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -15,9 +22,11 @@ describe("findSafePath", () => {
       await symlink(outside, join(root, "src", "escape"));
 
       await expect(findSafePath(root, "src/escape/secret.txt")).rejects.toThrow(
-        /Path escapes Target repo/,
+        "Path escapes Target repo",
       );
-      expect(await findSafePath(root, "src")).toBe(await realpath(join(root, "src")));
+      expect(await findSafePath(root, "src")).toBe(
+        await realpath(join(root, "src")),
+      );
     } finally {
       await rm(root, { recursive: true, force: true });
       await rm(outside, { recursive: true, force: true });

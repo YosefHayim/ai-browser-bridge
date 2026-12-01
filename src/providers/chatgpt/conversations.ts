@@ -1,31 +1,57 @@
-import type { ChromeTab } from "@/browser/browser-controller.ts";
-import type { SidebarConversationRef } from "@/providers/types.ts";
-import { rankConversations } from "./fuzzy.ts";
+// Opens a ChatGPT conversation and lists the sidebar.
+// A title continues only when one conversation matches; an id is used as given.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { rankConversations } from "./rank-conversation-titles.ts";
+
+export interface SidebarConversation {
+  id: string;
+  title: string;
+  href: string;
+  score?: number;
+}
 
 export async function listConversations(
   page: ChromeTab,
   query?: string,
-): Promise<SidebarConversationRef[]> {
+): Promise<SidebarConversation[]> {
   const conversations = await page.evaluate(readConversationLinks);
+
   return rankConversations(conversations, query);
 }
 
-export async function openConversation(page: ChromeTab, conversationId?: string): Promise<void> {
+export async function openConversation(
+  page: ChromeTab,
+  conversationId?: string,
+  startNew = false,
+): Promise<void> {
   const homeAddress = "https://chatgpt.com/";
-  const isNewConversation = conversationId == null;
-  if (isNewConversation) {
+  if (startNew) {
     await openAddress(page, homeAddress);
     return;
   }
 
-  const encodedConversationId = encodeURIComponent(conversationId);
-  await openAddress(page, `${homeAddress}c/${encodedConversationId}`);
+  const hasConversationId = conversationId != null && conversationId.length > 0;
+
+  if (hasConversationId) {
+    const encodedConversationId = encodeURIComponent(conversationId);
+    await openAddress(page, `${homeAddress}c/${encodedConversationId}`);
+    return;
+  }
+
+  // The open browser Conversation is the thread. Leave it in place.
+  const isOpenConversation = page.url().includes("/c/");
+
+  if (isOpenConversation) return;
+
+  await openAddress(page, homeAddress);
 }
 
-function readConversationLinks(): SidebarConversationRef[] {
+function readConversationLinks(): SidebarConversation[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const conversations: SidebarConversationRef[] = [];
+  const conversations: SidebarConversation[] = [];
   const links = Array.from(document.querySelectorAll('nav a[href^="/c/"]'));
 
   for (const link of links) {
@@ -35,14 +61,34 @@ function readConversationLinks(): SidebarConversationRef[] {
     const pathParts = href.split("/").filter((part) => part.length > 0);
     const id = pathParts.at(-1) ?? "";
     const isIdMissing = id.length == 0;
+
     if (isIdMissing) continue;
 
     // Collapsed DOM whitespace keeps sidebar titles stable.
-    const title = (link.textContent ?? "").replace(/\s+/g, " ").trim();
+    // "Bridge\n  notes" becomes "Bridge notes".
+    const rawTitle = link.textContent ?? "";
+    let title = "";
+    let previousWasSpace = false;
+
+    for (const character of rawTitle) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = title.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) title += " ";
+
+      previousWasSpace = false;
+      title += character;
+    }
     const isTitleMissing = title.length == 0;
+
     if (isTitleMissing) continue;
 
     const absoluteHref = new URL(href, location.origin).toString();
+
     conversations.push({ id, title, href: absoluteHref });
   }
 
@@ -51,16 +97,139 @@ function readConversationLinks(): SidebarConversationRef[] {
 
 async function openAddress(page: ChromeTab, address: string): Promise<void> {
   const isAlreadyOpen = isMatchingAddress(page.url(), address);
+
   if (isAlreadyOpen) return;
 
   await page.goto(address);
 }
 
+export function findConversationId(
+  conversations: SidebarConversation[],
+  query: string,
+): string {
+  const trimmed = query.trim();
+
+  if (trimmed.length == 0) throw new Error("Pass a conversation id or title.");
+
+  const idInUrl = readConversationIdFromUrl(trimmed);
+
+  if (idInUrl != null) return idInUrl;
+
+  for (const conversation of conversations) {
+    if (conversation.id == trimmed) return conversation.id;
+  }
+
+  if (shapedLikeConversationUuid(trimmed)) return trimmed;
+  if (longOpaqueConversationId(trimmed)) return trimmed;
+
+  const ranked = rankConversations(conversations, trimmed);
+
+  if (ranked.length == 0) {
+    throw new Error(`No conversation matches "${trimmed}".`);
+  }
+
+  const best = ranked[0];
+
+  if (best == null) throw new Error(`No conversation matches "${trimmed}".`);
+
+  const second = ranked[1];
+  var bestScore = 0;
+  var secondScore = -1;
+
+  if (best.score != null) bestScore = best.score;
+  if (second != null && second.score != null) secondScore = second.score;
+
+  if (bestScore >= 2_000 && secondScore < 2_000) return best.id;
+  if (bestScore >= 1_000 && secondScore < 1_000) return best.id;
+  if (second == null) return best.id;
+
+  throw new Error(formatCloseMatches(trimmed, ranked));
+}
+
+function formatCloseMatches(
+  query: string,
+  ranked: SidebarConversation[],
+): string {
+  const lines = [`Several conversations match "${query}". Pass an id.`];
+  let shown = 0;
+
+  for (const conversation of ranked) {
+    if (shown == 8) break;
+
+    const score = conversation.score ?? 0;
+
+    lines.push(`${conversation.id} ${conversation.title} ${score}`);
+    shown += 1;
+  }
+
+  return lines.join("\n");
+}
+
+// Eight, four, four, four, then twelve hex characters, with hyphens between.
+// "6ba7b810-9dad-11d1-80b4-00c04fd430c8" is an id. "bridge notes" is a title.
+function shapedLikeConversationUuid(value: string): boolean {
+  const groups = value.split("-");
+  const lengths = [8, 4, 4, 4, 12];
+
+  if (groups.length != lengths.length) return false;
+
+  let index = 0;
+
+  while (index < groups.length) {
+    const group = groups[index];
+    const length = lengths[index];
+
+    if (group == null || length == null) return false;
+    if (group.length != length) return false;
+    if (onlyHexDigits(group) == false) return false;
+
+    index += 1;
+  }
+
+  return true;
+}
+
+// A long id with no spaces: letters, digits, underscores, and hyphens only.
+// "chatgpt_01h2abcDEF-kept-id" counts once it is at least 20 characters.
+function longOpaqueConversationId(value: string): boolean {
+  if (value.length < 20) return false;
+
+  for (const character of value) {
+    const digit = character >= "0" && character <= "9";
+    const upper = character >= "A" && character <= "Z";
+    const lower = character >= "a" && character <= "z";
+    const mark = character == "_" || character == "-";
+
+    if (digit || upper || lower || mark) continue;
+
+    return false;
+  }
+
+  return true;
+}
+
+// Every character is 0-9 or a-f. "9dad" passes. "note" does not.
+function onlyHexDigits(value: string): boolean {
+  if (value.length == 0) return false;
+
+  for (const character of value) {
+    const digit = character >= "0" && character <= "9";
+    const lower = character.toLowerCase();
+    const letter = lower >= "a" && lower <= "f";
+
+    if (digit == false && letter == false) return false;
+  }
+
+  return true;
+}
+
 function isMatchingAddress(currentUrl: string, address: string): boolean {
   const isExact = currentUrl == address;
+
   if (isExact) return true;
 
   const hasQuery = currentUrl.startsWith(`${address}?`);
+
   if (hasQuery) return true;
 
   return currentUrl.startsWith(`${address}#`);

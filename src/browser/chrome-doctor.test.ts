@@ -15,13 +15,22 @@ import {
 
 describe("listChromeExecutablePaths", () => {
   test("uses the standard macOS install locations", () => {
-    const executablePaths = listChromeExecutablePaths("darwin", { HOME: "/Users/ada" });
+    const executablePaths = listChromeExecutablePaths("darwin", {
+      HOME: "/Users/ada",
+    });
 
     expect(executablePaths).toContain(
       "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     );
     expect(executablePaths).toContain(
-      join("/Users/ada", "Applications", "Google Chrome.app", "Contents", "MacOS", "Google Chrome"),
+      join(
+        "/Users/ada",
+        "Applications",
+        "Google Chrome.app",
+        "Contents",
+        "MacOS",
+        "Google Chrome",
+      ),
     );
   });
 
@@ -33,13 +42,31 @@ describe("listChromeExecutablePaths", () => {
     });
 
     expect(executablePaths).toContain(
-      join("C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
+      join(
+        "C:\\Program Files",
+        "Google",
+        "Chrome",
+        "Application",
+        "chrome.exe",
+      ),
     );
     expect(executablePaths).toContain(
-      join("C:\\Program Files (x86)", "Google", "Chrome", "Application", "chrome.exe"),
+      join(
+        "C:\\Program Files (x86)",
+        "Google",
+        "Chrome",
+        "Application",
+        "chrome.exe",
+      ),
     );
     expect(executablePaths).toContain(
-      join("C:\\Users\\Ada\\AppData\\Local", "Google", "Chrome", "Application", "chrome.exe"),
+      join(
+        "C:\\Users\\Ada\\AppData\\Local",
+        "Google",
+        "Chrome",
+        "Application",
+        "chrome.exe",
+      ),
     );
   });
 
@@ -134,7 +161,10 @@ async function withVersionEndpoint(
     await new Promise<void>(finishClose);
   }
 
-  function answerVersionProbe(_request: IncomingMessage, reply: ServerResponse): void {
+  function answerVersionProbe(
+    _request: IncomingMessage,
+    reply: ServerResponse,
+  ): void {
     reply.writeHead(status);
     reply.end("{}");
   }
@@ -144,7 +174,9 @@ async function withVersionEndpoint(
   }
 }
 
-async function listenOnHttpPort(server: ReturnType<typeof createHttpServer>): Promise<number> {
+async function listenOnHttpPort(
+  server: ReturnType<typeof createHttpServer>,
+): Promise<number> {
   await new Promise<void>(finishListen);
   const address = server.address();
   const isAddressObject = typeof address == "object";

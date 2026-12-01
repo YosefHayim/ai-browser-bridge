@@ -1,0 +1,71 @@
+// Stands in for the ChatGPT page in the local MCP test.
+// It records which conversation was opened and returns a fixed reply.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { ReplyListener } from "@/chat/reply-listener.ts";
+import {
+  openConversation,
+  type SidebarConversation,
+} from "@/providers/chatgpt/conversations.ts";
+import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
+
+export class RecordingProvider implements ChatGptPage {
+  readonly id = "chatgpt" as const;
+  readonly homeUrl = "https://chatgpt.com/";
+  readonly opened: Array<{ conversationId?: string; startNew?: boolean }> = [];
+  private turn = 0;
+
+  async isSignedIn(): Promise<boolean> {
+    return true;
+  }
+
+  async openConversation(
+    page: ChromeTab,
+    conversationId?: string,
+    startNew?: boolean,
+  ): Promise<void> {
+    const openedTurn: { conversationId?: string; startNew?: boolean } = {};
+    if (conversationId != null) openedTurn.conversationId = conversationId;
+    if (startNew != null) openedTurn.startNew = startNew;
+    this.opened.push(openedTurn);
+    await openConversation(page, conversationId, startNew);
+  }
+
+  async listConversations(): Promise<SidebarConversation[]> {
+    return [];
+  }
+
+  async sendPrompt(): Promise<void> {}
+
+  async listComposerChoices(): Promise<string[]> {
+    return [];
+  }
+
+  async chooseComposerChoice(): Promise<void> {}
+
+  async readReplies(): Promise<string[]> {
+    return [];
+  }
+
+  async waitForReply(
+    page: ChromeTab,
+    _previousCount: number,
+    _timeoutMs: number,
+    listener?: ReplyListener,
+  ): Promise<string> {
+    this.turn += 1;
+    if (this.turn == 1) {
+      await listener?.receive("Hello");
+      await listener?.receive("Hello there");
+      await page.goto("https://chatgpt.com/c/kept");
+      return "Hello there";
+    }
+
+    if (this.turn == 2) return "Still here";
+
+    await page.goto("https://chatgpt.com/c/fresh");
+    return "Fresh";
+  }
+
+  async openPluginsPage(): Promise<void> {}
+}

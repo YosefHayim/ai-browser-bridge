@@ -1,6 +1,17 @@
+// Reads the bridge command and its flags from the terminal.
+// The first word chooses the command, and later words are that command's own text.
+
 import { parseArgs } from "node:util";
 
-export type CliCommandName = "doctor" | "status" | "ask" | "conversations" | "connect" | "serve";
+export type CliCommandName =
+  | "doctor"
+  | "status"
+  | "ask"
+  | "conversations"
+  | "connect"
+  | "serve"
+  | "inspect"
+  | "plan";
 
 export interface CliOptionValues {
   repo?: string;
@@ -13,6 +24,11 @@ export interface CliOptionValues {
   conversation?: string;
   timeout?: string;
   prompt?: string;
+  startNew: boolean;
+  from?: string;
+  follow: boolean;
+  model?: string;
+  reasoning?: string;
 }
 
 export interface ParsedCliInvocation {
@@ -28,6 +44,8 @@ const commandNames: CliCommandName[] = [
   "conversations",
   "connect",
   "serve",
+  "inspect",
+  "plan",
 ];
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
@@ -45,15 +63,22 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       conversation: { type: "string", short: "c" },
       timeout: { type: "string", short: "t" },
       prompt: { type: "string" },
+      new: { type: "boolean" },
+      from: { type: "string" },
+      follow: { type: "boolean" },
+      model: { type: "string" },
+      reasoning: { type: "string" },
     },
   });
 
   // Index 0 is the command; the rest belong to that command.
   const command = parsed.positionals[0];
   const isCommandMissing = command == null;
+
   if (isCommandMissing) throw createUsageFailure();
 
   const isKnownCommand = commandNames.includes(command as CliCommandName);
+
   if (isKnownCommand == false) throw createUsageFailure();
 
   return {
@@ -65,20 +90,39 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
   };
 }
 
-export function readPromptInvocation(invocation: ParsedCliInvocation): string | undefined {
+export function readPromptInvocation(
+  invocation: ParsedCliInvocation,
+): string | undefined {
   const promptFromArguments = invocation.positionals.join(" ").trim();
   const isPromptProvided = promptFromArguments.length > 0;
+
   if (isPromptProvided) return promptFromArguments;
 
   return invocation.flags.prompt;
 }
 
-export function readQueryInvocation(invocation: ParsedCliInvocation): string | undefined {
+export function readQueryInvocation(
+  invocation: ParsedCliInvocation,
+): string | undefined {
   const queryFromArguments = invocation.positionals.join(" ").trim();
   const isQueryProvided = queryFromArguments.length > 0;
+
   if (isQueryProvided) return queryFromArguments;
 
   return invocation.flags.fuzzy;
+}
+
+export function readInspectInvocation(
+  invocation: ParsedCliInvocation,
+): string | undefined {
+  if (invocation.positionals.length > 1)
+    throw new Error("Pass the local model with --from.");
+
+  const conversationId = invocation.positionals[0];
+
+  if (conversationId == null || conversationId.length == 0) return undefined;
+
+  return conversationId;
 }
 
 function readFlags(parsedValues: {
@@ -92,21 +136,59 @@ function readFlags(parsedValues: {
   conversation?: string;
   timeout?: string;
   prompt?: string;
+  new?: boolean;
+  from?: string;
+  follow?: boolean;
+  model?: string;
+  reasoning?: string;
 }): CliOptionValues {
-  return {
-    repo: parsedValues.repo,
-    port: parsedValues.port,
-    provider: parsedValues.provider,
-    debugPort: parsedValues["debug-port"],
-    cdpUrl: parsedValues["cdp-url"],
+  const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
-    fuzzy: parsedValues.fuzzy,
-    conversation: parsedValues.conversation,
-    timeout: parsedValues.timeout,
-    prompt: parsedValues.prompt,
+    startNew: parsedValues.new ?? false,
+    follow: parsedValues.follow ?? false,
   };
+  setTextFlag(flags, "repo", parsedValues.repo);
+  setTextFlag(flags, "port", parsedValues.port);
+  setTextFlag(flags, "provider", parsedValues.provider);
+  setTextFlag(flags, "debugPort", parsedValues["debug-port"]);
+  setTextFlag(flags, "cdpUrl", parsedValues["cdp-url"]);
+  setTextFlag(flags, "fuzzy", parsedValues.fuzzy);
+  setTextFlag(flags, "conversation", parsedValues.conversation);
+  setTextFlag(flags, "timeout", parsedValues.timeout);
+  setTextFlag(flags, "prompt", parsedValues.prompt);
+  setTextFlag(flags, "from", parsedValues.from);
+  setTextFlag(flags, "model", parsedValues.model);
+  setTextFlag(flags, "reasoning", parsedValues.reasoning);
+
+  return flags;
+}
+
+type TextFlagName =
+  | "repo"
+  | "port"
+  | "provider"
+  | "debugPort"
+  | "cdpUrl"
+  | "fuzzy"
+  | "conversation"
+  | "timeout"
+  | "prompt"
+  | "from"
+  | "model"
+  | "reasoning";
+
+function setTextFlag(
+  flags: CliOptionValues,
+  name: TextFlagName,
+  value: string | undefined,
+): void {
+  if (value == null) return;
+
+  flags[name] = value;
 }
 
 function createUsageFailure(): Error {
-  return new Error(`Unknown or missing command. Expected one of: ${commandNames.join(", ")}`);
+  return new Error(
+    `Unknown or missing command. Expected one of: ${commandNames.join(", ")}`,
+  );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import type { SidebarConversationRef } from "@/providers/types.ts";
-import { fuzzyScore, rankConversations } from "./fuzzy.ts";
+import type { SidebarConversation } from "./conversations.ts";
+import { fuzzyScore, rankConversations } from "./rank-conversation-titles.ts";
 
 describe("fuzzyScore", () => {
   test("prefers direct matches", () => {
@@ -17,7 +17,7 @@ describe("fuzzyScore", () => {
 
 describe("rankConversations", () => {
   test("filters and sorts by fuzzy score", () => {
-    const conversations: SidebarConversationRef[] = [
+    const conversations: SidebarConversation[] = [
       { id: "1", title: "Model picker", href: "/c/1" },
       { id: "2", title: "MCP connector setup", href: "/c/2" },
       { id: "3", title: "mcp", href: "/c/3" },
@@ -29,6 +29,6 @@ describe("rankConversations", () => {
   });
 });
 
-function readConversationId(conversation: SidebarConversationRef): string {
+function readConversationId(conversation: SidebarConversation): string {
   return conversation.id;
 }

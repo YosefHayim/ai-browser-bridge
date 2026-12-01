@@ -1,3 +1,6 @@
+// Prints a short Chrome and remote-debugging report.
+// It uses the same checks as doctor.
+
 import {
   type DebugPortStatus,
   defaultDebugPort,
@@ -17,7 +20,8 @@ export async function runStatus(): Promise<void> {
 
 function readDebugPortLabel(debugPortStatus: DebugPortStatus): string {
   if (debugPortStatus == "ready") return "reachable";
-  if (debugPortStatus == "awaiting-approval") return "listening, waiting for Allow";
+  if (debugPortStatus == "awaiting-approval")
+    return "listening, waiting for Allow";
 
   return "not reachable";
 }

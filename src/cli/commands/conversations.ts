@@ -1,5 +1,11 @@
-import { PlaywrightChromeController } from "@/browser/playwright-cdp.ts";
-import { searchConversations } from "@/capabilities/search-conversations.ts";
+// Lists ChatGPT conversations from the terminal.
+// A fuzzy query ranks titles, and --json prints the same list for a script.
+
+import { PlaywrightChromeController } from "@/browser/attach-chrome.ts";
+import {
+  type ConversationSearchRequest,
+  searchConversations,
+} from "@/chat/search-conversations.ts";
 import { ChatGptProvider } from "@/providers/chatgpt/provider.ts";
 import { readSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
@@ -13,7 +19,12 @@ export async function runConversations(
 
   try {
     const provider = new ChatGptProvider();
-    const conversations = await searchConversations({ browser, provider }, { query });
+    const search: ConversationSearchRequest = {};
+    if (query != null) search.query = query;
+    const conversations = await searchConversations(
+      { browser, provider },
+      search,
+    );
 
     if (flags.asJson) {
       console.log(JSON.stringify(conversations, null, 2));

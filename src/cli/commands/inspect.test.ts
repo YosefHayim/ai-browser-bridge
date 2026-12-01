@@ -1,0 +1,212 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import type { CliOptionValues } from "../parse-args.ts";
+import {
+  pickExchanges,
+  renderInspect,
+  runInspect,
+  stepTail,
+  type TailState,
+} from "./inspect.ts";
+
+describe("inspect", () => {
+  test("shows the latest conversation, including a prompt saved before it had an id", () => {
+    const exchanges = [
+      exchange({
+        turnId: "older",
+        conversationId: "old",
+        from: "grok",
+        text: "old prompt",
+      }),
+      exchange({
+        at: "2026-12-01T00:00:02.000Z",
+        turnId: "kept-turn",
+        from: "opencode",
+        text: "summarize this branch",
+      }),
+      exchange({
+        at: "2026-12-01T00:00:03.000Z",
+        turnId: "kept-turn",
+        conversationId: "kept",
+        from: "chatgpt",
+        to: "opencode",
+        text: "The branch is two commits ahead.",
+      }),
+    ];
+    const picked = pickExchanges(exchanges, {});
+    const text = renderInspect(picked, tailFor(picked, {}));
+
+    expect(text).toBe(
+      [
+        "conversation kept",
+        "browser thread 53 characters",
+        "latest local prompt 21 characters",
+        "opencode -> chatgpt",
+        "  summarize this branch",
+        "chatgpt -> opencode",
+        "  The branch is two commits ahead.",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  test("keeps one local model and one conversation", () => {
+    const exchanges = [
+      exchange({
+        turnId: "kept-turn",
+        conversationId: "kept",
+        from: "opencode",
+        text: "from opencode",
+      }),
+      exchange({
+        at: "2026-12-01T00:00:02.000Z",
+        turnId: "kept-turn",
+        conversationId: "kept",
+        from: "chatgpt",
+        to: "opencode",
+        text: "back",
+      }),
+      exchange({
+        at: "2026-12-01T00:00:03.000Z",
+        turnId: "other-turn",
+        conversationId: "kept",
+        from: "grok",
+        text: "from grok",
+      }),
+      exchange({
+        at: "2026-12-01T00:00:04.000Z",
+        turnId: "fresh-turn",
+        conversationId: "fresh",
+        from: "opencode",
+        text: "other conversation",
+      }),
+    ];
+
+    const picked = pickExchanges(exchanges, {
+      conversationId: "kept",
+      from: "opencode",
+    });
+
+    expect(picked.map(readText)).toEqual(["from opencode", "back"]);
+  });
+
+  test("prints a saved conversation from the repo log", async () => {
+    const repoRoot = await mkdtemp(join(tmpdir(), "bridge-inspect-"));
+    const written: string[] = [];
+    const write = process.stdout.write;
+
+    try {
+      await appendExchange(
+        repoRoot,
+        exchange({ text: "summarize this branch" }),
+      );
+      await appendExchange(
+        repoRoot,
+        exchange({
+          at: "2026-12-01T00:00:02.000Z",
+          from: "chatgpt",
+          to: "opencode",
+          conversationId: "kept",
+          text: "The branch is two commits ahead.",
+        }),
+      );
+      process.stdout.write = function capture(chunk): boolean {
+        written.push(String(chunk));
+        return true;
+      };
+
+      await runInspect(inspectFlags(repoRoot), undefined);
+      expect(written.join("")).toContain(
+        "opencode -> chatgpt\n  summarize this branch",
+      );
+    } finally {
+      process.stdout.write = write;
+      await rm(repoRoot, { recursive: true, force: true });
+    }
+  });
+
+  test("holds a prompt with no id until the reply names the pinned conversation", () => {
+    const state: TailState = {
+      conversationId: "kept",
+      pinned: true,
+      turnIds: [],
+      held: [],
+    };
+    const prompt = exchange({ text: "summarize this branch" });
+    const held = stepTail(state, prompt);
+    const reply = exchange({
+      at: "2026-12-01T00:00:02.000Z",
+      from: "chatgpt",
+      to: "opencode",
+      conversationId: "kept",
+      text: "ahead",
+    });
+    const settled = stepTail(held.state, reply);
+
+    expect(held.ready).toEqual([]);
+    expect(settled.ready.map(readText)).toEqual([
+      "summarize this branch",
+      "ahead",
+    ]);
+  });
+
+  test("prints an in-flight prompt immediately when no conversation is pinned", () => {
+    const state: TailState = { pinned: false, turnIds: [], held: [] };
+    const prompt = exchange({ text: "summarize this branch" });
+    const shown = stepTail(state, prompt);
+    const reply = exchange({
+      at: "2026-12-01T00:00:02.000Z",
+      from: "chatgpt",
+      to: "opencode",
+      conversationId: "kept",
+      text: "ahead",
+    });
+    const settled = stepTail(shown.state, reply);
+
+    expect(shown.ready.map(readText)).toEqual(["summarize this branch"]);
+    expect(settled.ready.map(readText)).toEqual(["ahead"]);
+    expect(settled.state.conversationId).toBe("kept");
+  });
+});
+
+function exchange(overrides: Partial<ExchangeLine>): ExchangeLine {
+  return {
+    at: "2026-12-01T00:00:01.000Z",
+    turnId: "kept-turn",
+    from: "opencode",
+    to: "chatgpt",
+    text: "hello",
+    ...overrides,
+  };
+}
+
+function tailFor(
+  picked: ExchangeLine[],
+  filter: { conversationId?: string },
+): TailState {
+  const turnIds: string[] = [];
+  for (const line of picked) {
+    if (turnIds.includes(line.turnId) == false) turnIds.push(line.turnId);
+  }
+
+  const tail: TailState = {
+    pinned: filter.conversationId != null,
+    turnIds,
+    held: [],
+  };
+  const conversationId = filter.conversationId ?? picked.at(-1)?.conversationId;
+  if (conversationId != null) tail.conversationId = conversationId;
+
+  return tail;
+}
+
+function inspectFlags(repo: string): CliOptionValues {
+  return { asJson: false, startNew: false, follow: false, repo };
+}
+
+function readText(line: ExchangeLine): string {
+  return line.text;
+}

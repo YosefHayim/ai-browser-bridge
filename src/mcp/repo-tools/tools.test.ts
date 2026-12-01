@@ -26,7 +26,9 @@ describe("createToolReply", () => {
   });
 
   test("sanitizes control sequences and inline secrets", () => {
-    const reply = createToolReply("\u001B[31mtoken: abc123456\u001B[0m sk-livekey123456");
+    const reply = createToolReply(
+      "\u001B[31mtoken: abc123456\u001B[0m sk-livekey123456",
+    );
     const replyText = readReplyText(reply);
 
     expect(replyText).not.toContain("\u001B");

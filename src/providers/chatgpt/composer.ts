@@ -1,6 +1,12 @@
-import type { ChromeTab } from "@/browser/browser-controller.ts";
+// Types a prompt into the ChatGPT composer and sends it.
+// It fills the box, then clicks Send or presses Enter.
 
-export async function sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+
+export async function sendPrompt(
+  page: ChromeTab,
+  prompt: string,
+): Promise<void> {
   const composerSelectors = [
     'textarea[name="prompt-textarea"]',
     '[contenteditable="true"][role="textbox"]',
@@ -9,6 +15,7 @@ export async function sendPrompt(page: ChromeTab, prompt: string): Promise<void>
   ];
   const didFill = await page.fill(composerSelectors, prompt);
   const isComposerMissing = didFill == false;
+
   if (isComposerMissing) throw new Error("ChatGPT composer was not found");
 
   const submitSelectors = [
@@ -19,5 +26,6 @@ export async function sendPrompt(page: ChromeTab, prompt: string): Promise<void>
     'button[aria-label="Submit"]',
   ];
   const didSubmit = await page.clickFirst(submitSelectors);
+
   if (didSubmit == false) await page.pressEnter();
 }

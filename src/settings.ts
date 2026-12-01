@@ -1,3 +1,6 @@
+// Resolves the target repo and the ports for this run.
+// The repo is the git root of the launch directory, or that directory when it is not a git checkout.
+
 import { execFileSync } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -20,29 +23,43 @@ export async function findRepoRoot(inputPath: string): Promise<string> {
   const absoluteInput = resolve(inputPath);
 
   try {
-    const repoOutput = execFileSync("git", ["-C", absoluteInput, "rev-parse", "--show-toplevel"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
+    const repoOutput = execFileSync(
+      "git",
+      ["-C", absoluteInput, "rev-parse", "--show-toplevel"],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
+
     return await realpath(repoOutput);
   } catch {
     return await realpath(absoluteInput);
   }
 }
 
-export async function readSettings(flags: RawCliSettings): Promise<ResolvedSettings> {
+export async function readSettings(
+  flags: RawCliSettings,
+): Promise<ResolvedSettings> {
   const defaultMcpPort = 8_765;
   const repoPath = await findRepoRoot(flags.repo ?? process.cwd());
   const mcpPort = Number(flags.port ?? defaultMcpPort);
   const isMcpPortValid = isPortNumber(mcpPort);
-  if (isMcpPortValid == false) throw new Error(`Invalid MCP port: ${flags.port}`);
+
+  if (isMcpPortValid == false) {
+    throw new Error(`Invalid MCP port: ${flags.port}`);
+  }
 
   const settings: ResolvedSettings = { repoPath, mcpPort };
 
   if (flags.debugPort != null) {
     const debugPort = Number(flags.debugPort);
     const isDebugPortValid = isPortNumber(debugPort);
-    if (isDebugPortValid == false) throw new Error(`Invalid debug port: ${flags.debugPort}`);
+
+    if (isDebugPortValid == false) {
+      throw new Error(`Invalid debug port: ${flags.debugPort}`);
+    }
+
     settings.debugPort = debugPort;
   }
 
@@ -53,6 +70,8 @@ export async function readSettings(flags: RawCliSettings): Promise<ResolvedSetti
 
 function isPortNumber(candidate: number): boolean {
   const isInteger = Number.isInteger(candidate);
+
   if (isInteger == false) return false;
+
   return candidate > 0;
 }

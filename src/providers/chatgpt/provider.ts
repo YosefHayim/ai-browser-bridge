@@ -1,26 +1,77 @@
-import type { ChromeTab } from "@/browser/browser-controller.ts";
-import type { ChatWebProvider, SidebarConversationRef } from "@/providers/types.ts";
+// Drives the signed-in ChatGPT page.
+// It opens the conversation, sets the page's model when asked, and reads the reply.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { sendPrompt } from "./composer.ts";
-import { listConversations, openConversation } from "./conversations.ts";
+import {
+  type ComposerMenu,
+  chooseComposerOption,
+  readComposerMenu,
+} from "./composer-menu.ts";
+import {
+  listConversations,
+  openConversation,
+  type SidebarConversation,
+} from "./conversations.ts";
 import { readReplies, waitForReply } from "./reply-reader.ts";
 
-export class ChatGptProvider implements ChatWebProvider {
+export interface ChatGptPage {
+  id: "chatgpt";
+  homeUrl: string;
+  isSignedIn(page: ChromeTab): Promise<boolean>;
+  openConversation(
+    page: ChromeTab,
+    conversationId?: string,
+    startNew?: boolean,
+  ): Promise<void>;
+  listConversations(
+    page: ChromeTab,
+    query?: string,
+  ): Promise<SidebarConversation[]>;
+  sendPrompt(page: ChromeTab, prompt: string): Promise<void>;
+  listComposerChoices(page: ChromeTab, menu: ComposerMenu): Promise<string[]>;
+  chooseComposerChoice(
+    page: ChromeTab,
+    menu: ComposerMenu,
+    name: string,
+  ): Promise<void>;
+  readReplies(page: ChromeTab): Promise<string[]>;
+  waitForReply(
+    page: ChromeTab,
+    previousCount: number,
+    timeoutMs: number,
+    listener?: ReplyListener,
+  ): Promise<string>;
+  openPluginsPage(page: ChromeTab): Promise<void>;
+}
+
+export class ChatGptProvider implements ChatGptPage {
   readonly id = "chatgpt" as const;
   readonly homeUrl = "https://chatgpt.com/";
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
     const isHomePage = page.url().startsWith(this.homeUrl);
+
     if (isHomePage == false) return false;
 
     const conversationCount = await page.count('nav a[href^="/c/"]');
+
     return conversationCount > 0;
   }
 
-  async openConversation(page: ChromeTab, conversationId?: string): Promise<void> {
-    await openConversation(page, conversationId);
+  async openConversation(
+    page: ChromeTab,
+    conversationId?: string,
+    startNew = false,
+  ): Promise<void> {
+    await openConversation(page, conversationId, startNew);
   }
 
-  async listConversations(page: ChromeTab, query?: string): Promise<SidebarConversationRef[]> {
+  async listConversations(
+    page: ChromeTab,
+    query?: string,
+  ): Promise<SidebarConversation[]> {
     return await listConversations(page, query);
   }
 
@@ -28,12 +79,32 @@ export class ChatGptProvider implements ChatWebProvider {
     await sendPrompt(page, prompt);
   }
 
+  async listComposerChoices(
+    page: ChromeTab,
+    menu: ComposerMenu,
+  ): Promise<string[]> {
+    return await readComposerMenu(page, menu);
+  }
+
+  async chooseComposerChoice(
+    page: ChromeTab,
+    menu: ComposerMenu,
+    name: string,
+  ): Promise<void> {
+    await chooseComposerOption(page, menu, name);
+  }
+
   async readReplies(page: ChromeTab): Promise<string[]> {
     return await readReplies(page);
   }
 
-  async waitForReply(page: ChromeTab, previousCount: number, timeoutMs: number): Promise<string> {
-    return await waitForReply(page, previousCount, timeoutMs);
+  async waitForReply(
+    page: ChromeTab,
+    previousCount: number,
+    timeoutMs: number,
+    listener?: ReplyListener,
+  ): Promise<string> {
+    return await waitForReply(page, previousCount, timeoutMs, listener);
   }
 
   async openPluginsPage(page: ChromeTab): Promise<void> {

@@ -6,15 +6,17 @@ A CLI and MCP bridge that drives a web AI subscription in the Chrome profile you
 
 - `bridge doctor` and `bridge status`: check Chrome, CDP and ngrok.
 - `bridge conversations`: list or fuzzy-search ChatGPT Conversations.
-- `bridge ask`: send a prompt and return the newest reply.
+- `bridge ask`: send a prompt and return the newest reply. `--conversation` continues an id, or a title when one conversation matches. `--model` and `--reasoning` pick a choice shown on the open page. `--new` starts another one. Interactive mode prints the reply as it grows. A prompt that mostly repeats the open thread is refused.
 - `bridge connect`: publish the local MCP server through ngrok for ChatGPT plugin testing.
-- `bridge serve`: expose the same ask/search abilities to a local coding agent over stdio MCP.
+- `bridge serve`: expose the same ask/search abilities to a local coding agent over stdio MCP. `ask_chatgpt` continues the active conversation. When the client sends a progress token, each progress message is the full reply so far.
+- `bridge inspect`: show the saved conversation between ChatGPT and a local agent, including the thread size and the latest local prompt. `--follow` keeps printing new lines as they are sent. `--from` keeps one local agent, such as `opencode`.
+- `bridge plan`: print the latest turn whose text starts with `Plan:`.
 
-Both MCP directions use the MCP TypeScript SDK v2 and serve the `2026-07-28` protocol revision, with legacy stateless fallback for existing clients. There is no separate login command. Chrome 144+ remote debugging reuses the signed-in profile.
+Both MCP directions use the MCP TypeScript SDK v2 and serve the `2026-07-28` protocol revision, with legacy stateless fallback for existing clients. There is no separate login command. **Chrome 144+** remote debugging reuses the signed-in profile. Firefox and Safari are not tested.
 
 ## Setup
 
-Needs Node.js 24.11+, pnpm, Google Chrome 144+ and ngrok on `PATH`.
+Needs **Node.js 24.11+**, **pnpm**, **Google Chrome 144+**, and **ngrok** on `PATH`. This bridge drives Chrome only. It is not tested on Firefox or Safari.
 
 ```bash
 pnpm install
@@ -30,11 +32,20 @@ pnpm bridge doctor
 pnpm bridge status
 pnpm bridge conversations --fuzzy mcp
 pnpm bridge ask "summarize this branch"
+pnpm bridge ask --conversation "bridge notes" "continue from the decision"
+pnpm bridge ask --model "<name on the page>" --reasoning "<level on the page>" "only the new instruction"
+pnpm bridge ask --new "start a new conversation"
 pnpm bridge connect --repo /path/to/target-repo
 pnpm bridge serve
+pnpm bridge inspect --follow
+pnpm bridge inspect <conversation-id> --from opencode
+pnpm bridge plan
+pnpm bridge plan <conversation-id>
 ```
 
-Use `--json` with `ask` and `conversations` for machine-readable output. `connect` asks for explicit yes/no approval before `apply_patch` or `install`; `s` keeps that Tool grant for the rest of the session. All repo paths are checked against the Target repo root, including symlinks. Tool calls are rate limited and Tool output is sanitized before it reaches a model.
+`ask` and `serve` append each prompt when it is sent and each reply when it settles to `<repo>/.bridge/sessions/exchanges.jsonl`. `inspect` reads that file and does not open Chrome. `--follow` waits for new lines until you stop it. `--json` prints the turns as JSON, one object per line while following.
+
+Use `--json` with `ask`, `conversations`, and `inspect` for machine-readable output. `connect` asks for explicit yes/no approval before `apply_patch` or `install`; `s` keeps that Tool grant for the rest of the session. All repo paths are checked against the Target repo root, including symlinks. Tool calls are rate limited and Tool output is sanitized before it reaches a model.
 
 ## Connect ChatGPT
 
@@ -59,4 +70,4 @@ Tests sit next to their source. Coverage focuses on sandbox paths, approvals, ra
 
 ## License
 
-[MIT](LICENSE)
+MIT

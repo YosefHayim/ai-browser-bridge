@@ -1,3 +1,6 @@
+// Serves the repo tools to ChatGPT over HTTP.
+// It checks the origin, the token, and the approval before a tool runs.
+
 import { randomBytes } from "node:crypto";
 import {
   createServer,
@@ -5,8 +8,13 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { hostHeaderValidation, toNodeHandler } from "@modelcontextprotocol/node";
+import {
+  hostHeaderValidation,
+  type NodeIncomingMessageLike,
+  toNodeHandler,
+} from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
+import { whitespaceCharacter } from "@/text-characters.ts";
 import {
   createToolRateLimiter,
   type McpToolReply,
@@ -28,12 +36,22 @@ export async function startInboundMcpServer(
 ): Promise<InboundMcpServerHandle> {
   // 24 bytes is high entropy for the loopback-only MCP endpoint token.
   const token = randomBytes(24).toString("base64url");
-  const rateLimitedContext = { ...toolContext, rateLimiter: createToolRateLimiter() };
-  const mcpHandler = createMcpHandler(() => createProtocolServer(rateLimitedContext), {
-    responseMode: "json",
-  });
+  const rateLimitedContext = {
+    ...toolContext,
+    rateLimiter: createToolRateLimiter(),
+  };
+  const mcpHandler = createMcpHandler(
+    () => createProtocolServer(rateLimitedContext),
+    {
+      responseMode: "json",
+    },
+  );
   const nodeHandler = toNodeHandler(mcpHandler);
-  const validateHost = hostHeaderValidation(["127.0.0.1", "localhost", "[::1]"]);
+  const validateHost = hostHeaderValidation([
+    "127.0.0.1",
+    "localhost",
+    "[::1]",
+  ]);
   const server = createServer(answerIncoming);
   await new Promise<void>(listen);
   const port = readBoundPort(server, requestedPort);
@@ -45,7 +63,10 @@ export async function startInboundMcpServer(
     close: closeServer,
   };
 
-  function answerIncoming(request: IncomingMessage, reply: ServerResponse): void {
+  function answerIncoming(
+    request: IncomingMessage,
+    reply: ServerResponse,
+  ): void {
     void answerRequest(request, reply);
   }
 
@@ -63,7 +84,10 @@ export async function startInboundMcpServer(
     await mcpHandler.close();
     await new Promise<void>(stopServer);
 
-    function stopServer(finish: () => void, reject: (error: Error) => void): void {
+    function stopServer(
+      finish: () => void,
+      reject: (error: Error) => void,
+    ): void {
       server.close(finishClose);
 
       function finishClose(error?: Error): void {
@@ -76,7 +100,10 @@ export async function startInboundMcpServer(
     }
   }
 
-  async function answerRequest(request: IncomingMessage, reply: ServerResponse): Promise<void> {
+  async function answerRequest(
+    request: IncomingMessage,
+    reply: ServerResponse,
+  ): Promise<void> {
     const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
     const isWrongPath = requestUrl.pathname != "/mcp";
     if (isWrongPath) {
@@ -99,7 +126,10 @@ export async function startInboundMcpServer(
     }
 
     const allowedOrigins = readAllowedOrigins();
-    const isOriginDenied = checkOrigin(readHeader(request.headers.origin), allowedOrigins);
+    const isOriginDenied = checkOrigin(
+      readHeader(request.headers.origin),
+      allowedOrigins,
+    );
     if (isOriginDenied) {
       writeJson(reply, 403, { error: "Origin not allowed" });
       return;
@@ -115,17 +145,21 @@ export async function startInboundMcpServer(
     const contentTypeHeader = readHeader(request.headers["content-type"]) ?? "";
     const contentType = contentTypeHeader.toLowerCase();
     const isNotJson = contentType.startsWith("application/json") == false;
+
     if (isNotJson) {
       writeJson(reply, 415, { error: "Content-Type must be application/json" });
       return;
     }
 
-    await nodeHandler(request, reply);
+    await nodeHandler(toHandlerRequest(request), reply);
   }
 }
 
 function createProtocolServer(toolContext: RepoToolContext): McpServer {
-  const server = new McpServer({ name: "ai-browser-bridge", version: "0.7.15" });
+  const server = new McpServer({
+    name: "ai-browser-bridge",
+    version: "0.7.15",
+  });
 
   server.registerTool(
     "read_file",
@@ -147,7 +181,11 @@ function createProtocolServer(toolContext: RepoToolContext): McpServer {
     toolDefinitions.apply_patch,
     createToolRunner("apply_patch", toolContext),
   );
-  server.registerTool("install", toolDefinitions.install, createToolRunner("install", toolContext));
+  server.registerTool(
+    "install",
+    toolDefinitions.install,
+    createToolRunner("install", toolContext),
+  );
 
   return server;
 }
@@ -163,8 +201,30 @@ function createToolRunner(
   };
 }
 
-function readHeader(candidate: string | string[] | undefined): string | undefined {
+function toHandlerRequest(request: IncomingMessage): NodeIncomingMessageLike {
+  const headers: Record<string, string | string[] | undefined> = {};
+  for (const [name, value] of Object.entries(request.headers)) {
+    headers[name] = value;
+  }
+
+  const handlerRequest: NodeIncomingMessageLike = {
+    headers,
+    async *[Symbol.asyncIterator]() {
+      yield* request;
+    },
+  };
+
+  if (request.method != null) handlerRequest.method = request.method;
+  if (request.url != null) handlerRequest.url = request.url;
+
+  return handlerRequest;
+}
+
+function readHeader(
+  candidate: string | string[] | undefined,
+): string | undefined {
   const isText = typeof candidate == "string";
+
   if (isText) return candidate;
 
   // Node combines repeated headers into an array; MCP uses the first value.
@@ -172,24 +232,43 @@ function readHeader(candidate: string | string[] | undefined): string | undefine
   return firstValue;
 }
 
+// The token after the word Bearer and the spaces that follow it.
+// "Bearer abc" gives "abc". "BearerToken" is not a bearer header.
 function readBearerToken(candidate: string | undefined): string | undefined {
-  // Authorization uses the standard Bearer scheme; the token follows the scheme.
-  const match = /^Bearer\s+(.+)$/i.exec(candidate ?? "");
-  if (match == null) return undefined;
+  if (candidate == null) return undefined;
 
-  // Index 1 is the token captured after the Bearer scheme.
-  const [, token] = match;
-  if (token == null) return undefined;
+  const scheme = "bearer";
+  const head = candidate.slice(0, scheme.length).toLowerCase();
+
+  if (head != scheme) return undefined;
+
+  let index = scheme.length;
+  const first = candidate[index];
+
+  if (first == null || whitespaceCharacter(first) == false) return undefined;
+
+  while (index < candidate.length) {
+    const character = candidate[index];
+
+    if (character == null || whitespaceCharacter(character) == false) break;
+
+    index += 1;
+  }
+
+  const token = candidate.slice(index);
+
+  if (token.length == 0) return undefined;
 
   return token;
 }
 
 function readAllowedOrigins(): string[] {
-  const configuredOrigins = (process.env.AI_BRIDGE_ALLOWED_ORIGINS ?? "")
+  const configuredOrigins = (process.env["AI_BRIDGE_ALLOWED_ORIGINS"] ?? "")
     .split(",")
     .map(trimOrigin)
     .filter(isNonEmptyOrigin);
   const hasConfiguredOrigins = configuredOrigins.length > 0;
+
   if (hasConfiguredOrigins) return configuredOrigins;
 
   return ["https://chatgpt.com"];
@@ -203,27 +282,39 @@ function isNonEmptyOrigin(origin: string): boolean {
   return origin.length > 0;
 }
 
-function checkOrigin(origin: string | undefined, allowedOrigins: string[]): boolean {
+function checkOrigin(
+  origin: string | undefined,
+  allowedOrigins: string[],
+): boolean {
   const hasAllowedOrigins = allowedOrigins.length > 0;
+
   if (hasAllowedOrigins == false) return false;
 
   const hasOrigin = origin != null;
+
   if (hasOrigin == false) return false;
 
   const isAllowed = allowedOrigins.includes(origin);
+
   return isAllowed == false;
 }
 
 function readBoundPort(server: HttpServer, fallback: number): number {
   const address = server.address();
   const isAddressObject = typeof address == "object";
+
   if (isAddressObject == false) return fallback;
   if (address == null) return fallback;
 
   return address.port;
 }
 
-function writeJson(reply: ServerResponse, status: number, posted: unknown): void {
+function writeJson(
+  reply: ServerResponse,
+  status: number,
+  posted: unknown,
+): void {
   reply.writeHead(status, { "Content-Type": "application/json" });
+
   reply.end(JSON.stringify(posted));
 }
