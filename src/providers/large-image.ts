@@ -36,9 +36,10 @@ function countLargeImagesInPage(side: number): number {
   var count = 0;
 
   for (const image of images) {
-    const box = image.getBoundingClientRect();
+    const imageBounds = image.getBoundingClientRect();
 
-    const isLargeEnough = box.width >= side && box.height >= side;
+    const isLargeEnough =
+      imageBounds.width >= side && imageBounds.height >= side;
 
     if (isLargeEnough) count += 1;
   }

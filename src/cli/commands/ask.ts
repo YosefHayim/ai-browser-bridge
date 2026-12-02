@@ -67,7 +67,7 @@ export async function runAsk(
     waitingDots.start();
 
     try {
-      const holdOutcome = await askThroughChromeHold(
+      const holdAnswer = await askThroughChromeHold(
         buildHeldAsk(
           settings,
           providedPrompt,
@@ -80,7 +80,7 @@ export async function runAsk(
         flags.provider,
       );
 
-      console.log(JSON.stringify(holdOutcome.reply, null, 2));
+      console.log(JSON.stringify(holdAnswer.reply, null, 2));
     } finally {
       waitingDots.stop();
     }
@@ -166,7 +166,7 @@ async function runInteractiveAsk(
     waitingDots.start();
 
     try {
-      const holdOutcome = await askThroughChromeHold(
+      const holdAnswer = await askThroughChromeHold(
         buildHeldAsk(
           settings,
           promptFromReader,
@@ -179,7 +179,7 @@ async function runInteractiveAsk(
         flags.provider,
       );
 
-      rememberConversation(active, holdOutcome.reply.conversationUrl);
+      rememberConversation(active, holdAnswer.reply.conversationUrl);
 
       process.stdout.write("\n\n");
     } catch (error) {

@@ -30,30 +30,30 @@ function readArenaTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: ListedTurn[] = [];
-  const nodes = document.querySelectorAll("ol .prose");
+  const proseNodes = document.querySelectorAll("ol .prose");
   var speaker = "";
 
-  for (const node of nodes) {
-    if (node.closest(".editor-content") != null) continue;
-    if (node.closest("[role='dialog']") != null) continue;
+  for (const proseNode of proseNodes) {
+    if (proseNode.closest(".editor-content") != null) continue;
+    if (proseNode.closest("[role='dialog']") != null) continue;
 
-    const parent = node.parentElement;
+    const parent = proseNode.parentElement;
 
     if (parent != null && parent.closest(".prose") != null) continue;
 
-    const box = node.getBoundingClientRect();
+    const proseBounds = proseNode.getBoundingClientRect();
 
-    const isBoxHidden = box.width < 1 || box.height < 1;
+    const isBoxHidden = proseBounds.width < 1 || proseBounds.height < 1;
 
     if (isBoxHidden) continue;
 
-    const isUser = node.closest(".self-end") != null;
+    const isUser = proseNode.closest(".self-end") != null;
 
     speaker = "Arena";
 
     if (isUser) speaker = "You";
 
-    turns.push({ speaker, text: node.textContent ?? "" });
+    turns.push({ speaker, text: proseNode.textContent ?? "" });
   }
 
   // The chat list is newest-first in the DOM. Callers expect the oldest turn first.

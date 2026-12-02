@@ -2,13 +2,13 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { idleTab } from "./idle-tab.ts";
 import {
+  type ChatFiling,
   chatPageHasMore,
-  type FileMatch,
-  fileMatches,
   formatProjectReport,
   type LooseChat,
   limitChats,
-  matchLooseChats,
+  moveChatFilings,
+  planChatFilings,
 } from "./project-list.ts";
 
 const projects = [
@@ -24,9 +24,9 @@ const chats: LooseChat[] = [
   { id: "4", title: "bridge harbor" },
 ];
 
-describe("matchLooseChats", () => {
+describe("planChatFilings", () => {
   test("files a title that contains one project name", () => {
-    const plan = matchLooseChats(chats, projects);
+    const plan = planChatFilings(chats, projects);
 
     expect(plan.matches).toEqual([
       {
@@ -136,13 +136,13 @@ describe("formatProjectReport skips", () => {
   });
 });
 
-describe("fileMatches", () => {
+describe("moveChatFilings", () => {
   test("stops on HTTP 429 before the next chat", async () => {
     const calls: string[] = [];
     const page = idleTab({
       evaluate: recordMove(calls),
     });
-    const matches: FileMatch[] = [
+    const plannedFilings: ChatFiling[] = [
       {
         chatId: "one",
         title: "Bridge notes",
@@ -156,10 +156,10 @@ describe("fileMatches", () => {
         projectName: "Bridge",
       },
     ];
-    const result = await fileMatches(page, matches, 0);
+    const moveReport = await moveChatFilings(page, plannedFilings, 0);
 
-    expect(result.moved).toEqual([]);
-    expect(result.stopped).toBe(
+    expect(moveReport.moved).toEqual([]);
+    expect(moveReport.stopped).toBe(
       "ChatGPT rate-limited a move (HTTP 429). 2 left.",
     );
     expect(calls).toEqual(["/backend-api/conversation/one"]);

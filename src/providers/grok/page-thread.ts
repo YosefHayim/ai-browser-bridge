@@ -30,16 +30,16 @@ function readGrokTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: ListedTurn[] = [];
-  const nodes = document.querySelectorAll(
+  const messageNodes = document.querySelectorAll(
     '[data-testid="user-message"], [data-testid="assistant-message"]',
   );
   var speaker = "";
   var turnWords = "";
-  var childTestId = "";
+  var messageChildTestId = "";
 
-  for (const node of nodes) {
-    const isUser = node.getAttribute("data-testid") == "user-message";
-    const footer = node.nextElementSibling;
+  for (const messageNode of messageNodes) {
+    const isUser = messageNode.getAttribute("data-testid") == "user-message";
+    const footer = messageNode.nextElementSibling;
 
     if (isUser == false) {
       if (footer == null) continue;
@@ -52,24 +52,25 @@ function readGrokTurns(): ListedTurn[] {
     turnWords = "";
 
     // Skip the speaker heading and the action row. Those are not the turn.
-    for (const child of node.children) {
-      childTestId = child.getAttribute("data-testid") ?? "";
+    for (const messageChild of messageNode.children) {
+      messageChildTestId = messageChild.getAttribute("data-testid") ?? "";
 
-      if (child.tagName == "H2") continue;
-      if (childTestId == "conversation-trace-slot") continue;
-      if (childTestId == "user-message-actions") continue;
-      if (childTestId == "response-footer-actions") continue;
+      if (messageChild.tagName == "H2") continue;
+      if (messageChildTestId == "conversation-trace-slot") continue;
+      if (messageChildTestId == "user-message-actions") continue;
+      if (messageChildTestId == "response-footer-actions") continue;
 
       const hasTurnWords = turnWords.length > 0;
 
       if (hasTurnWords) turnWords += "\n";
 
-      turnWords += child.textContent ?? "";
+      turnWords += messageChild.textContent ?? "";
     }
 
     speaker = "Grok";
 
-    if (node.getAttribute("data-testid") == "user-message") speaker = "You";
+    if (messageNode.getAttribute("data-testid") == "user-message")
+      speaker = "You";
 
     turns.push({ speaker, text: turnWords });
   }

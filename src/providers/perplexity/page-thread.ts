@@ -30,14 +30,14 @@ function readPerplexityTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: ListedTurn[] = [];
-  const nodes = document.querySelectorAll('[class*="user-bubble"], .prose');
+  const turnNodes = document.querySelectorAll('[class*="user-bubble"], .prose');
   var speaker = "";
   var ancestor: Element | null = null;
 
-  for (const node of nodes) {
-    const isUser = node.matches('[class*="user-bubble"]');
+  for (const turnNode of turnNodes) {
+    const isUser = turnNode.matches('[class*="user-bubble"]');
 
-    ancestor = node.parentElement;
+    ancestor = turnNode.parentElement;
 
     if (
       isUser &&
@@ -47,7 +47,7 @@ function readPerplexityTurns(): ListedTurn[] {
       continue;
     }
 
-    if (isUser == false && node.closest('[class*="user-bubble"]') != null) {
+    if (isUser == false && turnNode.closest('[class*="user-bubble"]') != null) {
       continue;
     }
 
@@ -63,7 +63,7 @@ function readPerplexityTurns(): ListedTurn[] {
 
     if (isUser) speaker = "You";
 
-    turns.push({ speaker, text: node.textContent ?? "" });
+    turns.push({ speaker, text: turnNode.textContent ?? "" });
   }
 
   return turns;

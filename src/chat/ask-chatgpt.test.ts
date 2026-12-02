@@ -195,13 +195,13 @@ class ScriptedChat implements ChatGptPage {
   async chooseComposerChoice(
     _page: ChromeTab,
     menu: ComposerMenu,
-    name: string,
+    choiceName: string,
   ): Promise<void> {
     let choices = this.reasoningLevels;
 
     if (menu == "model") choices = this.models;
 
-    const chosenChoice = requireComposerChoice(menu, name, choices);
+    const chosenChoice = requireComposerChoice(menu, choiceName, choices);
 
     this.chosen.push(`${menu}:${chosenChoice}`);
   }

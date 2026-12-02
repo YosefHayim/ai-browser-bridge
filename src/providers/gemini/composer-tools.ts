@@ -5,12 +5,12 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 
-export async function prepareGeminiFileInput(page: ChromeTab): Promise<void> {
+export async function prepareGeminiFileField(page: ChromeTab): Promise<void> {
   const existing = await page.count('input[type="file"]');
 
-  const hasFileInput = existing > 0;
+  const hasFileField = existing > 0;
 
-  if (hasFileInput) return;
+  if (hasFileField) return;
 
   await setGeminiToolsOpen(page, true);
 
@@ -19,15 +19,15 @@ export async function prepareGeminiFileInput(page: ChromeTab): Promise<void> {
   while (Date.now() < deadline) {
     const count = await page.count('input[type="file"]');
 
-    const hasFileInput = count > 0;
+    const hasFileField = count > 0;
 
-    if (hasFileInput) return;
+    if (hasFileField) return;
 
     await setTimeout(200);
   }
 }
 
-export async function finishGeminiFileInput(page: ChromeTab): Promise<void> {
+export async function finishGeminiFileField(page: ChromeTab): Promise<void> {
   await setGeminiToolsOpen(page, false);
 
   const stillOpen = await page.evaluate(geminiToolsAreOpen);
@@ -68,11 +68,11 @@ async function chooseGeminiTool(
     await waitForGeminiTool(page, toolName);
   }
 
-  const shown = await page.evaluate(readGeminiCheck, toolName);
+  const geminiToolReading = await page.evaluate(readGeminiCheck, toolName);
 
   await setGeminiToolsOpen(page, false);
 
-  if (shown != "on") {
+  if (geminiToolReading != "on") {
     throw new Error(`Could not see ${toolName} turned on for Gemini.`);
   }
 }

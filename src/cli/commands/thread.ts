@@ -23,8 +23,8 @@ export async function runThread(
 
   if (query.length > 0) call.query = query;
 
-  const holdOutcome = await callThroughChromeHold(call);
-  const turns = readPageTurns(holdOutcome.body);
+  const holdAnswer = await callThroughChromeHold(call);
+  const turns = readPageTurns(holdAnswer.heldMessage);
 
   if (flags.asJson) {
     console.log(JSON.stringify(turns, null, 2));

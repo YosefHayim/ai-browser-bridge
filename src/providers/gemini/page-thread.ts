@@ -34,18 +34,18 @@ function readGeminiTurns(): ListedTurn[] {
     "user-query, .query-text, .user-query, [data-message-author='user']";
   const assistantSelector =
     "model-response, message-content, .model-response-text, .response-content";
-  const nodes = document.querySelectorAll(
+  const turnNodes = document.querySelectorAll(
     `${userSelector}, ${assistantSelector}`,
   );
   var speaker = "";
   var ancestor: Element | null = null;
 
-  for (const node of nodes) {
-    const isUser = node.matches(userSelector);
+  for (const turnNode of turnNodes) {
+    const isUser = turnNode.matches(userSelector);
 
-    ancestor = node.parentElement;
+    ancestor = turnNode.parentElement;
 
-    if (isUser == false && node.closest(userSelector) != null) continue;
+    if (isUser == false && turnNode.closest(userSelector) != null) continue;
 
     if (isUser && ancestor != null && ancestor.closest(userSelector) != null) {
       continue;
@@ -63,7 +63,7 @@ function readGeminiTurns(): ListedTurn[] {
 
     if (isUser) speaker = "You";
 
-    turns.push({ speaker, text: node.textContent ?? "" });
+    turns.push({ speaker, text: turnNode.textContent ?? "" });
   }
 
   return turns;

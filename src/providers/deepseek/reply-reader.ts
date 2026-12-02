@@ -37,18 +37,18 @@ function readDeepSeekReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll(".ds-markdown");
+  const answerNodes = document.querySelectorAll(".ds-markdown");
   var reply = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    if (node.closest(".ds-think-content") != null) continue;
+  for (const answerNode of answerNodes) {
+    if (answerNode.closest(".ds-think-content") != null) continue;
 
-    const parent = node.parentElement;
+    const parent = answerNode.parentElement;
 
     if (parent != null && parent.closest(".ds-markdown") != null) continue;
 
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;

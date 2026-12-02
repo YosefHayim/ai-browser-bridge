@@ -10,9 +10,12 @@ describe("chooseAskTools", () => {
         return true;
       },
       async evaluate(browserFunction, argument) {
-        const name = browserFunction.name;
+        const functionName = browserFunction.name;
 
-        if (name == "clickMenuRow" && typeof argument == "string") {
+        if (
+          functionName == "clickPlusMenuTool" &&
+          typeof argument == "string"
+        ) {
           labels.push(argument);
 
           return "clicked" as never;

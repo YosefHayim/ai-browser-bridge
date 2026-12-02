@@ -32,8 +32,8 @@ function readPageTurns(): PageTurn[] {
   var speaker = "";
   var spacedWords = "";
   var collapsedWords = "";
-  var previousWasSpace = false;
-  var node: Element | null = null;
+  var wasPreviousSpace = false;
+  var messageNode: Element | null = null;
 
   for (const unit of units) {
     const key = unit.getAttribute("data-content-search-unit-key") ?? "";
@@ -43,36 +43,36 @@ function readPageTurns(): PageTurn[] {
     if (key.endsWith(":assistant")) speaker = "ChatGPT";
     if (speaker.length == 0) continue;
 
-    node = null;
+    messageNode = null;
 
     if (speaker == "ChatGPT") {
-      node = unit.querySelector(
+      messageNode = unit.querySelector(
         '[data-markdown-text-style="assistant-message"]',
       );
     } else {
-      node = unit.querySelector("[data-thread-reading-passage]");
+      messageNode = unit.querySelector("[data-thread-reading-passage]");
     }
 
     spacedWords = unit.textContent ?? "";
 
-    if (node != null) spacedWords = node.textContent ?? "";
+    if (messageNode != null) spacedWords = messageNode.textContent ?? "";
 
     // Collapsed DOM whitespace makes the same turn compare reliably.
     // "The\n  branch" becomes "The branch".
     collapsedWords = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of spacedWords) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = collapsedWords.length > 0;
+        wasPreviousSpace = collapsedWords.length > 0;
         continue;
       }
 
-      if (previousWasSpace) collapsedWords += " ";
+      if (wasPreviousSpace) collapsedWords += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       collapsedWords += character;
     }
 
@@ -84,7 +84,9 @@ function readPageTurns(): PageTurn[] {
       collapsedWords = collapsedWords.slice("ChatGPT said:".length).trim();
     }
 
-    if (collapsedWords.length == 0) continue;
+    const isTurnBlank = collapsedWords.length == 0;
+
+    if (isTurnBlank) continue;
 
     turns.push({ speaker, text: collapsedWords });
   }

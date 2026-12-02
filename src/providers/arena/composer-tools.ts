@@ -103,9 +103,9 @@ async function chooseArenaModality(
   const deadline = Date.now() + 2_000;
 
   while (Date.now() < deadline) {
-    const shown = await page.evaluate(readArenaModality);
+    const currentModality = await page.evaluate(readArenaModality);
 
-    if (shown == modality) return;
+    if (currentModality == modality) return;
 
     await setTimeout(200);
   }
@@ -154,7 +154,7 @@ function readArenaModality(): string {
   return modalityLabel.slice(prefix.length);
 }
 
-function clickArenaModality(name: string): boolean {
+function clickArenaModality(modalityName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll("[role='dialog'] button");
@@ -182,7 +182,7 @@ function clickArenaModality(name: string): boolean {
       choiceName += character;
     }
 
-    if (choiceName != name) continue;
+    if (choiceName != modalityName) continue;
     if (button instanceof HTMLElement == false) continue;
 
     button.click();
@@ -193,19 +193,21 @@ function clickArenaModality(name: string): boolean {
   return false;
 }
 
-function clickArenaChoice(name: string): boolean {
+function clickArenaChoice(wantedChoice: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll(
+  const choiceNodes = document.querySelectorAll(
     "[role='option'], [role='menuitem'], [role='dialog'] button",
   );
   var choiceName = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const title = node.querySelector("p");
+  for (const choiceNode of choiceNodes) {
+    const title = choiceNode.querySelector("p");
     const spacedChoiceName =
-      title == null ? (node.textContent ?? "") : (title.textContent ?? "");
+      title == null
+        ? (choiceNode.textContent ?? "")
+        : (title.textContent ?? "");
 
     choiceName = "";
     wasPreviousSpace = false;
@@ -224,10 +226,10 @@ function clickArenaChoice(name: string): boolean {
       choiceName += character;
     }
 
-    if (choiceName != name) continue;
-    if (node instanceof HTMLElement == false) continue;
+    if (choiceName != wantedChoice) continue;
+    if (choiceNode instanceof HTMLElement == false) continue;
 
-    node.click();
+    choiceNode.click();
 
     return true;
   }

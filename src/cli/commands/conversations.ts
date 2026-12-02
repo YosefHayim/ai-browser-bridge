@@ -19,8 +19,8 @@ export async function runConversations(
 
   if (query != null && query.length > 0) call.query = query;
 
-  const holdOutcome = await callThroughChromeHold(call);
-  const conversations = readConversationList(holdOutcome.body);
+  const holdAnswer = await callThroughChromeHold(call);
+  const conversations = readConversationList(holdAnswer.heldMessage);
 
   if (flags.asJson) {
     console.log(JSON.stringify(conversations, null, 2));

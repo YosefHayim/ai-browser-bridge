@@ -33,21 +33,21 @@ function readDuckTurns(): ListedTurn[] {
   const userTurn = '[data-testid="user-message"] p';
   const assistantTurn =
     'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4';
-  const nodes = document.querySelectorAll(`${userTurn}, ${assistantTurn}`);
+  const turnNodes = document.querySelectorAll(`${userTurn}, ${assistantTurn}`);
   var speaker = "";
 
-  for (const node of nodes) {
-    const parent = node.parentElement;
+  for (const turnNode of turnNodes) {
+    const parent = turnNode.parentElement;
 
     if (parent != null && parent.closest(".space-y-4") != null) continue;
 
-    const isUser = node.closest("[data-testid='user-message']") != null;
+    const isUser = turnNode.closest("[data-testid='user-message']") != null;
 
     speaker = "Duck.ai";
 
     if (isUser) speaker = "You";
 
-    turns.push({ speaker, text: node.textContent ?? "" });
+    turns.push({ speaker, text: turnNode.textContent ?? "" });
   }
 
   return turns;

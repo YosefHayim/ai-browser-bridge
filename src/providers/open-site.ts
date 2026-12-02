@@ -11,34 +11,35 @@ import { GeminiProvider } from "@/providers/gemini/provider.ts";
 import { GrokProvider } from "@/providers/grok/provider.ts";
 import { PerplexityProvider } from "@/providers/perplexity/provider.ts";
 
-export function openNamedSite(name: string | undefined): ChatSite {
-  const isChatGptSite = name == null || name.length == 0 || name == "chatgpt";
+export function openNamedSite(siteName: string | undefined): ChatSite {
+  const isChatGptSite =
+    siteName == null || siteName.length == 0 || siteName == "chatgpt";
 
   if (isChatGptSite) {
     return new ChatGptProvider();
   }
 
-  if (name == "claude") return new ClaudeProvider();
-  if (name == "gemini") return new GeminiProvider();
-  if (name == "grok") return new GrokProvider();
-  if (name == "perplexity") return new PerplexityProvider();
-  if (name == "deepseek") return new DeepSeekProvider();
-  if (name == "duck") return new DuckProvider();
-  if (name == "arena") return new ArenaProvider();
+  if (siteName == "claude") return new ClaudeProvider();
+  if (siteName == "gemini") return new GeminiProvider();
+  if (siteName == "grok") return new GrokProvider();
+  if (siteName == "perplexity") return new PerplexityProvider();
+  if (siteName == "deepseek") return new DeepSeekProvider();
+  if (siteName == "duck") return new DuckProvider();
+  if (siteName == "arena") return new ArenaProvider();
 
   throw new Error(
     "Use chatgpt, claude, gemini, grok, perplexity, deepseek, duck, or arena.",
   );
 }
 
-export function siteLabel(name: string | undefined): string {
-  if (name == "claude") return "Claude";
-  if (name == "gemini") return "Gemini";
-  if (name == "grok") return "Grok";
-  if (name == "perplexity") return "Perplexity";
-  if (name == "deepseek") return "DeepSeek";
-  if (name == "duck") return "Duck.ai";
-  if (name == "arena") return "Arena";
+export function siteLabel(siteName: string | undefined): string {
+  if (siteName == "claude") return "Claude";
+  if (siteName == "gemini") return "Gemini";
+  if (siteName == "grok") return "Grok";
+  if (siteName == "perplexity") return "Perplexity";
+  if (siteName == "deepseek") return "DeepSeek";
+  if (siteName == "duck") return "Duck.ai";
+  if (siteName == "arena") return "Arena";
 
   return "ChatGPT";
 }

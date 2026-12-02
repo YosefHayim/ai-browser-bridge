@@ -42,10 +42,10 @@ function readDeepSeekTurns(): ListedTurn[] {
 
     answer = null;
 
-    for (const node of message.querySelectorAll(".ds-markdown")) {
-      if (node.closest(".ds-think-content") != null) continue;
+    for (const markdownNode of message.querySelectorAll(".ds-markdown")) {
+      if (markdownNode.closest(".ds-think-content") != null) continue;
 
-      const markdownParent = node.parentElement;
+      const markdownParent = markdownNode.parentElement;
 
       if (
         markdownParent != null &&
@@ -54,7 +54,7 @@ function readDeepSeekTurns(): ListedTurn[] {
         continue;
       }
 
-      answer = node;
+      answer = markdownNode;
       break;
     }
 

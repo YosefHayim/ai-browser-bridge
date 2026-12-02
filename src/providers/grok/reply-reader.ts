@@ -37,15 +37,17 @@ function readGrokReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll('[data-testid="assistant-message"]');
+  const messageNodes = document.querySelectorAll(
+    '[data-testid="assistant-message"]',
+  );
   var reply = "";
   var wasPreviousSpace = false;
   var spacedReply = "";
-  var childTestId = "";
-  var status = "";
+  var messageChildTestId = "";
+  var replyLabel = "";
 
-  for (const node of nodes) {
-    const footer = node.nextElementSibling;
+  for (const messageNode of messageNodes) {
+    const footer = messageNode.nextElementSibling;
 
     // The action row arrives when the answer is finished, not while Grok is thinking.
     if (footer == null) continue;
@@ -56,18 +58,18 @@ function readGrokReplies(): string[] {
     spacedReply = "";
 
     // The heading is the speaker name, glued to the answer with no space.
-    for (const child of node.children) {
-      childTestId = child.getAttribute("data-testid") ?? "";
+    for (const messageChild of messageNode.children) {
+      messageChildTestId = messageChild.getAttribute("data-testid") ?? "";
 
-      if (child.tagName == "H2") continue;
-      if (childTestId == "conversation-trace-slot") continue;
-      if (childTestId == "response-footer-actions") continue;
+      if (messageChild.tagName == "H2") continue;
+      if (messageChildTestId == "conversation-trace-slot") continue;
+      if (messageChildTestId == "response-footer-actions") continue;
 
       const hasReplyWords = spacedReply.length > 0;
 
       if (hasReplyWords) spacedReply += "\n";
 
-      spacedReply += child.textContent ?? "";
+      spacedReply += messageChild.textContent ?? "";
     }
 
     reply = "";
@@ -92,14 +94,14 @@ function readGrokReplies(): string[] {
     if (isReplyBlank) continue;
 
     // These labels sit in the answer slot before the words arrive.
-    status = reply.toLowerCase();
+    replyLabel = reply.toLowerCase();
 
-    while (status.endsWith(".") || status.endsWith("…")) {
-      status = status.slice(0, -1);
+    while (replyLabel.endsWith(".") || replyLabel.endsWith("…")) {
+      replyLabel = replyLabel.slice(0, -1);
     }
 
-    if (status == "reconnecting") continue;
-    if (status == "thinking") continue;
+    if (replyLabel == "reconnecting") continue;
+    if (replyLabel == "thinking") continue;
 
     replies.push(reply);
   }

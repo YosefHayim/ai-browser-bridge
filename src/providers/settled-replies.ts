@@ -152,15 +152,15 @@ function readExtendedReply(
 }
 
 function sameReplyList(
-  left: readonly string[],
-  right: readonly string[],
+  earlierReplies: readonly string[],
+  laterReplies: readonly string[],
 ): boolean {
-  const sameLength = left.length == right.length;
+  const sameLength = earlierReplies.length == laterReplies.length;
 
   if (sameLength == false) return false;
 
-  for (let index = 0; index < left.length; index += 1) {
-    const sameTurn = left[index] == right[index];
+  for (let index = 0; index < earlierReplies.length; index += 1) {
+    const sameTurn = earlierReplies[index] == laterReplies[index];
 
     if (sameTurn == false) return false;
   }
@@ -171,15 +171,15 @@ function sameReplyList(
 async function announceReply(
   listener: ReplyListener | undefined,
   announcedReply: string,
-  replyText: string,
+  replyMessage: string,
 ): Promise<string> {
-  if (listener == null) return replyText;
+  if (listener == null) return replyMessage;
 
-  const isUnchanged = replyText == announcedReply;
+  const isUnchanged = replyMessage == announcedReply;
 
   if (isUnchanged) return announcedReply;
 
-  await listener.receive(replyText);
+  await listener.receive(replyMessage);
 
-  return replyText;
+  return replyMessage;
 }

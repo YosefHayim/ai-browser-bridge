@@ -34,7 +34,7 @@ export interface HoldCall {
   action?: ProjectAction;
 }
 
-export interface HoldOutcome {
+export interface HoldAnswer {
   openedHold: boolean;
-  body: unknown;
+  heldMessage: unknown;
 }

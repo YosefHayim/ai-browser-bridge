@@ -37,20 +37,20 @@ function readPerplexityReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll(".prose");
+  const answerNodes = document.querySelectorAll(".prose");
   var reply = "";
   var wasPreviousSpace = false;
   var ancestor: Element | null = null;
 
-  for (const node of nodes) {
-    ancestor = node.parentElement;
+  for (const answerNode of answerNodes) {
+    ancestor = answerNode.parentElement;
 
-    if (node.closest("h1") != null) continue;
-    if (node.closest('[class*="user-bubble"]') != null) continue;
+    if (answerNode.closest("h1") != null) continue;
+    if (answerNode.closest('[class*="user-bubble"]') != null) continue;
 
     if (ancestor != null && ancestor.closest(".prose") != null) continue;
 
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;

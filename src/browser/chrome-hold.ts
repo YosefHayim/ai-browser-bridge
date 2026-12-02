@@ -25,14 +25,14 @@ import type {
   AskLimits,
   HeldAsk,
   HoldAddress,
+  HoldAnswer,
   HoldCall,
-  HoldOutcome,
 } from "./hold-call.ts";
 import { runHoldWork } from "./hold-work.ts";
 
-export type { AskLimits, HeldAsk, HoldCall, HoldOutcome };
+export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
 
-export interface HeldAskOutcome {
+export interface HeldAskAnswer {
   reply: ChatReply;
   openedHold: boolean;
 }
@@ -91,21 +91,21 @@ export function chromeHoldSocketPath(): string {
   return join(homedir(), ".ai-browser-bridge", "chrome.sock");
 }
 
-export function parseHeldAsk(line: string): HeldAsk {
+export function parseHeldAsk(askLine: string): HeldAsk {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(line);
+    parsed = JSON.parse(askLine);
   } catch {
     throw new Error("Chrome hold received an ask it could not read.");
   }
 
-  const askFields = readRecord(parsed, "Chrome hold received an empty ask.");
-  const limits = readRecord(
+  const askFields = readFields(parsed, "Chrome hold received an empty ask.");
+  const limits = readFields(
     askFields["limits"],
     "Chrome hold received an ask without its limits.",
   );
-  const target = readRecord(
+  const target = readFields(
     askFields["target"],
     "Chrome hold received an ask without its target.",
   );
@@ -139,7 +139,7 @@ export async function askThroughChromeHold(
   request: HeldAsk,
   listener?: ReplyListener,
   provider?: string,
-): Promise<HeldAskOutcome> {
+): Promise<HeldAskAnswer> {
   const address: HoldAddress = {};
 
   if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
@@ -150,21 +150,21 @@ export async function askThroughChromeHold(
 
   if (isProviderNamed) address.provider = provider;
 
-  const holdOutcome = await callThroughChromeHold(
+  const holdAnswer = await callThroughChromeHold(
     { kind: "ask", address, ask: request },
     listener,
   );
 
   return {
-    reply: readChatReply(readReplyRecord(holdOutcome.body)),
-    openedHold: holdOutcome.openedHold,
+    reply: readChatReply(readReplyFields(holdAnswer.heldMessage)),
+    openedHold: holdAnswer.openedHold,
   };
 }
 
 export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
-): Promise<HoldOutcome> {
+): Promise<HoldAnswer> {
   const socketPath = chromeHoldSocketPath();
   let socket = await openHoldSocket(socketPath);
   let openedHold = false;
@@ -177,7 +177,7 @@ export async function callThroughChromeHold(
 
   const holdReply = await sendHoldCall(socket, call, listener);
 
-  return { openedHold, body: holdReply };
+  return { openedHold, heldMessage: holdReply };
 }
 
 export async function sendHeldAsk(
@@ -187,7 +187,7 @@ export async function sendHeldAsk(
 ): Promise<ChatReply> {
   const holdReply = await sendHoldCall(socket, request, listener);
 
-  return readChatReply(readReplyRecord(holdReply));
+  return readChatReply(readReplyFields(holdReply));
 }
 
 export async function sendHoldCall(
@@ -267,17 +267,18 @@ async function readHeldResponse(
 
   socket.setEncoding("utf8");
 
-  for await (const chunk of socket) {
-    buffer += String(chunk);
+  for await (const socketChunk of socket) {
+    buffer += String(socketChunk);
     newline = buffer.indexOf("\n");
 
     while (newline >= 0) {
-      const line = buffer.slice(0, newline);
+      const holdLine = buffer.slice(0, newline);
 
       buffer = buffer.slice(newline + 1);
+      const hasHoldLine = holdLine.length > 0;
 
-      if (line.length > 0) {
-        const nextReply = applyHoldLine(line, listener);
+      if (hasHoldLine) {
+        const nextReply = applyHoldLine(holdLine, listener);
 
         if (nextReply !== undefined) {
           reply = nextReply;
@@ -297,11 +298,11 @@ async function readHeldResponse(
 }
 
 function applyHoldLine(
-  line: string,
+  holdLine: string,
   listener: ReplyListener | undefined,
 ): unknown {
-  const message = readRecord(
-    JSON.parse(line),
+  const message = readFields(
+    JSON.parse(holdLine),
     "Chrome hold sent an empty line.",
   );
   const error = message["error"];
@@ -320,8 +321,8 @@ function applyHoldLine(
   return message;
 }
 
-function readReplyRecord(unparsedReply: unknown): Record<string, unknown> {
-  return readRecord(
+function readReplyFields(unparsedReply: unknown): Record<string, unknown> {
+  return readFields(
     unparsedReply,
     "Chrome hold sent a reply it could not read.",
   );
@@ -372,16 +373,16 @@ function readAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   return target;
 }
 
-export function parseHoldCall(line: string): HoldCall {
+export function parseHoldCall(callLine: string): HoldCall {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(line);
+    parsed = JSON.parse(callLine);
   } catch {
     throw new Error("Chrome hold received a request it could not read.");
   }
 
-  const callFields = readRecord(
+  const callFields = readFields(
     parsed,
     "Chrome hold received an empty request.",
   );
@@ -422,11 +423,11 @@ export function parseHoldCall(line: string): HoldCall {
 }
 
 function readQueryCall(
-  kind: "conversations" | "thread",
+  callKind: "conversations" | "thread",
   address: HoldAddress,
   callFields: Record<string, unknown>,
 ): HoldCall {
-  const call: HoldCall = { kind, address };
+  const call: HoldCall = { kind: callKind, address };
   const query = readOptionalText(callFields, "query");
 
   if (query != null) call.query = query;
@@ -437,7 +438,7 @@ function readQueryCall(
 function readHoldAddress(unparsedAddress: unknown): HoldAddress {
   if (unparsedAddress == null) return {};
 
-  const addressFields = readRecord(
+  const addressFields = readFields(
     unparsedAddress,
     "Chrome hold received an empty address.",
   );
@@ -454,16 +455,16 @@ function readHoldAddress(unparsedAddress: unknown): HoldAddress {
 }
 
 function readProjectAction(unparsedAction: unknown): ProjectAction {
-  const actionFields = readRecord(
+  const actionFields = readFields(
     unparsedAction,
     "Chrome hold received a project action it could not read.",
   );
-  const name = readProjectName(actionFields["name"]);
+  const actionName = readProjectName(actionFields["name"]);
   const dryRun = actionFields["dryRun"] == true;
 
-  if (name == "file") {
+  if (actionName == "file") {
     const filing: FileChats = {
-      name,
+      name: actionName,
       dryRun,
       scrolls: readScrolls(actionFields["scrolls"]),
     };
@@ -474,7 +475,7 @@ function readProjectAction(unparsedAction: unknown): ProjectAction {
     return filing;
   }
 
-  const action: ProjectEdit = { name, dryRun };
+  const action: ProjectEdit = { name: actionName, dryRun };
   const project = readOptionalText(actionFields, "project");
   const nextName = readOptionalText(actionFields, "nextName");
 
@@ -487,7 +488,9 @@ function readProjectAction(unparsedAction: unknown): ProjectAction {
 function readScrolls(unparsedScrolls: unknown): number {
   if (typeof unparsedScrolls != "number") return defaultChatScrolls;
   if (Number.isInteger(unparsedScrolls) == false) return defaultChatScrolls;
-  if (unparsedScrolls < 1) return defaultChatScrolls;
+  const isScrollTooSmall = unparsedScrolls < 1;
+
+  if (isScrollTooSmall) return defaultChatScrolls;
 
   return unparsedScrolls;
 }
@@ -504,7 +507,7 @@ function readProjectName(unparsedName: unknown): ProjectAction["name"] {
 function readAskTools(unparsedTools: unknown): AskTools | undefined {
   if (unparsedTools == null) return undefined;
 
-  const toolFields = readRecord(
+  const toolFields = readFields(
     unparsedTools,
     "Chrome hold received ask tools it could not read.",
   );
@@ -520,7 +523,7 @@ function readAskTools(unparsedTools: unknown): AskTools | undefined {
   return tools;
 }
 
-function readRecord(
+function readFields(
   unparsedFields: unknown,
   failure: string,
 ): Record<string, unknown> {
@@ -546,8 +549,9 @@ function readRequiredText(
   key: string,
 ): string {
   const field = fields[key];
+  const isFieldMissing = typeof field != "string" || field.length == 0;
 
-  if (typeof field != "string" || field.length == 0) {
+  if (isFieldMissing) {
     throw new Error(`Chrome hold is missing ${key}.`);
   }
 

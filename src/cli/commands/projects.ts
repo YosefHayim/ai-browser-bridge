@@ -3,9 +3,9 @@
 
 import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
 import {
+  type ChatFiling,
   type ChatProject,
   defaultChatScrolls,
-  type FileMatch,
   type FileSkip,
   formatProjectReport,
   type ProjectAction,
@@ -25,24 +25,26 @@ export async function runProjects(
   const scrolls = readScrollCount(flags.scrolls);
   const action = readProjectCommand(positionals, flags.dryRun == true, scrolls);
   const settings = await readSettings(flags);
-  const holdOutcome = await callThroughChromeHold({
+  const holdAnswer = await callThroughChromeHold({
     kind: "projects",
     address: readHoldAddress(settings),
     action,
   });
 
-  const report = readProjectReport(holdOutcome.body);
+  const projectReport = readProjectReport(holdAnswer.heldMessage);
 
   if (flags.asJson) {
-    console.log(JSON.stringify(report, null, 2));
+    console.log(JSON.stringify(projectReport, null, 2));
     return;
   }
 
-  process.stdout.write(formatProjectReport(report));
+  process.stdout.write(formatProjectReport(projectReport));
 }
 
 export function readScrollCount(scrollFlag: string | undefined): number {
-  if (scrollFlag == null || scrollFlag.length == 0) return defaultChatScrolls;
+  const isScrollFlagBlank = scrollFlag == null || scrollFlag.length == 0;
+
+  if (isScrollFlagBlank) return defaultChatScrolls;
 
   const scrolls = Number(scrollFlag);
   const isWholeNumber = Number.isInteger(scrolls) && scrolls > 0;
@@ -123,27 +125,27 @@ function readProjectReport(heldReport: unknown): ProjectReport {
     throw new Error("Chrome hold returned an unexpected project report.");
   }
 
-  const report: ProjectReport = {
+  const projectReport: ProjectReport = {
     projects: projects.map(readProject),
-    matches: filedChats.map(readMatch),
+    matches: filedChats.map(readChatFiling),
     skipped: skipped.map(readSkip),
-    moved: moved.map(readMatch),
+    moved: moved.map(readChatFiling),
   };
   const notice = Reflect.get(heldReport, "notice");
 
-  if (typeof notice == "string") report.notice = notice;
+  if (typeof notice == "string") projectReport.notice = notice;
 
-  return report;
+  return projectReport;
 }
 
 function readProject(heldProject: unknown): ChatProject {
   const id = readField(heldProject, "id");
-  const name = readField(heldProject, "name");
+  const projectName = readField(heldProject, "name");
 
-  return { id, name };
+  return { id, name: projectName };
 }
 
-function readMatch(heldFiling: unknown): FileMatch {
+function readChatFiling(heldFiling: unknown): ChatFiling {
   return {
     chatId: readField(heldFiling, "chatId"),
     title: readField(heldFiling, "title"),

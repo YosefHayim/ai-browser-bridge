@@ -11,7 +11,7 @@ export async function chooseGrokTools(
 ): Promise<void> {
   if (tools.image == false) return;
 
-  const alreadyOn = await page.evaluate(readImageOptions);
+  const alreadyOn = await page.evaluate(readImageChoice);
 
   if (alreadyOn == "shown") return;
 
@@ -31,9 +31,9 @@ export async function chooseGrokTools(
   const confirmDeadline = Date.now() + 2_000;
 
   while (Date.now() < confirmDeadline) {
-    const shown = await page.evaluate(readImageOptions);
+    const imageChoice = await page.evaluate(readImageChoice);
 
-    if (shown == "shown") return;
+    if (imageChoice == "shown") return;
 
     await setTimeout(200);
   }
@@ -41,7 +41,7 @@ export async function chooseGrokTools(
   throw new Error("Could not see Image options on the Grok composer.");
 }
 
-function readImageOptions(): string {
+function readImageChoice(): string {
   const buttons = document.querySelectorAll("button");
 
   for (const button of buttons) {

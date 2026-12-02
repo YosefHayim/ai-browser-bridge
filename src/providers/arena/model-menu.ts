@@ -33,7 +33,7 @@ export async function chooseArenaModel(
   if (chosenName == null) {
     await page.clickFirst([modelButton]);
 
-    throw new Error(formatMissingModel(requested, choices));
+    throw new Error(describeMissingModel(requested, choices));
   }
 
   const clicked = await page.evaluate(clickArenaModel, chosenName);
@@ -51,9 +51,10 @@ export async function chooseArenaModel(
 
     if (selected.toLocaleLowerCase() == chosenName.toLocaleLowerCase()) return;
 
-    const shown = await page.evaluate(readArenaModelButton);
+    const currentModelName = await page.evaluate(readArenaModelButton);
 
-    if (shown.toLocaleLowerCase() == chosenName.toLocaleLowerCase()) return;
+    if (currentModelName.toLocaleLowerCase() == chosenName.toLocaleLowerCase())
+      return;
 
     await setTimeout(200);
   }
@@ -87,9 +88,9 @@ function arenaModelMenuIsOpen(): boolean {
   const buttons = document.querySelectorAll('button[aria-label="Model"]');
 
   for (const button of buttons) {
-    const box = button.getBoundingClientRect();
+    const buttonBounds = button.getBoundingClientRect();
 
-    const isBoxHidden = box.width < 1 || box.height < 1;
+    const isBoxHidden = buttonBounds.width < 1 || buttonBounds.height < 1;
 
     if (isBoxHidden) continue;
     if (button.getAttribute("data-state") == "open") return true;
@@ -104,19 +105,19 @@ function arrayOfNames(names: unknown): string[] {
 
   const choices: string[] = [];
 
-  for (const name of names) {
-    if (typeof name != "string") continue;
-    const isNameBlank = name.length == 0;
+  for (const modelName of names) {
+    if (typeof modelName != "string") continue;
+    const isModelNameBlank = modelName.length == 0;
 
-    if (isNameBlank) continue;
+    if (isModelNameBlank) continue;
 
-    choices.push(name);
+    choices.push(modelName);
   }
 
   return choices;
 }
 
-function formatMissingModel(
+function describeMissingModel(
   requested: string,
   choices: readonly string[],
 ): string {
@@ -168,7 +169,7 @@ function readArenaModelNames(): string[] {
   return names;
 }
 
-function clickArenaModel(name: string): boolean {
+function clickArenaModel(wantedModelName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const modelChoices = document.querySelectorAll("[role='option']");
@@ -199,7 +200,7 @@ function clickArenaModel(name: string): boolean {
       modelName += character;
     }
 
-    if (modelName != name) continue;
+    if (modelName != wantedModelName) continue;
     if (option instanceof HTMLElement == false) continue;
 
     option.click();

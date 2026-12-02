@@ -52,12 +52,12 @@ export class ArenaProvider implements ChatSite {
 function arenaLoginIsShowing(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll("button, a");
+  const loginControls = document.querySelectorAll("button, a");
   var controlName = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const spacedControlName = node.textContent ?? "";
+  for (const loginControl of loginControls) {
+    const spacedControlName = loginControl.textContent ?? "";
 
     controlName = "";
     wasPreviousSpace = false;

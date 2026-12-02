@@ -45,9 +45,9 @@ async function chooseDuckTool(
   const deadline = Date.now() + 2_000;
 
   while (Date.now() < deadline) {
-    const shown = await page.evaluate(readDuckToolChip, toolName);
+    const duckToolChip = await page.evaluate(readDuckToolChip, toolName);
 
-    if (shown == "on") return;
+    if (duckToolChip == "on") return;
 
     await setTimeout(200);
   }
@@ -58,15 +58,15 @@ async function chooseDuckTool(
 function readDuckToolChip(toolName: string): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll("button");
+  const toolButtons = document.querySelectorAll("button");
   var buttonName = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    if (node.getAttribute("role") == "menuitemradio") continue;
-    if (node.closest("[role='menu']") != null) continue;
+  for (const toolButton of toolButtons) {
+    if (toolButton.getAttribute("role") == "menuitemradio") continue;
+    if (toolButton.closest("[role='menu']") != null) continue;
 
-    const spacedButtonName = node.textContent ?? "";
+    const spacedButtonName = toolButton.textContent ?? "";
 
     buttonName = "";
     wasPreviousSpace = false;

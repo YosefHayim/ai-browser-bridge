@@ -154,21 +154,21 @@ function readChatIdQuery(pageAddress: string): string | undefined {
 }
 
 function isDuckChatId(chatId: string): boolean {
-  const parts = chatId.split("-");
+  const idGroups = chatId.split("-");
 
-  const isPartCountWrong = parts.length != 5;
+  const isPartCountWrong = idGroups.length != 5;
 
   if (isPartCountWrong) return false;
 
   const lengths = [8, 4, 4, 4, 12];
   var index = 0;
 
-  for (const part of parts) {
-    const isPartLengthWrong = part.length != lengths[index];
+  for (const idGroup of idGroups) {
+    const isPartLengthWrong = idGroup.length != lengths[index];
 
     if (isPartLengthWrong) return false;
 
-    for (const character of part) {
+    for (const character of idGroup) {
       const isHex = "0123456789abcdefABCDEF".includes(character);
 
       if (isHex == false) return false;
@@ -216,14 +216,14 @@ function readDuckSidebarTitles(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const titles: string[] = [];
-  const nodes = document.querySelectorAll(
+  const chatButtons = document.querySelectorAll(
     "[data-testid='ChatsList'] [role='button']",
   );
   var sidebarTitle = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const spacedTitle = node.textContent ?? "";
+  for (const chatButton of chatButtons) {
+    const spacedTitle = chatButton.textContent ?? "";
 
     sidebarTitle = "";
     wasPreviousSpace = false;
@@ -255,12 +255,12 @@ function readDuckSidebarTitles(): string[] {
 function clickNewDuckChat(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll("button");
+  const newChatButtons = document.querySelectorAll("button");
   var buttonName = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const spacedButtonName = node.textContent ?? "";
+  for (const newChatButton of newChatButtons) {
+    const spacedButtonName = newChatButton.textContent ?? "";
 
     buttonName = "";
     wasPreviousSpace = false;
@@ -280,9 +280,9 @@ function clickNewDuckChat(): boolean {
     }
 
     if (buttonName.startsWith("New Chat") == false) continue;
-    if (node instanceof HTMLElement == false) continue;
+    if (newChatButton instanceof HTMLElement == false) continue;
 
-    node.click();
+    newChatButton.click();
 
     return true;
   }
@@ -293,14 +293,14 @@ function clickNewDuckChat(): boolean {
 function clickDuckSidebarChat(title: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll(
+  const chatButtons = document.querySelectorAll(
     "[data-testid='ChatsList'] [role='button']",
   );
   var sidebarTitle = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const spacedTitle = node.textContent ?? "";
+  for (const chatButton of chatButtons) {
+    const spacedTitle = chatButton.textContent ?? "";
 
     sidebarTitle = "";
     wasPreviousSpace = false;
@@ -320,9 +320,9 @@ function clickDuckSidebarChat(title: string): boolean {
     }
 
     if (sidebarTitle != title) continue;
-    if (node instanceof HTMLElement == false) continue;
+    if (chatButton instanceof HTMLElement == false) continue;
 
-    node.click();
+    chatButton.click();
 
     return true;
   }

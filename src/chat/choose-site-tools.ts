@@ -9,8 +9,8 @@ import { chooseDeepSeekTools } from "@/providers/deepseek/composer-tools.ts";
 import { chooseDuckTools } from "@/providers/duck/composer-tools.ts";
 import {
   chooseGeminiTools,
-  finishGeminiFileInput,
-  prepareGeminiFileInput,
+  finishGeminiFileField,
+  prepareGeminiFileField,
 } from "@/providers/gemini/composer-tools.ts";
 import { chooseGrokTools } from "@/providers/grok/composer-tools.ts";
 import { siteLabel } from "@/providers/open-site.ts";
@@ -31,9 +31,9 @@ export async function chooseSiteTools(
 
   if (tools.filePath == null) return;
 
-  if (id == "gemini") await prepareGeminiFileInput(page);
+  if (id == "gemini") await prepareGeminiFileField(page);
 
   await attachComposerFile(page, tools.filePath, siteLabel(id));
 
-  if (id == "gemini") await finishGeminiFileInput(page);
+  if (id == "gemini") await finishGeminiFileField(page);
 }

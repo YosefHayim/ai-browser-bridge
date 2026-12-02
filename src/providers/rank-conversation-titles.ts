@@ -81,11 +81,11 @@ export function rankConversations(
   }
 
   function compareConversations(
-    left: SidebarConversation,
-    right: SidebarConversation,
+    firstConversation: SidebarConversation,
+    secondConversation: SidebarConversation,
   ): number {
-    const leftScore = left.score ?? 0;
-    const rightScore = right.score ?? 0;
+    const leftScore = firstConversation.score ?? 0;
+    const rightScore = secondConversation.score ?? 0;
 
     return rightScore - leftScore;
   }

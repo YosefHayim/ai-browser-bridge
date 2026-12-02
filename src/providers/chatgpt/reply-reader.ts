@@ -143,15 +143,15 @@ function readExtendedReply(
 }
 
 function sameReplyList(
-  left: readonly string[],
-  right: readonly string[],
+  earlierReplies: readonly string[],
+  laterReplies: readonly string[],
 ): boolean {
-  const sameLength = left.length == right.length;
+  const sameLength = earlierReplies.length == laterReplies.length;
 
   if (sameLength == false) return false;
 
-  for (let index = 0; index < left.length; index += 1) {
-    const sameTurn = left[index] == right[index];
+  for (let index = 0; index < earlierReplies.length; index += 1) {
+    const sameTurn = earlierReplies[index] == laterReplies[index];
 
     if (sameTurn == false) return false;
   }
@@ -181,36 +181,38 @@ function readAssistantReplies(): string[] {
   const replies: string[] = [];
   // The turn wrapper includes the screen-reader label. Its text is "ChatGPT said: pong".
   // The message node is only the reply, for example "pong".
-  let nodes = Array.from(
+  let answerNodes = Array.from(
     document.querySelectorAll('[data-markdown-text-style="assistant-message"]'),
   );
 
-  if (nodes.length == 0) {
-    nodes = Array.from(
+  const hasNoAnswerNode = answerNodes.length == 0;
+
+  if (hasNoAnswerNode) {
+    answerNodes = Array.from(
       document.querySelectorAll(
         '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
       ),
     );
   }
 
-  for (const node of nodes) {
+  for (const answerNode of answerNodes) {
     // Collapsed DOM whitespace makes duplicate replies compare reliably.
     // "The\n  branch" becomes "The branch".
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
     let reply = "";
-    let previousWasSpace = false;
+    let wasPreviousSpace = false;
 
     for (const character of spacedReply) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = reply.length > 0;
+        wasPreviousSpace = reply.length > 0;
         continue;
       }
 
-      if (previousWasSpace) reply += " ";
+      if (wasPreviousSpace) reply += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       reply += character;
     }
     const isReplyEmpty = reply.length == 0;

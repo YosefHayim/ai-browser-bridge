@@ -33,10 +33,12 @@ function sendChatGpt(page: ChromeTab, call: ChatGptCall): Promise<ChatGptHttp> {
   return page.evaluate(sendChatGptHttp, call);
 }
 
-export function readHttpKind(status: number): "ok" | "rate-limited" | "failed" {
-  if (status == 429) return "rate-limited";
+export function readHttpKind(
+  httpStatus: number,
+): "ok" | "rate-limited" | "failed" {
+  if (httpStatus == 429) return "rate-limited";
 
-  const isSuccess = status >= 200 && status < 300;
+  const isSuccess = httpStatus >= 200 && httpStatus < 300;
 
   if (isSuccess) return "ok";
 
@@ -53,7 +55,7 @@ async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   }
 
   const session: unknown = await sessionReply.json();
-  var token = "";
+  var accessToken = "";
 
   if (
     typeof session == "object" &&
@@ -62,32 +64,34 @@ async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   ) {
     const candidate = Reflect.get(session, "accessToken");
 
-    if (typeof candidate == "string") token = candidate;
+    if (typeof candidate == "string") accessToken = candidate;
   }
 
-  if (token.length == 0) {
+  const isAccessTokenBlank = accessToken.length == 0;
+
+  if (isAccessTokenBlank) {
     throw new Error(
       "ChatGPT session has no access token. Sign in to chatgpt.com in this Chrome.",
     );
   }
 
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${accessToken}`,
   };
-  const hasRequestText = call.bodyText != null;
-  var requestText: string | undefined;
+  const hasCallMessage = call.bodyText != null;
+  var callMessage: string | undefined;
 
-  if (hasRequestText) {
+  if (hasCallMessage) {
     headers["Content-Type"] = "application/json";
-    requestText = call.bodyText;
+    callMessage = call.bodyText;
   }
 
   const init: RequestInit = { method: call.method, headers };
 
-  if (requestText != null) init.body = requestText;
+  if (callMessage != null) init.body = callMessage;
 
   const apiReply = await fetch(call.apiPath, init);
-  const replyText = await apiReply.text();
+  const apiMessage = await apiReply.text();
 
-  return { status: apiReply.status, bodyText: replyText };
+  return { status: apiReply.status, bodyText: apiMessage };
 }

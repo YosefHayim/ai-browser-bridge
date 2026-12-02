@@ -29,9 +29,9 @@ async function choosePerplexitySearch(page: ChromeTab): Promise<void> {
     throw new Error("Could not choose Search on this Perplexity page.");
   }
 
-  const shown = await page.evaluate(readPressedButton, "Search");
+  const searchToggle = await page.evaluate(readPressedButton, "Search");
 
-  if (shown == "on") return;
+  if (searchToggle == "on") return;
 
   throw new Error("Could not see Search turned on for Perplexity.");
 }
@@ -63,9 +63,9 @@ async function choosePerplexityResearch(page: ChromeTab): Promise<void> {
       );
     }
 
-    const shown = await page.evaluate(readResearchChip);
+    const researchChip = await page.evaluate(readResearchChip);
 
-    if (shown == "shown") isChipShown = true;
+    if (researchChip == "shown") isChipShown = true;
 
     await setTimeout(200);
   }
@@ -118,14 +118,14 @@ function researchUpgradeIsOpen(): string {
 }
 
 function readResearchChip(): string {
-  const nodes = document.querySelectorAll("button, div, span");
+  const chipNodes = document.querySelectorAll("button, div, span");
 
-  for (const node of nodes) {
-    if (node.closest("[role='menu']") != null) continue;
-    if (node.closest("[role='dialog']") != null) continue;
-    if (node.closest("[role='alertdialog']") != null) continue;
+  for (const chipNode of chipNodes) {
+    if (chipNode.closest("[role='menu']") != null) continue;
+    if (chipNode.closest("[role='dialog']") != null) continue;
+    if (chipNode.closest("[role='alertdialog']") != null) continue;
 
-    const chipLabel = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    const chipLabel = (chipNode.textContent ?? "").replace(/\s+/g, " ").trim();
     const isChipLabelOutOfRange =
       chipLabel.length == 0 || chipLabel.length > 40;
 

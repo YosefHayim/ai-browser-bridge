@@ -437,46 +437,46 @@ function latestLocalPrompt(
 
 function formatExchange(exchange: ExchangeLine): string {
   const speaker = speakerLabel(exchange.from);
-  const shownWords = shownTurnText(exchange.text);
+  const shownWords = stripChatGptLabel(exchange.text);
 
   return `\n${speaker}:\n\n${shownWords}\n`;
 }
 
-function isBrowserSide(name: string): boolean {
-  if (name == "chatgpt") return true;
-  if (name == "claude") return true;
-  if (name == "gemini") return true;
-  if (name == "grok") return true;
-  if (name == "perplexity") return true;
-  if (name == "deepseek") return true;
-  if (name == "duck") return true;
-  if (name == "arena") return true;
+function isBrowserSide(sideName: string): boolean {
+  if (sideName == "chatgpt") return true;
+  if (sideName == "claude") return true;
+  if (sideName == "gemini") return true;
+  if (sideName == "grok") return true;
+  if (sideName == "perplexity") return true;
+  if (sideName == "deepseek") return true;
+  if (sideName == "duck") return true;
+  if (sideName == "arena") return true;
 
   return false;
 }
 
-function speakerLabel(name: string): string {
-  if (name == "chatgpt") return "ChatGPT";
-  if (name == "claude") return "Claude";
-  if (name == "gemini") return "Gemini";
-  if (name == "grok") return "Grok";
-  if (name == "perplexity") return "Perplexity";
-  if (name == "deepseek") return "DeepSeek";
-  if (name == "duck") return "Duck.ai";
-  if (name == "arena") return "Arena";
-  if (name == "terminal") return "Agent";
+function speakerLabel(sideName: string): string {
+  if (sideName == "chatgpt") return "ChatGPT";
+  if (sideName == "claude") return "Claude";
+  if (sideName == "gemini") return "Gemini";
+  if (sideName == "grok") return "Grok";
+  if (sideName == "perplexity") return "Perplexity";
+  if (sideName == "deepseek") return "DeepSeek";
+  if (sideName == "duck") return "Duck.ai";
+  if (sideName == "arena") return "Arena";
+  if (sideName == "terminal") return "Agent";
 
-  const first = name[0];
+  const first = sideName[0];
 
   if (first == null) return "Agent";
 
-  return first.toUpperCase() + name.slice(1);
+  return first.toUpperCase() + sideName.slice(1);
 }
 
 // The page label is not part of the reply.
 // "ChatGPT said:ChatGPTpong" is shown as "pong".
 // A real reply that starts with "ChatGPT" keeps that word when a space follows the label.
-function shownTurnText(turnWords: string): string {
+function stripChatGptLabel(turnWords: string): string {
   const gluedLabel = "ChatGPT said:ChatGPT";
 
   if (turnWords.startsWith(gluedLabel))

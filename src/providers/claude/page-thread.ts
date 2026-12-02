@@ -30,14 +30,14 @@ function readClaudeTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: ListedTurn[] = [];
-  const nodes = document.querySelectorAll(
+  const turnNodes = document.querySelectorAll(
     '[data-testid="user-message"], .standard-markdown',
   );
   var speaker = "";
 
-  for (const node of nodes) {
-    const isUser = node.getAttribute("data-testid") == "user-message";
-    const insideUser = node.closest('[data-testid="user-message"]');
+  for (const turnNode of turnNodes) {
+    const isUser = turnNode.getAttribute("data-testid") == "user-message";
+    const insideUser = turnNode.closest('[data-testid="user-message"]');
 
     if (isUser == false && insideUser != null) continue;
 
@@ -45,7 +45,7 @@ function readClaudeTurns(): ListedTurn[] {
 
     if (isUser) speaker = "You";
 
-    turns.push({ speaker, text: node.textContent ?? "" });
+    turns.push({ speaker, text: turnNode.textContent ?? "" });
   }
 
   return turns;

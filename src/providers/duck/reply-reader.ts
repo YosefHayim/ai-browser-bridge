@@ -37,18 +37,18 @@ function readDuckReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll(
+  const answerNodes = document.querySelectorAll(
     'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
   );
   var reply = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const parent = node.parentElement;
+  for (const answerNode of answerNodes) {
+    const parent = answerNode.parentElement;
 
     if (parent != null && parent.closest(".space-y-4") != null) continue;
 
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;

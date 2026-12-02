@@ -41,22 +41,22 @@ function readGeminiReplies(): string[] {
     "user-query, .query-text, .user-query, [data-message-author='user']";
   const assistantSelector =
     "model-response, message-content, .model-response-text, .response-content";
-  const nodes = document.querySelectorAll(assistantSelector);
+  const answerNodes = document.querySelectorAll(assistantSelector);
   var reply = "";
   var wasPreviousSpace = false;
   var ancestor: Element | null = null;
   var heading = "gemini said";
 
-  for (const node of nodes) {
-    ancestor = node.parentElement;
+  for (const answerNode of answerNodes) {
+    ancestor = answerNode.parentElement;
 
     if (ancestor != null && ancestor.closest(assistantSelector) != null) {
       continue;
     }
 
-    if (node.closest(userSelector) != null) continue;
+    if (answerNode.closest(userSelector) != null) continue;
 
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;

@@ -29,9 +29,9 @@ async function chooseDeepSeekToggle(
     throw new Error(`Could not choose ${toggleName} on this DeepSeek page.`);
   }
 
-  const shown = await page.evaluate(readDeepSeekToggle, toggleName);
+  const currentToggle = await page.evaluate(readDeepSeekToggle, toggleName);
 
-  if (shown == "on") return;
+  if (currentToggle == "on") return;
 
   throw new Error(`Could not see ${toggleName} turned on for DeepSeek.`);
 }

@@ -37,26 +37,26 @@ function readArenaReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll("ol .prose");
+  const proseNodes = document.querySelectorAll("ol .prose");
   var reply = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    if (node.closest(".self-end") != null) continue;
-    if (node.closest(".editor-content") != null) continue;
-    if (node.closest("[role='dialog']") != null) continue;
+  for (const proseNode of proseNodes) {
+    if (proseNode.closest(".self-end") != null) continue;
+    if (proseNode.closest(".editor-content") != null) continue;
+    if (proseNode.closest("[role='dialog']") != null) continue;
 
-    const parent = node.parentElement;
+    const parent = proseNode.parentElement;
 
     if (parent != null && parent.closest(".prose") != null) continue;
 
-    const box = node.getBoundingClientRect();
+    const proseBounds = proseNode.getBoundingClientRect();
 
-    const isBoxHidden = box.width < 1 || box.height < 1;
+    const isBoxHidden = proseBounds.width < 1 || proseBounds.height < 1;
 
     if (isBoxHidden) continue;
 
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = proseNode.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;

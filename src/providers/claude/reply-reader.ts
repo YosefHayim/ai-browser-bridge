@@ -37,16 +37,16 @@ function readClaudeReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll(".standard-markdown");
+  const answerNodes = document.querySelectorAll(".standard-markdown");
   var reply = "";
   var wasPreviousSpace = false;
 
-  for (const node of nodes) {
-    const insideUser = node.closest('[data-testid="user-message"]');
+  for (const answerNode of answerNodes) {
+    const insideUser = answerNode.closest('[data-testid="user-message"]');
 
     if (insideUser != null) continue;
 
-    const spacedReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;

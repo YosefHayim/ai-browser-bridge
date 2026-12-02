@@ -6,7 +6,7 @@ import { basename } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
-const fileInput = 'input[type="file"]';
+const fileFieldSelector = 'input[type="file"]';
 
 export async function attachComposerFile(
   page: ChromeTab,
@@ -20,7 +20,7 @@ export async function attachComposerFile(
   }
 
   const fileName = basename(filePath);
-  const attached = await page.setInputFiles(fileInput, [filePath]);
+  const attached = await page.setInputFiles(fileFieldSelector, [filePath]);
 
   if (attached == false) {
     throw new Error(`${label} file input was not found.`);
@@ -29,11 +29,11 @@ export async function attachComposerFile(
   const deadline = Date.now() + 2_000;
 
   while (Date.now() < deadline) {
-    const shown = await page.evaluate(readAttachedName, fileName);
+    const attachedFile = await page.evaluate(readAttachedName, fileName);
 
-    if (shown == "shown") return;
+    if (attachedFile == "shown") return;
 
-    if (shown == "too-small") {
+    if (attachedFile == "too-small") {
       throw new Error(`${label} rejected the file because it is too small.`);
     }
 
@@ -58,11 +58,11 @@ function readAttachedName(fileName: string): string {
     if (alt.includes(fileName)) return "shown";
   }
 
-  const nodes = document.querySelectorAll("[title], [aria-label]");
+  const labelNodes = document.querySelectorAll("[title], [aria-label]");
 
-  for (const node of nodes) {
-    const title = node.getAttribute("title") ?? "";
-    const label = node.getAttribute("aria-label") ?? "";
+  for (const labelNode of labelNodes) {
+    const title = labelNode.getAttribute("title") ?? "";
+    const label = labelNode.getAttribute("aria-label") ?? "";
 
     if (title.includes(fileName)) return "shown";
     if (label.includes(fileName)) return "shown";

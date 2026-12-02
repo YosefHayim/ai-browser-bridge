@@ -32,7 +32,7 @@ export interface ChatGptPage {
   chooseComposerChoice(
     page: ChromeTab,
     menu: ComposerMenu,
-    name: string,
+    choiceName: string,
   ): Promise<void>;
   getReplies(page: ChromeTab): Promise<string[]>;
   getThread(page: ChromeTab): Promise<PageTurn[]>;

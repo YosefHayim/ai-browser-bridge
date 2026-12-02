@@ -109,13 +109,13 @@ function readSidebarLinks(): SidebarLink[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const links: SidebarLink[] = [];
-  const nodes = document.querySelectorAll(
+  const chatLinks = document.querySelectorAll(
     'a[href*="/session/"], a[href*="/search/"]',
   );
 
-  for (const node of nodes) {
-    const href = node.getAttribute("href") ?? "";
-    const title = node.textContent ?? "";
+  for (const chatLink of chatLinks) {
+    const href = chatLink.getAttribute("href") ?? "";
+    const title = chatLink.textContent ?? "";
 
     const isHrefBlank = href.length == 0;
 
