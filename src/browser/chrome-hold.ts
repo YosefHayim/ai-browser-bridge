@@ -335,7 +335,9 @@ function readChatReply(message: Record<string, unknown>): ChatReply {
     providerName == "gemini" ||
     providerName == "grok" ||
     providerName == "perplexity" ||
-    providerName == "deepseek"
+    providerName == "deepseek" ||
+    providerName == "duck" ||
+    providerName == "arena"
   ) {
     return {
       sessionId: readRequiredText(message, "sessionId"),

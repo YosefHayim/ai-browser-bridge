@@ -18,7 +18,9 @@ export type SiteId =
   | "gemini"
   | "grok"
   | "perplexity"
-  | "deepseek";
+  | "deepseek"
+  | "duck"
+  | "arena";
 
 export interface ChatSite {
   id: SiteId;

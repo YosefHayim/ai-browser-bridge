@@ -1,0 +1,128 @@
+// Turns on one Duck.ai tool before the prompt is sent.
+// Web Search and Create Image are separate choices in the Tools menu.
+
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { AskTools } from "@/chat/ask-chatgpt.ts";
+
+const toolsButton = '[data-testid="duckai-tools-button"]';
+
+export async function chooseDuckTools(
+  page: ChromeTab,
+  tools: AskTools,
+): Promise<void> {
+  if (tools.search && tools.image) {
+    throw new Error("Duck.ai ask takes --search or --image, not both.");
+  }
+
+  if (tools.search) await chooseDuckTool(page, "Web Search");
+  if (tools.image) await chooseDuckTool(page, "Create Image");
+}
+
+async function chooseDuckTool(
+  page: ChromeTab,
+  toolName: string,
+): Promise<void> {
+  const already = await page.evaluate(readDuckToolChip, toolName);
+
+  if (already == "on") return;
+
+  const opened = await page.clickFirst([toolsButton]);
+
+  if (opened == false) throw new Error("Could not open Duck.ai tools.");
+
+  await setTimeout(300);
+
+  const clicked = await page.evaluate(clickDuckTool, toolName);
+
+  if (clicked == false) {
+    throw new Error(`Could not choose ${toolName} on this Duck.ai page.`);
+  }
+
+  const deadline = Date.now() + 2_000;
+
+  while (Date.now() < deadline) {
+    const shown = await page.evaluate(readDuckToolChip, toolName);
+
+    if (shown == "on") return;
+
+    await setTimeout(200);
+  }
+
+  throw new Error(`Could not see ${toolName} turned on for Duck.ai.`);
+}
+
+function readDuckToolChip(toolName: string): string {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const nodes = document.querySelectorAll("button");
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const node of nodes) {
+    if (node.getAttribute("role") == "menuitemradio") continue;
+    if (node.closest("[role='menu']") != null) continue;
+
+    const rawText = node.textContent ?? "";
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text == toolName) return "on";
+  }
+
+  return "missing";
+}
+
+function clickDuckTool(toolName: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const items = document.querySelectorAll("[role='menuitemradio']");
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const item of items) {
+    const rawText = item.textContent ?? "";
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text.startsWith(toolName) == false) continue;
+    if (item instanceof HTMLElement == false) continue;
+    if (item.getAttribute("aria-checked") == "true") return true;
+
+    item.click();
+
+    return true;
+  }
+
+  return false;
+}

@@ -1,0 +1,123 @@
+import { describe, expect, test } from "vitest";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import {
+  conversationFromDuckTitle,
+  isDuckChromeLabel,
+  openConversation,
+  readDuckConversationId,
+} from "./conversations.ts";
+
+describe("readDuckConversationId", () => {
+  test("reads a title and ignores the home address", () => {
+    expect(readDuckConversationId("harbor notes")).toBe("harbor notes");
+    expect(readDuckConversationId("https://duck.ai/chat")).toBeUndefined();
+    expect(readDuckConversationId("https://duck.ai/chat/")).toBeUndefined();
+    expect(readDuckConversationId("https://duck.ai/chat/kept")).toBe("kept");
+    expect(readDuckConversationId("https://duck.ai/chat?chatID=kept&x=1")).toBe(
+      "kept",
+    );
+  });
+});
+
+describe("conversationFromDuckTitle", () => {
+  test("keeps a chat title and drops the New Chat control", () => {
+    expect(conversationFromDuckTitle("Hello\n  there")).toEqual({
+      id: "Hello there",
+      title: "Hello there",
+      href: "https://duck.ai/chat",
+    });
+    expect(isDuckChromeLabel("New Chat⌘ + ⇧ + O")).toBe(true);
+    expect(conversationFromDuckTitle("New Chat")).toBeUndefined();
+  });
+});
+
+describe("openConversation", () => {
+  test("opens a new chat", async () => {
+    const page = new VisitingPage("https://example.com/");
+
+    await openConversation(page, undefined, true);
+
+    expect(page.visits).toEqual(["https://duck.ai/chat"]);
+  });
+
+  test("opens a chat from its id", async () => {
+    const page = new VisitingPage("https://example.com/");
+    const chatId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+    page.userMessages = 1;
+
+    await openConversation(page, chatId, false);
+
+    expect(page.visits).toEqual([`https://duck.ai/chat?chatID=${chatId}`]);
+  });
+
+  test("clicks New Chat when this tab already has a turn", async () => {
+    const page = new VisitingPage("https://duck.ai/chat");
+
+    page.userMessages = 1;
+
+    await openConversation(page, undefined, true);
+
+    expect(page.evaluated).toEqual(["clickNewDuckChat"]);
+  });
+});
+
+class VisitingPage implements ChromeTab {
+  readonly visits: string[] = [];
+  readonly evaluated: string[] = [];
+  userMessages = 0;
+  private currentUrl: string;
+
+  constructor(currentUrl: string) {
+    this.currentUrl = currentUrl;
+  }
+
+  url(): string {
+    return this.currentUrl;
+  }
+
+  async goto(url: string): Promise<void> {
+    this.visits.push(url);
+    this.currentUrl = url;
+  }
+
+  async count(selector: string): Promise<number> {
+    if (selector.includes("user-message")) return this.userMessages;
+
+    return 0;
+  }
+
+  async fill(): Promise<boolean> {
+    return false;
+  }
+
+  async clickFirst(): Promise<boolean> {
+    return false;
+  }
+
+  async pressEnter(): Promise<void> {}
+
+  async clickLabel(): Promise<boolean> {
+    return false;
+  }
+
+  async clickText(): Promise<boolean> {
+    return false;
+  }
+
+  async hover(): Promise<boolean> {
+    return false;
+  }
+
+  async setInputFiles(): Promise<boolean> {
+    return false;
+  }
+
+  async evaluate(browserFunction: { name: string }): Promise<never> {
+    this.evaluated.push(browserFunction.name);
+
+    return true as never;
+  }
+
+  async close(): Promise<void> {}
+}

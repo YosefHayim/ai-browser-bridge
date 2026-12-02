@@ -1,0 +1,315 @@
+// Lists Duck.ai chats from the sidebar and opens one by its title.
+// Duck.ai keeps those chats on this device, so a new chat opens https://duck.ai/chat.
+
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { SidebarConversation } from "@/providers/chat-site.ts";
+import {
+  openChatAddress,
+  readPathSegment,
+} from "@/providers/conversation-url.ts";
+import { collapsePageText } from "@/providers/page-text.ts";
+import { rankConversations } from "@/providers/rank-conversation-titles.ts";
+
+const newChatUrl = "https://duck.ai/chat";
+
+export async function listConversations(
+  page: ChromeTab,
+  query?: string,
+): Promise<SidebarConversation[]> {
+  const titles = await page.evaluate(readDuckSidebarTitles);
+  const conversations: SidebarConversation[] = [];
+  const seenTitles = new Set<string>();
+
+  for (const rawTitle of titles) {
+    const conversation = conversationFromDuckTitle(rawTitle);
+
+    if (conversation == null) continue;
+    if (seenTitles.has(conversation.id)) continue;
+
+    seenTitles.add(conversation.id);
+    conversations.push(conversation);
+  }
+
+  return rankConversations(conversations, query);
+}
+
+export async function openConversation(
+  page: ChromeTab,
+  conversationId?: string,
+  startNew = false,
+): Promise<void> {
+  if (startNew) {
+    await openChatAddress(page, newChatUrl);
+
+    const existingTurns = await page.count('[data-testid="user-message"]');
+
+    if (existingTurns == 0) return;
+
+    const clicked = await page.evaluate(clickNewDuckChat);
+
+    if (clicked == false) throw new Error("Duck.ai new chat was not found.");
+
+    return;
+  }
+
+  if (conversationId != null && conversationId.length > 0) {
+    const chatAddress = duckChatAddress(conversationId);
+
+    if (chatAddress != null) {
+      await openChatAddress(page, chatAddress);
+      await waitForDuckTurn(page);
+      return;
+    }
+
+    const clicked = await page.evaluate(clickDuckSidebarChat, conversationId);
+
+    if (clicked == false) throw new Error("Duck.ai chat was not found.");
+
+    return;
+  }
+
+  const composerCount = await page.count('textarea[name="user-prompt"]');
+
+  if (composerCount > 0) return;
+
+  await openChatAddress(page, newChatUrl);
+}
+
+export function conversationFromDuckTitle(
+  rawTitle: string,
+): SidebarConversation | undefined {
+  const title = collapsePageText(rawTitle);
+  const isTitleMissing = title.length == 0;
+
+  if (isTitleMissing) return undefined;
+  if (isDuckChromeLabel(title)) return undefined;
+
+  return {
+    id: title,
+    title,
+    href: newChatUrl,
+  };
+}
+
+export function readDuckConversationId(
+  conversationUrl: string,
+): string | undefined {
+  const fromQuery = readChatIdQuery(conversationUrl);
+
+  if (fromQuery != null) return fromQuery;
+
+  if (conversationUrl.includes("duck.ai")) {
+    return readPathSegment(conversationUrl, "/chat/");
+  }
+
+  if (conversationUrl.startsWith("http://")) return undefined;
+  if (conversationUrl.startsWith("https://")) return undefined;
+
+  return conversationUrl;
+}
+
+export function duckChatAddress(conversationId: string): string | undefined {
+  if (conversationId.includes("duck.ai")) {
+    const chatId = readDuckConversationId(conversationId);
+
+    if (chatId == null) return undefined;
+
+    return `https://duck.ai/chat?chatID=${encodeURIComponent(chatId)}`;
+  }
+
+  if (isDuckChatId(conversationId) == false) return undefined;
+
+  return `https://duck.ai/chat?chatID=${encodeURIComponent(conversationId)}`;
+}
+
+function readChatIdQuery(value: string): string | undefined {
+  const marker = "chatID=";
+  const markerIndex = value.indexOf(marker);
+
+  if (markerIndex < 0) return undefined;
+
+  const start = markerIndex + marker.length;
+  let end = start;
+
+  while (end < value.length) {
+    const character = value[end];
+
+    if (character == "&" || character == "#" || character == " ") break;
+
+    end += 1;
+  }
+
+  if (end == start) return undefined;
+
+  return decodeURIComponent(value.slice(start, end));
+}
+
+function isDuckChatId(value: string): boolean {
+  const parts = value.split("-");
+
+  if (parts.length != 5) return false;
+
+  const lengths = [8, 4, 4, 4, 12];
+  var index = 0;
+
+  for (const part of parts) {
+    if (part.length != lengths[index]) return false;
+
+    for (const character of part) {
+      const isHex = "0123456789abcdefABCDEF".includes(character);
+
+      if (isHex == false) return false;
+    }
+
+    index += 1;
+  }
+
+  return true;
+}
+
+export function isDuckChromeLabel(title: string): boolean {
+  if (title.includes("⌘")) return true;
+  if (title.startsWith("New Chat")) return true;
+  if (title.startsWith("New Voice")) return true;
+  if (title.startsWith("New Image")) return true;
+  if (title.startsWith("Settings")) return true;
+  if (title == "Search chats") return true;
+  if (title == "DuckDuckGo") return true;
+  if (title == "Get the App") return true;
+  if (title.startsWith("Hide sidebar")) return true;
+
+  return false;
+}
+
+async function waitForDuckTurn(page: ChromeTab): Promise<void> {
+  const turnSelector = [
+    '[data-testid="user-message"] p',
+    'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
+  ].join(", ");
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const turnCount = await page.count(turnSelector);
+
+    if (turnCount > 0) return;
+
+    await setTimeout(300);
+  }
+}
+
+function readDuckSidebarTitles(): string[] {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const titles: string[] = [];
+  const nodes = document.querySelectorAll(
+    "[data-testid='ChatsList'] [role='button']",
+  );
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const node of nodes) {
+    const rawText = node.textContent ?? "";
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text.length == 0) continue;
+
+    titles.push(text);
+  }
+
+  return titles;
+}
+
+function clickNewDuckChat(): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const nodes = document.querySelectorAll("button");
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const node of nodes) {
+    const rawText = node.textContent ?? "";
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text.startsWith("New Chat") == false) continue;
+    if (node instanceof HTMLElement == false) continue;
+
+    node.click();
+
+    return true;
+  }
+
+  return false;
+}
+
+function clickDuckSidebarChat(title: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const nodes = document.querySelectorAll(
+    "[data-testid='ChatsList'] [role='button']",
+  );
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const node of nodes) {
+    const rawText = node.textContent ?? "";
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text != title) continue;
+    if (node instanceof HTMLElement == false) continue;
+
+    node.click();
+
+    return true;
+  }
+
+  return false;
+}

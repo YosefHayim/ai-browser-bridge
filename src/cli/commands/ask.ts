@@ -246,6 +246,8 @@ function readSiteId(provider: string | undefined): SiteId {
   if (provider == "grok") return "grok";
   if (provider == "perplexity") return "perplexity";
   if (provider == "deepseek") return "deepseek";
+  if (provider == "duck") return "duck";
+  if (provider == "arena") return "arena";
 
   return "chatgpt";
 }

@@ -18,6 +18,10 @@ export function siteAllowsTool(id: SiteId, tool: SiteToolName): boolean {
   if (id == "deepseek") {
     return tool == "file" || tool == "search" || tool == "research";
   }
+  if (id == "duck") {
+    return tool == "file" || tool == "search" || tool == "image";
+  }
+  if (id == "arena") return tool == "file";
 
   return false;
 }

@@ -1,4 +1,4 @@
-// Sends one prompt to Claude, Gemini, Grok, Perplexity, or DeepSeek and records both sides.
+// Sends one prompt to a site other than ChatGPT and records both sides.
 // It types only the new instruction, writes that line, waits for the reply, then writes the reply.
 
 import { randomUUID } from "node:crypto";
@@ -8,6 +8,7 @@ import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
 import type { ChatSite, SiteId } from "@/providers/chat-site.ts";
 import { findConversationId } from "@/providers/chatgpt/conversations.ts";
 import { readPathSegment } from "@/providers/conversation-url.ts";
+import { readDuckConversationId } from "@/providers/duck/conversations.ts";
 import {
   countLargeImages,
   waitForNewLargeImage,
@@ -32,7 +33,7 @@ export async function askSite(
 ): Promise<ChatReply> {
   if (askServices.provider.id == "chatgpt") {
     throw new Error(
-      "Use chatgpt, claude, gemini, grok, perplexity, or deepseek.",
+      "Use chatgpt, claude, gemini, grok, perplexity, deepseek, duck, or arena.",
     );
   }
 
@@ -214,6 +215,9 @@ function readSiteConversationId(
 ): string | undefined {
   if (value == null || value.length == 0) return undefined;
 
+  // Duck.ai keeps the chat on this device. The home address has no id.
+  if (id == "duck") return readDuckConversationId(value);
+
   // A new Perplexity chat uses /session/. Older chats still use /search/.
   if (id == "perplexity") {
     const fromSession = readPathSegment(value, "/session/");
@@ -238,6 +242,7 @@ function conversationMarker(id: SiteId): string | undefined {
   if (id == "grok") return "/c/";
   if (id == "perplexity") return "/search/";
   if (id == "deepseek") return "/a/chat/s/";
+  if (id == "arena") return "/c/";
 
   return undefined;
 }

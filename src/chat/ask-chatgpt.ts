@@ -36,7 +36,9 @@ export interface ChatReply {
     | "gemini"
     | "grok"
     | "perplexity"
-    | "deepseek";
+    | "deepseek"
+    | "duck"
+    | "arena";
   reply: string;
   conversationUrl: string;
 }

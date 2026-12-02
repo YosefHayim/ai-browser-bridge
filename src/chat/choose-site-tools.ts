@@ -6,6 +6,7 @@ import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import { attachComposerFile } from "@/providers/attach-composer-file.ts";
 import type { SiteId } from "@/providers/chat-site.ts";
 import { chooseDeepSeekTools } from "@/providers/deepseek/composer-tools.ts";
+import { chooseDuckTools } from "@/providers/duck/composer-tools.ts";
 import {
   chooseGeminiTools,
   finishGeminiFileInput,
@@ -26,6 +27,7 @@ export async function chooseSiteTools(
   if (id == "grok") await chooseGrokTools(page, tools);
   if (id == "perplexity") await choosePerplexityTools(page, tools);
   if (id == "deepseek") await chooseDeepSeekTools(page, tools);
+  if (id == "duck") await chooseDuckTools(page, tools);
 
   if (tools.filePath == null) return;
 

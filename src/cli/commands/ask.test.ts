@@ -35,6 +35,18 @@ describe("readAskConversation", () => {
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "deepseek", research: true })),
     ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "duck", search: true })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "duck", research: true })),
+    ).toThrow("Duck.ai ask does not take --research.");
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "arena", file: "notes.txt" })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "arena", image: true })),
+    ).toThrow("Arena ask does not take --image.");
   });
 
   test("rejects a new Conversation and an existing one together", () => {
