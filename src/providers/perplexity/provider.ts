@@ -1,6 +1,7 @@
 // Drives the signed-in Perplexity page.
 // It opens the conversation, sends the prompt, and reads the reply.
 
+import { setTimeout as delay } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
@@ -15,13 +16,20 @@ export class PerplexityProvider {
   readonly homeUrl = "https://www.perplexity.ai/";
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
-    const loggedOut = await page.count('button:has-text("Sign in")');
+    // Perplexity paints Sign in first, then replaces it once the account loads.
+    const settleDelayMilliseconds = 300;
+    const deadline = Date.now() + 4_000;
 
-    if (loggedOut > 0) return false;
+    while (Date.now() < deadline) {
+      const loggedOut = await page.count('button:has-text("Sign in")');
+      const composerCount = await page.count('[aria-label="Ask anything…"]');
 
-    const composerCount = await page.count('[aria-label="Ask anything…"]');
+      if (loggedOut == 0 && composerCount > 0) return true;
 
-    return composerCount > 0;
+      await delay(settleDelayMilliseconds);
+    }
+
+    return false;
   }
 
   async openConversation(

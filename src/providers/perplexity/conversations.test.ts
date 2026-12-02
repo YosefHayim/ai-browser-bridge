@@ -7,9 +7,12 @@ import {
 } from "./conversations.ts";
 
 describe("readPerplexityConversationId", () => {
-  test("reads the id after /search/", () => {
+  test("reads the id after /session/ or /search/", () => {
     expect(
       readPerplexityConversationId("https://www.perplexity.ai/search/kept"),
+    ).toBe("kept");
+    expect(
+      readPerplexityConversationId("https://www.perplexity.ai/session/kept"),
     ).toBe("kept");
     expect(
       readPerplexityConversationId("https://www.perplexity.ai/"),
@@ -38,10 +41,16 @@ describe("openConversation", () => {
 
     await openConversation(page, undefined, true);
     await openConversation(page, "kept", false);
+    await openConversation(
+      page,
+      "https://www.perplexity.ai/search/older",
+      false,
+    );
 
     expect(page.visits).toEqual([
       "https://www.perplexity.ai/",
-      "https://www.perplexity.ai/search/kept",
+      "https://www.perplexity.ai/session/kept",
+      "https://www.perplexity.ai/search/older",
     ]);
   });
 });

@@ -46,6 +46,7 @@ function readPerplexityReplies(): string[] {
     ancestor = node.parentElement;
 
     if (node.closest("h1") != null) continue;
+    if (node.closest('[class*="user-bubble"]') != null) continue;
 
     if (ancestor != null && ancestor.closest(".prose") != null) continue;
 

@@ -30,19 +30,26 @@ function readPerplexityTurns(): RawTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: RawTurn[] = [];
-  const nodes = document.querySelectorAll("h1, .prose");
-  const onThread = location.pathname.includes("/search/");
+  const nodes = document.querySelectorAll('[class*="user-bubble"], .prose');
   var speaker = "";
   var ancestor: Element | null = null;
 
   for (const node of nodes) {
-    const isUser = node.tagName == "H1";
-
-    if (isUser && onThread == false) continue;
+    const isUser = node.matches('[class*="user-bubble"]');
 
     ancestor = node.parentElement;
 
-    if (isUser == false && node.closest("h1") != null) continue;
+    if (
+      isUser &&
+      ancestor != null &&
+      ancestor.closest('[class*="user-bubble"]') != null
+    ) {
+      continue;
+    }
+
+    if (isUser == false && node.closest('[class*="user-bubble"]') != null) {
+      continue;
+    }
 
     if (
       isUser == false &&

@@ -12,7 +12,8 @@ import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 const perplexityOrigin = "https://www.perplexity.ai";
 const newChatUrl = "https://www.perplexity.ai/";
-const conversationMarker = "/search/";
+const sessionMarker = "/session/";
+const searchMarker = "/search/";
 
 export async function listConversations(
   page: ChromeTab,
@@ -48,7 +49,11 @@ export async function openConversation(
 
     if (fromUrl != null) chatId = fromUrl;
 
-    const address = `${perplexityOrigin}/search/${encodeURIComponent(chatId)}`;
+    let marker = sessionMarker;
+
+    if (conversationId.includes(searchMarker)) marker = searchMarker;
+
+    const address = `${perplexityOrigin}${marker}${encodeURIComponent(chatId)}`;
 
     await openChatAddress(page, address);
     return;
@@ -84,7 +89,11 @@ export function conversationFromPerplexityLink(
 export function readPerplexityConversationId(
   conversationUrl: string,
 ): string | undefined {
-  return readPathSegment(conversationUrl, conversationMarker);
+  const fromSession = readPathSegment(conversationUrl, sessionMarker);
+
+  if (fromSession != null) return fromSession;
+
+  return readPathSegment(conversationUrl, searchMarker);
 }
 
 interface SidebarLink {
@@ -96,7 +105,9 @@ function readSidebarLinks(): SidebarLink[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const links: SidebarLink[] = [];
-  const nodes = document.querySelectorAll('a[href*="/search/"]');
+  const nodes = document.querySelectorAll(
+    'a[href*="/session/"], a[href*="/search/"]',
+  );
 
   for (const node of nodes) {
     const href = node.getAttribute("href") ?? "";

@@ -30,27 +30,46 @@ function readGrokTurns(): RawTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: RawTurn[] = [];
-  const nodes = document.querySelectorAll('[class*="message-bubble"]');
+  const nodes = document.querySelectorAll(
+    '[data-testid="user-message"], [data-testid="assistant-message"]',
+  );
   var speaker = "";
-  var marker = "";
-  var ancestor: Element | null = null;
+  var text = "";
+  var childTestId = "";
 
   for (const node of nodes) {
-    ancestor = node.parentElement;
+    const isUser = node.getAttribute("data-testid") == "user-message";
+    const footer = node.nextElementSibling;
 
-    if (
-      ancestor != null &&
-      ancestor.closest('[class*="message-bubble"]') != null
-    ) {
-      continue;
+    if (isUser == false) {
+      if (footer == null) continue;
+
+      if (footer.getAttribute("data-testid") != "response-footer-actions") {
+        continue;
+      }
     }
 
-    marker = `${String(node.className)} ${node.getAttribute("data-testid") ?? ""}`;
+    text = "";
+
+    // Skip the speaker heading and the action row. Those are not the turn.
+    for (const child of node.children) {
+      childTestId = child.getAttribute("data-testid") ?? "";
+
+      if (child.tagName == "H2") continue;
+      if (childTestId == "conversation-trace-slot") continue;
+      if (childTestId == "user-message-actions") continue;
+      if (childTestId == "response-footer-actions") continue;
+
+      if (text.length > 0) text += "\n";
+
+      text += child.textContent ?? "";
+    }
+
     speaker = "Grok";
 
-    if (marker.toLowerCase().includes("user")) speaker = "You";
+    if (node.getAttribute("data-testid") == "user-message") speaker = "You";
 
-    turns.push({ speaker, text: node.textContent ?? "" });
+    turns.push({ speaker, text });
   }
 
   return turns;

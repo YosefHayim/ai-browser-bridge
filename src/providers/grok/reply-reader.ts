@@ -37,27 +37,36 @@ function readGrokReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const nodes = document.querySelectorAll('[class*="message-bubble"]');
+  const nodes = document.querySelectorAll('[data-testid="assistant-message"]');
   var reply = "";
   var previousWasSpace = false;
-  var marker = "";
-  var ancestor: Element | null = null;
+  var rawReply = "";
+  var childTestId = "";
+  var status = "";
 
   for (const node of nodes) {
-    ancestor = node.parentElement;
+    const footer = node.nextElementSibling;
 
-    if (
-      ancestor != null &&
-      ancestor.closest('[class*="message-bubble"]') != null
-    ) {
+    // The action row arrives when the answer is finished, not while Grok is thinking.
+    if (footer == null) continue;
+    if (footer.getAttribute("data-testid") != "response-footer-actions") {
       continue;
     }
 
-    marker = `${String(node.className)} ${node.getAttribute("data-testid") ?? ""}`;
+    rawReply = "";
 
-    if (marker.toLowerCase().includes("user")) continue;
+    // The heading is the speaker name, glued to the answer with no space.
+    for (const child of node.children) {
+      childTestId = child.getAttribute("data-testid") ?? "";
 
-    const rawReply = node.textContent ?? "";
+      if (child.tagName == "H2") continue;
+      if (childTestId == "conversation-trace-slot") continue;
+      if (childTestId == "response-footer-actions") continue;
+
+      if (rawReply.length > 0) rawReply += "\n";
+
+      rawReply += child.textContent ?? "";
+    }
 
     reply = "";
     previousWasSpace = false;
@@ -77,6 +86,16 @@ function readGrokReplies(): string[] {
     }
 
     if (reply.length == 0) continue;
+
+    // These labels sit in the answer slot before the words arrive.
+    status = reply.toLowerCase();
+
+    while (status.endsWith(".") || status.endsWith("…")) {
+      status = status.slice(0, -1);
+    }
+
+    if (status == "reconnecting") continue;
+    if (status == "thinking") continue;
 
     replies.push(reply);
   }

@@ -1,6 +1,7 @@
 // Drives the signed-in Grok page.
 // It opens the conversation, sends the prompt, and reads the reply.
 
+import { setTimeout as delay } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
@@ -15,15 +16,22 @@ export class GrokProvider {
   readonly homeUrl = "https://grok.com/";
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
-    const loggedOut = await page.count(
-      'a[href*="/sign-in"], button:has-text("Sign in")',
-    );
+    // Grok paints Sign in first, then replaces it once the account loads.
+    const settleDelayMilliseconds = 300;
+    const deadline = Date.now() + 4_000;
 
-    if (loggedOut > 0) return false;
+    while (Date.now() < deadline) {
+      const loggedOut = await page.count(
+        'a[href*="/sign-in"], button:has-text("Sign in")',
+      );
+      const composerCount = await page.count('[aria-label="Message Grok"]');
 
-    const composerCount = await page.count('[aria-label="Message Grok"]');
+      if (loggedOut == 0 && composerCount > 0) return true;
 
-    return composerCount > 0;
+      await delay(settleDelayMilliseconds);
+    }
+
+    return false;
   }
 
   async openConversation(

@@ -188,6 +188,13 @@ function readSiteConversationId(
 ): string | undefined {
   if (value == null || value.length == 0) return undefined;
 
+  // A new Perplexity chat uses /session/. Older chats still use /search/.
+  if (id == "perplexity") {
+    const fromSession = readPathSegment(value, "/session/");
+
+    if (fromSession != null) return fromSession;
+  }
+
   const marker = conversationMarker(id);
 
   if (marker == null) return value;
