@@ -10,12 +10,12 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
   const turns: PageTurn[] = [];
 
   for (const turn of rawTurns) {
-    const text = collapsePageText(turn.text);
-    const isEmpty = text.length == 0;
+    const collapsedTurn = collapsePageText(turn.text);
+    const isEmpty = collapsedTurn.length == 0;
 
     if (isEmpty) continue;
 
-    turns.push({ speaker: turn.speaker, text });
+    turns.push({ speaker: turn.speaker, text: collapsedTurn });
   }
 
   return turns;

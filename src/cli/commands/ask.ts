@@ -225,11 +225,18 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
 
   const id = readSiteId(flags.provider);
 
-  if (flags.model != null && flags.model.length > 0 && id != "arena") {
+  const requestedName = flags.model;
+  const isNameRefused =
+    requestedName != null && requestedName.length > 0 && id != "arena";
+
+  if (isNameRefused) {
     throw new Error(`${label} ask does not take --model.`);
   }
 
-  if (flags.reasoning != null && flags.reasoning.length > 0) {
+  const reasoningLevel = flags.reasoning;
+  const isReasoningSet = reasoningLevel != null && reasoningLevel.length > 0;
+
+  if (isReasoningSet) {
     throw new Error(`${label} ask does not take --reasoning.`);
   }
 

@@ -39,7 +39,9 @@ export async function openConversation(
   conversationId?: string,
   startNew = false,
 ): Promise<void> {
-  if (startNew) {
+  const isNewChat = startNew;
+
+  if (isNewChat) {
     await openChatAddress(page, newChatUrl);
 
     const existingTurns = await page.count('[data-testid="user-message"]');
@@ -53,7 +55,9 @@ export async function openConversation(
     return;
   }
 
-  if (conversationId != null && conversationId.length > 0) {
+  const hasConversationId = conversationId != null && conversationId.length > 0;
+
+  if (hasConversationId) {
     const chatAddress = duckChatAddress(conversationId);
 
     if (chatAddress != null) {
@@ -71,7 +75,9 @@ export async function openConversation(
 
   const composerCount = await page.count('textarea[name="user-prompt"]');
 
-  if (composerCount > 0) return;
+  const hasComposer = composerCount > 0;
+
+  if (hasComposer) return;
 
   await openChatAddress(page, newChatUrl);
 }
@@ -127,7 +133,9 @@ function readChatIdQuery(value: string): string | undefined {
   const marker = "chatID=";
   const markerIndex = value.indexOf(marker);
 
-  if (markerIndex < 0) return undefined;
+  const isMarkerMissing = markerIndex < 0;
+
+  if (isMarkerMissing) return undefined;
 
   const start = markerIndex + marker.length;
   let end = start;
@@ -148,13 +156,17 @@ function readChatIdQuery(value: string): string | undefined {
 function isDuckChatId(value: string): boolean {
   const parts = value.split("-");
 
-  if (parts.length != 5) return false;
+  const isPartCountWrong = parts.length != 5;
+
+  if (isPartCountWrong) return false;
 
   const lengths = [8, 4, 4, 4, 12];
   var index = 0;
 
   for (const part of parts) {
-    if (part.length != lengths[index]) return false;
+    const isPartLengthWrong = part.length != lengths[index];
+
+    if (isPartLengthWrong) return false;
 
     for (const character of part) {
       const isHex = "0123456789abcdefABCDEF".includes(character);
@@ -192,7 +204,9 @@ async function waitForDuckTurn(page: ChromeTab): Promise<void> {
   while (Date.now() < deadline) {
     const turnCount = await page.count(turnSelector);
 
-    if (turnCount > 0) return;
+    const hasTurns = turnCount > 0;
+
+    if (hasTurns) return;
 
     await setTimeout(300);
   }
@@ -206,29 +220,31 @@ function readDuckSidebarTitles(): string[] {
     "[data-testid='ChatsList'] [role='button']",
   );
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const rawText = node.textContent ?? "";
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 
-    if (text.length == 0) continue;
+    const isTitleBlank = text.length == 0;
+
+    if (isTitleBlank) continue;
 
     titles.push(text);
   }
@@ -241,25 +257,25 @@ function clickNewDuckChat(): boolean {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("button");
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const rawText = node.textContent ?? "";
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 
@@ -281,25 +297,25 @@ function clickDuckSidebarChat(title: string): boolean {
     "[data-testid='ChatsList'] [role='button']",
   );
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const rawText = node.textContent ?? "";
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 

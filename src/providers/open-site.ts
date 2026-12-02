@@ -12,7 +12,9 @@ import { GrokProvider } from "@/providers/grok/provider.ts";
 import { PerplexityProvider } from "@/providers/perplexity/provider.ts";
 
 export function openNamedSite(name: string | undefined): ChatSite {
-  if (name == null || name.length == 0 || name == "chatgpt") {
+  const isChatGptSite = name == null || name.length == 0 || name == "chatgpt";
+
+  if (isChatGptSite) {
     return new ChatGptProvider();
   }
 
@@ -45,7 +47,9 @@ export function requireChatGptCommand(
   command: string,
   provider: string | undefined,
 ): void {
-  if (provider == null || provider.length == 0) return;
+  const isProviderMissing = provider == null || provider.length == 0;
+
+  if (isProviderMissing) return;
   if (provider == "chatgpt") return;
 
   throw new Error(`${command} stays on ChatGPT.`);

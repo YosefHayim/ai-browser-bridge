@@ -30,7 +30,9 @@ export async function sendPrompt(
 
     attempt += 1;
 
-    if (attempt < 3) await setTimeout(250);
+    const canRetrySend = attempt < 3;
+
+    if (canRetrySend) await setTimeout(250);
   }
 
   await page.pressEnter();

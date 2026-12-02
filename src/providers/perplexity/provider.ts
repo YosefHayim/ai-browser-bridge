@@ -35,7 +35,9 @@ export class PerplexityProvider implements ChatSite {
       const loggedOut = await page.count('button:has-text("Sign in")');
       const composerCount = await page.count('[aria-label="Ask anything…"]');
 
-      if (loggedOut == 0 && composerCount > 0) return true;
+      const isSignedIn = loggedOut == 0 && composerCount > 0;
+
+      if (isSignedIn) return true;
 
       await setTimeout(settleDelayMilliseconds);
     }

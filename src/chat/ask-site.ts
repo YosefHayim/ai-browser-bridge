@@ -43,10 +43,11 @@ export async function askSite(
   refuseBrowserAskTarget(label, askServices.provider.id, target);
 
   const startNew = askRequest.startNew == true;
+  const isNewChat = startNew;
   const homeUrl = askServices.provider.homeUrl;
   var page: ChromeTab;
 
-  if (startNew) {
+  if (isNewChat) {
     page = await askServices.browser.openPage(homeUrl);
   } else {
     page = await askServices.browser.findOrOpenPage(homeUrl);
@@ -111,7 +112,9 @@ export async function askSite(
   const turnId = randomUUID();
   var speaker = localClient.trim();
 
-  if (speaker.length == 0) speaker = "local";
+  const isSpeakerBlank = speaker.length == 0;
+
+  if (isSpeakerBlank) speaker = "local";
 
   const promptExchange: ExchangeLine = {
     at: new Date().toISOString(),
@@ -144,7 +147,7 @@ export async function askSite(
   }
   const conversationUrl = page.url();
 
-  if (startNew)
+  if (isNewChat)
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
 
   var settledConversationId = readSiteConversationId(
@@ -219,7 +222,9 @@ function readSiteConversationId(
   id: SiteId,
   value: string | undefined,
 ): string | undefined {
-  if (value == null || value.length == 0) return undefined;
+  const isAddressBlank = value == null || value.length == 0;
+
+  if (isAddressBlank) return undefined;
 
   // Duck.ai keeps the chat on this device. The home address has no id.
   if (id == "duck") return readDuckConversationId(value);

@@ -20,24 +20,26 @@ export async function chooseArenaModel(
 
   const names = await page.evaluate(readArenaModelNames);
   const choices = arrayOfNames(names);
-  const match = listedArenaModel(choices, requested);
+  const chosenName = listedArenaModel(choices, requested);
 
-  if (choices.length == 0) {
+  const isChoiceListEmpty = choices.length == 0;
+
+  if (isChoiceListEmpty) {
     await page.clickFirst([modelButton]);
 
     throw new Error("Could not read the model list on this Arena page.");
   }
 
-  if (match == null) {
+  if (chosenName == null) {
     await page.clickFirst([modelButton]);
 
     throw new Error(formatMissingModel(requested, choices));
   }
 
-  const clicked = await page.evaluate(clickArenaModel, match);
+  const clicked = await page.evaluate(clickArenaModel, chosenName);
 
   if (clicked == false) {
-    throw new Error(`Could not choose ${match} on this Arena page.`);
+    throw new Error(`Could not choose ${chosenName} on this Arena page.`);
   }
 
   await closeArenaModelMenu(page);
@@ -47,16 +49,16 @@ export async function chooseArenaModel(
   while (Date.now() < deadline) {
     const selected = await page.evaluate(readSelectedArenaModel);
 
-    if (selected.toLocaleLowerCase() == match.toLocaleLowerCase()) return;
+    if (selected.toLocaleLowerCase() == chosenName.toLocaleLowerCase()) return;
 
     const shown = await page.evaluate(readArenaModelButton);
 
-    if (shown.toLocaleLowerCase() == match.toLocaleLowerCase()) return;
+    if (shown.toLocaleLowerCase() == chosenName.toLocaleLowerCase()) return;
 
     await setTimeout(200);
   }
 
-  throw new Error(`Could not see ${match} selected on this Arena page.`);
+  throw new Error(`Could not see ${chosenName} selected on this Arena page.`);
 }
 
 export function listedArenaModel(
@@ -87,7 +89,9 @@ function arenaModelMenuIsOpen(): boolean {
   for (const button of buttons) {
     const box = button.getBoundingClientRect();
 
-    if (box.width < 1 || box.height < 1) continue;
+    const isBoxHidden = box.width < 1 || box.height < 1;
+
+    if (isBoxHidden) continue;
     if (button.getAttribute("data-state") == "open") return true;
     if (button.getAttribute("aria-expanded") == "true") return true;
   }
@@ -102,7 +106,9 @@ function arrayOfNames(names: unknown): string[] {
 
   for (const name of names) {
     if (typeof name != "string") continue;
-    if (name.length == 0) continue;
+    const isNameBlank = name.length == 0;
+
+    if (isNameBlank) continue;
 
     choices.push(name);
   }
@@ -123,11 +129,11 @@ function readArenaModelNames(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const names: string[] = [];
-  const options = document.querySelectorAll("[role='option']");
+  const modelChoices = document.querySelectorAll("[role='option']");
   var label = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
-  for (const option of options) {
+  for (const option of modelChoices) {
     const span = option.querySelector("span.font-mono");
 
     if (span == null) continue;
@@ -135,23 +141,25 @@ function readArenaModelNames(): string[] {
     const rawLabel = span.textContent ?? "";
 
     label = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawLabel) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = label.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = label.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (wasPreviousSpace) label += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       label += character;
     }
 
-    if (label.length == 0) continue;
+    const isLabelBlank = label.length == 0;
+
+    if (isLabelBlank) continue;
     if (names.includes(label)) continue;
 
     names.push(label);
@@ -163,11 +171,11 @@ function readArenaModelNames(): string[] {
 function clickArenaModel(name: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const options = document.querySelectorAll("[role='option']");
+  const modelChoices = document.querySelectorAll("[role='option']");
   var label = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
-  for (const option of options) {
+  for (const option of modelChoices) {
     const span = option.querySelector("span.font-mono");
 
     if (span == null) continue;
@@ -175,19 +183,19 @@ function clickArenaModel(name: string): boolean {
     const rawLabel = span.textContent ?? "";
 
     label = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawLabel) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = label.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = label.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (wasPreviousSpace) label += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       label += character;
     }
 
@@ -205,11 +213,11 @@ function clickArenaModel(name: string): boolean {
 function readSelectedArenaModel(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const options = document.querySelectorAll("[role='option']");
+  const modelChoices = document.querySelectorAll("[role='option']");
   var label = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
-  for (const option of options) {
+  for (const option of modelChoices) {
     if (option.getAttribute("aria-selected") != "true") continue;
 
     const span = option.querySelector("span.font-mono");
@@ -219,19 +227,19 @@ function readSelectedArenaModel(): string {
     const rawLabel = span.textContent ?? "";
 
     label = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawLabel) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = label.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = label.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (wasPreviousSpace) label += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       label += character;
     }
 
@@ -249,22 +257,22 @@ function readArenaModelButton(): string {
   if (button == null) return "";
 
   const span = button.querySelector("span.truncate");
-  const source = span ?? button;
-  const rawLabel = source.textContent ?? "";
+  const labelNode = span ?? button;
+  const rawLabel = labelNode.textContent ?? "";
   var label = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const character of rawLabel) {
-    const space = " \n\r\t\f\v\u00a0".includes(character);
+    const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-    if (space) {
-      previousWasSpace = label.length > 0;
+    if (isSpace) {
+      wasPreviousSpace = label.length > 0;
       continue;
     }
 
-    if (previousWasSpace) label += " ";
+    if (wasPreviousSpace) label += " ";
 
-    previousWasSpace = false;
+    wasPreviousSpace = false;
     label += character;
   }
 

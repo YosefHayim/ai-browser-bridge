@@ -34,7 +34,9 @@ export class DuckProvider implements ChatSite {
     while (Date.now() < deadline) {
       const composerCount = await page.count('textarea[name="user-prompt"]');
 
-      if (composerCount > 0) return true;
+      const hasComposer = composerCount > 0;
+
+      if (hasComposer) return true;
 
       await setTimeout(settleDelayMilliseconds);
     }

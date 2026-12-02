@@ -37,7 +37,9 @@ export class GrokProvider implements ChatSite {
       );
       const composerCount = await page.count('[aria-label="Message Grok"]');
 
-      if (loggedOut == 0 && composerCount > 0) return true;
+      const isSignedIn = loggedOut == 0 && composerCount > 0;
+
+      if (isSignedIn) return true;
 
       await setTimeout(settleDelayMilliseconds);
     }

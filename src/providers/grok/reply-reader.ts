@@ -39,7 +39,7 @@ function readGrokReplies(): string[] {
   const replies: string[] = [];
   const nodes = document.querySelectorAll('[data-testid="assistant-message"]');
   var reply = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
   var rawReply = "";
   var childTestId = "";
   var status = "";
@@ -63,29 +63,33 @@ function readGrokReplies(): string[] {
       if (childTestId == "conversation-trace-slot") continue;
       if (childTestId == "response-footer-actions") continue;
 
-      if (rawReply.length > 0) rawReply += "\n";
+      const hasReplyWords = rawReply.length > 0;
+
+      if (hasReplyWords) rawReply += "\n";
 
       rawReply += child.textContent ?? "";
     }
 
     reply = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawReply) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = reply.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = reply.length > 0;
         continue;
       }
 
-      if (previousWasSpace) reply += " ";
+      if (wasPreviousSpace) reply += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       reply += character;
     }
 
-    if (reply.length == 0) continue;
+    const isReplyBlank = reply.length == 0;
+
+    if (isReplyBlank) continue;
 
     // These labels sit in the answer slot before the words arrive.
     status = reply.toLowerCase();

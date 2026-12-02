@@ -15,8 +15,11 @@ export async function chooseDuckTools(
     throw new Error("Duck.ai ask takes --search or --image, not both.");
   }
 
-  if (tools.search) await chooseDuckTool(page, "Web Search");
-  if (tools.image) await chooseDuckTool(page, "Create Image");
+  const isSearchOn = tools.search;
+  const isImageOn = tools.image;
+
+  if (isSearchOn) await chooseDuckTool(page, "Web Search");
+  if (isImageOn) await chooseDuckTool(page, "Create Image");
 }
 
 async function chooseDuckTool(
@@ -57,7 +60,7 @@ function readDuckToolChip(toolName: string): string {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("button");
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     if (node.getAttribute("role") == "menuitemradio") continue;
@@ -66,19 +69,19 @@ function readDuckToolChip(toolName: string): string {
     const rawText = node.textContent ?? "";
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 
@@ -91,35 +94,35 @@ function readDuckToolChip(toolName: string): string {
 function clickDuckTool(toolName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const items = document.querySelectorAll("[role='menuitemradio']");
+  const menuChoices = document.querySelectorAll("[role='menuitemradio']");
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
-  for (const item of items) {
-    const rawText = item.textContent ?? "";
+  for (const menuChoice of menuChoices) {
+    const rawText = menuChoice.textContent ?? "";
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 
     if (text.startsWith(toolName) == false) continue;
-    if (item instanceof HTMLElement == false) continue;
-    if (item.getAttribute("aria-checked") == "true") return true;
+    if (menuChoice instanceof HTMLElement == false) continue;
+    if (menuChoice.getAttribute("aria-checked") == "true") return true;
 
-    item.click();
+    menuChoice.click();
 
     return true;
   }

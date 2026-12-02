@@ -8,7 +8,9 @@ import type { AskTools } from "@/chat/ask-chatgpt.ts";
 export async function prepareGeminiFileInput(page: ChromeTab): Promise<void> {
   const existing = await page.count('input[type="file"]');
 
-  if (existing > 0) return;
+  const hasFileInput = existing > 0;
+
+  if (hasFileInput) return;
 
   await setGeminiToolsOpen(page, true);
 
@@ -17,7 +19,9 @@ export async function prepareGeminiFileInput(page: ChromeTab): Promise<void> {
   while (Date.now() < deadline) {
     const count = await page.count('input[type="file"]');
 
-    if (count > 0) return;
+    const hasFileInput = count > 0;
+
+    if (hasFileInput) return;
 
     await setTimeout(200);
   }
@@ -37,8 +41,11 @@ export async function chooseGeminiTools(
   page: ChromeTab,
   tools: AskTools,
 ): Promise<void> {
-  if (tools.search) await chooseGeminiTool(page, "Search Google");
-  if (tools.image) await chooseGeminiTool(page, "Create image");
+  const isSearchOn = tools.search;
+  const isImageOn = tools.image;
+
+  if (isSearchOn) await chooseGeminiTool(page, "Search Google");
+  if (isImageOn) await chooseGeminiTool(page, "Create image");
 }
 
 async function chooseGeminiTool(
@@ -125,15 +132,17 @@ function clickGeminiTools(): boolean {
 }
 
 function readGeminiCheck(toolName: string): string {
-  const items = document.querySelectorAll("[role='menuitemcheckbox']");
+  const menuChoices = document.querySelectorAll("[role='menuitemcheckbox']");
   const expected = toolName.toLowerCase();
 
-  for (const item of items) {
-    const text = (item.textContent ?? "").replace(/\s+/g, " ").trim();
+  for (const menuChoice of menuChoices) {
+    const choiceLabel = (menuChoice.textContent ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
 
-    if (text.toLowerCase() != expected) continue;
+    if (choiceLabel.toLowerCase() != expected) continue;
 
-    if (item.getAttribute("aria-checked") == "true") return "on";
+    if (menuChoice.getAttribute("aria-checked") == "true") return "on";
 
     return "off";
   }

@@ -28,7 +28,9 @@ export class GeminiProvider implements ChatSite {
   async isSignedIn(page: ChromeTab): Promise<boolean> {
     const loggedOut = await page.count('button:has-text("Sign in")');
 
-    if (loggedOut > 0) return false;
+    const isLoggedOut = loggedOut > 0;
+
+    if (isLoggedOut) return false;
 
     const composerCount = await page.count(
       '[aria-label="Enter a prompt for Gemini"]',

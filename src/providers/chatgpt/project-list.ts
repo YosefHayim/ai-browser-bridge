@@ -166,7 +166,9 @@ export async function fileMatches(
     const match = matches[index];
 
     if (match == null) break;
-    if (index > 0) await setTimeout(gapMilliseconds);
+    const hasEarlierFile = index > 0;
+
+    if (hasEarlierFile) await setTimeout(gapMilliseconds);
 
     const result = await moveChat(page, match);
 

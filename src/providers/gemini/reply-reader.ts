@@ -43,7 +43,7 @@ function readGeminiReplies(): string[] {
     "model-response, message-content, .model-response-text, .response-content";
   const nodes = document.querySelectorAll(assistantSelector);
   var reply = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
   var ancestor: Element | null = null;
   var heading = "gemini said";
 
@@ -59,30 +59,35 @@ function readGeminiReplies(): string[] {
     const rawReply = node.textContent ?? "";
 
     reply = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawReply) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = reply.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = reply.length > 0;
         continue;
       }
 
-      if (previousWasSpace) reply += " ";
+      if (wasPreviousSpace) reply += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       reply += character;
     }
 
     // The page joins its speaker label to the answer. "Gemini saidready" becomes "ready".
-    if (reply.slice(0, heading.length).toLowerCase() == heading) {
+    const isHeadingPrefix =
+      reply.slice(0, heading.length).toLowerCase() == heading;
+
+    if (isHeadingPrefix) {
       reply = reply.slice(heading.length);
 
       if (reply.charAt(0) == " ") reply = reply.slice(1);
     }
 
-    if (reply.length == 0) continue;
+    const isReplyBlank = reply.length == 0;
+
+    if (isReplyBlank) continue;
 
     // Search paints this status, then replaces it with the answer.
     if (reply.toLowerCase() == "searching the web") continue;

@@ -46,13 +46,17 @@ export async function openConversation(
 
   if (conversationId != null) chatId = conversationId;
 
-  if (startNew) {
+  const isNewChat = startNew;
+
+  if (isNewChat) {
     await openChatAddress(page, newChatUrl);
     await waitForArenaComposer(page);
     return;
   }
 
-  if (chatId.length > 0) {
+  const hasChatId = chatId.length > 0;
+
+  if (hasChatId) {
     const fromUrl = readArenaConversationId(chatId);
 
     if (fromUrl != null) chatId = fromUrl;
@@ -74,7 +78,9 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
   if (openId == chatId) {
     const turns = await page.count("ol .prose");
 
-    if (turns > 0) return;
+    const hasTurns = turns > 0;
+
+    if (hasTurns) return;
   }
 
   // A direct load of /c/ stays on the loading skeleton. The booted app can open the chat.
@@ -107,11 +113,15 @@ async function clickArenaChat(
 async function ensureArenaApp(page: ChromeTab): Promise<void> {
   const composer = await page.count(arenaComposerSelector);
 
-  if (composer > 0) return;
+  const hasComposer = composer > 0;
+
+  if (hasComposer) return;
 
   const turns = await page.count("ol .prose");
 
-  if (turns > 0) return;
+  const hasTurns = turns > 0;
+
+  if (hasTurns) return;
 
   await openChatAddress(page, newChatUrl);
   await waitForArenaComposer(page);
@@ -123,7 +133,9 @@ async function waitForArenaComposer(page: ChromeTab): Promise<void> {
   while (Date.now() < deadline) {
     const composer = await page.count(arenaComposerSelector);
 
-    if (composer > 0) return;
+    const hasComposer = composer > 0;
+
+    if (hasComposer) return;
 
     await setTimeout(300);
   }
@@ -135,7 +147,9 @@ async function waitForArenaSidebar(page: ChromeTab): Promise<void> {
   while (Date.now() < deadline) {
     const links = await page.count('a[href*="/c/"]');
 
-    if (links > 0) return;
+    const hasChatLinks = links > 0;
+
+    if (hasChatLinks) return;
 
     await setTimeout(300);
   }
@@ -147,7 +161,9 @@ async function waitForArenaTurn(page: ChromeTab): Promise<void> {
   while (Date.now() < deadline) {
     const turns = await page.count("ol .prose");
 
-    if (turns > 0) return;
+    const hasTurns = turns > 0;
+
+    if (hasTurns) return;
 
     await setTimeout(300);
   }
@@ -213,7 +229,9 @@ function readSidebarLinks(): SidebarLink[] {
     const href = node.getAttribute("href") ?? "";
     const title = node.textContent ?? "";
 
-    if (href.length == 0) continue;
+    const isHrefBlank = href.length == 0;
+
+    if (isHrefBlank) continue;
 
     links.push({ href, title });
   }

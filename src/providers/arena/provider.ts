@@ -34,7 +34,9 @@ export class ArenaProvider implements ChatSite {
     while (Date.now() < deadline) {
       const composerCount = await page.count(arenaComposerSelector);
 
-      if (composerCount > 0) return true;
+      const hasComposer = composerCount > 0;
+
+      if (hasComposer) return true;
 
       const loggedOut = await page.evaluate(arenaLoginIsShowing);
 
@@ -52,25 +54,25 @@ function arenaLoginIsShowing(): boolean {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("button, a");
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const rawText = node.textContent ?? "";
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 

@@ -38,9 +38,9 @@ export async function readSettledReplies(
       continue;
     }
 
-    const sameTurns = sameReplyList(previousReplies, currentReplies);
+    const areTurnsUnchanged = sameReplyList(previousReplies, currentReplies);
 
-    if (sameTurns) return currentReplies;
+    if (areTurnsUnchanged) return currentReplies;
 
     previousReplies = currentReplies;
   }

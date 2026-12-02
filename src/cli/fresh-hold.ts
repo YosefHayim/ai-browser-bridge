@@ -11,7 +11,9 @@ export function readHoldAddress(
 
   if (settings.cdpUrl != null) address.cdpUrl = settings.cdpUrl;
   if (settings.debugPort != null) address.debugPort = settings.debugPort;
-  if (provider != null && provider.length > 0) address.provider = provider;
+  const isProviderNamed = provider != null && provider.length > 0;
+
+  if (isProviderNamed) address.provider = provider;
 
   return address;
 }

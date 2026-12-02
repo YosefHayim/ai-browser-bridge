@@ -22,7 +22,9 @@ export async function prepareArenaComposer(
 
   await ensureArenaChat(page);
 
-  if (model != null && model.length > 0) {
+  const isNameSet = model != null && model.length > 0;
+
+  if (isNameSet) {
     await chooseArenaModel(page, model);
   }
 
@@ -36,8 +38,11 @@ function arenaModality(tools: AskTools | undefined): string {
     throw new Error("Arena ask takes --search or --image, not both.");
   }
 
-  if (tools.search) return "Web Search";
-  if (tools.image) return "Image";
+  const isSearchOn = tools.search;
+  const isImageOn = tools.image;
+
+  if (isSearchOn) return "Web Search";
+  if (isImageOn) return "Image";
 
   return "Text";
 }
@@ -117,19 +122,19 @@ function readArenaMode(): string {
 
   const rawText = button.textContent ?? "";
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const character of rawText) {
-    const space = " \n\r\t\f\v\u00a0".includes(character);
+    const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-    if (space) {
-      previousWasSpace = text.length > 0;
+    if (isSpace) {
+      wasPreviousSpace = text.length > 0;
       continue;
     }
 
-    if (previousWasSpace) text += " ";
+    if (wasPreviousSpace) text += " ";
 
-    previousWasSpace = false;
+    wasPreviousSpace = false;
     text += character;
   }
 
@@ -154,26 +159,26 @@ function clickArenaModality(name: string): boolean {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll("[role='dialog'] button");
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const button of buttons) {
     const title = button.querySelector("p");
     const rawText = title == null ? "" : (title.textContent ?? "");
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 
@@ -195,7 +200,7 @@ function clickArenaChoice(name: string): boolean {
     "[role='option'], [role='menuitem'], [role='dialog'] button",
   );
   var text = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const title = node.querySelector("p");
@@ -203,19 +208,19 @@ function clickArenaChoice(name: string): boolean {
       title == null ? (node.textContent ?? "") : (title.textContent ?? "");
 
     text = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawText) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = text.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = text.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) text += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       text += character;
     }
 

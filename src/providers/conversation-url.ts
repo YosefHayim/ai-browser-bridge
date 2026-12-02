@@ -9,7 +9,9 @@ export function readPathSegment(
 ): string | undefined {
   const markerIndex = value.indexOf(marker);
 
-  if (markerIndex < 0) return undefined;
+  const isMarkerMissing = markerIndex < 0;
+
+  if (isMarkerMissing) return undefined;
 
   const start = markerIndex + marker.length;
   let end = start;

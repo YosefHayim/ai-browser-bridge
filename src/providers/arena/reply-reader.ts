@@ -39,7 +39,7 @@ function readArenaReplies(): string[] {
   const replies: string[] = [];
   const nodes = document.querySelectorAll("ol .prose");
   var reply = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     if (node.closest(".self-end") != null) continue;
@@ -52,28 +52,32 @@ function readArenaReplies(): string[] {
 
     const box = node.getBoundingClientRect();
 
-    if (box.width < 1 || box.height < 1) continue;
+    const isBoxHidden = box.width < 1 || box.height < 1;
+
+    if (isBoxHidden) continue;
 
     const rawReply = node.textContent ?? "";
 
     reply = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawReply) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = reply.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = reply.length > 0;
         continue;
       }
 
-      if (previousWasSpace) reply += " ";
+      if (wasPreviousSpace) reply += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       reply += character;
     }
 
-    if (reply.length == 0) continue;
+    const isReplyBlank = reply.length == 0;
+
+    if (isReplyBlank) continue;
     if (reply == "Generating") continue;
     if (reply == "Generating...") continue;
     if (reply == "Generating response") continue;

@@ -28,7 +28,9 @@ export class ClaudeProvider implements ChatSite {
   async isSignedIn(page: ChromeTab): Promise<boolean> {
     const loggedOut = await page.count('a[href*="/login"]');
 
-    if (loggedOut > 0) return false;
+    const isLoggedOut = loggedOut > 0;
+
+    if (isLoggedOut) return false;
 
     const composerCount = await page.count('[data-testid="chat-input"]');
 

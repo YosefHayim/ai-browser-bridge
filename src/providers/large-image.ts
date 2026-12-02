@@ -21,7 +21,9 @@ export async function waitForNewLargeImage(
   while (Date.now() < deadline) {
     const imagesNow = await countLargeImages(page);
 
-    if (imagesNow > imagesBefore) return;
+    const hasNewImage = imagesNow > imagesBefore;
+
+    if (hasNewImage) return;
 
     await setTimeout(500);
   }
@@ -36,7 +38,9 @@ function countLargeImagesInPage(side: number): number {
   for (const image of images) {
     const box = image.getBoundingClientRect();
 
-    if (box.width >= side && box.height >= side) count += 1;
+    const isLargeEnough = box.width >= side && box.height >= side;
+
+    if (isLargeEnough) count += 1;
   }
 
   return count;

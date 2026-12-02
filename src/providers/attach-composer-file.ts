@@ -44,9 +44,9 @@ export async function attachComposerFile(
 }
 
 function readAttachedName(fileName: string): string {
-  const body = document.body;
+  const pageRoot = document.body;
 
-  if (body != null && (body.textContent ?? "").includes(fileName)) {
+  if (pageRoot != null && (pageRoot.textContent ?? "").includes(fileName)) {
     return "shown";
   }
 
@@ -68,7 +68,10 @@ function readAttachedName(fileName: string): string {
     if (label.includes(fileName)) return "shown";
   }
 
-  if (body != null && (body.textContent ?? "").includes("File too small")) {
+  if (
+    pageRoot != null &&
+    (pageRoot.textContent ?? "").includes("File too small")
+  ) {
     return "too-small";
   }
 

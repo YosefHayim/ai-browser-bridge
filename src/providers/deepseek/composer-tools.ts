@@ -8,8 +8,11 @@ export async function chooseDeepSeekTools(
   page: ChromeTab,
   tools: AskTools,
 ): Promise<void> {
-  if (tools.search) await chooseDeepSeekToggle(page, "Search");
-  if (tools.research) await chooseDeepSeekToggle(page, "DeepThink");
+  const isSearchOn = tools.search;
+  const isResearchOn = tools.research;
+
+  if (isSearchOn) await chooseDeepSeekToggle(page, "Search");
+  if (isResearchOn) await chooseDeepSeekToggle(page, "DeepThink");
 }
 
 async function chooseDeepSeekToggle(
@@ -37,9 +40,9 @@ function readDeepSeekToggle(toggleName: string): string {
   const toggles = document.querySelectorAll(".ds-toggle-button");
 
   for (const toggle of toggles) {
-    const text = (toggle.textContent ?? "").replace(/\s+/g, " ").trim();
+    const toggleLabel = (toggle.textContent ?? "").replace(/\s+/g, " ").trim();
 
-    if (text != toggleName) continue;
+    if (toggleLabel != toggleName) continue;
 
     const className = toggle.getAttribute("class") ?? "";
 
@@ -55,9 +58,9 @@ function clickDeepSeekToggle(toggleName: string): boolean {
   const toggles = document.querySelectorAll(".ds-toggle-button");
 
   for (const toggle of toggles) {
-    const text = (toggle.textContent ?? "").replace(/\s+/g, " ").trim();
+    const toggleLabel = (toggle.textContent ?? "").replace(/\s+/g, " ").trim();
 
-    if (text != toggleName) continue;
+    if (toggleLabel != toggleName) continue;
     if (toggle instanceof HTMLElement == false) continue;
 
     toggle.click();

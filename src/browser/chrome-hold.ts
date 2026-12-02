@@ -146,7 +146,9 @@ export async function askThroughChromeHold(
   if (request.limits.debugPort != null) {
     address.debugPort = request.limits.debugPort;
   }
-  if (provider != null && provider.length > 0) address.provider = provider;
+  const isProviderNamed = provider != null && provider.length > 0;
+
+  if (isProviderNamed) address.provider = provider;
 
   const outcome = await callThroughChromeHold(
     { kind: "ask", address, ask: request },

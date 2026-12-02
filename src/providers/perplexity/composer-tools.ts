@@ -11,8 +11,11 @@ export async function choosePerplexityTools(
   page: ChromeTab,
   tools: AskTools,
 ): Promise<void> {
-  if (tools.search) await choosePerplexitySearch(page);
-  if (tools.research) await choosePerplexityResearch(page);
+  const isSearchOn = tools.search;
+  const isResearchOn = tools.research;
+
+  if (isSearchOn) await choosePerplexitySearch(page);
+  if (isResearchOn) await choosePerplexityResearch(page);
 }
 
 async function choosePerplexitySearch(page: ChromeTab): Promise<void> {
@@ -47,7 +50,7 @@ async function choosePerplexityResearch(page: ChromeTab): Promise<void> {
   }
 
   const deadline = Date.now() + 2_000;
-  var sawChip = false;
+  var isChipShown = false;
 
   while (Date.now() < deadline) {
     const blocked = await page.evaluate(researchUpgradeIsOpen);
@@ -62,7 +65,7 @@ async function choosePerplexityResearch(page: ChromeTab): Promise<void> {
 
     const shown = await page.evaluate(readResearchChip);
 
-    if (shown == "shown") sawChip = true;
+    if (shown == "shown") isChipShown = true;
 
     await setTimeout(200);
   }
@@ -77,7 +80,7 @@ async function choosePerplexityResearch(page: ChromeTab): Promise<void> {
     );
   }
 
-  if (sawChip) return;
+  if (isChipShown) return;
 
   throw new Error("Could not see Deep Research on the Perplexity composer.");
 }
@@ -105,11 +108,11 @@ function readPressedButton(label: string): string {
 }
 
 function researchUpgradeIsOpen(): string {
-  const text = (document.body?.textContent ?? "").toLowerCase();
+  const pageCopy = (document.body?.textContent ?? "").toLowerCase();
 
-  if (text.includes("per month") == false) return "closed";
-  if (text.includes("perplexity max")) return "open";
-  if (text.includes("billed yearly")) return "open";
+  if (pageCopy.includes("per month") == false) return "closed";
+  if (pageCopy.includes("perplexity max")) return "open";
+  if (pageCopy.includes("billed yearly")) return "open";
 
   return "closed";
 }
@@ -122,10 +125,12 @@ function readResearchChip(): string {
     if (node.closest("[role='dialog']") != null) continue;
     if (node.closest("[role='alertdialog']") != null) continue;
 
-    const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    const chipLabel = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+    const isChipLabelOutOfRange =
+      chipLabel.length == 0 || chipLabel.length > 40;
 
-    if (text.length == 0 || text.length > 40) continue;
-    if (text.toLowerCase().includes("deep research") == false) continue;
+    if (isChipLabelOutOfRange) continue;
+    if (chipLabel.toLowerCase().includes("deep research") == false) continue;
 
     return "shown";
   }

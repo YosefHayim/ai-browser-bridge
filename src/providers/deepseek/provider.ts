@@ -38,7 +38,9 @@ export class DeepSeekProvider implements ChatSite {
         'textarea[placeholder="Message DeepSeek"], textarea[name="search"]',
       );
 
-      if (composerCount > 0) return true;
+      const hasComposer = composerCount > 0;
+
+      if (hasComposer) return true;
 
       await setTimeout(settleDelayMilliseconds);
     }

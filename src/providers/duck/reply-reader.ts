@@ -41,7 +41,7 @@ function readDuckReplies(): string[] {
     'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
   );
   var reply = "";
-  var previousWasSpace = false;
+  var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const parent = node.parentElement;
@@ -51,23 +51,25 @@ function readDuckReplies(): string[] {
     const rawReply = node.textContent ?? "";
 
     reply = "";
-    previousWasSpace = false;
+    wasPreviousSpace = false;
 
     for (const character of rawReply) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
-      if (space) {
-        previousWasSpace = reply.length > 0;
+      if (isSpace) {
+        wasPreviousSpace = reply.length > 0;
         continue;
       }
 
-      if (previousWasSpace) reply += " ";
+      if (wasPreviousSpace) reply += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       reply += character;
     }
 
-    if (reply.length == 0) continue;
+    const isReplyBlank = reply.length == 0;
+
+    if (isReplyBlank) continue;
     if (reply == "Generating response") continue;
 
     replies.push(reply);

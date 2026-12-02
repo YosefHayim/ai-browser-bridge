@@ -37,12 +37,16 @@ export async function openConversation(
   conversationId?: string,
   startNew = false,
 ): Promise<void> {
-  if (startNew) {
+  const isNewChat = startNew;
+
+  if (isNewChat) {
     await openChatAddress(page, newChatUrl);
     return;
   }
 
-  if (conversationId != null && conversationId.length > 0) {
+  const hasConversationId = conversationId != null && conversationId.length > 0;
+
+  if (hasConversationId) {
     const fromUrl = readDeepSeekConversationId(conversationId);
     let chatId = conversationId;
 
@@ -102,7 +106,9 @@ function readSidebarLinks(): SidebarLink[] {
     const href = node.getAttribute("href") ?? "";
     const title = node.textContent ?? "";
 
-    if (href.length == 0) continue;
+    const isHrefBlank = href.length == 0;
+
+    if (isHrefBlank) continue;
 
     links.push({ href, title });
   }

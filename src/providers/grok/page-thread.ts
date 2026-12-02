@@ -10,12 +10,12 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
   const turns: PageTurn[] = [];
 
   for (const turn of rawTurns) {
-    const text = collapsePageText(turn.text);
-    const isEmpty = text.length == 0;
+    const collapsedTurn = collapsePageText(turn.text);
+    const isEmpty = collapsedTurn.length == 0;
 
     if (isEmpty) continue;
 
-    turns.push({ speaker: turn.speaker, text });
+    turns.push({ speaker: turn.speaker, text: collapsedTurn });
   }
 
   return turns;
@@ -60,7 +60,9 @@ function readGrokTurns(): RawTurn[] {
       if (childTestId == "user-message-actions") continue;
       if (childTestId == "response-footer-actions") continue;
 
-      if (text.length > 0) text += "\n";
+      const hasTurnWords = text.length > 0;
+
+      if (hasTurnWords) text += "\n";
 
       text += child.textContent ?? "";
     }
