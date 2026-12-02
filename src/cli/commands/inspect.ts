@@ -87,9 +87,9 @@ export function stepTail(
   state: TailState,
   exchange: ExchangeLine,
 ): { state: TailState; ready: ExchangeLine[] } {
-  const speakerMatches = matchesSpeaker(exchange, state.from);
+  const isChosenSpeaker = isForSpeaker(exchange, state.from);
 
-  if (speakerMatches == false) {
+  if (isChosenSpeaker == false) {
     return { state: dropHeldTurn(state, exchange), ready: [] };
   }
 
@@ -136,7 +136,7 @@ export function renderInspect(
 
   if (headerId == null) headerId = "new";
 
-  return `conversation ${headerId}\n\n${describeContext(exchanges)}${exchanges.map(formatExchange).join("")}`;
+  return `conversation ${headerId}\n\n${describeThreadSize(exchanges)}${exchanges.map(formatExchange).join("")}`;
 }
 
 function createTailState(
@@ -388,7 +388,7 @@ function dropHeldTurn(state: TailState, exchange: ExchangeLine): TailState {
   };
 }
 
-function matchesSpeaker(
+function isForSpeaker(
   exchange: ExchangeLine,
   from: string | undefined,
 ): boolean {
@@ -403,7 +403,7 @@ function localSpeaker(exchange: ExchangeLine): string {
   return exchange.from;
 }
 
-function describeContext(exchanges: ExchangeLine[]): string {
+function describeThreadSize(exchanges: ExchangeLine[]): string {
   var threadCharacters = 0;
   var promptCharacters = 0;
 

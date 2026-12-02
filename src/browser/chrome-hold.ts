@@ -197,7 +197,7 @@ export async function sendHoldCall(
 ): Promise<unknown> {
   socket.write(`${JSON.stringify(call)}\n`);
 
-  return await readHeldResponse(socket, listener);
+  return await readHeldReply(socket, listener);
 }
 
 export function startDetachedChromeHold(): void {
@@ -256,7 +256,7 @@ async function waitForHoldSocket(socketPath: string): Promise<Socket> {
   return socket;
 }
 
-async function readHeldResponse(
+async function readHeldReply(
   socket: Socket,
   listener: ReplyListener | undefined,
 ): Promise<unknown> {

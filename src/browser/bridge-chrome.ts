@@ -72,7 +72,7 @@ export function commandForBridgeChrome(
 export async function readBridgePortStatus(
   launch: Pick<BridgeChromeLaunch, "port" | "readVersion"> = {
     port: bridgeDebugPort,
-    readVersion: readVersionReady,
+    readVersion: getVersionReady,
   },
 ): Promise<"ready" | "closed"> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
@@ -119,7 +119,7 @@ function defaultBridgeChromeLaunch(): BridgeChromeLaunch {
   return {
     port: bridgeDebugPort,
     profileRoot: bridgeChromeProfileRoot(),
-    readVersion: readVersionReady,
+    readVersion: getVersionReady,
     launch: startBridgeChromeProcess,
   };
 }
@@ -134,7 +134,7 @@ function startBridgeChromeProcess(chromeArguments: string[]): void {
   child.unref();
 }
 
-async function readVersionReady(endpoint: string): Promise<boolean> {
+async function getVersionReady(endpoint: string): Promise<boolean> {
   try {
     const reply = await fetch(`${endpoint}/json/version`, {
       signal: AbortSignal.timeout(1_500),

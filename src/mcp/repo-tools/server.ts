@@ -142,11 +142,11 @@ export async function startInboundMcpServer(
       return;
     }
 
-    const contentTypeHeader = readHeader(request.headers["content-type"]) ?? "";
-    const contentType = contentTypeHeader.toLowerCase();
-    const isNotJson = contentType.startsWith("application/json") == false;
+    const mediaTypeHeader = readHeader(request.headers["content-type"]) ?? "";
+    const mediaType = mediaTypeHeader.toLowerCase();
+    const isWrongMediaType = mediaType.startsWith("application/json") == false;
 
-    if (isNotJson) {
+    if (isWrongMediaType) {
       writeJson(reply, 415, { error: "Content-Type must be application/json" });
       return;
     }
