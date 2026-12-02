@@ -1,4 +1,4 @@
-// Sends one prompt to Claude, Gemini, Grok, or Perplexity and records both sides.
+// Sends one prompt to Claude, Gemini, Grok, Perplexity, or DeepSeek and records both sides.
 // It types only the new instruction, writes that line, waits for the reply, then writes the reply.
 
 import { randomUUID } from "node:crypto";
@@ -25,7 +25,9 @@ export async function askSite(
   target?: AskTarget,
 ): Promise<ChatReply> {
   if (askServices.provider.id == "chatgpt") {
-    throw new Error("Use chatgpt, claude, gemini, grok, or perplexity.");
+    throw new Error(
+      "Use chatgpt, claude, gemini, grok, perplexity, or deepseek.",
+    );
   }
 
   const label = siteLabel(askServices.provider.id);
@@ -211,6 +213,7 @@ function conversationMarker(id: SiteId): string | undefined {
   if (id == "gemini") return "/app/";
   if (id == "grok") return "/c/";
   if (id == "perplexity") return "/search/";
+  if (id == "deepseek") return "/a/chat/s/";
 
   return undefined;
 }

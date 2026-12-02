@@ -18,11 +18,14 @@ describe("openNamedSite", () => {
     expect(openNamedSite("perplexity").homeUrl).toBe(
       "https://www.perplexity.ai/",
     );
+    expect(openNamedSite("deepseek").homeUrl).toBe(
+      "https://chat.deepseek.com/",
+    );
   });
 
   test("rejects a site this slice does not open yet", () => {
-    expect(() => openNamedSite("deepseek")).toThrow(
-      "Use chatgpt, claude, gemini, grok, or perplexity.",
+    expect(() => openNamedSite("duck")).toThrow(
+      "Use chatgpt, claude, gemini, grok, perplexity, or deepseek.",
     );
   });
 });

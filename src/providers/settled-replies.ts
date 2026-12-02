@@ -1,7 +1,7 @@
 // Waits until a new assistant reply stops growing.
 // The page function that reads the replies stays with each site.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 
@@ -27,7 +27,7 @@ export async function readSettledReplies(
   let previousReplies = await readReplySnapshot(page, readInPage);
 
   while (Date.now() < deadline) {
-    await delay(settleDelayMilliseconds);
+    await setTimeout(settleDelayMilliseconds);
 
     const currentReplies = await readReplySnapshot(page, readInPage);
 
@@ -68,32 +68,32 @@ export async function waitForSettledReply(
     const replies = await readReplySnapshot(page, readInPage);
 
     if (replies == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     const newestReply = readExtendedReply(replies, previousReplies);
 
     if (newestReply == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     announcedReply = await announceReply(listener, announcedReply, newestReply);
 
-    await delay(settleDelayMilliseconds);
+    await setTimeout(settleDelayMilliseconds);
 
     const settledReplies = await readReplySnapshot(page, readInPage);
 
     if (settledReplies == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     const settledReply = readExtendedReply(settledReplies, previousReplies);
 
     if (settledReply == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
@@ -107,7 +107,7 @@ export async function waitForSettledReply(
 
     if (isSettled) return settledReply;
 
-    await delay(pollDelayMilliseconds);
+    await setTimeout(pollDelayMilliseconds);
   }
 
   throw new Error(

@@ -1,19 +1,30 @@
 // Drives the signed-in Perplexity page.
 // It opens the conversation, sends the prompt, and reads the reply.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { ReplyListener } from "@/chat/reply-listener.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
-import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
+import type { ChatSite } from "@/providers/chat-site.ts";
 import { sendPrompt } from "./composer.ts";
 import { listConversations, openConversation } from "./conversations.ts";
 import { readPageThread } from "./page-thread.ts";
-import { readSettledReplies, waitForReply } from "./reply-reader.ts";
+import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
 
-export class PerplexityProvider {
+export class PerplexityProvider implements ChatSite {
   readonly id = "perplexity" as const;
   readonly homeUrl = "https://www.perplexity.ai/";
+  readonly readReplies = readFinishedReplies;
+  readonly readThread = readPageThread;
+  readonly openConversation: typeof openConversation;
+  readonly listConversations: typeof listConversations;
+  readonly sendPrompt: typeof sendPrompt;
+  readonly waitForReply: typeof waitForReply;
+
+  constructor() {
+    this.openConversation = openConversation;
+    this.listConversations = listConversations;
+    this.sendPrompt = sendPrompt;
+    this.waitForReply = waitForReply;
+  }
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
     // Perplexity paints Sign in first, then replaces it once the account loads.
@@ -26,45 +37,9 @@ export class PerplexityProvider {
 
       if (loggedOut == 0 && composerCount > 0) return true;
 
-      await delay(settleDelayMilliseconds);
+      await setTimeout(settleDelayMilliseconds);
     }
 
     return false;
-  }
-
-  async openConversation(
-    page: ChromeTab,
-    conversationId?: string,
-    startNew = false,
-  ): Promise<void> {
-    await openConversation(page, conversationId, startNew);
-  }
-
-  async listConversations(
-    page: ChromeTab,
-    query?: string,
-  ): Promise<SidebarConversation[]> {
-    return await listConversations(page, query);
-  }
-
-  async sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
-    await sendPrompt(page, prompt);
-  }
-
-  async readReplies(page: ChromeTab): Promise<string[]> {
-    return await readSettledReplies(page);
-  }
-
-  async waitForReply(
-    page: ChromeTab,
-    previousReplies: readonly string[],
-    timeoutMs: number,
-    listener?: ReplyListener,
-  ): Promise<string> {
-    return await waitForReply(page, previousReplies, timeoutMs, listener);
-  }
-
-  async readThread(page: ChromeTab): Promise<PageTurn[]> {
-    return await readPageThread(page);
   }
 }

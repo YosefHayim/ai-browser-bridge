@@ -1,7 +1,7 @@
 // Reads the assistant replies on the ChatGPT page.
 // It waits until a new reply stops growing, and ignores turns already on the page.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 
@@ -21,7 +21,7 @@ export async function readSettledReplies(page: ChromeTab): Promise<string[]> {
   let previousReplies = await readReplySnapshot(page);
 
   while (Date.now() < deadline) {
-    await delay(settleDelayMilliseconds);
+    await setTimeout(settleDelayMilliseconds);
 
     const currentReplies = await readReplySnapshot(page);
 
@@ -60,32 +60,32 @@ export async function waitForReply(
     const replies = await readReplySnapshot(page);
 
     if (replies == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     const newestReply = readExtendedReply(replies, previousReplies);
 
     if (newestReply == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     announcedReply = await announceReply(listener, announcedReply, newestReply);
 
-    await delay(settleDelayMilliseconds);
+    await setTimeout(settleDelayMilliseconds);
 
     const settledReplies = await readReplySnapshot(page);
 
     if (settledReplies == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     const settledReply = readExtendedReply(settledReplies, previousReplies);
 
     if (settledReply == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
@@ -99,7 +99,7 @@ export async function waitForReply(
 
     if (isSettled) return settledReply;
 
-    await delay(pollDelayMilliseconds);
+    await setTimeout(pollDelayMilliseconds);
   }
 
   throw new Error(

@@ -448,6 +448,7 @@ function isBrowserSide(name: string): boolean {
   if (name == "gemini") return true;
   if (name == "grok") return true;
   if (name == "perplexity") return true;
+  if (name == "deepseek") return true;
 
   return false;
 }
@@ -458,6 +459,7 @@ function speakerLabel(name: string): string {
   if (name == "gemini") return "Gemini";
   if (name == "grok") return "Grok";
   if (name == "perplexity") return "Perplexity";
+  if (name == "deepseek") return "DeepSeek";
   if (name == "terminal") return "Agent";
 
   const first = name[0];

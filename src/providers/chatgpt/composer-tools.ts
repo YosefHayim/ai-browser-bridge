@@ -1,6 +1,7 @@
 // Turns on a plus-menu tool before a ChatGPT ask.
 // Web search, Create image, and Deep research are the rows on that menu.
 
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 
@@ -37,7 +38,7 @@ async function choosePlusTool(page: ChromeTab, label: string): Promise<void> {
     throw new Error(`Could not open the ChatGPT plus menu. ${found}`);
   }
 
-  await delay(300);
+  await setTimeout(300);
 
   const chosen = await page.evaluate(clickMenuRow, label);
 
@@ -48,7 +49,7 @@ async function choosePlusTool(page: ChromeTab, label: string): Promise<void> {
   }
 
   await page.evaluate(focusComposer);
-  await delay(400);
+  await setTimeout(400);
 
   const shown = await page.evaluate(readComposerTool, label);
 
@@ -195,12 +196,6 @@ function readComposerTool(label: string): string {
   }
 
   return `missing${report}`;
-}
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
 }
 
 function readPlusButtons(): string {

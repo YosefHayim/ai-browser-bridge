@@ -48,6 +48,21 @@ export interface ChatGptPage {
 export class ChatGptProvider implements ChatGptPage {
   readonly id = "chatgpt" as const;
   readonly homeUrl = "https://chatgpt.com/";
+  readonly readReplies = readSettledReplies;
+  readonly readThread = readPageThread;
+  readonly listComposerChoices = readComposerMenu;
+  readonly chooseComposerChoice = chooseComposerOption;
+  readonly openConversation: typeof openConversation;
+  readonly listConversations: typeof listConversations;
+  readonly sendPrompt: typeof sendPrompt;
+  readonly waitForReply: typeof waitForReply;
+
+  constructor() {
+    this.openConversation = openConversation;
+    this.listConversations = listConversations;
+    this.sendPrompt = sendPrompt;
+    this.waitForReply = waitForReply;
+  }
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
     const isHomePage = page.url().startsWith(this.homeUrl);
@@ -57,57 +72,6 @@ export class ChatGptProvider implements ChatGptPage {
     const conversationCount = await page.count('nav a[href^="/c/"]');
 
     return conversationCount > 0;
-  }
-
-  async openConversation(
-    page: ChromeTab,
-    conversationId?: string,
-    startNew = false,
-  ): Promise<void> {
-    await openConversation(page, conversationId, startNew);
-  }
-
-  async listConversations(
-    page: ChromeTab,
-    query?: string,
-  ): Promise<SidebarConversation[]> {
-    return await listConversations(page, query);
-  }
-
-  async sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
-    await sendPrompt(page, prompt);
-  }
-
-  async listComposerChoices(
-    page: ChromeTab,
-    menu: ComposerMenu,
-  ): Promise<string[]> {
-    return await readComposerMenu(page, menu);
-  }
-
-  async chooseComposerChoice(
-    page: ChromeTab,
-    menu: ComposerMenu,
-    name: string,
-  ): Promise<void> {
-    await chooseComposerOption(page, menu, name);
-  }
-
-  async readReplies(page: ChromeTab): Promise<string[]> {
-    return await readSettledReplies(page);
-  }
-
-  async waitForReply(
-    page: ChromeTab,
-    previousReplies: readonly string[],
-    timeoutMs: number,
-    listener?: ReplyListener,
-  ): Promise<string> {
-    return await waitForReply(page, previousReplies, timeoutMs, listener);
-  }
-
-  async readThread(page: ChromeTab): Promise<PageTurn[]> {
-    return await readPageThread(page);
   }
 
   async openPluginsPage(page: ChromeTab): Promise<void> {

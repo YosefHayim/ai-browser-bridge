@@ -4,26 +4,26 @@
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
-  readSettledReplies as readSettledPageReplies,
+  readSettledReplies,
   readUniqueReplies,
   waitForSettledReply,
 } from "@/providers/settled-replies.ts";
 
-export async function readReplies(page: ChromeTab): Promise<string[]> {
-  return await readUniqueReplies(page, readGrokReplies);
+export function readReplies(page: ChromeTab): Promise<string[]> {
+  return readUniqueReplies(page, readGrokReplies);
 }
 
-export async function readSettledReplies(page: ChromeTab): Promise<string[]> {
-  return await readSettledPageReplies(page, readGrokReplies);
+export function readFinishedReplies(page: ChromeTab): Promise<string[]> {
+  return readSettledReplies(page, readGrokReplies);
 }
 
-export async function waitForReply(
+export function waitForReply(
   page: ChromeTab,
   previousReplies: readonly string[],
   timeoutMs: number,
   listener?: ReplyListener,
 ): Promise<string> {
-  return await waitForSettledReply(
+  return waitForSettledReply(
     page,
     readGrokReplies,
     previousReplies,

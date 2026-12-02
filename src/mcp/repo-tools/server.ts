@@ -4,8 +4,8 @@
 import { randomBytes } from "node:crypto";
 import {
   createServer,
-  type Server as HttpServer,
   type IncomingMessage,
+  type Server,
   type ServerResponse,
 } from "node:http";
 import {
@@ -299,7 +299,7 @@ function checkOrigin(
   return isAllowed == false;
 }
 
-function readBoundPort(server: HttpServer, fallback: number): number {
+function readBoundPort(server: Server, fallback: number): number {
   const address = server.address();
   const isAddressObject = typeof address == "object";
 

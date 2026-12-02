@@ -1,7 +1,7 @@
 // Opens a ChatGPT conversation and lists the sidebar.
 // A new chat leaves the current one, and a title continues only when one conversation matches.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
@@ -148,7 +148,7 @@ async function waitForBlankChat(page: ChromeTab): Promise<boolean> {
 
     if (attempt == 8) return false;
 
-    await delay(250);
+    await setTimeout(250);
   }
 
   return false;

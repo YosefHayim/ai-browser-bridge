@@ -1,7 +1,7 @@
 // Lists ChatGPT projects and files loose chats into a project named in the title.
 // A 429 stops the queue. Run the command again to continue the chats that are still loose.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { readHttpKind, requestChatGpt } from "./chatgpt-api.ts";
 
@@ -166,7 +166,7 @@ export async function fileMatches(
     const match = matches[index];
 
     if (match == null) break;
-    if (index > 0) await delay(gapMilliseconds);
+    if (index > 0) await setTimeout(gapMilliseconds);
 
     const result = await moveChat(page, match);
 
@@ -345,7 +345,7 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
 
     if (cursor == null || sidebar.projects.length == 0) return projects;
 
-    await delay(listPauseMilliseconds);
+    await setTimeout(listPauseMilliseconds);
   }
 
   throw new Error(`ChatGPT project list had more than ${maxListPages} pages.`);
@@ -391,7 +391,7 @@ async function listLooseChats(
       return { chats, capped: history.pageCount >= conversationListLimit };
     }
 
-    await delay(listPauseMilliseconds);
+    await setTimeout(listPauseMilliseconds);
   }
 
   return { chats, capped: true };
@@ -483,7 +483,7 @@ async function createProject(page: ChromeTab, name: string): Promise<void> {
     );
 
     if (openedOptions == true) {
-      await delay(300);
+      await setTimeout(300);
 
       const clicked = await page.evaluate(clickNamedControl, "New project");
 
@@ -531,7 +531,7 @@ async function fillVisibleField(
 
     if (filled) return true;
 
-    await delay(250);
+    await setTimeout(250);
     attempt += 1;
   }
 
@@ -553,7 +553,7 @@ async function openProjectActions(
 
     if (opened == true) return true;
 
-    await delay(250);
+    await setTimeout(250);
     attempt += 1;
   }
 
@@ -623,7 +623,7 @@ async function waitForProjectsPage(page: ChromeTab): Promise<void> {
     if (found.includes("Create")) return;
     if (found.includes("Project actions")) return;
 
-    await delay(250);
+    await setTimeout(250);
     attempt += 1;
   }
 }

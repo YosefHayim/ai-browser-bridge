@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 
 // The everyday Chrome already listens on 9222 in inspect mode, and that mode
@@ -105,7 +105,7 @@ export async function ensureBridgeChrome(
   const deadline = Date.now() + waitMilliseconds;
 
   while (Date.now() < deadline) {
-    await delay(bridgeStartPollMilliseconds);
+    await setTimeout(bridgeStartPollMilliseconds);
 
     const opened = await launch.readVersion(endpoint);
 

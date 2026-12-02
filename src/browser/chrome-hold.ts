@@ -6,6 +6,7 @@ import { mkdir } from "node:fs/promises";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
@@ -242,7 +243,7 @@ async function waitForHoldSocket(socketPath: string): Promise<Socket> {
   var socket = await openHoldSocket(socketPath);
 
   while (socket == null && Date.now() < deadline) {
-    await delay(200);
+    await setTimeout(200);
     socket = await openHoldSocket(socketPath);
   }
 
@@ -333,7 +334,8 @@ function readChatReply(message: Record<string, unknown>): ChatReply {
     providerName == "claude" ||
     providerName == "gemini" ||
     providerName == "grok" ||
-    providerName == "perplexity"
+    providerName == "perplexity" ||
+    providerName == "deepseek"
   ) {
     return {
       sessionId: readRequiredText(message, "sessionId"),
@@ -562,12 +564,6 @@ function readOptionalPort(
   }
 
   return value;
-}
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
 }
 
 function markEarlierAskFinished(): void {}

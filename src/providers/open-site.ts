@@ -4,6 +4,7 @@
 import type { ChatSite } from "@/providers/chat-site.ts";
 import { ChatGptProvider } from "@/providers/chatgpt/provider.ts";
 import { ClaudeProvider } from "@/providers/claude/provider.ts";
+import { DeepSeekProvider } from "@/providers/deepseek/provider.ts";
 import { GeminiProvider } from "@/providers/gemini/provider.ts";
 import { GrokProvider } from "@/providers/grok/provider.ts";
 import { PerplexityProvider } from "@/providers/perplexity/provider.ts";
@@ -17,8 +18,11 @@ export function openNamedSite(name: string | undefined): ChatSite {
   if (name == "gemini") return new GeminiProvider();
   if (name == "grok") return new GrokProvider();
   if (name == "perplexity") return new PerplexityProvider();
+  if (name == "deepseek") return new DeepSeekProvider();
 
-  throw new Error("Use chatgpt, claude, gemini, grok, or perplexity.");
+  throw new Error(
+    "Use chatgpt, claude, gemini, grok, perplexity, or deepseek.",
+  );
 }
 
 export function siteLabel(name: string | undefined): string {
@@ -26,6 +30,7 @@ export function siteLabel(name: string | undefined): string {
   if (name == "gemini") return "Gemini";
   if (name == "grok") return "Grok";
   if (name == "perplexity") return "Perplexity";
+  if (name == "deepseek") return "DeepSeek";
 
   return "ChatGPT";
 }

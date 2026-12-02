@@ -12,7 +12,13 @@ export interface SidebarConversation {
   score?: number;
 }
 
-export type SiteId = "chatgpt" | "claude" | "gemini" | "grok" | "perplexity";
+export type SiteId =
+  | "chatgpt"
+  | "claude"
+  | "gemini"
+  | "grok"
+  | "perplexity"
+  | "deepseek";
 
 export interface ChatSite {
   id: SiteId;
