@@ -30,7 +30,15 @@ export interface ChatAskSetup {
 
 export interface ChatReply {
   sessionId: string;
-  provider: "chatgpt";
+  provider:
+    | "chatgpt"
+    | "claude"
+    | "gemini"
+    | "grok"
+    | "perplexity"
+    | "deepseek"
+    | "duck"
+    | "arena";
   reply: string;
   conversationUrl: string;
 }
@@ -104,7 +112,7 @@ export async function askChatGpt(
 
   if (startNew) await requireBlankChat(page);
 
-  const previousReplies = await askServices.provider.readReplies(page);
+  const previousReplies = await askServices.provider.getReplies(page);
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 

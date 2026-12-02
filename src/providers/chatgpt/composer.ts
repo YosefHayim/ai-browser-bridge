@@ -1,6 +1,7 @@
 // Types a prompt into the ChatGPT composer and sends it.
 // It fills the box, then clicks Send or presses Enter.
 
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 export async function sendPrompt(
@@ -40,7 +41,7 @@ async function waitForSendButton(page: ChromeTab): Promise<void> {
 
     if (ready == "ready" || ready == "missing") return;
 
-    await delay(500);
+    await setTimeout(500);
     attempt += 1;
   }
 }
@@ -68,10 +69,4 @@ function readSendReady(): string {
   }
 
   return "missing";
-}
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
 }

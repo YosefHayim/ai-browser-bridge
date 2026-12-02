@@ -1,11 +1,11 @@
 // Reads the assistant replies on the ChatGPT page.
 // It waits until a new reply stops growing, and ignores turns already on the page.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 
-export async function readReplies(page: ChromeTab): Promise<string[]> {
+export async function getReplies(page: ChromeTab): Promise<string[]> {
   const replies = await page.evaluate(readAssistantReplies);
   const uniqueReplies = new Set(replies);
 
@@ -21,7 +21,7 @@ export async function readSettledReplies(page: ChromeTab): Promise<string[]> {
   let previousReplies = await readReplySnapshot(page);
 
   while (Date.now() < deadline) {
-    await delay(settleDelayMilliseconds);
+    await setTimeout(settleDelayMilliseconds);
 
     const currentReplies = await readReplySnapshot(page);
 
@@ -60,32 +60,32 @@ export async function waitForReply(
     const replies = await readReplySnapshot(page);
 
     if (replies == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     const newestReply = readExtendedReply(replies, previousReplies);
 
     if (newestReply == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     announcedReply = await announceReply(listener, announcedReply, newestReply);
 
-    await delay(settleDelayMilliseconds);
+    await setTimeout(settleDelayMilliseconds);
 
     const settledReplies = await readReplySnapshot(page);
 
     if (settledReplies == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
     const settledReply = readExtendedReply(settledReplies, previousReplies);
 
     if (settledReply == null) {
-      await delay(pollDelayMilliseconds);
+      await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
@@ -99,7 +99,7 @@ export async function waitForReply(
 
     if (isSettled) return settledReply;
 
-    await delay(pollDelayMilliseconds);
+    await setTimeout(pollDelayMilliseconds);
   }
 
   throw new Error(
@@ -111,7 +111,7 @@ async function readReplySnapshot(
   page: ChromeTab,
 ): Promise<string[] | undefined> {
   try {
-    return await readReplies(page);
+    return await getReplies(page);
   } catch (error) {
     if (error instanceof Error == false) throw error;
 
@@ -143,15 +143,15 @@ function readExtendedReply(
 }
 
 function sameReplyList(
-  left: readonly string[],
-  right: readonly string[],
+  earlierReplies: readonly string[],
+  laterReplies: readonly string[],
 ): boolean {
-  const sameLength = left.length == right.length;
+  const sameLength = earlierReplies.length == laterReplies.length;
 
   if (sameLength == false) return false;
 
-  for (let index = 0; index < left.length; index += 1) {
-    const sameTurn = left[index] == right[index];
+  for (let index = 0; index < earlierReplies.length; index += 1) {
+    const sameTurn = earlierReplies[index] == laterReplies[index];
 
     if (sameTurn == false) return false;
   }
@@ -181,36 +181,38 @@ function readAssistantReplies(): string[] {
   const replies: string[] = [];
   // The turn wrapper includes the screen-reader label. Its text is "ChatGPT said: pong".
   // The message node is only the reply, for example "pong".
-  let nodes = Array.from(
+  let answerNodes = Array.from(
     document.querySelectorAll('[data-markdown-text-style="assistant-message"]'),
   );
 
-  if (nodes.length == 0) {
-    nodes = Array.from(
+  const hasNoAnswerNode = answerNodes.length == 0;
+
+  if (hasNoAnswerNode) {
+    answerNodes = Array.from(
       document.querySelectorAll(
         '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
       ),
     );
   }
 
-  for (const node of nodes) {
+  for (const answerNode of answerNodes) {
     // Collapsed DOM whitespace makes duplicate replies compare reliably.
     // "The\n  branch" becomes "The branch".
-    const rawReply = node.textContent ?? "";
+    const spacedReply = answerNode.textContent ?? "";
     let reply = "";
-    let previousWasSpace = false;
+    let wasPreviousSpace = false;
 
-    for (const character of rawReply) {
+    for (const character of spacedReply) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = reply.length > 0;
+        wasPreviousSpace = reply.length > 0;
         continue;
       }
 
-      if (previousWasSpace) reply += " ";
+      if (wasPreviousSpace) reply += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       reply += character;
     }
     const isReplyEmpty = reply.length == 0;

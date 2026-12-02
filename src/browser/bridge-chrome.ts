@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 
 // The everyday Chrome already listens on 9222 in inspect mode, and that mode
@@ -72,7 +72,7 @@ export function commandForBridgeChrome(
 export async function readBridgePortStatus(
   launch: Pick<BridgeChromeLaunch, "port" | "readVersion"> = {
     port: bridgeDebugPort,
-    readVersion: readVersionReady,
+    readVersion: getVersionReady,
   },
 ): Promise<"ready" | "closed"> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
@@ -105,7 +105,7 @@ export async function ensureBridgeChrome(
   const deadline = Date.now() + waitMilliseconds;
 
   while (Date.now() < deadline) {
-    await delay(bridgeStartPollMilliseconds);
+    await setTimeout(bridgeStartPollMilliseconds);
 
     const opened = await launch.readVersion(endpoint);
 
@@ -119,7 +119,7 @@ function defaultBridgeChromeLaunch(): BridgeChromeLaunch {
   return {
     port: bridgeDebugPort,
     profileRoot: bridgeChromeProfileRoot(),
-    readVersion: readVersionReady,
+    readVersion: getVersionReady,
     launch: startBridgeChromeProcess,
   };
 }
@@ -134,7 +134,7 @@ function startBridgeChromeProcess(chromeArguments: string[]): void {
   child.unref();
 }
 
-async function readVersionReady(endpoint: string): Promise<boolean> {
+async function getVersionReady(endpoint: string): Promise<boolean> {
   try {
     const reply = await fetch(`${endpoint}/json/version`, {
       signal: AbortSignal.timeout(1_500),

@@ -1,9 +1,9 @@
 import {
-  createServer as createHttpServer,
+  createServer,
   type IncomingMessage,
   type ServerResponse,
 } from "node:http";
-import { createServer as createTcpServer } from "node:net";
+import { Server } from "node:net";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
@@ -98,7 +98,7 @@ describe("probeDebugPort", () => {
   });
 
   test("reports a listening debug port", async () => {
-    const listener = createTcpServer();
+    const listener = new Server();
     const port = await listenOnEphemeralPort(listener);
 
     try {
@@ -172,9 +172,7 @@ describe("inspectDebugPort", () => {
   });
 });
 
-async function listenOnEphemeralPort(
-  listener: ReturnType<typeof createTcpServer>,
-): Promise<number> {
+async function listenOnEphemeralPort(listener: Server): Promise<number> {
   await new Promise<void>(finishListen);
   const address = listener.address();
   const isAddressObject = typeof address == "object";
@@ -192,7 +190,7 @@ async function withVersionEndpoint(
   status: number,
   check: (port: number) => Promise<void>,
 ): Promise<void> {
-  const server = createHttpServer(answerVersionProbe);
+  const server = createServer(answerVersionProbe);
   const port = await listenOnHttpPort(server);
 
   try {
@@ -215,7 +213,7 @@ async function withVersionEndpoint(
 }
 
 async function listenOnHttpPort(
-  server: ReturnType<typeof createHttpServer>,
+  server: ReturnType<typeof createServer>,
 ): Promise<number> {
   await new Promise<void>(finishListen);
   const address = server.address();

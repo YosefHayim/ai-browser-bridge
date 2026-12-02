@@ -1,9 +1,9 @@
 // Lists ChatGPT projects and files loose chats into a project named in the title.
 // A 429 stops the queue. Run the command again to continue the chats that are still loose.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { readHttpKind, requestChatGpt } from "./chatgpt-api.ts";
+import { getChatGpt, patchChatGpt, readHttpKind } from "./chatgpt-api.ts";
 
 export interface ChatProject {
   id: string;
@@ -15,7 +15,7 @@ export interface LooseChat {
   title: string;
 }
 
-export interface FileMatch {
+export interface ChatFiling {
   chatId: string;
   title: string;
   projectId: string;
@@ -29,12 +29,12 @@ export interface FileSkip {
 }
 
 export interface FilePlan {
-  matches: FileMatch[];
+  matches: ChatFiling[];
   skipped: FileSkip[];
 }
 
 export interface FileQueueResult {
-  moved: FileMatch[];
+  moved: ChatFiling[];
   stopped?: string;
 }
 
@@ -56,9 +56,9 @@ export type ProjectAction = ProjectEdit | FileChats;
 
 export interface ProjectReport {
   projects: ChatProject[];
-  matches: FileMatch[];
+  matches: ChatFiling[];
   skipped: FileSkip[];
-  moved: FileMatch[];
+  moved: ChatFiling[];
   notice?: string;
 }
 
@@ -98,18 +98,20 @@ export function chatPageHasMore(
   return pagesRead < scrolls;
 }
 
-export function matchLooseChats(
+export function planChatFilings(
   chats: readonly LooseChat[],
   projects: readonly ChatProject[],
 ): FilePlan {
-  const matches: FileMatch[] = [];
+  const filedChats: ChatFiling[] = [];
   const skipped: FileSkip[] = [];
 
   for (const chat of chats) {
-    const found = findTitleProjects(chat.title, projects);
-    const first = found[0];
+    const titleProjects = findTitleProjects(chat.title, projects);
+    const first = titleProjects[0];
 
-    if (found.length == 0) {
+    const hasNoTitleProject = titleProjects.length == 0;
+
+    if (hasNoTitleProject) {
       skipped.push({
         chatId: chat.id,
         title: chat.title,
@@ -118,7 +120,9 @@ export function matchLooseChats(
       continue;
     }
 
-    if (found.length > 1 || first == null) {
+    const hasSeveralTitleProjects = titleProjects.length > 1 || first == null;
+
+    if (hasSeveralTitleProjects) {
       skipped.push({
         chatId: chat.id,
         title: chat.title,
@@ -127,7 +131,7 @@ export function matchLooseChats(
       continue;
     }
 
-    matches.push({
+    filedChats.push({
       chatId: chat.id,
       title: chat.title,
       projectId: first.id,
@@ -135,7 +139,7 @@ export function matchLooseChats(
     });
   }
 
-  return { matches, skipped };
+  return { matches: filedChats, skipped };
 }
 
 export function limitChats(
@@ -154,32 +158,34 @@ export function limitChats(
   return limited;
 }
 
-export async function fileMatches(
+export async function moveChatFilings(
   page: ChromeTab,
-  matches: readonly FileMatch[],
+  plannedFilings: readonly ChatFiling[],
   gapMilliseconds = fileGapMilliseconds,
 ): Promise<FileQueueResult> {
-  const moved: FileMatch[] = [];
+  const moved: ChatFiling[] = [];
   var index = 0;
 
-  while (index < matches.length) {
-    const match = matches[index];
+  while (index < plannedFilings.length) {
+    const chatFiling = plannedFilings[index];
 
-    if (match == null) break;
-    if (index > 0) await delay(gapMilliseconds);
+    if (chatFiling == null) break;
+    const hasEarlierFile = index > 0;
 
-    const result = await moveChat(page, match);
+    if (hasEarlierFile) await setTimeout(gapMilliseconds);
 
-    if (result == "rate-limited") {
-      const left = matches.length - index;
+    const moveStatus = await moveChat(page, chatFiling);
+
+    if (moveStatus == "rate-limited") {
+      const chatsLeft = plannedFilings.length - index;
 
       return {
         moved,
-        stopped: `ChatGPT rate-limited a move (HTTP 429). ${left} left.`,
+        stopped: `ChatGPT rate-limited a move (HTTP 429). ${chatsLeft} left.`,
       };
     }
 
-    moved.push(match);
+    moved.push(chatFiling);
     index += 1;
   }
 
@@ -193,18 +199,18 @@ export function formatProjectReport(report: ProjectReport): string {
     report.moved.length == 0 &&
     report.notice == null;
 
-  let lines = "";
+  let reportLines = "";
 
   if (isPlainList) {
     for (const project of report.projects) {
-      lines += `${project.name}\n`;
+      reportLines += `${project.name}\n`;
     }
 
-    return lines;
+    return reportLines;
   }
 
-  for (const match of report.matches) {
-    lines += `${match.title} -> ${match.projectName}\n`;
+  for (const chatFiling of report.matches) {
+    reportLines += `${chatFiling.title} -> ${chatFiling.projectName}\n`;
   }
 
   var looseCount = 0;
@@ -215,20 +221,24 @@ export function formatProjectReport(report: ProjectReport): string {
       continue;
     }
 
-    lines += `skip ${skip.title}: ${skip.reason}\n`;
+    reportLines += `skip ${skip.title}: ${skip.reason}\n`;
   }
 
-  if (looseCount == 1) lines += "1 chat stays loose.\n";
-  if (looseCount > 1) lines += `${looseCount} chats stay loose.\n`;
+  if (looseCount == 1) reportLines += "1 chat stays loose.\n";
+  const hasSeveralLooseChats = looseCount > 1;
 
-  for (const match of report.moved) {
-    lines += `moved ${match.title} -> ${match.projectName}\n`;
+  if (hasSeveralLooseChats) reportLines += `${looseCount} chats stay loose.\n`;
+
+  for (const chatFiling of report.moved) {
+    reportLines += `moved ${chatFiling.title} -> ${chatFiling.projectName}\n`;
   }
 
-  if (report.notice != null) lines += `${report.notice}\n`;
-  if (lines.length == 0) return "No loose chats to file.\n";
+  if (report.notice != null) reportLines += `${report.notice}\n`;
+  const isReportBlank = reportLines.length == 0;
 
-  return lines;
+  if (isReportBlank) return "No loose chats to file.\n";
+
+  return reportLines;
 }
 
 async function listReport(page: ChromeTab): Promise<ProjectReport> {
@@ -241,11 +251,11 @@ async function createReport(
   page: ChromeTab,
   project: string | undefined,
 ): Promise<ProjectReport> {
-  const name = requireProjectName(project, "Pass the project name.");
+  const projectName = requireProjectName(project, "Pass the project name.");
 
-  await createProject(page, name);
+  await createProject(page, projectName);
 
-  return emptyReport([], `Created ${name}.`);
+  return emptyReport([], `Created ${projectName}.`);
 }
 
 async function renameReport(
@@ -274,12 +284,12 @@ async function fileReport(
   const projects = await listProjects(page);
   const history = await listLooseChats(page, action.scrolls);
   const loose = limitChats(history.chats, action.title);
-  const plan = matchLooseChats(loose, projects);
-  const report = emptyReport(projects);
+  const plan = planChatFilings(loose, projects);
+  const projectReport = emptyReport(projects);
   var notice = "";
 
-  report.matches = plan.matches;
-  report.skipped = plan.skipped;
+  projectReport.matches = plan.matches;
+  projectReport.skipped = plan.skipped;
 
   if (history.capped) {
     notice =
@@ -288,26 +298,32 @@ async function fileReport(
   }
 
   if (action.dryRun) {
-    if (notice.length > 0) notice += " ";
+    const hasNotice = notice.length > 0;
+
+    if (hasNotice) notice += " ";
 
     notice += "Dry run. Nothing was moved.";
-    report.notice = notice;
-    return report;
+    projectReport.notice = notice;
+    return projectReport;
   }
 
-  const queue = await fileMatches(page, plan.matches);
+  const queue = await moveChatFilings(page, plan.matches);
 
-  report.moved = queue.moved;
+  projectReport.moved = queue.moved;
 
   if (queue.stopped != null) {
-    if (notice.length > 0) notice += " ";
+    const hasNotice = notice.length > 0;
+
+    if (hasNotice) notice += " ";
 
     notice += queue.stopped;
   }
 
-  if (notice.length > 0) report.notice = notice;
+  const hasNotice = notice.length > 0;
 
-  return report;
+  if (hasNotice) projectReport.notice = notice;
+
+  return projectReport;
 }
 
 async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
@@ -323,16 +339,16 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
       apiPath = `${projectListPath}?cursor=${encodeURIComponent(cursor)}`;
     }
 
-    const http = await requestChatGpt(page, { method: "GET", apiPath });
-    const kind = readHttpKind(http.status);
+    const http = await getChatGpt(page, apiPath);
+    const httpKind = readHttpKind(http.status);
 
-    if (kind == "rate-limited") {
+    if (httpKind == "rate-limited") {
       throw new Error(
         "ChatGPT rate-limited the project list (HTTP 429). Nothing was moved.",
       );
     }
 
-    if (kind != "ok") {
+    if (httpKind != "ok") {
       throw new Error(`ChatGPT project list failed with HTTP ${http.status}.`);
     }
 
@@ -345,7 +361,7 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
 
     if (cursor == null || sidebar.projects.length == 0) return projects;
 
-    await delay(listPauseMilliseconds);
+    await setTimeout(listPauseMilliseconds);
   }
 
   throw new Error(`ChatGPT project list had more than ${maxListPages} pages.`);
@@ -363,16 +379,16 @@ async function listLooseChats(
     const apiPath =
       `/backend-api/conversations?offset=${offset}` +
       `&limit=${conversationListLimit}&order=updated`;
-    const http = await requestChatGpt(page, { method: "GET", apiPath });
-    const kind = readHttpKind(http.status);
+    const http = await getChatGpt(page, apiPath);
+    const httpKind = readHttpKind(http.status);
 
-    if (kind == "rate-limited") {
+    if (httpKind == "rate-limited") {
       throw new Error(
         "ChatGPT rate-limited the conversation list (HTTP 429). Nothing was moved.",
       );
     }
 
-    if (kind != "ok") {
+    if (httpKind != "ok") {
       throw new Error(
         `ChatGPT conversation list failed with HTTP ${http.status}.`,
       );
@@ -391,7 +407,7 @@ async function listLooseChats(
       return { chats, capped: history.pageCount >= conversationListLimit };
     }
 
-    await delay(listPauseMilliseconds);
+    await setTimeout(listPauseMilliseconds);
   }
 
   return { chats, capped: true };
@@ -399,54 +415,57 @@ async function listLooseChats(
 
 async function moveChat(
   page: ChromeTab,
-  match: FileMatch,
+  chatFiling: ChatFiling,
 ): Promise<"moved" | "rate-limited"> {
-  const http = await requestChatGpt(page, {
-    method: "PATCH",
-    apiPath: `/backend-api/conversation/${encodeURIComponent(match.chatId)}`,
-    bodyText: JSON.stringify({ gizmo_id: match.projectId }),
-  });
-  const kind = readHttpKind(http.status);
+  const apiPath = `/backend-api/conversation/${encodeURIComponent(chatFiling.chatId)}`;
+  const moveCall = JSON.stringify({ gizmo_id: chatFiling.projectId });
 
-  if (kind == "rate-limited") return "rate-limited";
+  const http = await patchChatGpt(page, apiPath, moveCall);
+  const httpKind = readHttpKind(http.status);
 
-  if (kind != "ok") {
+  if (httpKind == "rate-limited") return "rate-limited";
+
+  if (httpKind != "ok") {
     throw new Error(
-      `ChatGPT rejected the move of "${match.title}" (HTTP ${http.status}).`,
+      `ChatGPT rejected the move of "${chatFiling.title}" (HTTP ${http.status}).`,
     );
   }
 
-  const projectId = await readChatProjectId(page, match.chatId);
+  const projectId = await getChatProjectId(page, chatFiling.chatId);
 
-  if (projectId != match.projectId) {
-    throw new Error(`ChatGPT did not confirm the move of "${match.title}".`);
+  if (projectId != chatFiling.projectId) {
+    throw new Error(
+      `ChatGPT did not confirm the move of "${chatFiling.title}".`,
+    );
   }
 
   return "moved";
 }
 
-async function readChatProjectId(
+async function getChatProjectId(
   page: ChromeTab,
   chatId: string,
 ): Promise<string> {
-  const http = await requestChatGpt(page, {
-    method: "GET",
-    apiPath: `/backend-api/conversation/${encodeURIComponent(chatId)}`,
-  });
-  const kind = readHttpKind(http.status);
+  const apiPath = `/backend-api/conversation/${encodeURIComponent(chatId)}`;
 
-  if (kind == "rate-limited") {
+  const http = await getChatGpt(page, apiPath);
+  const httpKind = readHttpKind(http.status);
+
+  if (httpKind == "rate-limited") {
     throw new Error("ChatGPT rate-limited a move (HTTP 429). Resume later.");
   }
 
-  if (kind != "ok") {
+  if (httpKind != "ok") {
     throw new Error(`ChatGPT returned HTTP ${http.status} for the chat.`);
   }
 
   return readTemplateId(http.bodyText);
 }
 
-async function createProject(page: ChromeTab, name: string): Promise<void> {
+async function createProject(
+  page: ChromeTab,
+  projectName: string,
+): Promise<void> {
   // The add button is on the projects page, and it appears after the sidebar item is hovered.
   await page.goto("https://chatgpt.com/projects");
   await page.hover('[data-testid="sidebar-item-projects"]');
@@ -477,13 +496,13 @@ async function createProject(page: ChromeTab, name: string): Promise<void> {
   }
 
   if (openedMenu == false) {
-    const openedOptions = await page.evaluate(
+    const openedSidebarMenu = await page.evaluate(
       clickNamedControl,
       "Project sidebar options",
     );
 
-    if (openedOptions == true) {
-      await delay(300);
+    if (openedSidebarMenu == true) {
+      await setTimeout(300);
 
       const clicked = await page.evaluate(clickNamedControl, "New project");
 
@@ -498,15 +517,17 @@ async function createProject(page: ChromeTab, name: string): Promise<void> {
   }
 
   if (openedMenu == false) {
-    const found = await page.evaluate(readProjectControls);
+    const projectControls = await page.evaluate(readProjectControls);
 
-    throw new Error(`Could not find the new ChatGPT project button. ${found}`);
+    throw new Error(
+      `Could not find the new ChatGPT project button. ${projectControls}`,
+    );
   }
 
   const didFill = await fillVisibleField(
     page,
     ['input[name="project-name"]'],
-    name,
+    projectName,
   );
 
   if (didFill == false) {
@@ -521,17 +542,17 @@ async function createProject(page: ChromeTab, name: string): Promise<void> {
 async function fillVisibleField(
   page: ChromeTab,
   selectors: readonly string[],
-  value: string,
+  typedWords: string,
 ): Promise<boolean> {
   var attempt = 0;
   var filled = false;
 
   while (attempt < 20) {
-    filled = await page.fill(selectors, value);
+    filled = await page.fill(selectors, typedWords);
 
     if (filled) return true;
 
-    await delay(250);
+    await setTimeout(250);
     attempt += 1;
   }
 
@@ -553,7 +574,7 @@ async function openProjectActions(
 
     if (opened == true) return true;
 
-    await delay(250);
+    await setTimeout(250);
     attempt += 1;
   }
 
@@ -563,18 +584,20 @@ async function openProjectActions(
 function clickNamedControl(label: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll("button, a");
-  var name = "";
+  const namedControls = document.querySelectorAll("button, a");
+  var controlName = "";
 
-  for (const node of nodes) {
-    name = node.getAttribute("aria-label") ?? "";
+  for (const namedControl of namedControls) {
+    controlName = namedControl.getAttribute("aria-label") ?? "";
 
-    if (name.length == 0) name = node.textContent ?? "";
+    const isControlNameBlank = controlName.length == 0;
 
-    name = name.replaceAll("\n", " ").trim();
+    if (isControlNameBlank) controlName = namedControl.textContent ?? "";
 
-    if (name != label) continue;
-    if (node instanceof HTMLElement) node.click();
+    controlName = controlName.replaceAll("\n", " ").trim();
+
+    if (controlName != label) continue;
+    if (namedControl instanceof HTMLElement) namedControl.click();
 
     return true;
   }
@@ -583,47 +606,53 @@ function clickNamedControl(label: string): boolean {
 }
 
 function readProjectControls(): string {
-  const nodes = document.querySelectorAll("button");
-  var report = location.pathname;
-  var name = "";
-  var seen = 0;
+  const projectButtons = document.querySelectorAll("button");
+  var controlNotes = location.pathname;
+  var buttonName = "";
+  var notedCount = 0;
   var noisy = false;
 
-  for (const node of nodes) {
-    if (seen == 15) break;
+  for (const projectButton of projectButtons) {
+    if (notedCount == 15) break;
 
-    name = node.getAttribute("aria-label") ?? "";
-    name = name.replaceAll("\n", " ").trim();
-    noisy = name.includes("Start new chat");
+    buttonName = projectButton.getAttribute("aria-label") ?? "";
+    buttonName = buttonName.replaceAll("\n", " ").trim();
+    noisy = buttonName.includes("Start new chat");
 
-    if (noisy == false) noisy = name.includes("Project actions");
-    if (noisy == false) noisy = name.includes("Pin project");
-    if (noisy == false) noisy = name.includes("Toggle project");
+    if (noisy == false) noisy = buttonName.includes("Project actions");
+    if (noisy == false) noisy = buttonName.includes("Pin project");
+    if (noisy == false) noisy = buttonName.includes("Toggle project");
     if (noisy) continue;
-    if (name.length == 0) {
-      name = (node.textContent ?? "").replaceAll("\n", " ").trim();
+    const isButtonNameBlank = buttonName.length == 0;
+
+    if (isButtonNameBlank) {
+      buttonName = (projectButton.textContent ?? "")
+        .replaceAll("\n", " ")
+        .trim();
     }
 
-    if (name.length == 0) name = "(blank)";
+    const isButtonNameStillBlank = buttonName.length == 0;
 
-    report += ` [${name.slice(0, 40)}]`;
-    seen += 1;
+    if (isButtonNameStillBlank) buttonName = "(blank)";
+
+    controlNotes += ` [${buttonName.slice(0, 40)}]`;
+    notedCount += 1;
   }
 
-  return report;
+  return controlNotes;
 }
 
 async function waitForProjectsPage(page: ChromeTab): Promise<void> {
   var attempt = 0;
-  var found = "";
+  var projectControls = "";
 
   while (attempt < 20) {
-    found = await page.evaluate(readProjectControls);
+    projectControls = await page.evaluate(readProjectControls);
 
-    if (found.includes("Create")) return;
-    if (found.includes("Project actions")) return;
+    if (projectControls.includes("Create")) return;
+    if (projectControls.includes("Project actions")) return;
 
-    await delay(250);
+    await setTimeout(250);
     attempt += 1;
   }
 }
@@ -672,37 +701,40 @@ function findTitleProjects(
   // A name of 3 characters or more can sit inside a chat title.
   // "Bridge" matches "Bridge notes". "AI" is too short and matches nothing.
   const haystack = title.toLowerCase();
-  const found: ChatProject[] = [];
+  const titleProjects: ChatProject[] = [];
 
   for (const project of projects) {
-    const name = project.name.trim();
+    const projectName = project.name.trim();
 
-    if (name.length < minimumProjectNameLength) continue;
-    if (haystack.includes(name.toLowerCase())) found.push(project);
+    const isProjectNameTooShort = projectName.length < minimumProjectNameLength;
+
+    if (isProjectNameTooShort) continue;
+    if (haystack.includes(projectName.toLowerCase()))
+      titleProjects.push(project);
   }
 
-  return found;
+  return titleProjects;
 }
 
-function readProjectSidebar(bodyText: string): {
+function readProjectSidebar(httpMessage: string): {
   projects: ChatProject[];
   cursor?: string;
 } {
-  const record = readObject(bodyText, "ChatGPT project list");
-  const items = record["items"];
+  const projectListFields = readObject(httpMessage, "ChatGPT project list");
+  const listedProjects = projectListFields["items"];
   const projects: ChatProject[] = [];
 
-  if (Array.isArray(items) == false) {
+  if (Array.isArray(listedProjects) == false) {
     throw new Error("ChatGPT project list did not include items.");
   }
 
-  for (const item of items) {
-    const project = readProject(item);
+  for (const listedProject of listedProjects) {
+    const project = readProject(listedProject);
 
     if (project != null) projects.push(project);
   }
 
-  const cursor = readText(record["cursor"]);
+  const cursor = readStringField(projectListFields["cursor"]);
   const sidebar: { projects: ChatProject[]; cursor?: string } = { projects };
 
   if (cursor != null && cursor.length > 0) sidebar.cursor = cursor;
@@ -710,49 +742,57 @@ function readProjectSidebar(bodyText: string): {
   return sidebar;
 }
 
-function readProject(item: unknown): ChatProject | undefined {
-  if (typeof item != "object" || item == null) return undefined;
+function readProject(listedProject: unknown): ChatProject | undefined {
+  if (typeof listedProject != "object" || listedProject == null)
+    return undefined;
 
-  const gizmo = Reflect.get(item, "gizmo");
+  const gizmo = Reflect.get(listedProject, "gizmo");
 
   if (typeof gizmo != "object" || gizmo == null) return undefined;
 
-  const id = readText(Reflect.get(gizmo, "id"));
+  const id = readStringField(Reflect.get(gizmo, "id"));
   const display = Reflect.get(gizmo, "display");
 
   if (id == null || typeof display != "object" || display == null) {
     return undefined;
   }
 
-  const name = readText(Reflect.get(display, "name"));
+  const projectName = readStringField(Reflect.get(display, "name"));
 
-  if (name == null || name.length == 0) return undefined;
+  const isProjectNameMissing = projectName == null || projectName.length == 0;
 
-  return { id, name };
+  if (isProjectNameMissing) return undefined;
+
+  return { id, name: projectName };
 }
 
-function readConversationPage(bodyText: string): {
+function readConversationPage(httpMessage: string): {
   chats: LooseChat[];
   total: number;
   pageCount: number;
   filedCount: number;
 } {
-  const record = readObject(bodyText, "ChatGPT conversation list");
-  const items = record["items"];
+  const conversationListFields = readObject(
+    httpMessage,
+    "ChatGPT conversation list",
+  );
+  const listedChats = conversationListFields["items"];
   const chats: LooseChat[] = [];
   var filedCount = 0;
   var pageCount = 0;
 
-  if (Array.isArray(items) == false) {
+  if (Array.isArray(listedChats) == false) {
     throw new Error("ChatGPT conversation list did not include items.");
   }
 
-  for (const item of items) {
+  for (const listedChat of listedChats) {
     pageCount += 1;
 
-    if (typeof item != "object" || item == null) continue;
+    if (typeof listedChat != "object" || listedChat == null) continue;
 
-    const templateId = readText(Reflect.get(item, "conversation_template_id"));
+    const templateId = readStringField(
+      Reflect.get(listedChat, "conversation_template_id"),
+    );
     // A project chat id starts with g-p-. A missing id is still loose.
     const isFiled = templateId?.startsWith("g-p-") == true;
 
@@ -761,15 +801,15 @@ function readConversationPage(bodyText: string): {
       continue;
     }
 
-    const id = readText(Reflect.get(item, "id"));
-    const title = readText(Reflect.get(item, "title")) ?? "";
+    const id = readStringField(Reflect.get(listedChat, "id"));
+    const title = readStringField(Reflect.get(listedChat, "title")) ?? "";
 
     if (id == null) continue;
 
     chats.push({ id, title });
   }
 
-  const total = record["total"];
+  const total = conversationListFields["total"];
   var totalCount = pageCount;
 
   if (typeof total == "number") totalCount = total;
@@ -777,20 +817,23 @@ function readConversationPage(bodyText: string): {
   return { chats, total: totalCount, pageCount, filedCount };
 }
 
-function readTemplateId(bodyText: string): string {
-  const record = readObject(bodyText, "ChatGPT chat");
-  const templateId = readText(record["conversation_template_id"]);
+function readTemplateId(httpMessage: string): string {
+  const chatFields = readObject(httpMessage, "ChatGPT chat");
+  const templateId = readStringField(chatFields["conversation_template_id"]);
 
   if (templateId == null) return "";
 
   return templateId;
 }
 
-function readObject(bodyText: string, label: string): Record<string, unknown> {
+function readObject(
+  httpMessage: string,
+  label: string,
+): Record<string, unknown> {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(bodyText);
+    parsed = JSON.parse(httpMessage);
   } catch {
     throw new Error(`${label} was not JSON.`);
   }
@@ -799,25 +842,28 @@ function readObject(bodyText: string, label: string): Record<string, unknown> {
     throw new Error(`${label} was not an object.`);
   }
 
-  const record: Record<string, unknown> = {};
+  const copiedFields: Record<string, unknown> = {};
 
   for (const [key, field] of Object.entries(parsed)) {
-    record[key] = field;
+    copiedFields[key] = field;
   }
 
-  return record;
+  return copiedFields;
 }
 
-function readText(value: unknown): string | undefined {
-  if (typeof value != "string") return undefined;
+function readStringField(field: unknown): string | undefined {
+  if (typeof field != "string") return undefined;
 
-  return value;
+  return field;
 }
 
-function requireProjectName(name: string | undefined, failure: string): string {
-  if (name == null) throw new Error(failure);
+function requireProjectName(
+  projectName: string | undefined,
+  failure: string,
+): string {
+  if (projectName == null) throw new Error(failure);
 
-  const trimmed = name.trim();
+  const trimmed = projectName.trim();
 
   if (trimmed.length == 0) throw new Error(failure);
 
@@ -828,14 +874,14 @@ function emptyReport(
   projects: ChatProject[] = [],
   notice?: string,
 ): ProjectReport {
-  const report: ProjectReport = {
+  const projectReport: ProjectReport = {
     projects,
     matches: [],
     skipped: [],
     moved: [],
   };
 
-  if (notice != null) report.notice = notice;
+  if (notice != null) projectReport.notice = notice;
 
-  return report;
+  return projectReport;
 }

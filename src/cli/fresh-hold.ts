@@ -3,11 +3,17 @@
 
 import type { HoldAddress } from "@/browser/hold-call.ts";
 
-export function readHoldAddress(settings: HoldAddress): HoldAddress {
+export function readHoldAddress(
+  settings: HoldAddress,
+  provider?: string,
+): HoldAddress {
   const address: HoldAddress = {};
 
   if (settings.cdpUrl != null) address.cdpUrl = settings.cdpUrl;
   if (settings.debugPort != null) address.debugPort = settings.debugPort;
+  const isProviderNamed = provider != null && provider.length > 0;
+
+  if (isProviderNamed) address.provider = provider;
 
   return address;
 }

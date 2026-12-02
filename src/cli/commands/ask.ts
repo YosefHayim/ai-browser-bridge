@@ -12,6 +12,9 @@ import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
+import type { SiteId } from "@/providers/chat-site.ts";
+import { siteLabel } from "@/providers/open-site.ts";
+import { refuseSiteTool } from "@/providers/site-capabilities.ts";
 import { type ResolvedSettings, readSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
@@ -57,12 +60,14 @@ export async function runAsk(
   const hasProvidedPrompt = providedPrompt != null;
 
   if (hasProvidedPrompt) {
+    refuseExtraAskFlags(flags);
+
     const waitingDots = new WaitingDots();
 
     waitingDots.start();
 
     try {
-      const outcome = await askThroughChromeHold(
+      const holdAnswer = await askThroughChromeHold(
         buildHeldAsk(
           settings,
           providedPrompt,
@@ -71,9 +76,11 @@ export async function runAsk(
           readAskTarget(flags, conversationChoice),
           conversationChoice.startNew,
         ),
+        undefined,
+        flags.provider,
       );
 
-      console.log(JSON.stringify(outcome.reply, null, 2));
+      console.log(JSON.stringify(holdAnswer.reply, null, 2));
     } finally {
       waitingDots.stop();
     }
@@ -102,12 +109,23 @@ async function runInteractiveAsk(
   var startNew = conversationChoice.startNew;
   var conversationId: string | undefined;
 
+  refuseExtraAskFlags(flags);
+
+  const siteName = siteLabel(flags.provider);
+  var promptLabel = "chatgpt";
+
+  if (siteName != "ChatGPT" && flags.provider != null) {
+    promptLabel = flags.provider;
+  }
+
   console.log(
-    "ChatGPT is ready. Type /new for a new conversation, or /exit to leave.",
+    `${siteName} is ready. Type /new for a new conversation, or /exit to leave.`,
   );
 
   while (true) {
-    const promptFromReader = (await readline.question("chatgpt> ")).trim();
+    const promptFromReader = (
+      await readline.question(`${promptLabel}> `)
+    ).trim();
     const isExitRequested = isExitPrompt(promptFromReader);
 
     if (isExitRequested) break;
@@ -117,7 +135,7 @@ async function runInteractiveAsk(
     if (isNewConversation) {
       startNew = true;
       pendingQuery = undefined;
-      console.log("Next prompt starts a new ChatGPT conversation.");
+      console.log(`Next prompt starts a new ${siteName} conversation.`);
       continue;
     }
 
@@ -148,7 +166,7 @@ async function runInteractiveAsk(
     waitingDots.start();
 
     try {
-      const outcome = await askThroughChromeHold(
+      const holdAnswer = await askThroughChromeHold(
         buildHeldAsk(
           settings,
           promptFromReader,
@@ -158,9 +176,10 @@ async function runInteractiveAsk(
           turnStartsNew,
         ),
         printer,
+        flags.provider,
       );
 
-      rememberConversation(active, outcome.reply.conversationUrl);
+      rememberConversation(active, holdAnswer.reply.conversationUrl);
 
       process.stdout.write("\n\n");
     } catch (error) {
@@ -197,6 +216,48 @@ function buildHeldAsk(
     target,
     limits,
   };
+}
+
+export function refuseExtraAskFlags(flags: CliOptionValues): void {
+  const label = siteLabel(flags.provider);
+
+  if (label == "ChatGPT") return;
+
+  const id = readSiteId(flags.provider);
+
+  const requestedName = flags.model;
+  const isNameRefused =
+    requestedName != null && requestedName.length > 0 && id != "arena";
+
+  if (isNameRefused) {
+    throw new Error(`${label} ask does not take --model.`);
+  }
+
+  const reasoningLevel = flags.reasoning;
+  const isReasoningSet = reasoningLevel != null && reasoningLevel.length > 0;
+
+  if (isReasoningSet) {
+    throw new Error(`${label} ask does not take --reasoning.`);
+  }
+
+  const filePath = flags.file;
+
+  refuseSiteTool(label, id, "file", filePath != null && filePath.length > 0);
+  refuseSiteTool(label, id, "search", flags.search == true);
+  refuseSiteTool(label, id, "image", flags.image == true);
+  refuseSiteTool(label, id, "research", flags.research == true);
+}
+
+function readSiteId(provider: string | undefined): SiteId {
+  if (provider == "claude") return "claude";
+  if (provider == "gemini") return "gemini";
+  if (provider == "grok") return "grok";
+  if (provider == "perplexity") return "perplexity";
+  if (provider == "deepseek") return "deepseek";
+  if (provider == "duck") return "duck";
+  if (provider == "arena") return "arena";
+
+  return "chatgpt";
 }
 
 function readAskTarget(

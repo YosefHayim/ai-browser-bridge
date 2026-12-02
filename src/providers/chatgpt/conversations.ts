@@ -1,17 +1,11 @@
 // Opens a ChatGPT conversation and lists the sidebar.
 // A new chat leaves the current one, and a title continues only when one conversation matches.
 
-import { setTimeout as delay } from "node:timers/promises";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import { rankConversations } from "./rank-conversation-titles.ts";
-
-export interface SidebarConversation {
-  id: string;
-  title: string;
-  href: string;
-  score?: number;
-}
+import type { SidebarConversation } from "@/providers/chat-site.ts";
+import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 export async function listConversations(
   page: ChromeTab,
@@ -59,7 +53,9 @@ function readConversationLinks(): SidebarConversation[] {
     const href = link.getAttribute("href") ?? "";
 
     // The last non-empty path segment of `/c/<id>` is the conversation ID.
-    const pathParts = href.split("/").filter((part) => part.length > 0);
+    const pathParts = href
+      .split("/")
+      .filter((pathSegment) => pathSegment.length > 0);
     const id = pathParts.at(-1) ?? "";
     const isIdMissing = id.length == 0;
 
@@ -67,21 +63,21 @@ function readConversationLinks(): SidebarConversation[] {
 
     // Collapsed DOM whitespace keeps sidebar titles stable.
     // "Bridge\n  notes" becomes "Bridge notes".
-    const rawTitle = link.textContent ?? "";
+    const spacedTitle = link.textContent ?? "";
     let title = "";
-    let previousWasSpace = false;
+    let wasPreviousSpace = false;
 
-    for (const character of rawTitle) {
+    for (const character of spacedTitle) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = title.length > 0;
+        wasPreviousSpace = title.length > 0;
         continue;
       }
 
-      if (previousWasSpace) title += " ";
+      if (wasPreviousSpace) title += " ";
 
-      previousWasSpace = false;
+      wasPreviousSpace = false;
       title += character;
     }
     const isTitleMissing = title.length == 0;
@@ -124,17 +120,17 @@ async function openFreshConversation(
   );
 }
 
-function clickExactNewChat(label: string): boolean {
+function clickExactNewChat(wantedName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const nodes = document.querySelectorAll("a, button");
-  var name = "";
+  const newChatControls = document.querySelectorAll("a, button");
+  var shownName = "";
 
-  for (const node of nodes) {
-    name = node.getAttribute("aria-label") ?? "";
+  for (const newChatControl of newChatControls) {
+    shownName = newChatControl.getAttribute("aria-label") ?? "";
 
-    if (name != label) continue;
-    if (node instanceof HTMLElement) node.click();
+    if (shownName != wantedName) continue;
+    if (newChatControl instanceof HTMLElement) newChatControl.click();
 
     return true;
   }
@@ -154,7 +150,7 @@ async function waitForBlankChat(page: ChromeTab): Promise<boolean> {
 
     if (attempt == 8) return false;
 
-    await delay(250);
+    await setTimeout(250);
   }
 
   return false;
@@ -215,25 +211,25 @@ function formatCloseMatches(
   query: string,
   ranked: SidebarConversation[],
 ): string {
-  const lines = [`Several conversations match "${query}". Pass an id.`];
-  let shown = 0;
+  const noticeLines = [`Several conversations match "${query}". Pass an id.`];
+  let shownCount = 0;
 
   for (const conversation of ranked) {
-    if (shown == 8) break;
+    if (shownCount == 8) break;
 
     const score = conversation.score ?? 0;
 
-    lines.push(`${conversation.id} ${conversation.title} ${score}`);
-    shown += 1;
+    noticeLines.push(`${conversation.id} ${conversation.title} ${score}`);
+    shownCount += 1;
   }
 
-  return lines.join("\n");
+  return noticeLines.join("\n");
 }
 
 // Eight, four, four, four, then twelve hex characters, with hyphens between.
 // "6ba7b810-9dad-11d1-80b4-00c04fd430c8" is an id. "bridge notes" is a title.
-function shapedLikeConversationUuid(value: string): boolean {
-  const groups = value.split("-");
+function shapedLikeConversationUuid(conversationId: string): boolean {
+  const groups = conversationId.split("-");
   const lengths = [8, 4, 4, 4, 12];
 
   if (groups.length != lengths.length) return false;
@@ -256,10 +252,12 @@ function shapedLikeConversationUuid(value: string): boolean {
 
 // A long id with no spaces: letters, digits, underscores, and hyphens only.
 // "chatgpt_01h2abcDEF-kept-id" counts once it is at least 20 characters.
-function longOpaqueConversationId(value: string): boolean {
-  if (value.length < 20) return false;
+function longOpaqueConversationId(conversationId: string): boolean {
+  const isIdTooShort = conversationId.length < 20;
 
-  for (const character of value) {
+  if (isIdTooShort) return false;
+
+  for (const character of conversationId) {
     const digit = character >= "0" && character <= "9";
     const upper = character >= "A" && character <= "Z";
     const lower = character >= "a" && character <= "z";
@@ -274,10 +272,12 @@ function longOpaqueConversationId(value: string): boolean {
 }
 
 // Every character is 0-9 or a-f. "9dad" passes. "note" does not.
-function onlyHexDigits(value: string): boolean {
-  if (value.length == 0) return false;
+function onlyHexDigits(hexGroup: string): boolean {
+  const isHexGroupEmpty = hexGroup.length == 0;
 
-  for (const character of value) {
+  if (isHexGroupEmpty) return false;
+
+  for (const character of hexGroup) {
     const digit = character >= "0" && character <= "9";
     const lower = character.toLowerCase();
     const letter = lower >= "a" && lower <= "f";

@@ -23,6 +23,7 @@ export interface HeldAsk {
 export interface HoldAddress {
   cdpUrl?: string;
   debugPort?: number;
+  provider?: string;
 }
 
 export interface HoldCall {
@@ -33,7 +34,7 @@ export interface HoldCall {
   action?: ProjectAction;
 }
 
-export interface HoldOutcome {
+export interface HoldAnswer {
   openedHold: boolean;
-  body: unknown;
+  heldMessage: unknown;
 }

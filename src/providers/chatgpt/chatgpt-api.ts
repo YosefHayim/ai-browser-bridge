@@ -14,24 +14,38 @@ export interface ChatGptHttp {
   bodyText: string;
 }
 
-export async function requestChatGpt(
+export function getChatGpt(
   page: ChromeTab,
-  call: ChatGptCall,
+  apiPath: string,
 ): Promise<ChatGptHttp> {
-  return await page.evaluate(readChatGptHttp, call);
+  return sendChatGpt(page, { method: "GET", apiPath });
 }
 
-export function readHttpKind(status: number): "ok" | "rate-limited" | "failed" {
-  if (status == 429) return "rate-limited";
+export function patchChatGpt(
+  page: ChromeTab,
+  apiPath: string,
+  bodyText: string,
+): Promise<ChatGptHttp> {
+  return sendChatGpt(page, { method: "PATCH", apiPath, bodyText });
+}
 
-  const isSuccess = status >= 200 && status < 300;
+function sendChatGpt(page: ChromeTab, call: ChatGptCall): Promise<ChatGptHttp> {
+  return page.evaluate(sendChatGptHttp, call);
+}
+
+export function readHttpKind(
+  httpStatus: number,
+): "ok" | "rate-limited" | "failed" {
+  if (httpStatus == 429) return "rate-limited";
+
+  const isSuccess = httpStatus >= 200 && httpStatus < 300;
 
   if (isSuccess) return "ok";
 
   return "failed";
 }
 
-async function readChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
+async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   const sessionReply = await fetch("/api/auth/session");
 
   if (sessionReply.ok == false) {
@@ -41,7 +55,7 @@ async function readChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   }
 
   const session: unknown = await sessionReply.json();
-  var token = "";
+  var accessToken = "";
 
   if (
     typeof session == "object" &&
@@ -50,32 +64,34 @@ async function readChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   ) {
     const candidate = Reflect.get(session, "accessToken");
 
-    if (typeof candidate == "string") token = candidate;
+    if (typeof candidate == "string") accessToken = candidate;
   }
 
-  if (token.length == 0) {
+  const isAccessTokenBlank = accessToken.length == 0;
+
+  if (isAccessTokenBlank) {
     throw new Error(
       "ChatGPT session has no access token. Sign in to chatgpt.com in this Chrome.",
     );
   }
 
   const headers: Record<string, string> = {
-    Authorization: `Bearer ${token}`,
+    Authorization: `Bearer ${accessToken}`,
   };
-  const hasBody = call.bodyText != null;
-  var body: string | undefined;
+  const hasCallMessage = call.bodyText != null;
+  var callMessage: string | undefined;
 
-  if (hasBody) {
+  if (hasCallMessage) {
     headers["Content-Type"] = "application/json";
-    body = call.bodyText;
+    callMessage = call.bodyText;
   }
 
   const init: RequestInit = { method: call.method, headers };
 
-  if (body != null) init.body = body;
+  if (callMessage != null) init.body = callMessage;
 
   const apiReply = await fetch(call.apiPath, init);
-  const bodyText = await apiReply.text();
+  const apiMessage = await apiReply.text();
 
-  return { status: apiReply.status, bodyText };
+  return { status: apiReply.status, bodyText: apiMessage };
 }

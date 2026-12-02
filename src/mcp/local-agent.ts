@@ -320,7 +320,7 @@ async function askThroughHold(
   }
   if (rememberedId != null) limits.conversationId = rememberedId;
 
-  const outcome = await askThroughChromeHold(
+  const askAnswer = await askThroughChromeHold(
     {
       repoRoot: services.repoRoot,
       prompt: requirePrompt(toolArguments.prompt),
@@ -331,9 +331,9 @@ async function askThroughHold(
     listener,
   );
 
-  rememberConversation(services.active, outcome.reply.conversationUrl);
+  rememberConversation(services.active, askAnswer.reply.conversationUrl);
 
-  return createMcpTextReply(outcome.reply);
+  return createMcpTextReply(askAnswer.reply);
 }
 
 async function searchChatGptConversations(
@@ -345,9 +345,9 @@ async function searchChatGptConversations(
 
     if (toolArguments.query != null) call.query = toolArguments.query;
 
-    const outcome = await callThroughChromeHold(call);
+    const holdAnswer = await callThroughChromeHold(call);
 
-    return createMcpTextReply(outcome.body);
+    return createMcpTextReply(holdAnswer.heldMessage);
   }
 
   const search: ConversationSearchRequest = {};

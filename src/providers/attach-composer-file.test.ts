@@ -1,0 +1,93 @@
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { describe, expect, test } from "vitest";
+import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { attachComposerFile } from "./attach-composer-file.ts";
+
+describe("attachComposerFile", () => {
+  test("rejects a file that is not on disk", async () => {
+    const page = idleTab();
+
+    await expect(
+      attachComposerFile(page, "/tmp/missing-bridge-file.txt", "Claude"),
+    ).rejects.toThrow("Claude file was not found");
+  });
+
+  test("rejects a page with no file input", async () => {
+    const filePath = join("/tmp", "bridge-harbor.txt");
+
+    await writeFile(filePath, "harbor\n");
+
+    const page = idleTab({
+      async setInputFiles() {
+        return false;
+      },
+    });
+
+    await expect(attachComposerFile(page, filePath, "Gemini")).rejects.toThrow(
+      "Gemini file input was not found.",
+    );
+  });
+
+  test("accepts a file once the page shows its name", async () => {
+    const filePath = join("/tmp", "bridge-harbor.txt");
+
+    await writeFile(filePath, "harbor\n");
+
+    const page = idleTab({
+      async setInputFiles() {
+        return true;
+      },
+      async evaluate() {
+        return "shown" as never;
+      },
+    });
+
+    await expect(
+      attachComposerFile(page, filePath, "DeepSeek"),
+    ).resolves.toBeUndefined();
+  });
+
+  test("waits until the page shows the file name", async () => {
+    const filePath = join("/tmp", "bridge-harbor.txt");
+
+    await writeFile(filePath, "harbor\n");
+
+    var reads = 0;
+    const page = idleTab({
+      async setInputFiles() {
+        return true;
+      },
+      async evaluate() {
+        reads += 1;
+
+        if (reads == 1) return "missing" as never;
+
+        return "shown" as never;
+      },
+    });
+
+    await expect(
+      attachComposerFile(page, filePath, "Gemini"),
+    ).resolves.toBeUndefined();
+  });
+
+  test("rejects a file the page says is too small", async () => {
+    const filePath = join("/tmp", "bridge-harbor.txt");
+
+    await writeFile(filePath, "harbor\n");
+
+    const page = idleTab({
+      async setInputFiles() {
+        return true;
+      },
+      async evaluate() {
+        return "too-small" as never;
+      },
+    });
+
+    await expect(
+      attachComposerFile(page, filePath, "Perplexity"),
+    ).rejects.toThrow("Perplexity rejected the file because it is too small.");
+  });
+});

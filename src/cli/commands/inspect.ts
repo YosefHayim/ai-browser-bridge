@@ -87,9 +87,9 @@ export function stepTail(
   state: TailState,
   exchange: ExchangeLine,
 ): { state: TailState; ready: ExchangeLine[] } {
-  const speakerMatches = matchesSpeaker(exchange, state.from);
+  const isChosenSpeaker = isForSpeaker(exchange, state.from);
 
-  if (speakerMatches == false) {
+  if (isChosenSpeaker == false) {
     return { state: dropHeldTurn(state, exchange), ready: [] };
   }
 
@@ -136,7 +136,7 @@ export function renderInspect(
 
   if (headerId == null) headerId = "new";
 
-  return `conversation ${headerId}\n\n${describeContext(exchanges)}${exchanges.map(formatExchange).join("")}`;
+  return `conversation ${headerId}\n\n${describeThreadSize(exchanges)}${exchanges.map(formatExchange).join("")}`;
 }
 
 function createTailState(
@@ -388,7 +388,7 @@ function dropHeldTurn(state: TailState, exchange: ExchangeLine): TailState {
   };
 }
 
-function matchesSpeaker(
+function isForSpeaker(
   exchange: ExchangeLine,
   from: string | undefined,
 ): boolean {
@@ -398,12 +398,12 @@ function matchesSpeaker(
 }
 
 function localSpeaker(exchange: ExchangeLine): string {
-  if (exchange.from == "chatgpt") return exchange.to;
+  if (isBrowserSide(exchange.from)) return exchange.to;
 
   return exchange.from;
 }
 
-function describeContext(exchanges: ExchangeLine[]): string {
+function describeThreadSize(exchanges: ExchangeLine[]): string {
   var threadCharacters = 0;
   var promptCharacters = 0;
 
@@ -429,7 +429,7 @@ function latestLocalPrompt(
     index -= 1;
 
     if (exchange == null) continue;
-    if (exchange.to == "chatgpt") return exchange;
+    if (isBrowserSide(exchange.to)) return exchange;
   }
 
   return undefined;
@@ -437,36 +437,57 @@ function latestLocalPrompt(
 
 function formatExchange(exchange: ExchangeLine): string {
   const speaker = speakerLabel(exchange.from);
-  const text = shownTurnText(exchange.text);
+  const shownWords = stripChatGptLabel(exchange.text);
 
-  return `\n${speaker}:\n\n${text}\n`;
+  return `\n${speaker}:\n\n${shownWords}\n`;
 }
 
-function speakerLabel(name: string): string {
-  if (name == "chatgpt") return "ChatGPT";
-  if (name == "terminal") return "Agent";
+function isBrowserSide(sideName: string): boolean {
+  if (sideName == "chatgpt") return true;
+  if (sideName == "claude") return true;
+  if (sideName == "gemini") return true;
+  if (sideName == "grok") return true;
+  if (sideName == "perplexity") return true;
+  if (sideName == "deepseek") return true;
+  if (sideName == "duck") return true;
+  if (sideName == "arena") return true;
 
-  const first = name[0];
+  return false;
+}
+
+function speakerLabel(sideName: string): string {
+  if (sideName == "chatgpt") return "ChatGPT";
+  if (sideName == "claude") return "Claude";
+  if (sideName == "gemini") return "Gemini";
+  if (sideName == "grok") return "Grok";
+  if (sideName == "perplexity") return "Perplexity";
+  if (sideName == "deepseek") return "DeepSeek";
+  if (sideName == "duck") return "Duck.ai";
+  if (sideName == "arena") return "Arena";
+  if (sideName == "terminal") return "Agent";
+
+  const first = sideName[0];
 
   if (first == null) return "Agent";
 
-  return first.toUpperCase() + name.slice(1);
+  return first.toUpperCase() + sideName.slice(1);
 }
 
 // The page label is not part of the reply.
 // "ChatGPT said:ChatGPTpong" is shown as "pong".
 // A real reply that starts with "ChatGPT" keeps that word when a space follows the label.
-function shownTurnText(text: string): string {
+function stripChatGptLabel(turnWords: string): string {
   const gluedLabel = "ChatGPT said:ChatGPT";
 
-  if (text.startsWith(gluedLabel)) return text.slice(gluedLabel.length).trim();
+  if (turnWords.startsWith(gluedLabel))
+    return turnWords.slice(gluedLabel.length).trim();
 
   const spokenLabel = "ChatGPT said:";
 
-  if (text.startsWith(spokenLabel))
-    return text.slice(spokenLabel.length).trim();
+  if (turnWords.startsWith(spokenLabel))
+    return turnWords.slice(spokenLabel.length).trim();
 
-  return text.trim();
+  return turnWords.trim();
 }
 
 function renderInspectJson(exchanges: ExchangeLine[]): string {

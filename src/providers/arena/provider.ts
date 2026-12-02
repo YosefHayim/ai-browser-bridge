@@ -1,0 +1,85 @@
+// Drives the signed-in Arena Chat page.
+// It opens the conversation, sends the prompt, and reads the reply.
+
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { ChatSite } from "@/providers/chat-site.ts";
+import { arenaComposerSelector, sendPrompt } from "./composer.ts";
+import { listConversations, openConversation } from "./conversations.ts";
+import { readPageThread } from "./page-thread.ts";
+import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
+
+export class ArenaProvider implements ChatSite {
+  readonly id = "arena" as const;
+  readonly homeUrl = "https://arena.ai/code/direct";
+  readonly getReplies = readFinishedReplies;
+  readonly getThread = readPageThread;
+  readonly openConversation: typeof openConversation;
+  readonly listConversations: typeof listConversations;
+  readonly sendPrompt: typeof sendPrompt;
+  readonly waitForReply: typeof waitForReply;
+
+  constructor() {
+    this.openConversation = openConversation;
+    this.listConversations = listConversations;
+    this.sendPrompt = sendPrompt;
+    this.waitForReply = waitForReply;
+  }
+
+  async isSignedIn(page: ChromeTab): Promise<boolean> {
+    // Arena shows Log in until the Chat composer is on the page.
+    const settleDelayMilliseconds = 300;
+    const deadline = Date.now() + 4_000;
+
+    while (Date.now() < deadline) {
+      const composerCount = await page.count(arenaComposerSelector);
+
+      const hasComposer = composerCount > 0;
+
+      if (hasComposer) return true;
+
+      const loggedOut = await page.evaluate(arenaLoginIsShowing);
+
+      if (loggedOut == true) return false;
+
+      await setTimeout(settleDelayMilliseconds);
+    }
+
+    return false;
+  }
+}
+
+function arenaLoginIsShowing(): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const loginControls = document.querySelectorAll("button, a");
+  var controlName = "";
+  var wasPreviousSpace = false;
+
+  for (const loginControl of loginControls) {
+    const spacedControlName = loginControl.textContent ?? "";
+
+    controlName = "";
+    wasPreviousSpace = false;
+
+    for (const character of spacedControlName) {
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (isSpace) {
+        wasPreviousSpace = controlName.length > 0;
+        continue;
+      }
+
+      if (wasPreviousSpace) controlName += " ";
+
+      wasPreviousSpace = false;
+      controlName += character;
+    }
+
+    if (controlName == "Log In") return true;
+    if (controlName == "Log in") return true;
+    if (controlName == "Sign up for free") return true;
+  }
+
+  return false;
+}

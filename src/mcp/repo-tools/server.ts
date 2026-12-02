@@ -4,8 +4,8 @@
 import { randomBytes } from "node:crypto";
 import {
   createServer,
-  type Server as HttpServer,
   type IncomingMessage,
+  type Server,
   type ServerResponse,
 } from "node:http";
 import {
@@ -35,7 +35,7 @@ export async function startInboundMcpServer(
   requestedPort: number,
 ): Promise<InboundMcpServerHandle> {
   // 24 bytes is high entropy for the loopback-only MCP endpoint token.
-  const token = randomBytes(24).toString("base64url");
+  const serverToken = randomBytes(24).toString("base64url");
   const rateLimitedContext = {
     ...toolContext,
     rateLimiter: createToolRateLimiter(),
@@ -58,8 +58,8 @@ export async function startInboundMcpServer(
 
   return {
     port,
-    token,
-    localUrl: `http://127.0.0.1:${port}/mcp?token=${token}`,
+    token: serverToken,
+    localUrl: `http://127.0.0.1:${port}/mcp?token=${serverToken}`,
     close: closeServer,
   };
 
@@ -119,7 +119,7 @@ export async function startInboundMcpServer(
       readBearerToken(readHeader(request.headers.authorization)) ??
       readHeader(request.headers["x-bridge-token"]) ??
       requestUrl.searchParams.get("token");
-    const isTokenInvalid = suppliedToken != token;
+    const isTokenInvalid = suppliedToken != serverToken;
     if (isTokenInvalid) {
       writeJson(reply, 401, { error: "Invalid bridge token" });
       return;
@@ -142,11 +142,11 @@ export async function startInboundMcpServer(
       return;
     }
 
-    const contentTypeHeader = readHeader(request.headers["content-type"]) ?? "";
-    const contentType = contentTypeHeader.toLowerCase();
-    const isNotJson = contentType.startsWith("application/json") == false;
+    const mediaTypeHeader = readHeader(request.headers["content-type"]) ?? "";
+    const mediaType = mediaTypeHeader.toLowerCase();
+    const isWrongMediaType = mediaType.startsWith("application/json") == false;
 
-    if (isNotJson) {
+    if (isWrongMediaType) {
       writeJson(reply, 415, { error: "Content-Type must be application/json" });
       return;
     }
@@ -255,11 +255,12 @@ function readBearerToken(candidate: string | undefined): string | undefined {
     index += 1;
   }
 
-  const token = candidate.slice(index);
+  const presentedToken = candidate.slice(index);
+  const isPresentedTokenBlank = presentedToken.length == 0;
 
-  if (token.length == 0) return undefined;
+  if (isPresentedTokenBlank) return undefined;
 
-  return token;
+  return presentedToken;
 }
 
 function readAllowedOrigins(): string[] {
@@ -299,7 +300,7 @@ function checkOrigin(
   return isAllowed == false;
 }
 
-function readBoundPort(server: HttpServer, fallback: number): number {
+function readBoundPort(server: Server, fallback: number): number {
   const address = server.address();
   const isAddressObject = typeof address == "object";
 
@@ -311,10 +312,10 @@ function readBoundPort(server: HttpServer, fallback: number): number {
 
 function writeJson(
   reply: ServerResponse,
-  status: number,
-  posted: unknown,
+  httpStatus: number,
+  replyDocument: unknown,
 ): void {
-  reply.writeHead(status, { "Content-Type": "application/json" });
+  reply.writeHead(httpStatus, { "Content-Type": "application/json" });
 
-  reply.end(JSON.stringify(posted));
+  reply.end(JSON.stringify(replyDocument));
 }

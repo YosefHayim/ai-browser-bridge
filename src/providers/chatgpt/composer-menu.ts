@@ -37,30 +37,30 @@ export async function readComposerMenu(
 export async function chooseComposerOption(
   page: ChromeTab,
   menu: ComposerMenu,
-  name: string,
+  choiceName: string,
 ): Promise<void> {
   var menus = await readMountedMenus(page);
   var choices = menus[menu];
-  var match = listedChoice(choices, name);
+  var chosenChoice = listedChoice(choices, choiceName);
   var didClick = false;
 
-  if (match == null) {
+  if (chosenChoice == null) {
     await page.clickFirst(pickerTriggers);
 
     menus = await readMountedMenus(page);
     choices = menus[menu];
-    match = requireComposerChoice(menu, name, choices);
+    chosenChoice = requireComposerChoice(menu, choiceName, choices);
   }
 
-  didClick = await page.clickLabel(match);
+  didClick = await page.clickLabel(chosenChoice);
 
   if (didClick == false) {
     await page.clickFirst(pickerTriggers);
-    didClick = await page.clickLabel(match);
+    didClick = await page.clickLabel(chosenChoice);
   }
 
   if (didClick == false) {
-    throw new Error(`Could not choose ${match} on this ChatGPT page.`);
+    throw new Error(`Could not choose ${chosenChoice} on this ChatGPT page.`);
   }
 }
 
@@ -69,9 +69,9 @@ export function requireComposerChoice(
   requested: string,
   choices: string[],
 ): string {
-  const match = listedChoice(choices, requested);
+  const chosenChoice = listedChoice(choices, requested);
 
-  if (match != null) return match;
+  if (chosenChoice != null) return chosenChoice;
 
   if (choices.length == 0) {
     throw new Error(
@@ -100,10 +100,10 @@ function formatMissingChoice(
   requested: string,
   choices: string[],
 ): string {
-  const label = menuLabel(menu);
+  const menuName = menuLabel(menu);
   const available = choices.join(", ");
 
-  return `${requested} is not a ${label} on this page. Available ${label}s: ${available}.`;
+  return `${requested} is not a ${menuName} on this page. Available ${menuName}s: ${available}.`;
 }
 
 function menuLabel(menu: ComposerMenu): string {
@@ -152,54 +152,58 @@ function readMountedComposerChoices(): ComposerMenus {
     ),
   );
 
-  for (const node of modelNodes) {
-    const rawLabel = node.textContent ?? "";
-    let label = "";
-    let previousWasSpace = false;
+  for (const modelNode of modelNodes) {
+    const spacedModelName = modelNode.textContent ?? "";
+    let modelName = "";
+    let wasPreviousSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedModelName) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = label.length > 0;
+        wasPreviousSpace = modelName.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (wasPreviousSpace) modelName += " ";
 
-      previousWasSpace = false;
-      label += character;
+      wasPreviousSpace = false;
+      modelName += character;
     }
 
-    if (label.length == 0) continue;
-    if (model.includes(label)) continue;
+    const isModelNameBlank = modelName.length == 0;
 
-    model.push(label);
+    if (isModelNameBlank) continue;
+    if (model.includes(modelName)) continue;
+
+    model.push(modelName);
   }
 
-  for (const node of reasoningNodes) {
-    const rawLabel = node.textContent ?? "";
-    let label = "";
-    let previousWasSpace = false;
+  for (const reasoningNode of reasoningNodes) {
+    const spacedReasoningName = reasoningNode.textContent ?? "";
+    let reasoningName = "";
+    let wasPreviousSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedReasoningName) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = label.length > 0;
+        wasPreviousSpace = reasoningName.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (wasPreviousSpace) reasoningName += " ";
 
-      previousWasSpace = false;
-      label += character;
+      wasPreviousSpace = false;
+      reasoningName += character;
     }
 
-    if (label.length == 0) continue;
-    if (reasoning.includes(label)) continue;
+    const isReasoningNameBlank = reasoningName.length == 0;
 
-    reasoning.push(label);
+    if (isReasoningNameBlank) continue;
+    if (reasoning.includes(reasoningName)) continue;
+
+    reasoning.push(reasoningName);
   }
 
   return { model, reasoning };

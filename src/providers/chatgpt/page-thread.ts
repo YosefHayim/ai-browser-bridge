@@ -15,13 +15,13 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
 export function formatPageThread(turns: readonly PageTurn[]): string {
   if (turns.length == 0) return "No thread on this page.\n";
 
-  var text = "";
+  var printedThread = "";
 
   for (const turn of turns) {
-    text += `\n${turn.speaker}:\n\n${turn.text}\n`;
+    printedThread += `\n${turn.speaker}:\n\n${turn.text}\n`;
   }
 
-  return text;
+  return printedThread;
 }
 
 function readPageTurns(): PageTurn[] {
@@ -30,10 +30,10 @@ function readPageTurns(): PageTurn[] {
   const turns: PageTurn[] = [];
   const units = document.querySelectorAll("[data-content-search-unit-key]");
   var speaker = "";
-  var rawText = "";
-  var text = "";
-  var previousWasSpace = false;
-  var node: Element | null = null;
+  var spacedWords = "";
+  var collapsedWords = "";
+  var wasPreviousSpace = false;
+  var messageNode: Element | null = null;
 
   for (const unit of units) {
     const key = unit.getAttribute("data-content-search-unit-key") ?? "";
@@ -43,50 +43,52 @@ function readPageTurns(): PageTurn[] {
     if (key.endsWith(":assistant")) speaker = "ChatGPT";
     if (speaker.length == 0) continue;
 
-    node = null;
+    messageNode = null;
 
     if (speaker == "ChatGPT") {
-      node = unit.querySelector(
+      messageNode = unit.querySelector(
         '[data-markdown-text-style="assistant-message"]',
       );
     } else {
-      node = unit.querySelector("[data-thread-reading-passage]");
+      messageNode = unit.querySelector("[data-thread-reading-passage]");
     }
 
-    rawText = unit.textContent ?? "";
+    spacedWords = unit.textContent ?? "";
 
-    if (node != null) rawText = node.textContent ?? "";
+    if (messageNode != null) spacedWords = messageNode.textContent ?? "";
 
     // Collapsed DOM whitespace makes the same turn compare reliably.
     // "The\n  branch" becomes "The branch".
-    text = "";
-    previousWasSpace = false;
+    collapsedWords = "";
+    wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedWords) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = text.length > 0;
+        wasPreviousSpace = collapsedWords.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (wasPreviousSpace) collapsedWords += " ";
 
-      previousWasSpace = false;
-      text += character;
+      wasPreviousSpace = false;
+      collapsedWords += character;
     }
 
-    if (text.startsWith("You said:")) {
-      text = text.slice("You said:".length).trim();
+    if (collapsedWords.startsWith("You said:")) {
+      collapsedWords = collapsedWords.slice("You said:".length).trim();
     }
 
-    if (text.startsWith("ChatGPT said:")) {
-      text = text.slice("ChatGPT said:".length).trim();
+    if (collapsedWords.startsWith("ChatGPT said:")) {
+      collapsedWords = collapsedWords.slice("ChatGPT said:".length).trim();
     }
 
-    if (text.length == 0) continue;
+    const isTurnBlank = collapsedWords.length == 0;
 
-    turns.push({ speaker, text });
+    if (isTurnBlank) continue;
+
+    turns.push({ speaker, text: collapsedWords });
   }
 
   return turns;

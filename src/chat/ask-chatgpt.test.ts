@@ -5,12 +5,10 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange } from "@/exchange-log.ts";
 import { HoldingBrowser } from "@/mcp/holding-browser.ts";
+import type { SidebarConversation } from "@/providers/chat-site.ts";
 import type { ComposerMenu } from "@/providers/chatgpt/composer-menu.ts";
 import { requireComposerChoice } from "@/providers/chatgpt/composer-menu.ts";
-import {
-  openConversation,
-  type SidebarConversation,
-} from "@/providers/chatgpt/conversations.ts";
+import { openConversation } from "@/providers/chatgpt/conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
 import { type AskTarget, askChatGpt, createChatAsk } from "./ask-chatgpt.ts";
 import type { ReplyListener } from "./reply-listener.ts";
@@ -197,18 +195,22 @@ class ScriptedChat implements ChatGptPage {
   async chooseComposerChoice(
     _page: ChromeTab,
     menu: ComposerMenu,
-    name: string,
+    choiceName: string,
   ): Promise<void> {
     let choices = this.reasoningLevels;
 
     if (menu == "model") choices = this.models;
 
-    const match = requireComposerChoice(menu, name, choices);
+    const chosenChoice = requireComposerChoice(menu, choiceName, choices);
 
-    this.chosen.push(`${menu}:${match}`);
+    this.chosen.push(`${menu}:${chosenChoice}`);
   }
 
-  async readReplies(): Promise<string[]> {
+  async getReplies(): Promise<string[]> {
+    return [];
+  }
+
+  async getThread(): Promise<[]> {
     return [];
   }
 

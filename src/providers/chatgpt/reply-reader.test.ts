@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
-  readReplies,
+  getReplies,
   readSettledReplies,
   waitForReply,
 } from "./reply-reader.ts";
@@ -15,13 +15,13 @@ class HeardReplies extends ReplyListener {
   }
 }
 
-describe("readReplies", () => {
+describe("getReplies", () => {
   test("removes duplicate nested nodes", async () => {
     const page = new ScriptedPage([
       ["first reply", "first reply", "second reply"],
     ]);
 
-    const replies = await readReplies(page);
+    const replies = await getReplies(page);
 
     expect(replies).toEqual(["first reply", "second reply"]);
   });

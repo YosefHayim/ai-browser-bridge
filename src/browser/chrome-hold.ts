@@ -6,6 +6,7 @@ import { mkdir } from "node:fs/promises";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
@@ -24,14 +25,14 @@ import type {
   AskLimits,
   HeldAsk,
   HoldAddress,
+  HoldAnswer,
   HoldCall,
-  HoldOutcome,
 } from "./hold-call.ts";
 import { runHoldWork } from "./hold-work.ts";
 
-export type { AskLimits, HeldAsk, HoldCall, HoldOutcome };
+export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
 
-export interface HeldAskOutcome {
+export interface HeldAskAnswer {
   reply: ChatReply;
   openedHold: boolean;
 }
@@ -90,22 +91,22 @@ export function chromeHoldSocketPath(): string {
   return join(homedir(), ".ai-browser-bridge", "chrome.sock");
 }
 
-export function parseHeldAsk(line: string): HeldAsk {
+export function parseHeldAsk(askLine: string): HeldAsk {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(line);
+    parsed = JSON.parse(askLine);
   } catch {
     throw new Error("Chrome hold received an ask it could not read.");
   }
 
-  const record = readRecord(parsed, "Chrome hold received an empty ask.");
-  const limits = readRecord(
-    record["limits"],
+  const askFields = readFields(parsed, "Chrome hold received an empty ask.");
+  const limits = readFields(
+    askFields["limits"],
     "Chrome hold received an ask without its limits.",
   );
-  const target = readRecord(
-    record["target"],
+  const target = readFields(
+    askFields["target"],
     "Chrome hold received an ask without its target.",
   );
   const startNew = limits["startNew"];
@@ -115,9 +116,9 @@ export function parseHeldAsk(line: string): HeldAsk {
   }
 
   const heldAsk: HeldAsk = {
-    repoRoot: readRequiredText(record, "repoRoot"),
-    prompt: readRequiredText(record, "prompt"),
-    speaker: readRequiredText(record, "speaker"),
+    repoRoot: readRequiredText(askFields, "repoRoot"),
+    prompt: readRequiredText(askFields, "prompt"),
+    speaker: readRequiredText(askFields, "speaker"),
     target: readAskTarget(target),
     limits: { startNew },
   };
@@ -137,28 +138,33 @@ export function parseHeldAsk(line: string): HeldAsk {
 export async function askThroughChromeHold(
   request: HeldAsk,
   listener?: ReplyListener,
-): Promise<HeldAskOutcome> {
+  provider?: string,
+): Promise<HeldAskAnswer> {
   const address: HoldAddress = {};
 
   if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
-  if (request.limits.debugPort != null)
+  if (request.limits.debugPort != null) {
     address.debugPort = request.limits.debugPort;
+  }
+  const isProviderNamed = provider != null && provider.length > 0;
 
-  const outcome = await callThroughChromeHold(
+  if (isProviderNamed) address.provider = provider;
+
+  const holdAnswer = await callThroughChromeHold(
     { kind: "ask", address, ask: request },
     listener,
   );
 
   return {
-    reply: readChatReply(readReplyRecord(outcome.body)),
-    openedHold: outcome.openedHold,
+    reply: readChatReply(readReplyFields(holdAnswer.heldMessage)),
+    openedHold: holdAnswer.openedHold,
   };
 }
 
 export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
-): Promise<HoldOutcome> {
+): Promise<HoldAnswer> {
   const socketPath = chromeHoldSocketPath();
   let socket = await openHoldSocket(socketPath);
   let openedHold = false;
@@ -169,9 +175,9 @@ export async function callThroughChromeHold(
     socket = await waitForHoldSocket(socketPath);
   }
 
-  const body = await sendHoldCall(socket, call, listener);
+  const holdReply = await sendHoldCall(socket, call, listener);
 
-  return { openedHold, body };
+  return { openedHold, heldMessage: holdReply };
 }
 
 export async function sendHeldAsk(
@@ -179,9 +185,9 @@ export async function sendHeldAsk(
   request: HeldAsk,
   listener?: ReplyListener,
 ): Promise<ChatReply> {
-  const body = await sendHoldCall(socket, request, listener);
+  const holdReply = await sendHoldCall(socket, request, listener);
 
-  return readChatReply(readReplyRecord(body));
+  return readChatReply(readReplyFields(holdReply));
 }
 
 export async function sendHoldCall(
@@ -191,7 +197,7 @@ export async function sendHoldCall(
 ): Promise<unknown> {
   socket.write(`${JSON.stringify(call)}\n`);
 
-  return await readHeldResponse(socket, listener);
+  return await readHeldReply(socket, listener);
 }
 
 export function startDetachedChromeHold(): void {
@@ -239,7 +245,7 @@ async function waitForHoldSocket(socketPath: string): Promise<Socket> {
   var socket = await openHoldSocket(socketPath);
 
   while (socket == null && Date.now() < deadline) {
-    await delay(200);
+    await setTimeout(200);
     socket = await openHoldSocket(socketPath);
   }
 
@@ -250,7 +256,7 @@ async function waitForHoldSocket(socketPath: string): Promise<Socket> {
   return socket;
 }
 
-async function readHeldResponse(
+async function readHeldReply(
   socket: Socket,
   listener: ReplyListener | undefined,
 ): Promise<unknown> {
@@ -261,17 +267,18 @@ async function readHeldResponse(
 
   socket.setEncoding("utf8");
 
-  for await (const chunk of socket) {
-    buffer += String(chunk);
+  for await (const socketChunk of socket) {
+    buffer += String(socketChunk);
     newline = buffer.indexOf("\n");
 
     while (newline >= 0) {
-      const line = buffer.slice(0, newline);
+      const holdLine = buffer.slice(0, newline);
 
       buffer = buffer.slice(newline + 1);
+      const hasHoldLine = holdLine.length > 0;
 
-      if (line.length > 0) {
-        const nextReply = applyHoldLine(line, listener);
+      if (hasHoldLine) {
+        const nextReply = applyHoldLine(holdLine, listener);
 
         if (nextReply !== undefined) {
           reply = nextReply;
@@ -291,11 +298,11 @@ async function readHeldResponse(
 }
 
 function applyHoldLine(
-  line: string,
+  holdLine: string,
   listener: ReplyListener | undefined,
 ): unknown {
-  const message = readRecord(
-    JSON.parse(line),
+  const message = readFields(
+    JSON.parse(holdLine),
     "Chrome hold sent an empty line.",
   );
   const error = message["error"];
@@ -314,82 +321,101 @@ function applyHoldLine(
   return message;
 }
 
-function readReplyRecord(value: unknown): Record<string, unknown> {
-  return readRecord(value, "Chrome hold sent a reply it could not read.");
+function readReplyFields(unparsedReply: unknown): Record<string, unknown> {
+  return readFields(
+    unparsedReply,
+    "Chrome hold sent a reply it could not read.",
+  );
 }
 
 function readChatReply(message: Record<string, unknown>): ChatReply {
-  const provider = message["provider"];
+  const providerName = message["provider"];
 
-  if (provider != "chatgpt") {
+  if (typeof providerName != "string") {
     throw new Error("Chrome hold sent a reply from an unknown provider.");
   }
 
-  return {
-    sessionId: readRequiredText(message, "sessionId"),
-    provider: "chatgpt",
-    reply: readRequiredText(message, "reply"),
-    conversationUrl: readRequiredText(message, "conversationUrl"),
-  };
+  if (
+    providerName == "chatgpt" ||
+    providerName == "claude" ||
+    providerName == "gemini" ||
+    providerName == "grok" ||
+    providerName == "perplexity" ||
+    providerName == "deepseek" ||
+    providerName == "duck" ||
+    providerName == "arena"
+  ) {
+    return {
+      sessionId: readRequiredText(message, "sessionId"),
+      provider: providerName,
+      reply: readRequiredText(message, "reply"),
+      conversationUrl: readRequiredText(message, "conversationUrl"),
+    };
+  }
+
+  throw new Error("Chrome hold sent a reply from an unknown provider.");
 }
 
-function readAskTarget(record: Record<string, unknown>): AskTarget {
+function readAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const target: AskTarget = {};
-  const query = readOptionalText(record, "query");
-  const model = readOptionalText(record, "model");
-  const reasoning = readOptionalText(record, "reasoning");
+  const query = readOptionalText(askTargetFields, "query");
+  const model = readOptionalText(askTargetFields, "model");
+  const reasoning = readOptionalText(askTargetFields, "reasoning");
 
   if (query != null) target.query = query;
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
 
-  const tools = readAskTools(record["tools"]);
+  const tools = readAskTools(askTargetFields["tools"]);
 
   if (tools != null) target.tools = tools;
 
   return target;
 }
 
-export function parseHoldCall(line: string): HoldCall {
+export function parseHoldCall(callLine: string): HoldCall {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(line);
+    parsed = JSON.parse(callLine);
   } catch {
     throw new Error("Chrome hold received a request it could not read.");
   }
 
-  const record = readRecord(parsed, "Chrome hold received an empty request.");
-  const kindValue = record["kind"];
-  const address = readHoldAddress(record["address"]);
+  const callFields = readFields(
+    parsed,
+    "Chrome hold received an empty request.",
+  );
+  const callKind = callFields["kind"];
+  const address = readHoldAddress(callFields["address"]);
 
-  if (kindValue == null || kindValue == "ask") {
-    let askValue: unknown = record;
+  if (callKind == null || callKind == "ask") {
+    let askMessage: unknown = callFields;
 
-    if (kindValue == "ask") askValue = record["ask"];
+    if (callKind == "ask") askMessage = callFields["ask"];
 
     return {
       kind: "ask",
       address,
-      ask: parseHeldAsk(JSON.stringify(askValue)),
+      ask: parseHeldAsk(JSON.stringify(askMessage)),
     };
   }
 
-  if (kindValue == "conversations") {
-    return readQueryCall("conversations", address, record);
+  if (callKind == "conversations") {
+    return readQueryCall("conversations", address, callFields);
   }
 
-  if (kindValue == "thread") {
-    return readQueryCall("thread", address, record);
+  if (callKind == "thread") {
+    return readQueryCall("thread", address, callFields);
   }
 
-  if (kindValue == "plugins") return { kind: "plugins", address };
+  if (callKind == "plugins") return { kind: "plugins", address };
 
-  if (kindValue == "projects") {
+  if (callKind == "projects") {
     return {
       kind: "projects",
       address,
-      action: readProjectAction(record["action"]),
+      action: readProjectAction(callFields["action"]),
     };
   }
 
@@ -397,56 +423,61 @@ export function parseHoldCall(line: string): HoldCall {
 }
 
 function readQueryCall(
-  kind: "conversations" | "thread",
+  callKind: "conversations" | "thread",
   address: HoldAddress,
-  record: Record<string, unknown>,
+  callFields: Record<string, unknown>,
 ): HoldCall {
-  const call: HoldCall = { kind, address };
-  const query = readOptionalText(record, "query");
+  const call: HoldCall = { kind: callKind, address };
+  const query = readOptionalText(callFields, "query");
 
   if (query != null) call.query = query;
 
   return call;
 }
 
-function readHoldAddress(value: unknown): HoldAddress {
-  if (value == null) return {};
+function readHoldAddress(unparsedAddress: unknown): HoldAddress {
+  if (unparsedAddress == null) return {};
 
-  const record = readRecord(value, "Chrome hold received an empty address.");
+  const addressFields = readFields(
+    unparsedAddress,
+    "Chrome hold received an empty address.",
+  );
   const address: HoldAddress = {};
-  const cdpUrl = readOptionalText(record, "cdpUrl");
-  const debugPort = readOptionalPort(record, "debugPort");
+  const cdpUrl = readOptionalText(addressFields, "cdpUrl");
+  const debugPort = readOptionalPort(addressFields, "debugPort");
+  const provider = readOptionalText(addressFields, "provider");
 
   if (cdpUrl != null) address.cdpUrl = cdpUrl;
   if (debugPort != null) address.debugPort = debugPort;
+  if (provider != null) address.provider = provider;
 
   return address;
 }
 
-function readProjectAction(value: unknown): ProjectAction {
-  const record = readRecord(
-    value,
+function readProjectAction(unparsedAction: unknown): ProjectAction {
+  const actionFields = readFields(
+    unparsedAction,
     "Chrome hold received a project action it could not read.",
   );
-  const name = readProjectName(record["name"]);
-  const dryRun = record["dryRun"] == true;
+  const actionName = readProjectName(actionFields["name"]);
+  const dryRun = actionFields["dryRun"] == true;
 
-  if (name == "file") {
+  if (actionName == "file") {
     const filing: FileChats = {
-      name,
+      name: actionName,
       dryRun,
-      scrolls: readScrolls(record["scrolls"]),
+      scrolls: readScrolls(actionFields["scrolls"]),
     };
-    const title = readOptionalText(record, "title");
+    const title = readOptionalText(actionFields, "title");
 
     if (title != null) filing.title = title;
 
     return filing;
   }
 
-  const action: ProjectEdit = { name, dryRun };
-  const project = readOptionalText(record, "project");
-  const nextName = readOptionalText(record, "nextName");
+  const action: ProjectEdit = { name: actionName, dryRun };
+  const project = readOptionalText(actionFields, "project");
+  const nextName = readOptionalText(actionFields, "nextName");
 
   if (project != null) action.project = project;
   if (nextName != null) action.nextName = nextName;
@@ -454,105 +485,109 @@ function readProjectAction(value: unknown): ProjectAction {
   return action;
 }
 
-function readScrolls(value: unknown): number {
-  if (typeof value != "number") return defaultChatScrolls;
-  if (Number.isInteger(value) == false) return defaultChatScrolls;
-  if (value < 1) return defaultChatScrolls;
+function readScrolls(unparsedScrolls: unknown): number {
+  if (typeof unparsedScrolls != "number") return defaultChatScrolls;
+  if (Number.isInteger(unparsedScrolls) == false) return defaultChatScrolls;
+  const isScrollTooSmall = unparsedScrolls < 1;
 
-  return value;
+  if (isScrollTooSmall) return defaultChatScrolls;
+
+  return unparsedScrolls;
 }
 
-function readProjectName(value: unknown): ProjectAction["name"] {
-  if (value == "list") return "list";
-  if (value == "create") return "create";
-  if (value == "rename") return "rename";
-  if (value == "file") return "file";
+function readProjectName(unparsedName: unknown): ProjectAction["name"] {
+  if (unparsedName == "list") return "list";
+  if (unparsedName == "create") return "create";
+  if (unparsedName == "rename") return "rename";
+  if (unparsedName == "file") return "file";
 
   throw new Error("Chrome hold received an unknown project action.");
 }
 
-function readAskTools(value: unknown): AskTools | undefined {
-  if (value == null) return undefined;
+function readAskTools(unparsedTools: unknown): AskTools | undefined {
+  if (unparsedTools == null) return undefined;
 
-  const record = readRecord(
-    value,
+  const toolFields = readFields(
+    unparsedTools,
     "Chrome hold received ask tools it could not read.",
   );
   const tools: AskTools = {
-    search: record["search"] == true,
-    image: record["image"] == true,
-    research: record["research"] == true,
+    search: toolFields["search"] == true,
+    image: toolFields["image"] == true,
+    research: toolFields["research"] == true,
   };
-  const filePath = readOptionalText(record, "filePath");
+  const filePath = readOptionalText(toolFields, "filePath");
 
   if (filePath != null) tools.filePath = filePath;
 
   return tools;
 }
 
-function readRecord(value: unknown, failure: string): Record<string, unknown> {
-  if (value == null || typeof value != "object" || Array.isArray(value)) {
+function readFields(
+  unparsedFields: unknown,
+  failure: string,
+): Record<string, unknown> {
+  if (
+    unparsedFields == null ||
+    typeof unparsedFields != "object" ||
+    Array.isArray(unparsedFields)
+  ) {
     throw new Error(failure);
   }
 
-  const record: Record<string, unknown> = {};
+  const copiedFields: Record<string, unknown> = {};
 
-  for (const [key, field] of Object.entries(value)) {
-    record[key] = field;
+  for (const [key, field] of Object.entries(unparsedFields)) {
+    copiedFields[key] = field;
   }
 
-  return record;
+  return copiedFields;
 }
 
 function readRequiredText(
-  record: Record<string, unknown>,
+  fields: Record<string, unknown>,
   key: string,
 ): string {
-  const value = record[key];
+  const field = fields[key];
+  const isFieldMissing = typeof field != "string" || field.length == 0;
 
-  if (typeof value != "string" || value.length == 0) {
+  if (isFieldMissing) {
     throw new Error(`Chrome hold is missing ${key}.`);
   }
 
-  return value;
+  return field;
 }
 
 function readOptionalText(
-  record: Record<string, unknown>,
+  fields: Record<string, unknown>,
   key: string,
 ): string | undefined {
-  const value = record[key];
+  const field = fields[key];
 
-  if (value == null) return undefined;
-  if (typeof value != "string") {
+  if (field == null) return undefined;
+  if (typeof field != "string") {
     throw new Error(`Chrome hold received ${key} as the wrong type.`);
   }
 
-  return value;
+  return field;
 }
 
 function readOptionalPort(
-  record: Record<string, unknown>,
+  fields: Record<string, unknown>,
   key: string,
 ): number | undefined {
-  const value = record[key];
+  const field = fields[key];
 
-  if (value == null) return undefined;
+  if (field == null) return undefined;
 
-  const isWholeNumber = typeof value == "number" && Number.isInteger(value);
-  const isPort = isWholeNumber && value > 0;
+  const isWholeNumber = typeof field == "number" && Number.isInteger(field);
+  const isPort = isWholeNumber && field > 0;
 
   if (isPort == false) {
     throw new Error(`Chrome hold received ${key} as the wrong type.`);
   }
 
-  return value;
-}
-
-function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, milliseconds);
-  });
+  return field;
 }
 
 function markEarlierAskFinished(): void {}
