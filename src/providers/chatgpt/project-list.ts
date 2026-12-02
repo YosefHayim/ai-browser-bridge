@@ -3,7 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { readHttpKind, requestChatGpt } from "./chatgpt-api.ts";
+import { getChatGpt, patchChatGpt, readHttpKind } from "./chatgpt-api.ts";
 
 export interface ChatProject {
   id: string;
@@ -325,7 +325,7 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
       apiPath = `${projectListPath}?cursor=${encodeURIComponent(cursor)}`;
     }
 
-    const http = await requestChatGpt(page, { method: "GET", apiPath });
+    const http = await getChatGpt(page, apiPath);
     const kind = readHttpKind(http.status);
 
     if (kind == "rate-limited") {
@@ -365,7 +365,7 @@ async function listLooseChats(
     const apiPath =
       `/backend-api/conversations?offset=${offset}` +
       `&limit=${conversationListLimit}&order=updated`;
-    const http = await requestChatGpt(page, { method: "GET", apiPath });
+    const http = await getChatGpt(page, apiPath);
     const kind = readHttpKind(http.status);
 
     if (kind == "rate-limited") {
@@ -403,11 +403,10 @@ async function moveChat(
   page: ChromeTab,
   match: FileMatch,
 ): Promise<"moved" | "rate-limited"> {
-  const http = await requestChatGpt(page, {
-    method: "PATCH",
-    apiPath: `/backend-api/conversation/${encodeURIComponent(match.chatId)}`,
-    bodyText: JSON.stringify({ gizmo_id: match.projectId }),
-  });
+  const apiPath = `/backend-api/conversation/${encodeURIComponent(match.chatId)}`;
+  const bodyText = JSON.stringify({ gizmo_id: match.projectId });
+
+  const http = await patchChatGpt(page, apiPath, bodyText);
   const kind = readHttpKind(http.status);
 
   if (kind == "rate-limited") return "rate-limited";
@@ -418,7 +417,7 @@ async function moveChat(
     );
   }
 
-  const projectId = await readChatProjectId(page, match.chatId);
+  const projectId = await getChatProjectId(page, match.chatId);
 
   if (projectId != match.projectId) {
     throw new Error(`ChatGPT did not confirm the move of "${match.title}".`);
@@ -427,14 +426,13 @@ async function moveChat(
   return "moved";
 }
 
-async function readChatProjectId(
+async function getChatProjectId(
   page: ChromeTab,
   chatId: string,
 ): Promise<string> {
-  const http = await requestChatGpt(page, {
-    method: "GET",
-    apiPath: `/backend-api/conversation/${encodeURIComponent(chatId)}`,
-  });
+  const apiPath = `/backend-api/conversation/${encodeURIComponent(chatId)}`;
+
+  const http = await getChatGpt(page, apiPath);
   const kind = readHttpKind(http.status);
 
   if (kind == "rate-limited") {

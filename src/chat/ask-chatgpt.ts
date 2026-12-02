@@ -112,7 +112,7 @@ export async function askChatGpt(
 
   if (startNew) await requireBlankChat(page);
 
-  const previousReplies = await askServices.provider.readReplies(page);
+  const previousReplies = await askServices.provider.getReplies(page);
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 

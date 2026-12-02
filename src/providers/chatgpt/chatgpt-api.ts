@@ -14,11 +14,23 @@ export interface ChatGptHttp {
   bodyText: string;
 }
 
-export async function requestChatGpt(
+export function getChatGpt(
   page: ChromeTab,
-  call: ChatGptCall,
+  apiPath: string,
 ): Promise<ChatGptHttp> {
-  return await page.evaluate(readChatGptHttp, call);
+  return sendChatGpt(page, { method: "GET", apiPath });
+}
+
+export function patchChatGpt(
+  page: ChromeTab,
+  apiPath: string,
+  bodyText: string,
+): Promise<ChatGptHttp> {
+  return sendChatGpt(page, { method: "PATCH", apiPath, bodyText });
+}
+
+function sendChatGpt(page: ChromeTab, call: ChatGptCall): Promise<ChatGptHttp> {
+  return page.evaluate(sendChatGptHttp, call);
 }
 
 export function readHttpKind(status: number): "ok" | "rate-limited" | "failed" {
@@ -31,7 +43,7 @@ export function readHttpKind(status: number): "ok" | "rate-limited" | "failed" {
   return "failed";
 }
 
-async function readChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
+async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   const sessionReply = await fetch("/api/auth/session");
 
   if (sessionReply.ok == false) {

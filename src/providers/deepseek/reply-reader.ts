@@ -9,7 +9,7 @@ import {
   waitForSettledReply,
 } from "@/providers/settled-replies.ts";
 
-export function readReplies(page: ChromeTab): Promise<string[]> {
+export function getReplies(page: ChromeTab): Promise<string[]> {
   return readUniqueReplies(page, readDeepSeekReplies);
 }
 

@@ -12,8 +12,8 @@ import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
 export class DeepSeekProvider implements ChatSite {
   readonly id = "deepseek" as const;
   readonly homeUrl = "https://chat.deepseek.com/";
-  readonly readReplies = readFinishedReplies;
-  readonly readThread = readPageThread;
+  readonly getReplies = readFinishedReplies;
+  readonly getThread = readPageThread;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
   readonly sendPrompt: typeof sendPrompt;

@@ -43,11 +43,11 @@ export class RecordingProvider implements ChatGptPage {
 
   async chooseComposerChoice(): Promise<void> {}
 
-  async readReplies(): Promise<string[]> {
+  async getReplies(): Promise<string[]> {
     return [];
   }
 
-  async readThread(): Promise<[]> {
+  async getThread(): Promise<[]> {
     return [];
   }
 

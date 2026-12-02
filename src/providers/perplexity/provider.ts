@@ -12,8 +12,8 @@ import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
 export class PerplexityProvider implements ChatSite {
   readonly id = "perplexity" as const;
   readonly homeUrl = "https://www.perplexity.ai/";
-  readonly readReplies = readFinishedReplies;
-  readonly readThread = readPageThread;
+  readonly getReplies = readFinishedReplies;
+  readonly getThread = readPageThread;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
   readonly sendPrompt: typeof sendPrompt;

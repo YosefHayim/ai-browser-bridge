@@ -102,7 +102,7 @@ export async function askSite(
 
   await chooseSiteTools(askServices.provider.id, page, target?.tools);
 
-  const previousReplies = await askServices.provider.readReplies(page);
+  const previousReplies = await askServices.provider.getReplies(page);
   var imagesBefore = 0;
 
   if (target?.tools?.image) imagesBefore = await countLargeImages(page);
@@ -207,7 +207,7 @@ async function readNewestReply(
   page: ChromeTab,
   previousReplies: readonly string[],
 ): Promise<string> {
-  const replies = await provider.readReplies(page);
+  const replies = await provider.getReplies(page);
 
   for (const reply of replies) {
     if (previousReplies.includes(reply)) continue;
@@ -263,7 +263,7 @@ async function requirePromptOnPage(
   page: ChromeTab,
   prompt: string,
 ): Promise<void> {
-  const turns = await provider.readThread(page);
+  const turns = await provider.getThread(page);
 
   for (const turn of turns) {
     if (turn.speaker != "You") continue;

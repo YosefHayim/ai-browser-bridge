@@ -206,11 +206,11 @@ class ScriptedChat implements ChatGptPage {
     this.chosen.push(`${menu}:${match}`);
   }
 
-  async readReplies(): Promise<string[]> {
+  async getReplies(): Promise<string[]> {
     return [];
   }
 
-  async readThread(): Promise<[]> {
+  async getThread(): Promise<[]> {
     return [];
   }
 

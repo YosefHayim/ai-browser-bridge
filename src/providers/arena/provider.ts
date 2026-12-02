@@ -12,8 +12,8 @@ import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
 export class ArenaProvider implements ChatSite {
   readonly id = "arena" as const;
   readonly homeUrl = "https://arena.ai/code/direct";
-  readonly readReplies = readFinishedReplies;
-  readonly readThread = readPageThread;
+  readonly getReplies = readFinishedReplies;
+  readonly getThread = readPageThread;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
   readonly sendPrompt: typeof sendPrompt;

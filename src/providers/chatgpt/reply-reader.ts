@@ -5,7 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 
-export async function readReplies(page: ChromeTab): Promise<string[]> {
+export async function getReplies(page: ChromeTab): Promise<string[]> {
   const replies = await page.evaluate(readAssistantReplies);
   const uniqueReplies = new Set(replies);
 
@@ -111,7 +111,7 @@ async function readReplySnapshot(
   page: ChromeTab,
 ): Promise<string[] | undefined> {
   try {
-    return await readReplies(page);
+    return await getReplies(page);
   } catch (error) {
     if (error instanceof Error == false) throw error;
 

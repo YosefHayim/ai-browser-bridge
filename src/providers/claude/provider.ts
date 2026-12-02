@@ -11,8 +11,8 @@ import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
 export class ClaudeProvider implements ChatSite {
   readonly id = "claude" as const;
   readonly homeUrl = "https://claude.ai/";
-  readonly readReplies = readFinishedReplies;
-  readonly readThread = readPageThread;
+  readonly getReplies = readFinishedReplies;
+  readonly getThread = readPageThread;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
   readonly sendPrompt: typeof sendPrompt;

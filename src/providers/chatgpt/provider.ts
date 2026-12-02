@@ -34,8 +34,8 @@ export interface ChatGptPage {
     menu: ComposerMenu,
     name: string,
   ): Promise<void>;
-  readReplies(page: ChromeTab): Promise<string[]>;
-  readThread(page: ChromeTab): Promise<PageTurn[]>;
+  getReplies(page: ChromeTab): Promise<string[]>;
+  getThread(page: ChromeTab): Promise<PageTurn[]>;
   waitForReply(
     page: ChromeTab,
     previousReplies: readonly string[],
@@ -48,8 +48,8 @@ export interface ChatGptPage {
 export class ChatGptProvider implements ChatGptPage {
   readonly id = "chatgpt" as const;
   readonly homeUrl = "https://chatgpt.com/";
-  readonly readReplies = readSettledReplies;
-  readonly readThread = readPageThread;
+  readonly getReplies = readSettledReplies;
+  readonly getThread = readPageThread;
   readonly listComposerChoices = readComposerMenu;
   readonly chooseComposerChoice = chooseComposerOption;
   readonly openConversation: typeof openConversation;

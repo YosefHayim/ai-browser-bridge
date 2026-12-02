@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { ScriptedPage } from "@/providers/chatgpt/scripted-page.ts";
-import { readReplies, waitForReply } from "./reply-reader.ts";
+import { getReplies, waitForReply } from "./reply-reader.ts";
 
-describe("readReplies", () => {
+describe("getReplies", () => {
   test("keeps one copy of the assistant text", async () => {
     const page = new ScriptedPage([["ready", "ready"]]);
-    const replies = await readReplies(page);
+    const replies = await getReplies(page);
 
     expect(replies).toEqual(["ready"]);
   });

@@ -12,8 +12,8 @@ import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
 export class DuckProvider implements ChatSite {
   readonly id = "duck" as const;
   readonly homeUrl = "https://duck.ai/chat";
-  readonly readReplies = readFinishedReplies;
-  readonly readThread = readPageThread;
+  readonly getReplies = readFinishedReplies;
+  readonly getThread = readPageThread;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
   readonly sendPrompt: typeof sendPrompt;

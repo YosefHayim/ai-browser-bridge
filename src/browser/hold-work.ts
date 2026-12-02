@@ -76,7 +76,7 @@ export async function runHoldWork(
       await provider.openConversation(page, call.query, false);
     }
 
-    return await provider.readThread(page);
+    return await provider.getThread(page);
   }
 
   if (call.kind == "plugins") {

@@ -36,12 +36,12 @@ export interface ChatSite {
     query?: string,
   ): Promise<SidebarConversation[]>;
   sendPrompt(page: ChromeTab, prompt: string): Promise<void>;
-  readReplies(page: ChromeTab): Promise<string[]>;
+  getReplies(page: ChromeTab): Promise<string[]>;
   waitForReply(
     page: ChromeTab,
     previousReplies: readonly string[],
     timeoutMs: number,
     listener?: ReplyListener,
   ): Promise<string>;
-  readThread(page: ChromeTab): Promise<PageTurn[]>;
+  getThread(page: ChromeTab): Promise<PageTurn[]>;
 }
