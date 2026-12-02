@@ -1,4 +1,4 @@
-// Reads the turns showing on the open Arena Direct page.
+// Reads the turns showing on the open Arena Chat page.
 // The text comes from the page, not from the saved exchange log.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
@@ -30,15 +30,20 @@ function readArenaTurns(): RawTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: RawTurn[] = [];
-  const nodes = document.querySelectorAll(
-    ".self-end .prose, div.rounded-xl .prose",
-  );
+  const nodes = document.querySelectorAll("ol .prose");
   var speaker = "";
 
   for (const node of nodes) {
+    if (node.closest(".editor-content") != null) continue;
+    if (node.closest("[role='dialog']") != null) continue;
+
     const parent = node.parentElement;
 
     if (parent != null && parent.closest(".prose") != null) continue;
+
+    const box = node.getBoundingClientRect();
+
+    if (box.width < 1 || box.height < 1) continue;
 
     const isUser = node.closest(".self-end") != null;
 
@@ -48,6 +53,9 @@ function readArenaTurns(): RawTurn[] {
 
     turns.push({ speaker, text: node.textContent ?? "" });
   }
+
+  // The chat list is newest-first in the DOM. Callers expect the oldest turn first.
+  turns.reverse();
 
   return turns;
 }

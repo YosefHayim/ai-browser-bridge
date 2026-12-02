@@ -18,11 +18,11 @@ describe("ArenaProvider", () => {
     expect(signedIn).toBe(false);
   });
 
-  test("treats the Direct composer as signed in", async () => {
+  test("treats the Chat composer as signed in", async () => {
     const provider = new ArenaProvider();
     const page = idleTab({
       async count(selector: string) {
-        if (selector.includes('textarea[name="message"]')) return 1;
+        if (selector.includes("[contenteditable='true']")) return 1;
 
         return 0;
       },
@@ -35,9 +35,11 @@ describe("ArenaProvider", () => {
   test("fills the composer and clicks send", async () => {
     const provider = new ArenaProvider();
     const filled: string[] = [];
+    const usedSelectors: string[][] = [];
     const clicked: string[][] = [];
     const page = idleTab({
-      async fill(_selectors: readonly string[], prompt: string) {
+      async fill(selectors: readonly string[], prompt: string) {
+        usedSelectors.push([...selectors]);
         filled.push(prompt);
 
         return true;
@@ -52,6 +54,9 @@ describe("ArenaProvider", () => {
     await provider.sendPrompt(page, "Reply with the single word ready.");
 
     expect(filled).toEqual(["Reply with the single word ready."]);
+    expect(usedSelectors[0]?.[0]).toBe(
+      ".editor-content [contenteditable='true']",
+    );
     expect(clicked[0]?.[0]).toBe('button[aria-label="Send message"]');
   });
 });

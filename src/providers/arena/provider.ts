@@ -1,10 +1,10 @@
-// Drives the signed-in Arena Direct page.
+// Drives the signed-in Arena Chat page.
 // It opens the conversation, sends the prompt, and reads the reply.
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ChatSite } from "@/providers/chat-site.ts";
-import { sendPrompt } from "./composer.ts";
+import { arenaComposerSelector, sendPrompt } from "./composer.ts";
 import { listConversations, openConversation } from "./conversations.ts";
 import { readPageThread } from "./page-thread.ts";
 import { readFinishedReplies, waitForReply } from "./reply-reader.ts";
@@ -27,12 +27,12 @@ export class ArenaProvider implements ChatSite {
   }
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
-    // Arena shows Log in until the Direct composer is on the page.
+    // Arena shows Log in until the Chat composer is on the page.
     const settleDelayMilliseconds = 300;
     const deadline = Date.now() + 4_000;
 
     while (Date.now() < deadline) {
-      const composerCount = await page.count('textarea[name="message"]');
+      const composerCount = await page.count(arenaComposerSelector);
 
       if (composerCount > 0) return true;
 

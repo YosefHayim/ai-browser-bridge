@@ -50,6 +50,14 @@ function readAttachedName(fileName: string): string {
     return "shown";
   }
 
+  const images = document.querySelectorAll("img");
+
+  for (const image of images) {
+    const alt = image.getAttribute("alt") ?? "";
+
+    if (alt.includes(fileName)) return "shown";
+  }
+
   const nodes = document.querySelectorAll("[title], [aria-label]");
 
   for (const node of nodes) {

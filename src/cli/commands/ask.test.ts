@@ -46,7 +46,16 @@ describe("readAskConversation", () => {
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "arena", image: true })),
-    ).toThrow("Arena ask does not take --image.");
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "arena", model: "Max" })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "arena", research: true })),
+    ).toThrow("Arena ask does not take --research.");
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "arena", reasoning: "High" })),
+    ).toThrow("Arena ask does not take --reasoning.");
   });
 
   test("rejects a new Conversation and an existing one together", () => {

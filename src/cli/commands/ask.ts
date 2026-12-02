@@ -223,7 +223,9 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
 
   if (label == "ChatGPT") return;
 
-  if (flags.model != null && flags.model.length > 0) {
+  const id = readSiteId(flags.provider);
+
+  if (flags.model != null && flags.model.length > 0 && id != "arena") {
     throw new Error(`${label} ask does not take --model.`);
   }
 
@@ -231,7 +233,6 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
     throw new Error(`${label} ask does not take --reasoning.`);
   }
 
-  const id = readSiteId(flags.provider);
   const filePath = flags.file;
 
   refuseSiteTool(label, id, "file", filePath != null && filePath.length > 0);

@@ -1,6 +1,7 @@
 // Lists Arena chats from the sidebar and opens one by id or title.
-// A new chat opens Direct at https://arena.ai/code/direct.
+// A new chat opens https://arena.ai/code/direct.
 
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
 import {
@@ -9,6 +10,7 @@ import {
 } from "@/providers/conversation-url.ts";
 import { collapsePageText } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
+import { arenaComposerSelector } from "./composer.ts";
 
 const arenaOrigin = "https://arena.ai";
 const newChatUrl = "https://arena.ai/code/direct";
@@ -18,6 +20,9 @@ export async function listConversations(
   page: ChromeTab,
   query?: string,
 ): Promise<SidebarConversation[]> {
+  await waitForArenaComposer(page);
+  await waitForArenaSidebar(page);
+
   const links = await page.evaluate(readSidebarLinks);
   const conversations: SidebarConversation[] = [];
 
@@ -37,20 +42,22 @@ export async function openConversation(
   conversationId?: string,
   startNew = false,
 ): Promise<void> {
+  var chatId = "";
+
+  if (conversationId != null) chatId = conversationId;
+
   if (startNew) {
     await openChatAddress(page, newChatUrl);
+    await waitForArenaComposer(page);
     return;
   }
 
-  if (conversationId != null && conversationId.length > 0) {
-    const fromUrl = readArenaConversationId(conversationId);
-    let chatId = conversationId;
+  if (chatId.length > 0) {
+    const fromUrl = readArenaConversationId(chatId);
 
     if (fromUrl != null) chatId = fromUrl;
 
-    const address = `${arenaOrigin}/c/${encodeURIComponent(chatId)}`;
-
-    await openChatAddress(page, address);
+    await openArenaChat(page, chatId);
     return;
   }
 
@@ -59,6 +66,91 @@ export async function openConversation(
   if (openId != null) return;
 
   await openChatAddress(page, newChatUrl);
+}
+
+async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
+  const openId = readArenaConversationId(page.url());
+
+  if (openId == chatId) {
+    const turns = await page.count("ol .prose");
+
+    if (turns > 0) return;
+  }
+
+  // A direct load of /c/ stays on the loading skeleton. The booted app can open the chat.
+  await ensureArenaApp(page);
+
+  const clicked = await clickArenaChat(page, chatId);
+
+  if (clicked == false) throw new Error("Arena chat was not found.");
+
+  await waitForArenaTurn(page);
+}
+
+async function clickArenaChat(
+  page: ChromeTab,
+  chatId: string,
+): Promise<boolean> {
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const clicked = await page.evaluate(clickArenaSidebarChat, chatId);
+
+    if (clicked == true) return true;
+
+    await setTimeout(300);
+  }
+
+  return false;
+}
+
+async function ensureArenaApp(page: ChromeTab): Promise<void> {
+  const composer = await page.count(arenaComposerSelector);
+
+  if (composer > 0) return;
+
+  const turns = await page.count("ol .prose");
+
+  if (turns > 0) return;
+
+  await openChatAddress(page, newChatUrl);
+  await waitForArenaComposer(page);
+}
+
+async function waitForArenaComposer(page: ChromeTab): Promise<void> {
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const composer = await page.count(arenaComposerSelector);
+
+    if (composer > 0) return;
+
+    await setTimeout(300);
+  }
+}
+
+async function waitForArenaSidebar(page: ChromeTab): Promise<void> {
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const links = await page.count('a[href*="/c/"]');
+
+    if (links > 0) return;
+
+    await setTimeout(300);
+  }
+}
+
+async function waitForArenaTurn(page: ChromeTab): Promise<void> {
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const turns = await page.count("ol .prose");
+
+    if (turns > 0) return;
+
+    await setTimeout(300);
+  }
 }
 
 export function conversationFromArenaLink(
@@ -90,6 +182,25 @@ export function readArenaConversationId(
 interface SidebarLink {
   href: string;
   title: string;
+}
+
+function clickArenaSidebarChat(chatId: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const nodes = document.querySelectorAll('a[href*="/c/"]');
+
+  for (const node of nodes) {
+    const href = node.getAttribute("href") ?? "";
+
+    if (href.includes(`/c/${chatId}`) == false) continue;
+    if (node instanceof HTMLElement == false) continue;
+
+    node.click();
+
+    return true;
+  }
+
+  return false;
 }
 
 function readSidebarLinks(): SidebarLink[] {

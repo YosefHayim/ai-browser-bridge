@@ -36,15 +36,14 @@ describe("openConversation", () => {
     await openConversation(page, undefined, true);
     await openConversation(page, "kept", false);
 
-    expect(page.visits).toEqual([
-      "https://arena.ai/code/direct",
-      "https://arena.ai/c/kept",
-    ]);
+    expect(page.visits).toEqual(["https://arena.ai/code/direct"]);
+    expect(page.evaluated).toEqual(["clickArenaSidebarChat"]);
   });
 });
 
 class VisitingPage implements ChromeTab {
   readonly visits: string[] = [];
+  readonly evaluated: string[] = [];
   private currentUrl: string;
 
   constructor(currentUrl: string) {
@@ -61,7 +60,7 @@ class VisitingPage implements ChromeTab {
   }
 
   async count(): Promise<number> {
-    return 0;
+    return 1;
   }
 
   async fill(): Promise<boolean> {
@@ -90,8 +89,10 @@ class VisitingPage implements ChromeTab {
     return false;
   }
 
-  async evaluate(): Promise<never> {
-    return undefined as never;
+  async evaluate(browserFunction: (argument: never) => never): Promise<never> {
+    this.evaluated.push(browserFunction.name);
+
+    return true as never;
   }
 
   async close(): Promise<void> {}

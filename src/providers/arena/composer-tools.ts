@@ -1,0 +1,231 @@
+// Sets Arena Chat, modality, and model before the prompt is sent.
+// Web Search and Image are separate modalities, so one ask uses one of them.
+
+import { extname } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { AskTools } from "@/chat/ask-chatgpt.ts";
+import { chooseArenaModel } from "./model-menu.ts";
+
+const modeButton = 'button[aria-label="Mode"]';
+const modalityButton = 'button[aria-label^="Modality"]';
+const imageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
+
+export async function prepareArenaComposer(
+  page: ChromeTab,
+  model: string | undefined,
+  tools: AskTools | undefined,
+): Promise<void> {
+  if (tools?.filePath != null) requireArenaImageFile(tools.filePath);
+
+  const modality = arenaModality(tools);
+
+  await ensureArenaChat(page);
+
+  if (model != null && model.length > 0) {
+    await chooseArenaModel(page, model);
+  }
+
+  await chooseArenaModality(page, modality);
+}
+
+function arenaModality(tools: AskTools | undefined): string {
+  if (tools == null) return "Text";
+
+  if (tools.search && tools.image) {
+    throw new Error("Arena ask takes --search or --image, not both.");
+  }
+
+  if (tools.search) return "Web Search";
+  if (tools.image) return "Image";
+
+  return "Text";
+}
+
+function requireArenaImageFile(filePath: string): void {
+  const extension = extname(filePath).toLowerCase();
+
+  if (imageExtensions.includes(extension)) return;
+
+  throw new Error("Arena file control accepts a png, jpg, or webp image.");
+}
+
+async function ensureArenaChat(page: ChromeTab): Promise<void> {
+  const mode = await page.evaluate(readArenaMode);
+
+  if (mode == "Chat") return;
+
+  const opened = await page.clickFirst([modeButton]);
+
+  if (opened == false) throw new Error("Could not open Arena mode.");
+
+  await setTimeout(300);
+
+  const clicked = await page.evaluate(clickArenaChoice, "Chat");
+
+  if (clicked == false) {
+    throw new Error("Could not choose Chat on this Arena page.");
+  }
+}
+
+async function chooseArenaModality(
+  page: ChromeTab,
+  modality: string,
+): Promise<void> {
+  const current = await page.evaluate(readArenaModality);
+
+  if (current == modality) return;
+
+  const opened = await page.clickFirst([modalityButton]);
+
+  if (opened == false) throw new Error("Could not open Arena modality.");
+
+  const choiceDeadline = Date.now() + 2_000;
+  var clicked = false;
+
+  while (Date.now() < choiceDeadline) {
+    clicked = await page.evaluate(clickArenaModality, modality);
+
+    if (clicked == true) break;
+
+    await setTimeout(200);
+  }
+
+  if (clicked == false) {
+    throw new Error(`Could not choose ${modality} on this Arena page.`);
+  }
+
+  const deadline = Date.now() + 2_000;
+
+  while (Date.now() < deadline) {
+    const shown = await page.evaluate(readArenaModality);
+
+    if (shown == modality) return;
+
+    await setTimeout(200);
+  }
+
+  throw new Error(`Could not see ${modality} turned on for Arena.`);
+}
+
+function readArenaMode(): string {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const button = document.querySelector('button[aria-label="Mode"]');
+
+  if (button == null) return "";
+
+  const rawText = button.textContent ?? "";
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const character of rawText) {
+    const space = " \n\r\t\f\v\u00a0".includes(character);
+
+    if (space) {
+      previousWasSpace = text.length > 0;
+      continue;
+    }
+
+    if (previousWasSpace) text += " ";
+
+    previousWasSpace = false;
+    text += character;
+  }
+
+  return text;
+}
+
+function readArenaModality(): string {
+  const button = document.querySelector('button[aria-label^="Modality"]');
+
+  if (button == null) return "";
+
+  const label = button.getAttribute("aria-label") ?? "";
+  const prefix = "Modality: ";
+
+  if (label.startsWith(prefix) == false) return "";
+
+  return label.slice(prefix.length);
+}
+
+function clickArenaModality(name: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const buttons = document.querySelectorAll("[role='dialog'] button");
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const button of buttons) {
+    const title = button.querySelector("p");
+    const rawText = title == null ? "" : (title.textContent ?? "");
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text != name) continue;
+    if (button instanceof HTMLElement == false) continue;
+
+    button.click();
+
+    return true;
+  }
+
+  return false;
+}
+
+function clickArenaChoice(name: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const nodes = document.querySelectorAll(
+    "[role='option'], [role='menuitem'], [role='dialog'] button",
+  );
+  var text = "";
+  var previousWasSpace = false;
+
+  for (const node of nodes) {
+    const title = node.querySelector("p");
+    const rawText =
+      title == null ? (node.textContent ?? "") : (title.textContent ?? "");
+
+    text = "";
+    previousWasSpace = false;
+
+    for (const character of rawText) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        previousWasSpace = text.length > 0;
+        continue;
+      }
+
+      if (previousWasSpace) text += " ";
+
+      previousWasSpace = false;
+      text += character;
+    }
+
+    if (text != name) continue;
+    if (node instanceof HTMLElement == false) continue;
+
+    node.click();
+
+    return true;
+  }
+
+  return false;
+}

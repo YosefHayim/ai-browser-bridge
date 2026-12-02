@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import { prepareArenaComposer } from "@/providers/arena/composer-tools.ts";
 import type { ChatSite, SiteId } from "@/providers/chat-site.ts";
 import { findConversationId } from "@/providers/chatgpt/conversations.ts";
 import { readPathSegment } from "@/providers/conversation-url.ts";
@@ -93,6 +94,11 @@ export async function askSite(
     conversationId,
     askRequest.prompt,
   );
+
+  if (askServices.provider.id == "arena") {
+    await prepareArenaComposer(page, target?.model, target?.tools);
+  }
+
   await chooseSiteTools(askServices.provider.id, page, target?.tools);
 
   const previousReplies = await askServices.provider.readReplies(page);
@@ -177,7 +183,7 @@ export function refuseBrowserAskTarget(
 ): void {
   if (target == null) return;
 
-  if (target.model != null) {
+  if (target.model != null && id != "arena") {
     throw new Error(`${label} ask does not take --model.`);
   }
 

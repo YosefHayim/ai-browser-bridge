@@ -1,24 +1,47 @@
-// Types a prompt into the Arena Direct composer and sends it.
-// It fills the box, then clicks Send or presses Enter.
+// Types a prompt into the Arena Chat composer and sends it.
+// The box is the ProseMirror editor. Send appears after the text is in it.
 
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+
+export const arenaComposerSelector = ".editor-content [contenteditable='true']";
+
+const sendButton = 'button[aria-label="Send message"]';
 
 export async function sendPrompt(
   page: ChromeTab,
   prompt: string,
 ): Promise<void> {
-  const composerSelectors = [
-    'textarea[name="message"]',
-    '[contenteditable="true"][role="textbox"]',
-  ];
-  const didFill = await page.fill(composerSelectors, prompt);
+  const didFill = await page.fill([arenaComposerSelector], prompt);
   const isComposerMissing = didFill == false;
 
   if (isComposerMissing) throw new Error("Arena composer was not found.");
 
-  const didSubmit = await page.clickFirst([
-    'button[aria-label="Send message"]',
-  ]);
+  // Arena mounts Send after the text lands. An early click does not send.
+  await setTimeout(300);
 
-  if (didSubmit == false) await page.pressEnter();
+  var attempt = 0;
+
+  while (attempt < 3) {
+    const didSubmit = await page.clickFirst([sendButton]);
+    const remaining = await page.evaluate(composerHoldsPrompt, prompt);
+
+    if (didSubmit && remaining != true) return;
+
+    attempt += 1;
+
+    if (attempt < 3) await setTimeout(250);
+  }
+
+  await page.pressEnter();
+}
+
+function composerHoldsPrompt(prompt: string): boolean {
+  const composer = document.querySelector(
+    ".editor-content [contenteditable='true']",
+  );
+
+  if (composer == null) return false;
+
+  return (composer.textContent ?? "").includes(prompt);
 }

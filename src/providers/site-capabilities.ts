@@ -21,7 +21,9 @@ export function siteAllowsTool(id: SiteId, tool: SiteToolName): boolean {
   if (id == "duck") {
     return tool == "file" || tool == "search" || tool == "image";
   }
-  if (id == "arena") return tool == "file";
+  if (id == "arena") {
+    return tool == "file" || tool == "search" || tool == "image";
+  }
 
   return false;
 }
