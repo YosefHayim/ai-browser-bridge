@@ -102,7 +102,7 @@ export function matchLooseChats(
   chats: readonly LooseChat[],
   projects: readonly ChatProject[],
 ): FilePlan {
-  const matches: FileMatch[] = [];
+  const filedChats: FileMatch[] = [];
   const skipped: FileSkip[] = [];
 
   for (const chat of chats) {
@@ -127,7 +127,7 @@ export function matchLooseChats(
       continue;
     }
 
-    matches.push({
+    filedChats.push({
       chatId: chat.id,
       title: chat.title,
       projectId: first.id,
@@ -135,7 +135,7 @@ export function matchLooseChats(
     });
   }
 
-  return { matches, skipped };
+  return { matches: filedChats, skipped };
 }
 
 export function limitChats(
@@ -156,24 +156,24 @@ export function limitChats(
 
 export async function fileMatches(
   page: ChromeTab,
-  matches: readonly FileMatch[],
+  plannedFilings: readonly FileMatch[],
   gapMilliseconds = fileGapMilliseconds,
 ): Promise<FileQueueResult> {
   const moved: FileMatch[] = [];
   var index = 0;
 
-  while (index < matches.length) {
-    const match = matches[index];
+  while (index < plannedFilings.length) {
+    const fileMatch = plannedFilings[index];
 
-    if (match == null) break;
+    if (fileMatch == null) break;
     const hasEarlierFile = index > 0;
 
     if (hasEarlierFile) await setTimeout(gapMilliseconds);
 
-    const result = await moveChat(page, match);
+    const moveStatus = await moveChat(page, fileMatch);
 
-    if (result == "rate-limited") {
-      const left = matches.length - index;
+    if (moveStatus == "rate-limited") {
+      const left = plannedFilings.length - index;
 
       return {
         moved,
@@ -181,7 +181,7 @@ export async function fileMatches(
       };
     }
 
-    moved.push(match);
+    moved.push(fileMatch);
     index += 1;
   }
 
@@ -205,8 +205,8 @@ export function formatProjectReport(report: ProjectReport): string {
     return lines;
   }
 
-  for (const match of report.matches) {
-    lines += `${match.title} -> ${match.projectName}\n`;
+  for (const fileMatch of report.matches) {
+    lines += `${fileMatch.title} -> ${fileMatch.projectName}\n`;
   }
 
   var looseCount = 0;
@@ -223,8 +223,8 @@ export function formatProjectReport(report: ProjectReport): string {
   if (looseCount == 1) lines += "1 chat stays loose.\n";
   if (looseCount > 1) lines += `${looseCount} chats stay loose.\n`;
 
-  for (const match of report.moved) {
-    lines += `moved ${match.title} -> ${match.projectName}\n`;
+  for (const fileMatch of report.moved) {
+    lines += `moved ${fileMatch.title} -> ${fileMatch.projectName}\n`;
   }
 
   if (report.notice != null) lines += `${report.notice}\n`;
@@ -401,26 +401,28 @@ async function listLooseChats(
 
 async function moveChat(
   page: ChromeTab,
-  match: FileMatch,
+  fileMatch: FileMatch,
 ): Promise<"moved" | "rate-limited"> {
-  const apiPath = `/backend-api/conversation/${encodeURIComponent(match.chatId)}`;
-  const bodyText = JSON.stringify({ gizmo_id: match.projectId });
+  const apiPath = `/backend-api/conversation/${encodeURIComponent(fileMatch.chatId)}`;
+  const patchText = JSON.stringify({ gizmo_id: fileMatch.projectId });
 
-  const http = await patchChatGpt(page, apiPath, bodyText);
+  const http = await patchChatGpt(page, apiPath, patchText);
   const kind = readHttpKind(http.status);
 
   if (kind == "rate-limited") return "rate-limited";
 
   if (kind != "ok") {
     throw new Error(
-      `ChatGPT rejected the move of "${match.title}" (HTTP ${http.status}).`,
+      `ChatGPT rejected the move of "${fileMatch.title}" (HTTP ${http.status}).`,
     );
   }
 
-  const projectId = await getChatProjectId(page, match.chatId);
+  const projectId = await getChatProjectId(page, fileMatch.chatId);
 
-  if (projectId != match.projectId) {
-    throw new Error(`ChatGPT did not confirm the move of "${match.title}".`);
+  if (projectId != fileMatch.projectId) {
+    throw new Error(
+      `ChatGPT did not confirm the move of "${fileMatch.title}".`,
+    );
   }
 
   return "moved";
@@ -521,13 +523,13 @@ async function createProject(page: ChromeTab, name: string): Promise<void> {
 async function fillVisibleField(
   page: ChromeTab,
   selectors: readonly string[],
-  value: string,
+  typedWords: string,
 ): Promise<boolean> {
   var attempt = 0;
   var filled = false;
 
   while (attempt < 20) {
-    filled = await page.fill(selectors, value);
+    filled = await page.fill(selectors, typedWords);
 
     if (filled) return true;
 
@@ -684,25 +686,25 @@ function findTitleProjects(
   return found;
 }
 
-function readProjectSidebar(bodyText: string): {
+function readProjectSidebar(httpText: string): {
   projects: ChatProject[];
   cursor?: string;
 } {
-  const record = readObject(bodyText, "ChatGPT project list");
-  const items = record["items"];
+  const projectListFields = readObject(httpText, "ChatGPT project list");
+  const listedProjects = projectListFields["items"];
   const projects: ChatProject[] = [];
 
-  if (Array.isArray(items) == false) {
+  if (Array.isArray(listedProjects) == false) {
     throw new Error("ChatGPT project list did not include items.");
   }
 
-  for (const item of items) {
-    const project = readProject(item);
+  for (const listedProject of listedProjects) {
+    const project = readProject(listedProject);
 
     if (project != null) projects.push(project);
   }
 
-  const cursor = readText(record["cursor"]);
+  const cursor = readText(projectListFields["cursor"]);
   const sidebar: { projects: ChatProject[]; cursor?: string } = { projects };
 
   if (cursor != null && cursor.length > 0) sidebar.cursor = cursor;
@@ -710,10 +712,11 @@ function readProjectSidebar(bodyText: string): {
   return sidebar;
 }
 
-function readProject(item: unknown): ChatProject | undefined {
-  if (typeof item != "object" || item == null) return undefined;
+function readProject(listedProject: unknown): ChatProject | undefined {
+  if (typeof listedProject != "object" || listedProject == null)
+    return undefined;
 
-  const gizmo = Reflect.get(item, "gizmo");
+  const gizmo = Reflect.get(listedProject, "gizmo");
 
   if (typeof gizmo != "object" || gizmo == null) return undefined;
 
@@ -731,28 +734,33 @@ function readProject(item: unknown): ChatProject | undefined {
   return { id, name };
 }
 
-function readConversationPage(bodyText: string): {
+function readConversationPage(httpText: string): {
   chats: LooseChat[];
   total: number;
   pageCount: number;
   filedCount: number;
 } {
-  const record = readObject(bodyText, "ChatGPT conversation list");
-  const items = record["items"];
+  const conversationListFields = readObject(
+    httpText,
+    "ChatGPT conversation list",
+  );
+  const listedChats = conversationListFields["items"];
   const chats: LooseChat[] = [];
   var filedCount = 0;
   var pageCount = 0;
 
-  if (Array.isArray(items) == false) {
+  if (Array.isArray(listedChats) == false) {
     throw new Error("ChatGPT conversation list did not include items.");
   }
 
-  for (const item of items) {
+  for (const listedChat of listedChats) {
     pageCount += 1;
 
-    if (typeof item != "object" || item == null) continue;
+    if (typeof listedChat != "object" || listedChat == null) continue;
 
-    const templateId = readText(Reflect.get(item, "conversation_template_id"));
+    const templateId = readText(
+      Reflect.get(listedChat, "conversation_template_id"),
+    );
     // A project chat id starts with g-p-. A missing id is still loose.
     const isFiled = templateId?.startsWith("g-p-") == true;
 
@@ -761,15 +769,15 @@ function readConversationPage(bodyText: string): {
       continue;
     }
 
-    const id = readText(Reflect.get(item, "id"));
-    const title = readText(Reflect.get(item, "title")) ?? "";
+    const id = readText(Reflect.get(listedChat, "id"));
+    const title = readText(Reflect.get(listedChat, "title")) ?? "";
 
     if (id == null) continue;
 
     chats.push({ id, title });
   }
 
-  const total = record["total"];
+  const total = conversationListFields["total"];
   var totalCount = pageCount;
 
   if (typeof total == "number") totalCount = total;
@@ -777,20 +785,20 @@ function readConversationPage(bodyText: string): {
   return { chats, total: totalCount, pageCount, filedCount };
 }
 
-function readTemplateId(bodyText: string): string {
-  const record = readObject(bodyText, "ChatGPT chat");
-  const templateId = readText(record["conversation_template_id"]);
+function readTemplateId(httpText: string): string {
+  const chatFields = readObject(httpText, "ChatGPT chat");
+  const templateId = readText(chatFields["conversation_template_id"]);
 
   if (templateId == null) return "";
 
   return templateId;
 }
 
-function readObject(bodyText: string, label: string): Record<string, unknown> {
+function readObject(httpText: string, label: string): Record<string, unknown> {
   let parsed: unknown;
 
   try {
-    parsed = JSON.parse(bodyText);
+    parsed = JSON.parse(httpText);
   } catch {
     throw new Error(`${label} was not JSON.`);
   }
@@ -799,19 +807,19 @@ function readObject(bodyText: string, label: string): Record<string, unknown> {
     throw new Error(`${label} was not an object.`);
   }
 
-  const record: Record<string, unknown> = {};
+  const copiedFields: Record<string, unknown> = {};
 
   for (const [key, field] of Object.entries(parsed)) {
-    record[key] = field;
+    copiedFields[key] = field;
   }
 
-  return record;
+  return copiedFields;
 }
 
-function readText(value: unknown): string | undefined {
-  if (typeof value != "string") return undefined;
+function readText(field: unknown): string | undefined {
+  if (typeof field != "string") return undefined;
 
-  return value;
+  return field;
 }
 
 function requireProjectName(name: string | undefined, failure: string): string {

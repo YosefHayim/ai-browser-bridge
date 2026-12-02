@@ -201,9 +201,9 @@ class ScriptedChat implements ChatGptPage {
 
     if (menu == "model") choices = this.models;
 
-    const match = requireComposerChoice(menu, name, choices);
+    const chosenChoice = requireComposerChoice(menu, name, choices);
 
-    this.chosen.push(`${menu}:${match}`);
+    this.chosen.push(`${menu}:${chosenChoice}`);
   }
 
   async getReplies(): Promise<string[]> {

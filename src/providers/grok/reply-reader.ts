@@ -40,7 +40,7 @@ function readGrokReplies(): string[] {
   const nodes = document.querySelectorAll('[data-testid="assistant-message"]');
   var reply = "";
   var wasPreviousSpace = false;
-  var rawReply = "";
+  var spacedReply = "";
   var childTestId = "";
   var status = "";
 
@@ -53,7 +53,7 @@ function readGrokReplies(): string[] {
       continue;
     }
 
-    rawReply = "";
+    spacedReply = "";
 
     // The heading is the speaker name, glued to the answer with no space.
     for (const child of node.children) {
@@ -63,17 +63,17 @@ function readGrokReplies(): string[] {
       if (childTestId == "conversation-trace-slot") continue;
       if (childTestId == "response-footer-actions") continue;
 
-      const hasReplyWords = rawReply.length > 0;
+      const hasReplyWords = spacedReply.length > 0;
 
-      if (hasReplyWords) rawReply += "\n";
+      if (hasReplyWords) spacedReply += "\n";
 
-      rawReply += child.textContent ?? "";
+      spacedReply += child.textContent ?? "";
     }
 
     reply = "";
     wasPreviousSpace = false;
 
-    for (const character of rawReply) {
+    for (const character of spacedReply) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {

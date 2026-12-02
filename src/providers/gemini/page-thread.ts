@@ -3,14 +3,14 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 
 export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
-  const rawTurns = await page.evaluate(readGeminiTurns);
+  const listedTurns = await page.evaluate(readGeminiTurns);
   const turns: PageTurn[] = [];
 
-  for (const turn of rawTurns) {
-    const collapsedTurn = collapsePageText(turn.text);
+  for (const turn of listedTurns) {
+    const collapsedTurn = collapsePageWords(turn.text);
     const isEmpty = collapsedTurn.length == 0;
 
     if (isEmpty) continue;
@@ -21,15 +21,15 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
   return turns;
 }
 
-interface RawTurn {
+interface ListedTurn {
   speaker: string;
   text: string;
 }
 
-function readGeminiTurns(): RawTurn[] {
+function readGeminiTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const turns: RawTurn[] = [];
+  const turns: ListedTurn[] = [];
   const userSelector =
     "user-query, .query-text, .user-query, [data-message-author='user']";
   const assistantSelector =

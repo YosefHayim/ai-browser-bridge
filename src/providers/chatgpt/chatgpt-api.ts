@@ -74,20 +74,20 @@ async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
   };
-  const hasBody = call.bodyText != null;
-  var body: string | undefined;
+  const hasRequestText = call.bodyText != null;
+  var requestText: string | undefined;
 
-  if (hasBody) {
+  if (hasRequestText) {
     headers["Content-Type"] = "application/json";
-    body = call.bodyText;
+    requestText = call.bodyText;
   }
 
   const init: RequestInit = { method: call.method, headers };
 
-  if (body != null) init.body = body;
+  if (requestText != null) init.body = requestText;
 
   const apiReply = await fetch(call.apiPath, init);
-  const bodyText = await apiReply.text();
+  const replyText = await apiReply.text();
 
-  return { status: apiReply.status, bodyText };
+  return { status: apiReply.status, bodyText: replyText };
 }

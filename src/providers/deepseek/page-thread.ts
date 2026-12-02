@@ -3,14 +3,14 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 
 export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
-  const rawTurns = await page.evaluate(readDeepSeekTurns);
+  const listedTurns = await page.evaluate(readDeepSeekTurns);
   const turns: PageTurn[] = [];
 
-  for (const turn of rawTurns) {
-    const collapsedTurn = collapsePageText(turn.text);
+  for (const turn of listedTurns) {
+    const collapsedTurn = collapsePageWords(turn.text);
     const isEmpty = collapsedTurn.length == 0;
 
     if (isEmpty) continue;
@@ -21,18 +21,18 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
   return turns;
 }
 
-interface RawTurn {
+interface ListedTurn {
   speaker: string;
   text: string;
 }
 
-function readDeepSeekTurns(): RawTurn[] {
+function readDeepSeekTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const turns: RawTurn[] = [];
+  const turns: ListedTurn[] = [];
   const messages = document.querySelectorAll(".ds-message");
   var speaker = "";
-  var text = "";
+  var turnWords = "";
   var answer: Element | null = null;
 
   for (const message of messages) {
@@ -59,14 +59,14 @@ function readDeepSeekTurns(): RawTurn[] {
     }
 
     speaker = "You";
-    text = message.textContent ?? "";
+    turnWords = message.textContent ?? "";
 
     if (answer != null) {
       speaker = "DeepSeek";
-      text = answer.textContent ?? "";
+      turnWords = answer.textContent ?? "";
     }
 
-    turns.push({ speaker, text });
+    turns.push({ speaker, text: turnWords });
   }
 
   return turns;

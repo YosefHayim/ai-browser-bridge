@@ -130,7 +130,7 @@ function readArenaModelNames(): string[] {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const names: string[] = [];
   const modelChoices = document.querySelectorAll("[role='option']");
-  var label = "";
+  var modelName = "";
   var wasPreviousSpace = false;
 
   for (const option of modelChoices) {
@@ -138,31 +138,31 @@ function readArenaModelNames(): string[] {
 
     if (span == null) continue;
 
-    const rawLabel = span.textContent ?? "";
+    const spacedModelName = span.textContent ?? "";
 
-    label = "";
+    modelName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedModelName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = label.length > 0;
+        wasPreviousSpace = modelName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) label += " ";
+      if (wasPreviousSpace) modelName += " ";
 
       wasPreviousSpace = false;
-      label += character;
+      modelName += character;
     }
 
-    const isLabelBlank = label.length == 0;
+    const isModelNameBlank = modelName.length == 0;
 
-    if (isLabelBlank) continue;
-    if (names.includes(label)) continue;
+    if (isModelNameBlank) continue;
+    if (names.includes(modelName)) continue;
 
-    names.push(label);
+    names.push(modelName);
   }
 
   return names;
@@ -172,7 +172,7 @@ function clickArenaModel(name: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const modelChoices = document.querySelectorAll("[role='option']");
-  var label = "";
+  var modelName = "";
   var wasPreviousSpace = false;
 
   for (const option of modelChoices) {
@@ -180,26 +180,26 @@ function clickArenaModel(name: string): boolean {
 
     if (span == null) continue;
 
-    const rawLabel = span.textContent ?? "";
+    const spacedModelName = span.textContent ?? "";
 
-    label = "";
+    modelName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedModelName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = label.length > 0;
+        wasPreviousSpace = modelName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) label += " ";
+      if (wasPreviousSpace) modelName += " ";
 
       wasPreviousSpace = false;
-      label += character;
+      modelName += character;
     }
 
-    if (label != name) continue;
+    if (modelName != name) continue;
     if (option instanceof HTMLElement == false) continue;
 
     option.click();
@@ -214,7 +214,7 @@ function readSelectedArenaModel(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const modelChoices = document.querySelectorAll("[role='option']");
-  var label = "";
+  var modelName = "";
   var wasPreviousSpace = false;
 
   for (const option of modelChoices) {
@@ -224,26 +224,26 @@ function readSelectedArenaModel(): string {
 
     if (span == null) continue;
 
-    const rawLabel = span.textContent ?? "";
+    const spacedModelName = span.textContent ?? "";
 
-    label = "";
+    modelName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedModelName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = label.length > 0;
+        wasPreviousSpace = modelName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) label += " ";
+      if (wasPreviousSpace) modelName += " ";
 
       wasPreviousSpace = false;
-      label += character;
+      modelName += character;
     }
 
-    return label;
+    return modelName;
   }
 
   return "";
@@ -258,23 +258,23 @@ function readArenaModelButton(): string {
 
   const span = button.querySelector("span.truncate");
   const labelNode = span ?? button;
-  const rawLabel = labelNode.textContent ?? "";
-  var label = "";
+  const spacedModelName = labelNode.textContent ?? "";
+  var modelName = "";
   var wasPreviousSpace = false;
 
-  for (const character of rawLabel) {
+  for (const character of spacedModelName) {
     const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
     if (isSpace) {
-      wasPreviousSpace = label.length > 0;
+      wasPreviousSpace = modelName.length > 0;
       continue;
     }
 
-    if (wasPreviousSpace) label += " ";
+    if (wasPreviousSpace) modelName += " ";
 
     wasPreviousSpace = false;
-    label += character;
+    modelName += character;
   }
 
-  return label;
+  return modelName;
 }

@@ -48,12 +48,12 @@ function readDuckReplies(): string[] {
 
     if (parent != null && parent.closest(".space-y-4") != null) continue;
 
-    const rawReply = node.textContent ?? "";
+    const spacedReply = node.textContent ?? "";
 
     reply = "";
     wasPreviousSpace = false;
 
-    for (const character of rawReply) {
+    for (const character of spacedReply) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {

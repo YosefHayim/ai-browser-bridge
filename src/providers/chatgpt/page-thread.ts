@@ -15,13 +15,13 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
 export function formatPageThread(turns: readonly PageTurn[]): string {
   if (turns.length == 0) return "No thread on this page.\n";
 
-  var text = "";
+  var printedThread = "";
 
   for (const turn of turns) {
-    text += `\n${turn.speaker}:\n\n${turn.text}\n`;
+    printedThread += `\n${turn.speaker}:\n\n${turn.text}\n`;
   }
 
-  return text;
+  return printedThread;
 }
 
 function readPageTurns(): PageTurn[] {
@@ -30,8 +30,8 @@ function readPageTurns(): PageTurn[] {
   const turns: PageTurn[] = [];
   const units = document.querySelectorAll("[data-content-search-unit-key]");
   var speaker = "";
-  var rawText = "";
-  var text = "";
+  var spacedWords = "";
+  var collapsedWords = "";
   var previousWasSpace = false;
   var node: Element | null = null;
 
@@ -53,40 +53,40 @@ function readPageTurns(): PageTurn[] {
       node = unit.querySelector("[data-thread-reading-passage]");
     }
 
-    rawText = unit.textContent ?? "";
+    spacedWords = unit.textContent ?? "";
 
-    if (node != null) rawText = node.textContent ?? "";
+    if (node != null) spacedWords = node.textContent ?? "";
 
     // Collapsed DOM whitespace makes the same turn compare reliably.
     // "The\n  branch" becomes "The branch".
-    text = "";
+    collapsedWords = "";
     previousWasSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedWords) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = text.length > 0;
+        previousWasSpace = collapsedWords.length > 0;
         continue;
       }
 
-      if (previousWasSpace) text += " ";
+      if (previousWasSpace) collapsedWords += " ";
 
       previousWasSpace = false;
-      text += character;
+      collapsedWords += character;
     }
 
-    if (text.startsWith("You said:")) {
-      text = text.slice("You said:".length).trim();
+    if (collapsedWords.startsWith("You said:")) {
+      collapsedWords = collapsedWords.slice("You said:".length).trim();
     }
 
-    if (text.startsWith("ChatGPT said:")) {
-      text = text.slice("ChatGPT said:".length).trim();
+    if (collapsedWords.startsWith("ChatGPT said:")) {
+      collapsedWords = collapsedWords.slice("ChatGPT said:".length).trim();
     }
 
-    if (text.length == 0) continue;
+    if (collapsedWords.length == 0) continue;
 
-    turns.push({ speaker, text });
+    turns.push({ speaker, text: collapsedWords });
   }
 
   return turns;

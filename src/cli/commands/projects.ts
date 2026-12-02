@@ -25,13 +25,13 @@ export async function runProjects(
   const scrolls = readScrollCount(flags.scrolls);
   const action = readProjectCommand(positionals, flags.dryRun == true, scrolls);
   const settings = await readSettings(flags);
-  const outcome = await callThroughChromeHold({
+  const holdOutcome = await callThroughChromeHold({
     kind: "projects",
     address: readHoldAddress(settings),
     action,
   });
 
-  const report = readProjectReport(outcome.body);
+  const report = readProjectReport(holdOutcome.body);
 
   if (flags.asJson) {
     console.log(JSON.stringify(report, null, 2));
@@ -41,10 +41,10 @@ export async function runProjects(
   process.stdout.write(formatProjectReport(report));
 }
 
-export function readScrollCount(text: string | undefined): number {
-  if (text == null || text.length == 0) return defaultChatScrolls;
+export function readScrollCount(scrollFlag: string | undefined): number {
+  if (scrollFlag == null || scrollFlag.length == 0) return defaultChatScrolls;
 
-  const scrolls = Number(text);
+  const scrolls = Number(scrollFlag);
   const isWholeNumber = Number.isInteger(scrolls) && scrolls > 0;
 
   if (isWholeNumber == false) {
@@ -104,18 +104,18 @@ export function readProjectCommand(
   throw new Error("Use list, create, rename, or file.");
 }
 
-function readProjectReport(value: unknown): ProjectReport {
-  if (typeof value != "object" || value == null) {
+function readProjectReport(heldReport: unknown): ProjectReport {
+  if (typeof heldReport != "object" || heldReport == null) {
     throw new Error("Chrome hold returned an unexpected project report.");
   }
 
-  const projects = Reflect.get(value, "projects");
-  const matches = Reflect.get(value, "matches");
-  const skipped = Reflect.get(value, "skipped");
-  const moved = Reflect.get(value, "moved");
+  const projects = Reflect.get(heldReport, "projects");
+  const filedChats = Reflect.get(heldReport, "matches");
+  const skipped = Reflect.get(heldReport, "skipped");
+  const moved = Reflect.get(heldReport, "moved");
   const unexpected =
     Array.isArray(projects) == false ||
-    Array.isArray(matches) == false ||
+    Array.isArray(filedChats) == false ||
     Array.isArray(skipped) == false ||
     Array.isArray(moved) == false;
 
@@ -125,47 +125,47 @@ function readProjectReport(value: unknown): ProjectReport {
 
   const report: ProjectReport = {
     projects: projects.map(readProject),
-    matches: matches.map(readMatch),
+    matches: filedChats.map(readMatch),
     skipped: skipped.map(readSkip),
     moved: moved.map(readMatch),
   };
-  const notice = Reflect.get(value, "notice");
+  const notice = Reflect.get(heldReport, "notice");
 
   if (typeof notice == "string") report.notice = notice;
 
   return report;
 }
 
-function readProject(value: unknown): ChatProject {
-  const id = readField(value, "id");
-  const name = readField(value, "name");
+function readProject(heldProject: unknown): ChatProject {
+  const id = readField(heldProject, "id");
+  const name = readField(heldProject, "name");
 
   return { id, name };
 }
 
-function readMatch(value: unknown): FileMatch {
+function readMatch(heldFiling: unknown): FileMatch {
   return {
-    chatId: readField(value, "chatId"),
-    title: readField(value, "title"),
-    projectId: readField(value, "projectId"),
-    projectName: readField(value, "projectName"),
+    chatId: readField(heldFiling, "chatId"),
+    title: readField(heldFiling, "title"),
+    projectId: readField(heldFiling, "projectId"),
+    projectName: readField(heldFiling, "projectName"),
   };
 }
 
-function readSkip(value: unknown): FileSkip {
+function readSkip(heldSkip: unknown): FileSkip {
   return {
-    chatId: readField(value, "chatId"),
-    title: readField(value, "title"),
-    reason: readField(value, "reason"),
+    chatId: readField(heldSkip, "chatId"),
+    title: readField(heldSkip, "title"),
+    reason: readField(heldSkip, "reason"),
   };
 }
 
-function readField(value: unknown, key: string): string {
-  if (typeof value != "object" || value == null) {
+function readField(heldObject: unknown, key: string): string {
+  if (typeof heldObject != "object" || heldObject == null) {
     throw new Error("Chrome hold returned an unexpected project report.");
   }
 
-  const field = Reflect.get(value, key);
+  const field = Reflect.get(heldObject, key);
 
   if (typeof field != "string") {
     throw new Error("Chrome hold returned an unexpected project report.");

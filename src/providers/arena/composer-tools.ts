@@ -120,25 +120,25 @@ function readArenaMode(): string {
 
   if (button == null) return "";
 
-  const rawText = button.textContent ?? "";
-  var text = "";
+  const spacedModeName = button.textContent ?? "";
+  var modeName = "";
   var wasPreviousSpace = false;
 
-  for (const character of rawText) {
+  for (const character of spacedModeName) {
     const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
     if (isSpace) {
-      wasPreviousSpace = text.length > 0;
+      wasPreviousSpace = modeName.length > 0;
       continue;
     }
 
-    if (wasPreviousSpace) text += " ";
+    if (wasPreviousSpace) modeName += " ";
 
     wasPreviousSpace = false;
-    text += character;
+    modeName += character;
   }
 
-  return text;
+  return modeName;
 }
 
 function readArenaModality(): string {
@@ -146,43 +146,43 @@ function readArenaModality(): string {
 
   if (button == null) return "";
 
-  const label = button.getAttribute("aria-label") ?? "";
+  const modalityLabel = button.getAttribute("aria-label") ?? "";
   const prefix = "Modality: ";
 
-  if (label.startsWith(prefix) == false) return "";
+  if (modalityLabel.startsWith(prefix) == false) return "";
 
-  return label.slice(prefix.length);
+  return modalityLabel.slice(prefix.length);
 }
 
 function clickArenaModality(name: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll("[role='dialog'] button");
-  var text = "";
+  var choiceName = "";
   var wasPreviousSpace = false;
 
   for (const button of buttons) {
     const title = button.querySelector("p");
-    const rawText = title == null ? "" : (title.textContent ?? "");
+    const spacedChoiceName = title == null ? "" : (title.textContent ?? "");
 
-    text = "";
+    choiceName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedChoiceName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = choiceName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) choiceName += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      choiceName += character;
     }
 
-    if (text != name) continue;
+    if (choiceName != name) continue;
     if (button instanceof HTMLElement == false) continue;
 
     button.click();
@@ -199,32 +199,32 @@ function clickArenaChoice(name: string): boolean {
   const nodes = document.querySelectorAll(
     "[role='option'], [role='menuitem'], [role='dialog'] button",
   );
-  var text = "";
+  var choiceName = "";
   var wasPreviousSpace = false;
 
   for (const node of nodes) {
     const title = node.querySelector("p");
-    const rawText =
+    const spacedChoiceName =
       title == null ? (node.textContent ?? "") : (title.textContent ?? "");
 
-    text = "";
+    choiceName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedChoiceName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = choiceName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) choiceName += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      choiceName += character;
     }
 
-    if (text != name) continue;
+    if (choiceName != name) continue;
     if (node instanceof HTMLElement == false) continue;
 
     node.click();

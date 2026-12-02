@@ -61,11 +61,11 @@ function readConversationLinks(): SidebarConversation[] {
 
     // Collapsed DOM whitespace keeps sidebar titles stable.
     // "Bridge\n  notes" becomes "Bridge notes".
-    const rawTitle = link.textContent ?? "";
+    const spacedTitle = link.textContent ?? "";
     let title = "";
     let previousWasSpace = false;
 
-    for (const character of rawTitle) {
+    for (const character of spacedTitle) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
@@ -118,7 +118,7 @@ async function openFreshConversation(
   );
 }
 
-function clickExactNewChat(label: string): boolean {
+function clickExactNewChat(controlName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("a, button");
@@ -127,7 +127,7 @@ function clickExactNewChat(label: string): boolean {
   for (const node of nodes) {
     name = node.getAttribute("aria-label") ?? "";
 
-    if (name != label) continue;
+    if (name != controlName) continue;
     if (node instanceof HTMLElement) node.click();
 
     return true;
@@ -226,8 +226,8 @@ function formatCloseMatches(
 
 // Eight, four, four, four, then twelve hex characters, with hyphens between.
 // "6ba7b810-9dad-11d1-80b4-00c04fd430c8" is an id. "bridge notes" is a title.
-function shapedLikeConversationUuid(value: string): boolean {
-  const groups = value.split("-");
+function shapedLikeConversationUuid(conversationId: string): boolean {
+  const groups = conversationId.split("-");
   const lengths = [8, 4, 4, 4, 12];
 
   if (groups.length != lengths.length) return false;
@@ -250,10 +250,10 @@ function shapedLikeConversationUuid(value: string): boolean {
 
 // A long id with no spaces: letters, digits, underscores, and hyphens only.
 // "chatgpt_01h2abcDEF-kept-id" counts once it is at least 20 characters.
-function longOpaqueConversationId(value: string): boolean {
-  if (value.length < 20) return false;
+function longOpaqueConversationId(conversationId: string): boolean {
+  if (conversationId.length < 20) return false;
 
-  for (const character of value) {
+  for (const character of conversationId) {
     const digit = character >= "0" && character <= "9";
     const upper = character >= "A" && character <= "Z";
     const lower = character >= "a" && character <= "z";
@@ -268,10 +268,10 @@ function longOpaqueConversationId(value: string): boolean {
 }
 
 // Every character is 0-9 or a-f. "9dad" passes. "note" does not.
-function onlyHexDigits(value: string): boolean {
-  if (value.length == 0) return false;
+function onlyHexDigits(hexGroup: string): boolean {
+  if (hexGroup.length == 0) return false;
 
-  for (const character of value) {
+  for (const character of hexGroup) {
     const digit = character >= "0" && character <= "9";
     const lower = character.toLowerCase();
     const letter = lower >= "a" && lower <= "f";

@@ -100,10 +100,10 @@ function formatMissingChoice(
   requested: string,
   choices: string[],
 ): string {
-  const label = menuLabel(menu);
+  const menuName = menuLabel(menu);
   const available = choices.join(", ");
 
-  return `${requested} is not a ${label} on this page. Available ${label}s: ${available}.`;
+  return `${requested} is not a ${menuName} on this page. Available ${menuName}s: ${available}.`;
 }
 
 function menuLabel(menu: ComposerMenu): string {
@@ -153,53 +153,53 @@ function readMountedComposerChoices(): ComposerMenus {
   );
 
   for (const node of modelNodes) {
-    const rawLabel = node.textContent ?? "";
-    let label = "";
+    const spacedModelName = node.textContent ?? "";
+    let modelName = "";
     let previousWasSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedModelName) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = label.length > 0;
+        previousWasSpace = modelName.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (previousWasSpace) modelName += " ";
 
       previousWasSpace = false;
-      label += character;
+      modelName += character;
     }
 
-    if (label.length == 0) continue;
-    if (model.includes(label)) continue;
+    if (modelName.length == 0) continue;
+    if (model.includes(modelName)) continue;
 
-    model.push(label);
+    model.push(modelName);
   }
 
   for (const node of reasoningNodes) {
-    const rawLabel = node.textContent ?? "";
-    let label = "";
+    const spacedReasoningName = node.textContent ?? "";
+    let reasoningName = "";
     let previousWasSpace = false;
 
-    for (const character of rawLabel) {
+    for (const character of spacedReasoningName) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {
-        previousWasSpace = label.length > 0;
+        previousWasSpace = reasoningName.length > 0;
         continue;
       }
 
-      if (previousWasSpace) label += " ";
+      if (previousWasSpace) reasoningName += " ";
 
       previousWasSpace = false;
-      label += character;
+      reasoningName += character;
     }
 
-    if (label.length == 0) continue;
-    if (reasoning.includes(label)) continue;
+    if (reasoningName.length == 0) continue;
+    if (reasoning.includes(reasoningName)) continue;
 
-    reasoning.push(label);
+    reasoning.push(reasoningName);
   }
 
   return { model, reasoning };

@@ -7,7 +7,7 @@ import {
   openChatAddress,
   readPathSegment,
 } from "@/providers/conversation-url.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 const geminiOrigin = "https://gemini.google.com";
@@ -67,13 +67,13 @@ export async function openConversation(
 
 export function conversationFromGeminiLink(
   href: string,
-  rawTitle: string,
+  sidebarTitle: string,
 ): SidebarConversation | undefined {
   const fromUrl = readGeminiConversationId(href);
 
   if (fromUrl == null) return undefined;
 
-  const title = collapsePageText(rawTitle);
+  const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
   if (isTitleMissing) return undefined;

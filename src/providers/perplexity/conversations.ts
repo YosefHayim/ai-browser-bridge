@@ -7,7 +7,7 @@ import {
   openChatAddress,
   readPathSegment,
 } from "@/providers/conversation-url.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 const perplexityOrigin = "https://www.perplexity.ai";
@@ -72,13 +72,13 @@ export async function openConversation(
 
 export function conversationFromPerplexityLink(
   href: string,
-  rawTitle: string,
+  sidebarTitle: string,
 ): SidebarConversation | undefined {
   const fromUrl = readPerplexityConversationId(href);
 
   if (fromUrl == null) return undefined;
 
-  const title = collapsePageText(rawTitle);
+  const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
   if (isTitleMissing) return undefined;

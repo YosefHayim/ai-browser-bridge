@@ -19,8 +19,8 @@ export async function runConversations(
 
   if (query != null && query.length > 0) call.query = query;
 
-  const outcome = await callThroughChromeHold(call);
-  const conversations = readConversationList(outcome.body);
+  const holdOutcome = await callThroughChromeHold(call);
+  const conversations = readConversationList(holdOutcome.body);
 
   if (flags.asJson) {
     console.log(JSON.stringify(conversations, null, 2));
@@ -32,43 +32,43 @@ export async function runConversations(
   }
 }
 
-function readConversationList(value: unknown): SidebarConversation[] {
-  if (Array.isArray(value) == false) {
+function readConversationList(heldList: unknown): SidebarConversation[] {
+  if (Array.isArray(heldList) == false) {
     throw new Error("Chrome hold returned an unexpected conversation list.");
   }
 
   const conversations: SidebarConversation[] = [];
 
-  for (const item of value) {
-    conversations.push(readConversation(item));
+  for (const heldConversation of heldList) {
+    conversations.push(readConversation(heldConversation));
   }
 
   return conversations;
 }
 
-function readConversation(value: unknown): SidebarConversation {
-  if (typeof value != "object" || value == null) {
+function readConversation(heldConversation: unknown): SidebarConversation {
+  if (typeof heldConversation != "object" || heldConversation == null) {
     throw new Error("Chrome hold returned an unexpected conversation list.");
   }
 
-  const id = Reflect.get(value, "id");
-  const title = Reflect.get(value, "title");
-  const href = Reflect.get(value, "href");
+  const id = Reflect.get(heldConversation, "id");
+  const title = Reflect.get(heldConversation, "title");
+  const href = Reflect.get(heldConversation, "href");
 
   if (typeof id != "string" || typeof title != "string") {
     throw new Error("Chrome hold returned an unexpected conversation list.");
   }
 
-  let hrefText = "";
+  let conversationHref = "";
 
-  if (typeof href == "string") hrefText = href;
+  if (typeof href == "string") conversationHref = href;
 
   const conversation: SidebarConversation = {
     id,
     title,
-    href: hrefText,
+    href: conversationHref,
   };
-  const score = Reflect.get(value, "score");
+  const score = Reflect.get(heldConversation, "score");
 
   if (typeof score == "number") conversation.score = score;
 

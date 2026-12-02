@@ -220,31 +220,31 @@ async function readNewestReply(
 
 function readSiteConversationId(
   id: SiteId,
-  value: string | undefined,
+  pageAddress: string | undefined,
 ): string | undefined {
-  const isAddressBlank = value == null || value.length == 0;
+  const isAddressBlank = pageAddress == null || pageAddress.length == 0;
 
   if (isAddressBlank) return undefined;
 
   // Duck.ai keeps the chat on this device. The home address has no id.
-  if (id == "duck") return readDuckConversationId(value);
+  if (id == "duck") return readDuckConversationId(pageAddress);
 
   // A new Perplexity chat uses /session/. Older chats still use /search/.
   if (id == "perplexity") {
-    const fromSession = readPathSegment(value, "/session/");
+    const fromSession = readPathSegment(pageAddress, "/session/");
 
     if (fromSession != null) return fromSession;
   }
 
   const marker = conversationMarker(id);
 
-  if (marker == null) return value;
+  if (marker == null) return pageAddress;
 
-  const fromUrl = readPathSegment(value, marker);
+  const fromUrl = readPathSegment(pageAddress, marker);
 
   if (fromUrl != null) return fromUrl;
 
-  return value;
+  return pageAddress;
 }
 
 function conversationMarker(id: SiteId): string | undefined {

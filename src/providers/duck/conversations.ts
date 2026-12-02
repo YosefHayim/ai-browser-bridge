@@ -8,7 +8,7 @@ import {
   openChatAddress,
   readPathSegment,
 } from "@/providers/conversation-url.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 const newChatUrl = "https://duck.ai/chat";
@@ -21,8 +21,8 @@ export async function listConversations(
   const conversations: SidebarConversation[] = [];
   const seenTitles = new Set<string>();
 
-  for (const rawTitle of titles) {
-    const conversation = conversationFromDuckTitle(rawTitle);
+  for (const sidebarTitle of titles) {
+    const conversation = conversationFromDuckTitle(sidebarTitle);
 
     if (conversation == null) continue;
     if (seenTitles.has(conversation.id)) continue;
@@ -83,9 +83,9 @@ export async function openConversation(
 }
 
 export function conversationFromDuckTitle(
-  rawTitle: string,
+  sidebarTitle: string,
 ): SidebarConversation | undefined {
-  const title = collapsePageText(rawTitle);
+  const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
   if (isTitleMissing) return undefined;
@@ -129,9 +129,9 @@ export function duckChatAddress(conversationId: string): string | undefined {
   return `https://duck.ai/chat?chatID=${encodeURIComponent(conversationId)}`;
 }
 
-function readChatIdQuery(value: string): string | undefined {
+function readChatIdQuery(pageAddress: string): string | undefined {
   const marker = "chatID=";
-  const markerIndex = value.indexOf(marker);
+  const markerIndex = pageAddress.indexOf(marker);
 
   const isMarkerMissing = markerIndex < 0;
 
@@ -140,8 +140,8 @@ function readChatIdQuery(value: string): string | undefined {
   const start = markerIndex + marker.length;
   let end = start;
 
-  while (end < value.length) {
-    const character = value[end];
+  while (end < pageAddress.length) {
+    const character = pageAddress[end];
 
     if (character == "&" || character == "#" || character == " ") break;
 
@@ -150,11 +150,11 @@ function readChatIdQuery(value: string): string | undefined {
 
   if (end == start) return undefined;
 
-  return decodeURIComponent(value.slice(start, end));
+  return decodeURIComponent(pageAddress.slice(start, end));
 }
 
-function isDuckChatId(value: string): boolean {
-  const parts = value.split("-");
+function isDuckChatId(chatId: string): boolean {
+  const parts = chatId.split("-");
 
   const isPartCountWrong = parts.length != 5;
 
@@ -219,34 +219,34 @@ function readDuckSidebarTitles(): string[] {
   const nodes = document.querySelectorAll(
     "[data-testid='ChatsList'] [role='button']",
   );
-  var text = "";
+  var sidebarTitle = "";
   var wasPreviousSpace = false;
 
   for (const node of nodes) {
-    const rawText = node.textContent ?? "";
+    const spacedTitle = node.textContent ?? "";
 
-    text = "";
+    sidebarTitle = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedTitle) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = sidebarTitle.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) sidebarTitle += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      sidebarTitle += character;
     }
 
-    const isTitleBlank = text.length == 0;
+    const isTitleBlank = sidebarTitle.length == 0;
 
     if (isTitleBlank) continue;
 
-    titles.push(text);
+    titles.push(sidebarTitle);
   }
 
   return titles;
@@ -256,30 +256,30 @@ function clickNewDuckChat(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("button");
-  var text = "";
+  var buttonName = "";
   var wasPreviousSpace = false;
 
   for (const node of nodes) {
-    const rawText = node.textContent ?? "";
+    const spacedButtonName = node.textContent ?? "";
 
-    text = "";
+    buttonName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedButtonName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = buttonName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) buttonName += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      buttonName += character;
     }
 
-    if (text.startsWith("New Chat") == false) continue;
+    if (buttonName.startsWith("New Chat") == false) continue;
     if (node instanceof HTMLElement == false) continue;
 
     node.click();
@@ -296,30 +296,30 @@ function clickDuckSidebarChat(title: string): boolean {
   const nodes = document.querySelectorAll(
     "[data-testid='ChatsList'] [role='button']",
   );
-  var text = "";
+  var sidebarTitle = "";
   var wasPreviousSpace = false;
 
   for (const node of nodes) {
-    const rawText = node.textContent ?? "";
+    const spacedTitle = node.textContent ?? "";
 
-    text = "";
+    sidebarTitle = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedTitle) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = sidebarTitle.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) sidebarTitle += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      sidebarTitle += character;
     }
 
-    if (text != title) continue;
+    if (sidebarTitle != title) continue;
     if (node instanceof HTMLElement == false) continue;
 
     node.click();

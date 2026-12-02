@@ -196,11 +196,11 @@ function readAssistantReplies(): string[] {
   for (const node of nodes) {
     // Collapsed DOM whitespace makes duplicate replies compare reliably.
     // "The\n  branch" becomes "The branch".
-    const rawReply = node.textContent ?? "";
+    const spacedReply = node.textContent ?? "";
     let reply = "";
     let previousWasSpace = false;
 
-    for (const character of rawReply) {
+    for (const character of spacedReply) {
       const space = " \n\r\t\f\v\u00a0".includes(character);
 
       if (space) {

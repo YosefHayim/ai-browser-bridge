@@ -53,32 +53,32 @@ function arenaLoginIsShowing(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("button, a");
-  var text = "";
+  var controlName = "";
   var wasPreviousSpace = false;
 
   for (const node of nodes) {
-    const rawText = node.textContent ?? "";
+    const spacedControlName = node.textContent ?? "";
 
-    text = "";
+    controlName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedControlName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = controlName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) controlName += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      controlName += character;
     }
 
-    if (text == "Log In") return true;
-    if (text == "Log in") return true;
-    if (text == "Sign up for free") return true;
+    if (controlName == "Log In") return true;
+    if (controlName == "Log in") return true;
+    if (controlName == "Sign up for free") return true;
   }
 
   return false;

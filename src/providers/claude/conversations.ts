@@ -7,7 +7,7 @@ import {
   openChatAddress,
   readPathSegment,
 } from "@/providers/conversation-url.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 const claudeOrigin = "https://claude.ai";
@@ -66,13 +66,13 @@ export async function openConversation(
 
 export function conversationFromClaudeLink(
   href: string,
-  rawTitle: string,
+  sidebarTitle: string,
 ): SidebarConversation | undefined {
   const fromUrl = readClaudeConversationId(href);
 
   if (fromUrl == null) return undefined;
 
-  const title = collapsePageText(rawTitle);
+  const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
   if (isTitleMissing) return undefined;

@@ -4,10 +4,10 @@
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 export function readPathSegment(
-  value: string,
+  pageAddress: string,
   marker: string,
 ): string | undefined {
-  const markerIndex = value.indexOf(marker);
+  const markerIndex = pageAddress.indexOf(marker);
 
   const isMarkerMissing = markerIndex < 0;
 
@@ -16,8 +16,8 @@ export function readPathSegment(
   const start = markerIndex + marker.length;
   let end = start;
 
-  while (end < value.length) {
-    const character = value[end];
+  while (end < pageAddress.length) {
+    const character = pageAddress[end];
 
     if (character == "/" || character == "?" || character == "#") break;
 
@@ -26,7 +26,7 @@ export function readPathSegment(
 
   if (end == start) return undefined;
 
-  return decodeURIComponent(value.slice(start, end));
+  return decodeURIComponent(pageAddress.slice(start, end));
 }
 
 export async function openChatAddress(

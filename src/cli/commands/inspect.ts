@@ -437,9 +437,9 @@ function latestLocalPrompt(
 
 function formatExchange(exchange: ExchangeLine): string {
   const speaker = speakerLabel(exchange.from);
-  const text = shownTurnText(exchange.text);
+  const shownWords = shownTurnText(exchange.text);
 
-  return `\n${speaker}:\n\n${text}\n`;
+  return `\n${speaker}:\n\n${shownWords}\n`;
 }
 
 function isBrowserSide(name: string): boolean {
@@ -476,17 +476,18 @@ function speakerLabel(name: string): string {
 // The page label is not part of the reply.
 // "ChatGPT said:ChatGPTpong" is shown as "pong".
 // A real reply that starts with "ChatGPT" keeps that word when a space follows the label.
-function shownTurnText(text: string): string {
+function shownTurnText(turnWords: string): string {
   const gluedLabel = "ChatGPT said:ChatGPT";
 
-  if (text.startsWith(gluedLabel)) return text.slice(gluedLabel.length).trim();
+  if (turnWords.startsWith(gluedLabel))
+    return turnWords.slice(gluedLabel.length).trim();
 
   const spokenLabel = "ChatGPT said:";
 
-  if (text.startsWith(spokenLabel))
-    return text.slice(spokenLabel.length).trim();
+  if (turnWords.startsWith(spokenLabel))
+    return turnWords.slice(spokenLabel.length).trim();
 
-  return text.trim();
+  return turnWords.trim();
 }
 
 function renderInspectJson(exchanges: ExchangeLine[]): string {

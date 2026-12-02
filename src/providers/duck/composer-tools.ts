@@ -59,33 +59,33 @@ function readDuckToolChip(toolName: string): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const nodes = document.querySelectorAll("button");
-  var text = "";
+  var buttonName = "";
   var wasPreviousSpace = false;
 
   for (const node of nodes) {
     if (node.getAttribute("role") == "menuitemradio") continue;
     if (node.closest("[role='menu']") != null) continue;
 
-    const rawText = node.textContent ?? "";
+    const spacedButtonName = node.textContent ?? "";
 
-    text = "";
+    buttonName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedButtonName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = buttonName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) buttonName += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      buttonName += character;
     }
 
-    if (text == toolName) return "on";
+    if (buttonName == toolName) return "on";
   }
 
   return "missing";
@@ -95,30 +95,30 @@ function clickDuckTool(toolName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const menuChoices = document.querySelectorAll("[role='menuitemradio']");
-  var text = "";
+  var buttonName = "";
   var wasPreviousSpace = false;
 
   for (const menuChoice of menuChoices) {
-    const rawText = menuChoice.textContent ?? "";
+    const spacedButtonName = menuChoice.textContent ?? "";
 
-    text = "";
+    buttonName = "";
     wasPreviousSpace = false;
 
-    for (const character of rawText) {
+    for (const character of spacedButtonName) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
-        wasPreviousSpace = text.length > 0;
+        wasPreviousSpace = buttonName.length > 0;
         continue;
       }
 
-      if (wasPreviousSpace) text += " ";
+      if (wasPreviousSpace) buttonName += " ";
 
       wasPreviousSpace = false;
-      text += character;
+      buttonName += character;
     }
 
-    if (text.startsWith(toolName) == false) continue;
+    if (buttonName.startsWith(toolName) == false) continue;
     if (menuChoice instanceof HTMLElement == false) continue;
     if (menuChoice.getAttribute("aria-checked") == "true") return true;
 

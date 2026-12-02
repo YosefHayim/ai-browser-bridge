@@ -3,14 +3,14 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 
 export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
-  const rawTurns = await page.evaluate(readGrokTurns);
+  const listedTurns = await page.evaluate(readGrokTurns);
   const turns: PageTurn[] = [];
 
-  for (const turn of rawTurns) {
-    const collapsedTurn = collapsePageText(turn.text);
+  for (const turn of listedTurns) {
+    const collapsedTurn = collapsePageWords(turn.text);
     const isEmpty = collapsedTurn.length == 0;
 
     if (isEmpty) continue;
@@ -21,20 +21,20 @@ export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
   return turns;
 }
 
-interface RawTurn {
+interface ListedTurn {
   speaker: string;
   text: string;
 }
 
-function readGrokTurns(): RawTurn[] {
+function readGrokTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const turns: RawTurn[] = [];
+  const turns: ListedTurn[] = [];
   const nodes = document.querySelectorAll(
     '[data-testid="user-message"], [data-testid="assistant-message"]',
   );
   var speaker = "";
-  var text = "";
+  var turnWords = "";
   var childTestId = "";
 
   for (const node of nodes) {
@@ -49,7 +49,7 @@ function readGrokTurns(): RawTurn[] {
       }
     }
 
-    text = "";
+    turnWords = "";
 
     // Skip the speaker heading and the action row. Those are not the turn.
     for (const child of node.children) {
@@ -60,18 +60,18 @@ function readGrokTurns(): RawTurn[] {
       if (childTestId == "user-message-actions") continue;
       if (childTestId == "response-footer-actions") continue;
 
-      const hasTurnWords = text.length > 0;
+      const hasTurnWords = turnWords.length > 0;
 
-      if (hasTurnWords) text += "\n";
+      if (hasTurnWords) turnWords += "\n";
 
-      text += child.textContent ?? "";
+      turnWords += child.textContent ?? "";
     }
 
     speaker = "Grok";
 
     if (node.getAttribute("data-testid") == "user-message") speaker = "You";
 
-    turns.push({ speaker, text });
+    turns.push({ speaker, text: turnWords });
   }
 
   return turns;

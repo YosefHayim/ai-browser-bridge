@@ -8,7 +8,7 @@ import {
   openChatAddress,
   readPathSegment,
 } from "@/providers/conversation-url.ts";
-import { collapsePageText } from "@/providers/page-text.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 import { arenaComposerSelector } from "./composer.ts";
 
@@ -171,13 +171,13 @@ async function waitForArenaTurn(page: ChromeTab): Promise<void> {
 
 export function conversationFromArenaLink(
   href: string,
-  rawTitle: string,
+  sidebarTitle: string,
 ): SidebarConversation | undefined {
   const fromUrl = readArenaConversationId(href);
 
   if (fromUrl == null) return undefined;
 
-  const title = collapsePageText(rawTitle);
+  const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
   if (isTitleMissing) return undefined;
