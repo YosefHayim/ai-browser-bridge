@@ -19,16 +19,22 @@ describe("readAskConversation", () => {
     });
   });
 
-  test("rejects ChatGPT-only flags on Claude", () => {
+  test("allows only the tools that site shows", () => {
     expect(() =>
-      refuseExtraAskFlags(flags({ provider: "claude" })),
+      refuseExtraAskFlags(flags({ provider: "claude", file: "notes.txt" })),
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "claude", search: true })),
     ).toThrow("Claude ask does not take --search.");
     expect(() =>
-      refuseExtraAskFlags(flags({ provider: "gemini", file: "notes.txt" })),
-    ).toThrow("Gemini ask does not take --file.");
+      refuseExtraAskFlags(flags({ provider: "gemini", image: true })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "grok", research: true })),
+    ).toThrow("Grok ask does not take --research.");
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "deepseek", research: true })),
+    ).not.toThrow();
   });
 
   test("rejects a new Conversation and an existing one together", () => {

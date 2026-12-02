@@ -8,8 +8,14 @@ import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
 import type { ChatSite, SiteId } from "@/providers/chat-site.ts";
 import { findConversationId } from "@/providers/chatgpt/conversations.ts";
 import { readPathSegment } from "@/providers/conversation-url.ts";
+import {
+  countLargeImages,
+  waitForNewLargeImage,
+} from "@/providers/large-image.ts";
 import { siteLabel } from "@/providers/open-site.ts";
+import { refuseSiteTool } from "@/providers/site-capabilities.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
+import { chooseSiteTools } from "./choose-site-tools.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 
 export interface SiteAskSetup {
@@ -32,7 +38,7 @@ export async function askSite(
 
   const label = siteLabel(askServices.provider.id);
 
-  refuseBrowserAskTarget(label, target);
+  refuseBrowserAskTarget(label, askServices.provider.id, target);
 
   const startNew = askRequest.startNew == true;
   const homeUrl = askServices.provider.homeUrl;
@@ -86,8 +92,12 @@ export async function askSite(
     conversationId,
     askRequest.prompt,
   );
+  await chooseSiteTools(askServices.provider.id, page, target?.tools);
 
   const previousReplies = await askServices.provider.readReplies(page);
+  var imagesBefore = 0;
+
+  if (target?.tools?.image) imagesBefore = await countLargeImages(page);
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
@@ -112,12 +122,19 @@ export async function askSite(
 
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 
-  const reply = await askServices.provider.waitForReply(
-    page,
-    previousReplies,
-    timeoutMs,
-    askRequest.listener,
-  );
+  var reply = "";
+
+  if (target?.tools?.image) {
+    await waitForNewLargeImage(page, imagesBefore, timeoutMs);
+    reply = await readNewestReply(askServices.provider, page, previousReplies);
+  } else {
+    reply = await askServices.provider.waitForReply(
+      page,
+      previousReplies,
+      timeoutMs,
+      askRequest.listener,
+    );
+  }
   const conversationUrl = page.url();
 
   if (startNew)
@@ -154,6 +171,7 @@ export async function askSite(
 
 export function refuseBrowserAskTarget(
   label: string,
+  id: SiteId,
   target: AskTarget | undefined,
 ): void {
   if (target == null) return;
@@ -168,20 +186,26 @@ export function refuseBrowserAskTarget(
 
   if (target.tools == null) return;
 
-  if (target.tools.filePath != null) {
-    throw new Error(`${label} ask does not take --file.`);
+  refuseSiteTool(label, id, "file", target.tools.filePath != null);
+  refuseSiteTool(label, id, "search", target.tools.search);
+  refuseSiteTool(label, id, "image", target.tools.image);
+  refuseSiteTool(label, id, "research", target.tools.research);
+}
+
+async function readNewestReply(
+  provider: ChatSite,
+  page: ChromeTab,
+  previousReplies: readonly string[],
+): Promise<string> {
+  const replies = await provider.readReplies(page);
+
+  for (const reply of replies) {
+    if (previousReplies.includes(reply)) continue;
+
+    return reply;
   }
 
-  if (target.tools.search) {
-    throw new Error(`${label} ask does not take --search.`);
-  }
-
-  if (target.tools.image)
-    throw new Error(`${label} ask does not take --image.`);
-
-  if (target.tools.research) {
-    throw new Error(`${label} ask does not take --research.`);
-  }
+  return "image";
 }
 
 function readSiteConversationId(

@@ -35,6 +35,30 @@ describe("DeepSeekProvider", () => {
     expect(signedIn).toBe(true);
   });
 
+  test("clicks the send circle when it is on the page", async () => {
+    const provider = new DeepSeekProvider();
+    const clicked: string[][] = [];
+    let pressedEnter = false;
+    const page = idleTab({
+      async fill() {
+        return true;
+      },
+      async clickFirst(selectors: readonly string[]) {
+        clicked.push([...selectors]);
+
+        return true;
+      },
+      async pressEnter() {
+        pressedEnter = true;
+      },
+    });
+
+    await provider.sendPrompt(page, "Reply with the single word ready.");
+
+    expect(clicked).toEqual([["div.ds-button--primary.ds-button--circle"]]);
+    expect(pressedEnter).toBe(false);
+  });
+
   test("fills the composer and presses Enter", async () => {
     const provider = new DeepSeekProvider();
     const filled: string[] = [];

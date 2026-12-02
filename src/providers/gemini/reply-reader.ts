@@ -84,6 +84,9 @@ function readGeminiReplies(): string[] {
 
     if (reply.length == 0) continue;
 
+    // Search paints this status, then replaces it with the answer.
+    if (reply.toLowerCase() == "searching the web") continue;
+
     replies.push(reply);
   }
 

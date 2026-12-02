@@ -12,7 +12,9 @@ import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
+import type { SiteId } from "@/providers/chat-site.ts";
 import { siteLabel } from "@/providers/open-site.ts";
+import { refuseSiteTool } from "@/providers/site-capabilities.ts";
 import { type ResolvedSettings, readSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
@@ -229,20 +231,23 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
     throw new Error(`${label} ask does not take --reasoning.`);
   }
 
-  if (flags.file != null && flags.file.length > 0) {
-    throw new Error(`${label} ask does not take --file.`);
-  }
+  const id = readSiteId(flags.provider);
+  const filePath = flags.file;
 
-  if (flags.search == true) {
-    throw new Error(`${label} ask does not take --search.`);
-  }
+  refuseSiteTool(label, id, "file", filePath != null && filePath.length > 0);
+  refuseSiteTool(label, id, "search", flags.search == true);
+  refuseSiteTool(label, id, "image", flags.image == true);
+  refuseSiteTool(label, id, "research", flags.research == true);
+}
 
-  if (flags.image == true)
-    throw new Error(`${label} ask does not take --image.`);
+function readSiteId(provider: string | undefined): SiteId {
+  if (provider == "claude") return "claude";
+  if (provider == "gemini") return "gemini";
+  if (provider == "grok") return "grok";
+  if (provider == "perplexity") return "perplexity";
+  if (provider == "deepseek") return "deepseek";
 
-  if (flags.research == true) {
-    throw new Error(`${label} ask does not take --research.`);
-  }
+  return "chatgpt";
 }
 
 function readAskTarget(
