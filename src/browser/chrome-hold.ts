@@ -328,7 +328,13 @@ function readChatReply(message: Record<string, unknown>): ChatReply {
     throw new Error("Chrome hold sent a reply from an unknown provider.");
   }
 
-  if (providerName == "chatgpt" || providerName == "claude") {
+  if (
+    providerName == "chatgpt" ||
+    providerName == "claude" ||
+    providerName == "gemini" ||
+    providerName == "grok" ||
+    providerName == "perplexity"
+  ) {
     return {
       sessionId: readRequiredText(message, "sessionId"),
       provider: providerName,

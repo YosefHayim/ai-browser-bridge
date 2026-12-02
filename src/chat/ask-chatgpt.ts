@@ -30,7 +30,7 @@ export interface ChatAskSetup {
 
 export interface ChatReply {
   sessionId: string;
-  provider: "chatgpt" | "claude";
+  provider: "chatgpt" | "claude" | "gemini" | "grok" | "perplexity";
   reply: string;
   conversationUrl: string;
 }

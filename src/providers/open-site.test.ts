@@ -12,8 +12,18 @@ describe("openNamedSite", () => {
     expect(openNamedSite("claude").homeUrl).toBe("https://claude.ai/");
   });
 
+  test("opens Gemini, Grok, and Perplexity", () => {
+    expect(openNamedSite("gemini").homeUrl).toBe("https://gemini.google.com/");
+    expect(openNamedSite("grok").homeUrl).toBe("https://grok.com/");
+    expect(openNamedSite("perplexity").homeUrl).toBe(
+      "https://www.perplexity.ai/",
+    );
+  });
+
   test("rejects a site this slice does not open yet", () => {
-    expect(() => openNamedSite("gemini")).toThrow("Use chatgpt or claude.");
+    expect(() => openNamedSite("deepseek")).toThrow(
+      "Use chatgpt, claude, gemini, grok, or perplexity.",
+    );
   });
 });
 

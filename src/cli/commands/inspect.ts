@@ -398,9 +398,7 @@ function matchesSpeaker(
 }
 
 function localSpeaker(exchange: ExchangeLine): string {
-  if (exchange.from == "chatgpt" || exchange.from == "claude") {
-    return exchange.to;
-  }
+  if (isBrowserSide(exchange.from)) return exchange.to;
 
   return exchange.from;
 }
@@ -431,7 +429,7 @@ function latestLocalPrompt(
     index -= 1;
 
     if (exchange == null) continue;
-    if (exchange.to == "chatgpt" || exchange.to == "claude") return exchange;
+    if (isBrowserSide(exchange.to)) return exchange;
   }
 
   return undefined;
@@ -444,9 +442,22 @@ function formatExchange(exchange: ExchangeLine): string {
   return `\n${speaker}:\n\n${text}\n`;
 }
 
+function isBrowserSide(name: string): boolean {
+  if (name == "chatgpt") return true;
+  if (name == "claude") return true;
+  if (name == "gemini") return true;
+  if (name == "grok") return true;
+  if (name == "perplexity") return true;
+
+  return false;
+}
+
 function speakerLabel(name: string): string {
   if (name == "chatgpt") return "ChatGPT";
   if (name == "claude") return "Claude";
+  if (name == "gemini") return "Gemini";
+  if (name == "grok") return "Grok";
+  if (name == "perplexity") return "Perplexity";
   if (name == "terminal") return "Agent";
 
   const first = name[0];

@@ -1,0 +1,70 @@
+// Reads the turns showing on the open Gemini page.
+// The text comes from the page, not from the saved exchange log.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
+import { collapsePageText } from "@/providers/page-text.ts";
+
+export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
+  const rawTurns = await page.evaluate(readGeminiTurns);
+  const turns: PageTurn[] = [];
+
+  for (const turn of rawTurns) {
+    const text = collapsePageText(turn.text);
+    const isEmpty = text.length == 0;
+
+    if (isEmpty) continue;
+
+    turns.push({ speaker: turn.speaker, text });
+  }
+
+  return turns;
+}
+
+interface RawTurn {
+  speaker: string;
+  text: string;
+}
+
+function readGeminiTurns(): RawTurn[] {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const turns: RawTurn[] = [];
+  const userSelector =
+    "user-query, .query-text, .user-query, [data-message-author='user']";
+  const assistantSelector =
+    "model-response, message-content, .model-response-text, .response-content";
+  const nodes = document.querySelectorAll(
+    `${userSelector}, ${assistantSelector}`,
+  );
+  var speaker = "";
+  var ancestor: Element | null = null;
+
+  for (const node of nodes) {
+    const isUser = node.matches(userSelector);
+
+    ancestor = node.parentElement;
+
+    if (isUser == false && node.closest(userSelector) != null) continue;
+
+    if (isUser && ancestor != null && ancestor.closest(userSelector) != null) {
+      continue;
+    }
+
+    if (
+      isUser == false &&
+      ancestor != null &&
+      ancestor.closest(assistantSelector) != null
+    ) {
+      continue;
+    }
+
+    speaker = "Gemini";
+
+    if (isUser) speaker = "You";
+
+    turns.push({ speaker, text: node.textContent ?? "" });
+  }
+
+  return turns;
+}

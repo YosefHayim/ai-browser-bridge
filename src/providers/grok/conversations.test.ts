@@ -1,0 +1,94 @@
+import { describe, expect, test } from "vitest";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import {
+  conversationFromGrokLink,
+  openConversation,
+  readGrokConversationId,
+} from "./conversations.ts";
+
+describe("readGrokConversationId", () => {
+  test("reads the id after /c/", () => {
+    expect(readGrokConversationId("https://grok.com/c/kept?x=1")).toBe("kept");
+    expect(readGrokConversationId("https://grok.com/")).toBeUndefined();
+  });
+});
+
+describe("conversationFromGrokLink", () => {
+  test("builds id, title, and href from a sidebar link", () => {
+    const conversation = conversationFromGrokLink("/c/abc", "Hello\n  there");
+
+    expect(conversation).toEqual({
+      id: "abc",
+      title: "Hello there",
+      href: "https://grok.com/c/abc",
+    });
+  });
+});
+
+describe("openConversation", () => {
+  test("opens a new chat and a named chat", async () => {
+    const page = new VisitingPage("https://grok.com/c/older");
+
+    await openConversation(page, undefined, true);
+    await openConversation(page, "kept", false);
+
+    expect(page.visits).toEqual([
+      "https://grok.com/",
+      "https://grok.com/c/kept",
+    ]);
+  });
+});
+
+class VisitingPage implements ChromeTab {
+  readonly visits: string[] = [];
+  private currentUrl: string;
+
+  constructor(currentUrl: string) {
+    this.currentUrl = currentUrl;
+  }
+
+  url(): string {
+    return this.currentUrl;
+  }
+
+  async goto(url: string): Promise<void> {
+    this.visits.push(url);
+    this.currentUrl = url;
+  }
+
+  async count(): Promise<number> {
+    return 0;
+  }
+
+  async fill(): Promise<boolean> {
+    return false;
+  }
+
+  async clickFirst(): Promise<boolean> {
+    return false;
+  }
+
+  async pressEnter(): Promise<void> {}
+
+  async clickLabel(): Promise<boolean> {
+    return false;
+  }
+
+  async clickText(): Promise<boolean> {
+    return false;
+  }
+
+  async hover(): Promise<boolean> {
+    return false;
+  }
+
+  async setInputFiles(): Promise<boolean> {
+    return false;
+  }
+
+  async evaluate(): Promise<never> {
+    return undefined as never;
+  }
+
+  async close(): Promise<void> {}
+}

@@ -34,7 +34,7 @@ export async function runHoldWork(
       listener,
     );
 
-    if (provider.id == "claude") {
+    if (provider.id != "chatgpt") {
       return await askSite(
         { browser, provider, repoRoot: call.ask.repoRoot },
         ask,

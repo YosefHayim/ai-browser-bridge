@@ -3,7 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
-import { collapsePageText } from "./page-text.ts";
+import { collapsePageText } from "@/providers/page-text.ts";
 
 export async function readPageThread(page: ChromeTab): Promise<PageTurn[]> {
   const rawTurns = await page.evaluate(readClaudeTurns);

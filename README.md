@@ -6,8 +6,8 @@ A CLI and MCP bridge that drives ChatGPT in a Chrome profile the bridge keeps. T
 
 - `bridge doctor` and `bridge status`: check Chrome, CDP and ngrok.
 - `bridge conversations`: list or fuzzy-search ChatGPT Conversations.
-- `bridge ask`: send a prompt and return the newest reply. `--conversation` continues an id, or a title when one conversation matches. `--model` and `--reasoning` pick a choice shown on the open page. `--new` starts another one. `--file` attaches a local file. `--search`, `--image`, and `--research` turn on Web search, Create image, or Deep research. Interactive mode prints the reply as it grows. A prompt that mostly repeats the open thread is refused. `--provider claude` asks Claude instead. Claude does not take model, reasoning, file, search, image, or research.
-- `bridge conversations --provider claude` and `bridge thread --provider claude` read Claude. An omitted provider stays ChatGPT. `projects` and `connect` stay on ChatGPT.
+- `bridge ask`: send a prompt and return the newest reply. `--conversation` continues an id, or a title when one conversation matches. `--model` and `--reasoning` pick a choice shown on the open page. `--new` starts another one. `--file` attaches a local file. `--search`, `--image`, and `--research` turn on Web search, Create image, or Deep research. Interactive mode prints the reply as it grows. A prompt that mostly repeats the open thread is refused. `--provider claude`, `--provider gemini`, `--provider grok`, and `--provider perplexity` ask that site instead. Those asks do not take model, reasoning, file, search, image, or research.
+- `bridge conversations --provider gemini` and `bridge thread --provider gemini` read that site. The same flags work for claude, grok, and perplexity. An omitted provider stays ChatGPT. `projects` and `connect` stay on ChatGPT.
 - `bridge thread`: print the turns on the open page. Pass an id or a title to open that conversation first.
 - `bridge projects`: list projects, including ones that are not open. `create` and `rename` edit them. `file` moves a loose chat whose title contains one project name. It scrolls for the next screen of chats until a screen comes back short. `--scrolls` caps how many screens to load. `--dry-run` prints the matches and moves nothing. Nothing is deleted.
 - `bridge connect`: publish the local MCP server through ngrok for ChatGPT plugin testing.
@@ -39,8 +39,11 @@ pnpm bridge ask --conversation "bridge notes" "continue from the decision"
 pnpm bridge ask --model "<name on the page>" --reasoning "<level on the page>" "only the new instruction"
 pnpm bridge ask --new "start a new conversation"
 pnpm bridge ask --provider claude --new "Reply with the single word ready."
-pnpm bridge thread --provider claude
-pnpm bridge conversations --provider claude
+pnpm bridge ask --provider gemini --new "Reply with the single word ready."
+pnpm bridge ask --provider grok --new "Reply with the single word ready."
+pnpm bridge ask --provider perplexity --new "Reply with the single word ready."
+pnpm bridge thread --provider gemini
+pnpm bridge conversations --provider gemini
 pnpm bridge ask --file ./notes.txt "Reply with the single word paper."
 pnpm bridge ask --search "What changed in this repo today?"
 pnpm bridge ask --image "Draw a small paper boat."

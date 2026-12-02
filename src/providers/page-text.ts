@@ -1,4 +1,4 @@
-// Collapses the whitespace a Claude page puts between words.
+// Collapses the whitespace a chat page puts between words.
 // "Hello\n  there" becomes "Hello there".
 
 export function collapsePageText(rawText: string): string {

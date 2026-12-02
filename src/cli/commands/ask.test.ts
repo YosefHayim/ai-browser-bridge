@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CliOptionValues } from "../parse-args.ts";
-import { readAskConversation, refuseClaudeAskExtras } from "./ask.ts";
+import { readAskConversation, refuseExtraAskFlags } from "./ask.ts";
 
 function flags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {
@@ -21,11 +21,14 @@ describe("readAskConversation", () => {
 
   test("rejects ChatGPT-only flags on Claude", () => {
     expect(() =>
-      refuseClaudeAskExtras(flags({ provider: "claude" })),
+      refuseExtraAskFlags(flags({ provider: "claude" })),
     ).not.toThrow();
     expect(() =>
-      refuseClaudeAskExtras(flags({ provider: "claude", search: true })),
+      refuseExtraAskFlags(flags({ provider: "claude", search: true })),
     ).toThrow("Claude ask does not take --search.");
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "gemini", file: "notes.txt" })),
+    ).toThrow("Gemini ask does not take --file.");
   });
 
   test("rejects a new Conversation and an existing one together", () => {

@@ -3,8 +3,12 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
+import {
+  openChatAddress,
+  readPathSegment,
+} from "@/providers/conversation-url.ts";
+import { collapsePageText } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
-import { collapsePageText } from "./page-text.ts";
 
 const claudeOrigin = "https://claude.ai";
 const newChatUrl = "https://claude.ai/new";
@@ -33,7 +37,7 @@ export async function openConversation(
   startNew = false,
 ): Promise<void> {
   if (startNew) {
-    await openAddress(page, newChatUrl);
+    await openChatAddress(page, newChatUrl);
     return;
   }
 
@@ -45,7 +49,7 @@ export async function openConversation(
 
     const address = `${claudeOrigin}/chat/${encodeURIComponent(chatId)}`;
 
-    await openAddress(page, address);
+    await openChatAddress(page, address);
     return;
   }
 
@@ -53,7 +57,7 @@ export async function openConversation(
 
   if (isOpenConversation) return;
 
-  await openAddress(page, newChatUrl);
+  await openChatAddress(page, newChatUrl);
 }
 
 export function conversationFromClaudeLink(
@@ -76,30 +80,10 @@ export function conversationFromClaudeLink(
   };
 }
 
-// The id after /chat/, stopping at the next slash, question mark, or hash.
-// "https://claude.ai/chat/kept?model=opus" gives "kept".
 export function readClaudeConversationId(
   conversationUrl: string,
 ): string | undefined {
-  const marker = "/chat/";
-  const markerIndex = conversationUrl.indexOf(marker);
-
-  if (markerIndex < 0) return undefined;
-
-  const start = markerIndex + marker.length;
-  let end = start;
-
-  while (end < conversationUrl.length) {
-    const character = conversationUrl[end];
-
-    if (character == "/" || character == "?" || character == "#") break;
-
-    end += 1;
-  }
-
-  if (end == start) return undefined;
-
-  return decodeURIComponent(conversationUrl.slice(start, end));
+  return readPathSegment(conversationUrl, "/chat/");
 }
 
 interface SidebarLink {
@@ -123,18 +107,4 @@ function readSidebarLinks(): SidebarLink[] {
   }
 
   return links;
-}
-
-async function openAddress(page: ChromeTab, address: string): Promise<void> {
-  const isAlreadyOpen = page.url() == address;
-
-  if (isAlreadyOpen) return;
-
-  const hasQuery = page.url().startsWith(`${address}?`);
-
-  if (hasQuery) return;
-
-  if (page.url().startsWith(`${address}#`)) return;
-
-  await page.goto(address);
 }

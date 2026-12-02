@@ -12,6 +12,7 @@ import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
+import { siteLabel } from "@/providers/open-site.ts";
 import { type ResolvedSettings, readSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
@@ -57,7 +58,7 @@ export async function runAsk(
   const hasProvidedPrompt = providedPrompt != null;
 
   if (hasProvidedPrompt) {
-    refuseClaudeAskExtras(flags);
+    refuseExtraAskFlags(flags);
 
     const waitingDots = new WaitingDots();
 
@@ -106,12 +107,14 @@ async function runInteractiveAsk(
   var startNew = conversationChoice.startNew;
   var conversationId: string | undefined;
 
-  refuseClaudeAskExtras(flags);
+  refuseExtraAskFlags(flags);
 
-  const siteName = readSiteName(flags.provider);
+  const siteName = siteLabel(flags.provider);
   var promptLabel = "chatgpt";
 
-  if (flags.provider == "claude") promptLabel = "claude";
+  if (siteName != "ChatGPT" && flags.provider != null) {
+    promptLabel = flags.provider;
+  }
 
   console.log(
     `${siteName} is ready. Type /new for a new conversation, or /exit to leave.`,
@@ -213,35 +216,33 @@ function buildHeldAsk(
   };
 }
 
-export function refuseClaudeAskExtras(flags: CliOptionValues): void {
-  if (flags.provider != "claude") return;
+export function refuseExtraAskFlags(flags: CliOptionValues): void {
+  const label = siteLabel(flags.provider);
+
+  if (label == "ChatGPT") return;
 
   if (flags.model != null && flags.model.length > 0) {
-    throw new Error("Claude ask does not take --model.");
+    throw new Error(`${label} ask does not take --model.`);
   }
 
   if (flags.reasoning != null && flags.reasoning.length > 0) {
-    throw new Error("Claude ask does not take --reasoning.");
+    throw new Error(`${label} ask does not take --reasoning.`);
   }
 
   if (flags.file != null && flags.file.length > 0) {
-    throw new Error("Claude ask does not take --file.");
+    throw new Error(`${label} ask does not take --file.`);
   }
 
-  if (flags.search == true)
-    throw new Error("Claude ask does not take --search.");
+  if (flags.search == true) {
+    throw new Error(`${label} ask does not take --search.`);
+  }
 
-  if (flags.image == true) throw new Error("Claude ask does not take --image.");
+  if (flags.image == true)
+    throw new Error(`${label} ask does not take --image.`);
 
   if (flags.research == true) {
-    throw new Error("Claude ask does not take --research.");
+    throw new Error(`${label} ask does not take --research.`);
   }
-}
-
-function readSiteName(provider: string | undefined): string {
-  if (provider == "claude") return "Claude";
-
-  return "ChatGPT";
 }
 
 function readAskTarget(

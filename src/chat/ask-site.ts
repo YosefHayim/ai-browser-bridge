@@ -1,13 +1,14 @@
-// Sends one prompt to the open Claude conversation and records both sides.
+// Sends one prompt to Claude, Gemini, Grok, or Perplexity and records both sides.
 // It types only the new instruction, writes that line, waits for the reply, then writes the reply.
 
 import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
-import type { ChatSite } from "@/providers/chat-site.ts";
+import type { ChatSite, SiteId } from "@/providers/chat-site.ts";
 import { findConversationId } from "@/providers/chatgpt/conversations.ts";
-import { readClaudeConversationId } from "@/providers/claude/conversations.ts";
+import { readPathSegment } from "@/providers/conversation-url.ts";
+import { siteLabel } from "@/providers/open-site.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 
@@ -23,11 +24,13 @@ export async function askSite(
   localClient: string,
   target?: AskTarget,
 ): Promise<ChatReply> {
-  if (askServices.provider.id != "claude") {
-    throw new Error("Use chatgpt or claude.");
+  if (askServices.provider.id == "chatgpt") {
+    throw new Error("Use chatgpt, claude, gemini, grok, or perplexity.");
   }
 
-  refuseClaudeAskTarget(target);
+  const label = siteLabel(askServices.provider.id);
+
+  refuseBrowserAskTarget(label, target);
 
   const startNew = askRequest.startNew == true;
   const homeUrl = askServices.provider.homeUrl;
@@ -39,10 +42,16 @@ export async function askSite(
     page = await askServices.browser.findOrOpenPage(homeUrl);
   }
 
-  var conversationId = readClaudeId(askRequest.conversationId);
+  var conversationId = readSiteConversationId(
+    askServices.provider.id,
+    askRequest.conversationId,
+  );
 
   if (startNew == false && conversationId == null && target?.query != null) {
-    const fromUrl = readClaudeConversationId(target.query);
+    const fromUrl = readSiteConversationId(
+      askServices.provider.id,
+      target.query,
+    );
 
     if (fromUrl != null) {
       conversationId = fromUrl;
@@ -59,11 +68,14 @@ export async function askSite(
 
   if (signedIn == false) {
     throw new Error(
-      "Claude is not signed in. Sign in once in the bridge Chrome.",
+      `${label} is not signed in. Sign in once in the bridge Chrome.`,
     );
   }
 
-  const pageConversationId = readClaudeConversationId(page.url());
+  const pageConversationId = readSiteConversationId(
+    askServices.provider.id,
+    page.url(),
+  );
 
   if (pageConversationId != null) conversationId = pageConversationId;
 
@@ -86,7 +98,7 @@ export async function askSite(
     at: new Date().toISOString(),
     turnId,
     from: speaker,
-    to: "claude",
+    to: askServices.provider.id,
     text: askRequest.prompt,
   };
 
@@ -109,14 +121,17 @@ export async function askSite(
   if (startNew)
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
 
-  var settledConversationId = readClaudeConversationId(conversationUrl);
+  var settledConversationId = readSiteConversationId(
+    askServices.provider.id,
+    conversationUrl,
+  );
 
   if (settledConversationId == null) settledConversationId = conversationId;
 
   const replyExchange: ExchangeLine = {
     at: new Date().toISOString(),
     turnId,
-    from: "claude",
+    from: askServices.provider.id,
     to: speaker,
     text: reply,
   };
@@ -129,47 +144,68 @@ export async function askSite(
 
   return {
     sessionId: turnId,
-    provider: "claude",
+    provider: askServices.provider.id,
     reply,
     conversationUrl,
   };
 }
 
-export function refuseClaudeAskTarget(target: AskTarget | undefined): void {
+export function refuseBrowserAskTarget(
+  label: string,
+  target: AskTarget | undefined,
+): void {
   if (target == null) return;
 
   if (target.model != null) {
-    throw new Error("Claude ask does not take --model.");
+    throw new Error(`${label} ask does not take --model.`);
   }
 
   if (target.reasoning != null) {
-    throw new Error("Claude ask does not take --reasoning.");
+    throw new Error(`${label} ask does not take --reasoning.`);
   }
 
   if (target.tools == null) return;
 
   if (target.tools.filePath != null) {
-    throw new Error("Claude ask does not take --file.");
+    throw new Error(`${label} ask does not take --file.`);
   }
 
-  if (target.tools.search)
-    throw new Error("Claude ask does not take --search.");
+  if (target.tools.search) {
+    throw new Error(`${label} ask does not take --search.`);
+  }
 
-  if (target.tools.image) throw new Error("Claude ask does not take --image.");
+  if (target.tools.image)
+    throw new Error(`${label} ask does not take --image.`);
 
   if (target.tools.research) {
-    throw new Error("Claude ask does not take --research.");
+    throw new Error(`${label} ask does not take --research.`);
   }
 }
 
-function readClaudeId(value: string | undefined): string | undefined {
-  if (value == null) return undefined;
+function readSiteConversationId(
+  id: SiteId,
+  value: string | undefined,
+): string | undefined {
+  if (value == null || value.length == 0) return undefined;
 
-  const fromUrl = readClaudeConversationId(value);
+  const marker = conversationMarker(id);
+
+  if (marker == null) return value;
+
+  const fromUrl = readPathSegment(value, marker);
 
   if (fromUrl != null) return fromUrl;
 
   return value;
+}
+
+function conversationMarker(id: SiteId): string | undefined {
+  if (id == "claude") return "/chat/";
+  if (id == "gemini") return "/app/";
+  if (id == "grok") return "/c/";
+  if (id == "perplexity") return "/search/";
+
+  return undefined;
 }
 
 async function requirePromptOnPage(

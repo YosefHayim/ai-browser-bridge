@@ -1,0 +1,45 @@
+// Reads a conversation id from a page address and opens that address once.
+// readPathSegment("https://grok.com/c/kept?x=1", "/c/") gives "kept".
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+
+export function readPathSegment(
+  value: string,
+  marker: string,
+): string | undefined {
+  const markerIndex = value.indexOf(marker);
+
+  if (markerIndex < 0) return undefined;
+
+  const start = markerIndex + marker.length;
+  let end = start;
+
+  while (end < value.length) {
+    const character = value[end];
+
+    if (character == "/" || character == "?" || character == "#") break;
+
+    end += 1;
+  }
+
+  if (end == start) return undefined;
+
+  return decodeURIComponent(value.slice(start, end));
+}
+
+export async function openChatAddress(
+  page: ChromeTab,
+  address: string,
+): Promise<void> {
+  const isAlreadyOpen = page.url() == address;
+
+  if (isAlreadyOpen) return;
+
+  const hasQuery = page.url().startsWith(`${address}?`);
+
+  if (hasQuery) return;
+
+  if (page.url().startsWith(`${address}#`)) return;
+
+  await page.goto(address);
+}

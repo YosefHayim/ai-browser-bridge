@@ -1,5 +1,5 @@
 // Names the page methods ask, thread, and the conversation list share.
-// ChatGPT and Claude each implement this, and an omitted name stays ChatGPT.
+// Each site implements this, and an omitted name stays ChatGPT.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
@@ -12,8 +12,10 @@ export interface SidebarConversation {
   score?: number;
 }
 
+export type SiteId = "chatgpt" | "claude" | "gemini" | "grok" | "perplexity";
+
 export interface ChatSite {
-  id: "chatgpt" | "claude";
+  id: SiteId;
   homeUrl: string;
   isSignedIn(page: ChromeTab): Promise<boolean>;
   openConversation(
