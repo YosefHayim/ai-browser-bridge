@@ -190,7 +190,7 @@ class ScriptedFlowPage implements ChromeTab {
 
 describe("GoogleFlow", () => {
   test("listClips reads clip ids and errors when the studio is missing", async () => {
-    expect(flow.homeUrl).toBe("https://labs.google/fx/tools/flow");
+    expect(flow.homeUrl).toBe("https://flow.google.com/");
     expect(flow.id).toBe("flow");
     expect(flow.label).toBe("Flow");
 
@@ -224,7 +224,7 @@ describe("GoogleFlow", () => {
       {
         id: "proj-one",
         title: "Cat film",
-        url: "https://labs.google/fx/tools/flow/project/proj-one",
+        url: "https://flow.google.com/project/proj-one",
       },
     ]);
 

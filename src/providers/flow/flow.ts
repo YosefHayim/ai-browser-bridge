@@ -81,13 +81,20 @@ interface FlowClipFile {
 }
 
 function pickFlowName(address: string): string {
-  const pathNames = new URL(address).pathname.split("/");
+  const studioAddress = new URL(address);
+  const pathNames = studioAddress.pathname.split("/");
   var flowName = "";
 
   for (const pathName of pathNames) {
     if (pathName.length == 0) continue;
 
     flowName = pathName;
+  }
+
+  if (flowName.length == 0) {
+    const hostName = studioAddress.hostname.split(".")[0];
+
+    if (hostName != null && hostName.length > 0) flowName = hostName;
   }
 
   if (flowName.length == 0) {
@@ -124,8 +131,8 @@ function createClipUrl(clipId: string): string {
 }
 
 // Reads the project id from a Flow project link.
-// Example: "/fx/tools/flow/project/abc/edit/def" -> "abc".
-const projectIdPattern = /\/tools\/flow\/project\/([^/?#]+)/;
+// Example: "/project/abc/edit/def" -> "abc".
+const projectIdPattern = /\/project\/([^/?#]+)/;
 
 function readProjectId(href: string): string {
   const projectParts = projectIdPattern.exec(href);
@@ -519,7 +526,7 @@ async function waitForFreshClip(
 }
 
 export class GoogleFlow {
-  readonly homeUrl = "https://labs.google/fx/tools/flow";
+  readonly homeUrl = "https://flow.google.com/";
   readonly id: string;
   readonly label: string;
 
@@ -587,7 +594,7 @@ export class GoogleFlow {
       projects.push({
         id: projectId,
         title,
-        url: `https://labs.google/fx/tools/flow/project/${projectId}`,
+        url: `https://flow.google.com/project/${projectId}`,
       });
     }
 
@@ -865,9 +872,11 @@ export class GoogleFlow {
     | null {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
-    const links = document.querySelectorAll('a[href*="/tools/flow/project"]');
+    const links = document.querySelectorAll('a[href*="/project/"]');
     const editor = document.querySelector('[data-slate-editor="true"]');
-    const onFlow = location.pathname.includes("/fx/tools/flow");
+    const onFlow =
+      location.hostname == "flow.google.com" ||
+      location.pathname.includes("/fx/tools/flow");
     const isStudioMissing =
       links.length == 0 && editor == null && onFlow == false;
 
