@@ -23,7 +23,7 @@ describe("chooseComposerOption", () => {
           return [] as never;
         }
 
-        if (browserFunction.name == "getComposerSwitcherLabel") {
+        if (browserFunction.name == "getControlLabel") {
           return "Instant" as never;
         }
 

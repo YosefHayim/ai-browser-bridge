@@ -307,12 +307,8 @@ function isHeadlessWithoutPrompt(
   const hasPrompt = prompt != null;
 
   if (hasPrompt) return false;
-
-  return isHeadlessAsk(asJson);
-}
-
-function isHeadlessAsk(asJson: boolean): boolean {
   if (asJson) return true;
+
   return process.stdin.isTTY == false;
 }
 

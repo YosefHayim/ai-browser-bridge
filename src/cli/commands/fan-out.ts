@@ -105,23 +105,19 @@ async function loadFanOutList(taskList: string): Promise<unknown> {
   try {
     return JSON.parse(taskList);
   } catch {
-    return loadFanOutFile(taskList);
-  }
-}
+    let fanOutList = "";
 
-async function loadFanOutFile(listPath: string): Promise<unknown> {
-  let fanOutList: string;
+    try {
+      fanOutList = await readFile(taskList, "utf8");
+    } catch {
+      throw new Error("Fan-out could not read that list.");
+    }
 
-  try {
-    fanOutList = await readFile(listPath, "utf8");
-  } catch {
-    throw new Error("Fan-out could not read that list.");
-  }
-
-  try {
-    return JSON.parse(fanOutList);
-  } catch {
-    throw new Error("Fan-out could not read that list.");
+    try {
+      return JSON.parse(fanOutList);
+    } catch {
+      throw new Error("Fan-out could not read that list.");
+    }
   }
 }
 

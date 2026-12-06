@@ -1,9 +1,12 @@
 // Reads the model and reasoning choices on the open ChatGPT page and picks one.
 // The names come from that page. A name that is not shown is refused.
 
-import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { getListedModelNames } from "@/providers/browser-chat.ts";
+import {
+  confirmListedModel,
+  getListedModelNames,
+  pickListedMenuName,
+} from "@/providers/browser-chat.ts";
 
 export type ComposerMenu = "model" | "reasoning";
 
@@ -12,8 +15,10 @@ export interface ComposerMenus {
   reasoning: string[];
 }
 
+const modelSwitcherButton = '[data-testid="model-switcher-dropdown-button"]';
+
 const pickerTriggers = [
-  '[data-testid="model-switcher-dropdown-button"]',
+  modelSwitcherButton,
   '[data-testid*="model-switcher"]',
   '[data-testid*="model-selector"]',
   'button[aria-label*="model" i]',
@@ -56,7 +61,7 @@ export async function chooseComposerOption(
 ): Promise<void> {
   var menus = await getMountedMenus(page);
   var choices = menus[menu];
-  var chosenChoice = findListedChoice(choices, choiceName);
+  var chosenChoice = pickListedMenuName(choices, choiceName);
   var didClick = false;
 
   if (chosenChoice == null) {
@@ -78,46 +83,14 @@ export async function chooseComposerOption(
     throw new Error(`Could not choose ${chosenChoice} on this ChatGPT page.`);
   }
 
-  if (menu == "model") await confirmComposerModel(page, chosenChoice);
-}
-
-const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;
-const MODEL_CONFIRM_POLL_MILLISECONDS = 200;
-
-async function confirmComposerModel(
-  page: ChromeTab,
-  chosenChoice: string,
-): Promise<void> {
-  const deadline = Date.now() + MODEL_CONFIRM_WAIT_MILLISECONDS;
-  const wanted = chosenChoice.toLocaleLowerCase();
-
-  while (true) {
-    const shown = await page.evaluate(getComposerSwitcherLabel);
-    const showsChosenName =
-      typeof shown == "string" && shown.toLocaleLowerCase().includes(wanted);
-
-    if (showsChosenName) return;
-
-    if (Date.now() >= deadline) {
-      throw new Error(
-        `Could not confirm ${chosenChoice} on this ChatGPT page.`,
-      );
-    }
-
-    await setTimeout(MODEL_CONFIRM_POLL_MILLISECONDS);
+  if (menu == "model") {
+    await confirmListedModel(
+      page,
+      modelSwitcherButton,
+      chosenChoice,
+      "ChatGPT",
+    );
   }
-}
-
-function getComposerSwitcherLabel(): string {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const switcher = document.querySelector(
-    '[data-testid="model-switcher-dropdown-button"]',
-  );
-
-  if (switcher == null) return "";
-
-  return switcher.textContent ?? "";
 }
 
 export function requireComposerChoice(
@@ -125,7 +98,7 @@ export function requireComposerChoice(
   requested: string,
   choices: string[],
 ): string {
-  const chosenChoice = findListedChoice(choices, requested);
+  const chosenChoice = pickListedMenuName(choices, requested);
 
   if (chosenChoice != null) return chosenChoice;
 
@@ -136,19 +109,6 @@ export function requireComposerChoice(
   }
 
   throw new Error(describeMissingChoice(menu, requested, choices));
-}
-
-function findListedChoice(
-  choices: string[],
-  requested: string,
-): string | undefined {
-  const wanted = requested.trim().toLocaleLowerCase();
-
-  for (const choice of choices) {
-    if (choice.toLocaleLowerCase() == wanted) return choice;
-  }
-
-  return undefined;
 }
 
 function describeMissingChoice(

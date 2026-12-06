@@ -2,7 +2,7 @@
 // Inspect reads that log and can wait for the next line.
 
 import { appendFile, mkdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { isMissingFile } from "@/is-missing-file.ts";
 
 export interface ExchangeLine {
@@ -20,18 +20,25 @@ export async function appendExchange(
   repoRoot: string,
   exchange: ExchangeLine,
 ): Promise<void> {
-  const sessionDirectory = join(repoRoot, ".bridge", "sessions");
+  const logPath = getExchangeLogPath(repoRoot);
 
-  await mkdir(sessionDirectory, { recursive: true });
+  await mkdir(dirname(logPath), { recursive: true });
 
   const line = `${JSON.stringify(exchange)}\n`;
 
-  await appendFile(join(sessionDirectory, "exchanges.jsonl"), line, "utf8");
+  await appendFile(logPath, line, "utf8");
 }
 
 export async function getExchanges(repoRoot: string): Promise<ExchangeLine[]> {
-  const exchangeText = await getExchangeLog(repoRoot);
-  const completeLines = splitCompleteLines(exchangeText);
+  let exchangeLog = "";
+
+  try {
+    exchangeLog = await readFile(getExchangeLogPath(repoRoot), "utf8");
+  } catch (error) {
+    if (isMissingFile(error) == false) throw error;
+  }
+
+  const completeLines = listCompleteLines(exchangeLog);
   const exchanges: ExchangeLine[] = [];
 
   for (const line of completeLines) {
@@ -72,27 +79,18 @@ export class ExchangeTail {
   }
 }
 
-async function getExchangeLog(repoRoot: string): Promise<string> {
-  try {
-    return await readFile(getExchangeLogPath(repoRoot), "utf8");
-  } catch (error) {
-    if (isMissingFile(error)) return "";
-    throw error;
-  }
-}
-
 function getExchangeLogPath(repoRoot: string): string {
   return join(repoRoot, ".bridge", "sessions", "exchanges.jsonl");
 }
 
-function splitCompleteLines(exchangeText: string): string[] {
-  if (exchangeText.length == 0) return [];
+function listCompleteLines(exchangeLog: string): string[] {
+  if (exchangeLog.length == 0) return [];
 
-  const parts = exchangeText.split("\n");
-  const endsWithNewline = exchangeText.endsWith("\n");
+  const parts = exchangeLog.split("\n");
 
-  if (endsWithNewline) parts.pop();
-  if (endsWithNewline == false) parts.pop();
+  // A finished line ends with a newline, so the last piece is empty.
+  // A line still being written has no newline, so that piece is unfinished.
+  parts.pop();
 
   return parts;
 }

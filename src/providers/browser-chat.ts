@@ -818,7 +818,7 @@ export async function chooseListedModel(
 const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;
 const MODEL_CONFIRM_POLL_MILLISECONDS = 200;
 
-async function confirmListedModel(
+export async function confirmListedModel(
   page: ChromeTab,
   selectedSelector: string,
   chosenName: string,
@@ -842,7 +842,7 @@ async function confirmListedModel(
   }
 }
 
-function getControlLabel(selector: string): string {
+export function getControlLabel(selector: string): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const control = document.querySelector(selector);
@@ -899,7 +899,7 @@ function pickMenuNames(names: unknown): string[] {
   return choices;
 }
 
-function getSidebarLinks(sidebarSelector: string): SidebarLink[] {
+export function getSidebarLinks(sidebarSelector: string): SidebarLink[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const links: SidebarLink[] = [];

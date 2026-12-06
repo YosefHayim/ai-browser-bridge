@@ -40,14 +40,14 @@ async function attachOneComposerFile(
   var isFileShown = false;
 
   while (Date.now() < deadline) {
-    const attachedFile = await page.evaluate(getAttachedName, fileName);
+    const attachedStatus = await page.evaluate(getAttachedFileStatus, fileName);
 
-    if (attachedFile == "shown") {
+    if (attachedStatus == "shown") {
       isFileShown = true;
       break;
     }
 
-    if (attachedFile == "too-small") {
+    if (attachedStatus == "too-small") {
       throw new Error(`${label} rejected the file because it is too small.`);
     }
 
@@ -59,7 +59,7 @@ async function attachOneComposerFile(
   throw new Error(`${label} did not show the attached file.`);
 }
 
-function getAttachedName(fileName: string): string {
+function getAttachedFileStatus(fileName: string): string {
   const pageRoot = document.body;
 
   if (pageRoot != null && (pageRoot.textContent ?? "").includes(fileName)) {

@@ -3,6 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { getSidebarLinks } from "@/providers/browser-chat.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
 import {
   openChatAddress,
@@ -15,6 +16,7 @@ import { ARENA_COMPOSER_SELECTOR } from "./arena-composer.ts";
 const ARENA_ORIGIN = "https://arena.ai";
 const NEW_CHAT_URL = "https://arena.ai/code/direct";
 const CONVERSATION_MARKER = "/c/";
+const ARENA_SIDEBAR_SELECTOR = 'a[href*="/c/"]';
 
 export async function listConversations(
   page: ChromeTab,
@@ -23,7 +25,7 @@ export async function listConversations(
   await waitForArenaComposer(page);
   await waitForArenaSidebar(page);
 
-  const links = await page.evaluate(getSidebarLinks);
+  const links = await page.evaluate(getSidebarLinks, ARENA_SIDEBAR_SELECTOR);
   const conversations: SidebarConversation[] = [];
 
   for (const link of links) {
@@ -195,11 +197,6 @@ export function pickArenaConversationId(
   return pickPathSegment(conversationUrl, CONVERSATION_MARKER);
 }
 
-interface SidebarLink {
-  href: string;
-  title: string;
-}
-
 function clickArenaSidebarChat(chatId: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
@@ -217,24 +214,4 @@ function clickArenaSidebarChat(chatId: string): boolean {
   }
 
   return false;
-}
-
-function getSidebarLinks(): SidebarLink[] {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const links: SidebarLink[] = [];
-  const chatLinks = document.querySelectorAll('a[href*="/c/"]');
-
-  for (const chatLink of chatLinks) {
-    const href = chatLink.getAttribute("href") ?? "";
-    const title = chatLink.textContent ?? "";
-
-    const isHrefBlank = href.length == 0;
-
-    if (isHrefBlank) continue;
-
-    links.push({ href, title });
-  }
-
-  return links;
 }

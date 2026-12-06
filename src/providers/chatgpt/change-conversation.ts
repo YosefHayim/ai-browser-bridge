@@ -148,7 +148,7 @@ export async function listLooseConversations(
   for (const conversation of history) {
     if (conversation.inProject) continue;
 
-    looseConversations.push(shareConversation(conversation));
+    looseConversations.push(pickHistoryConversation(conversation));
   }
 
   return looseConversations;
@@ -173,7 +173,7 @@ export async function searchConversationHistory(
 
     if (isTitleHit == false && isIdHit == false) continue;
 
-    foundConversations.push(shareConversation(conversation));
+    foundConversations.push(pickHistoryConversation(conversation));
   }
 
   return foundConversations;
@@ -262,7 +262,7 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
   );
 }
 
-function shareConversation(
+function pickHistoryConversation(
   conversation: ListedConversation,
 ): HistoryConversation {
   return {
