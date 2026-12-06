@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { attachAskFile } from "./attach-file.ts";
+import { attachAskFile, clearComposerFiles } from "./attach-file.ts";
 import { idleTab } from "./idle-tab.ts";
 
 describe("attachAskFile", () => {
@@ -97,6 +97,40 @@ describe("attachAskFile", () => {
     );
 
     expect(attached).toEqual([[firstPath], [secondPath]]);
+  });
+});
+
+describe("clearComposerFiles", () => {
+  test("hovers a tile and clicks remove until the tile is gone", async () => {
+    let remaining = 1;
+    const hovered: string[] = [];
+    const clicked: string[][] = [];
+    const removed = await clearComposerFiles(
+      idleTab({
+        async evaluate(browserFunction) {
+          if (browserFunction.name == "countComposerAttachments") {
+            return remaining as never;
+          }
+
+          return "shown" as never;
+        },
+        async hover(selector) {
+          hovered.push(selector);
+
+          return true;
+        },
+        async clickFirst(selectors) {
+          clicked.push([...selectors]);
+          remaining = 0;
+
+          return true;
+        },
+      }),
+    );
+
+    expect(removed).toBe(1);
+    expect(hovered).toEqual(['form [class~="group/composer-attachment"]']);
+    expect(clicked).toEqual([['form button[aria-label^="Remove "]']]);
   });
 });
 

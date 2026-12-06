@@ -457,6 +457,54 @@ async function attachStartImage(
   );
 }
 
+function pickFlowModelLabels(labels: unknown): string[] {
+  if (Array.isArray(labels) == false) return [];
+
+  const choices: string[] = [];
+
+  for (const label of labels) {
+    if (typeof label != "string") continue;
+    if (isFlowModelLabel(label) == false) continue;
+
+    choices.push(label);
+  }
+
+  return choices;
+}
+
+function isFlowModelLabel(label: string): boolean {
+  const folded = label.toLowerCase();
+
+  if (folded.includes("veo")) return true;
+  if (folded.includes("imagen")) return true;
+  if (folded.includes("nano banana")) return true;
+  if (folded.includes("nanobanana")) return true;
+  if (folded.includes("fast")) return true;
+  if (folded.includes("quality")) return true;
+  if (folded.includes("standard")) return true;
+  if (folded.includes("720p")) return true;
+  if (folded.includes("1080p")) return true;
+
+  return false;
+}
+
+function findFlowModelLabel(
+  wanted: string,
+  choices: readonly string[],
+): string | null {
+  const foldedWanted = wanted.toLowerCase();
+
+  for (const choice of choices) {
+    if (choice.toLowerCase() == foldedWanted) return choice;
+  }
+
+  for (const choice of choices) {
+    if (choice.toLowerCase().includes(foldedWanted)) return choice;
+  }
+
+  return null;
+}
+
 async function waitForFreshClip(
   page: ChromeTab,
   knownIds: readonly string[],
@@ -599,6 +647,41 @@ export class GoogleFlow {
     }
 
     return projects;
+  }
+
+  async chooseModel(page: ChromeTab, modelName: string): Promise<string> {
+    const wanted = modelName.trim();
+
+    if (wanted.length == 0) throw new Error("Pass the model name.");
+
+    const opened = await page.clickFirst([
+      'button:has-text("Settings")',
+      'button:has-text("Veo")',
+    ]);
+
+    if (opened == false) {
+      throw new Error("Flow: the model menu was not found.");
+    }
+
+    const labels = await page.evaluate(this.readFlowModelLabels);
+    const choices = pickFlowModelLabels(labels);
+    const chosen = findFlowModelLabel(wanted, choices);
+
+    if (chosen == null) {
+      throw new Error(
+        `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
+      );
+    }
+
+    const clicked = await page.clickText(chosen);
+
+    if (clicked == false) {
+      throw new Error(
+        `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
+      );
+    }
+
+    return chosen;
   }
 
   async generateClip(
@@ -1065,6 +1148,44 @@ export class GoogleFlow {
     }
 
     return false;
+  };
+
+  readonly readFlowModelLabels = function readFlowModelLabels(): string[] {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const labels: string[] = [];
+    const nodes = document.querySelectorAll(
+      '[role="menuitem"], [role="option"]',
+    );
+    var shownLabel = "";
+    var wasPreviousSpace = false;
+
+    for (const node of nodes) {
+      const spacedLabel = node.textContent ?? "";
+
+      shownLabel = "";
+      wasPreviousSpace = false;
+
+      for (const character of spacedLabel) {
+        const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+        if (isSpace) {
+          wasPreviousSpace = shownLabel.length > 0;
+          continue;
+        }
+
+        if (wasPreviousSpace) shownLabel += " ";
+
+        wasPreviousSpace = false;
+        shownLabel += character;
+      }
+
+      if (shownLabel.length == 0) continue;
+
+      labels.push(shownLabel);
+    }
+
+    return labels;
   };
 
   readonly readConfirmLabel = function readConfirmLabel(): string {

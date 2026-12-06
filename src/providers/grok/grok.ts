@@ -177,6 +177,7 @@ export const grok = new BrowserChat({
     },
   },
   modelMenu: {
+    selectedSelector: 'button[aria-label="Model select"]',
     openSelectors: ['button[aria-label="Model select"]'],
     getNames: function getGrokModelNames(): string[] {
       // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

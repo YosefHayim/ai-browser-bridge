@@ -16,8 +16,17 @@ const STOP_CONTROL = '[data-testid="pill-stop-button"]';
 const MODEL_CONTROL = '[data-testid="model-selector-button"]';
 const MODEL_TITLE_CONTROL = 'button[title="Change model"]';
 const CONFIRM_CONTROL = '[data-testid="confirm-dialog-confirm"]';
+const CHAT_HISTORY = '[data-testid="nav-chat-history"]';
+const IMPORT_BUTTON = '[data-testid="composer-import-button"]';
+const ATTACH_FILE_BUTTON = '[role="menu"] button:has-text("Attach file")';
+const ATTACH_BUTTON = 'button[aria-label^="Attach"]';
+const DESIGN_FILE_FIELD = 'input[type="file"]';
 const DESIGN_COMPOSER_WAIT_MILLISECONDS = 3_000;
 const DESIGN_COMPOSER_POLL_MILLISECONDS = 200;
+export const DESIGN_TURN_WAIT_MILLISECONDS = 60_000;
+const DESIGN_TURN_POLL_MILLISECONDS = 200;
+const DESIGN_TURN_GRACE_MILLISECONDS = 600;
+const DESIGN_PROJECT_URL_WAIT_MILLISECONDS = 10_000;
 const PROJECT_LIST_LIMIT = 100;
 const DESIGN_SYSTEM_LIMIT = 200;
 const MAX_LIST_PAGES = 50;
@@ -214,6 +223,19 @@ export interface DesignOpenedProject {
 export interface DesignSentMessage {
   projectId: string;
   message: string;
+  replyCopy?: string;
+}
+
+export interface DesignTurnRequest {
+  conversationId?: string;
+  filePaths?: readonly string[];
+  waitMilliseconds?: number;
+}
+
+export interface DesignProjectRequest {
+  template?: string;
+  filePaths?: readonly string[];
+  waitMilliseconds?: number;
 }
 
 export interface DesignShareLink {
@@ -363,18 +385,29 @@ export class ClaudeDesign {
     page: ChromeTab,
     projectName: string,
     prompt?: string,
+    request?: DesignProjectRequest,
   ): Promise<DesignProject> {
     if (prompt == null || prompt.length == 0) {
+      const hasTemplate =
+        request?.template != null && request.template.length > 0;
+
+      if (hasTemplate) {
+        throw new Error(
+          `${DESIGN_LABEL}: a template needs a prompt — templates start a first turn.`,
+        );
+      }
+
       return await createBlankProject(page, projectName);
     }
 
-    return await createProjectFromPrompt(page, projectName, prompt);
+    return await createProjectFromPrompt(page, projectName, prompt, request);
   }
 
   async sendMessage(
     page: ChromeTab,
     projectId: string,
     message: string,
+    request?: DesignTurnRequest,
   ): Promise<DesignSentMessage> {
     await openProjectPage(page, projectId);
 
@@ -384,8 +417,20 @@ export class ClaudeDesign {
       throw new Error(`${DESIGN_LABEL}: the project composer was not found.`);
     }
 
-    await assertProjectIdle(page, projectId);
+    const conversationId = request?.conversationId;
 
+    if (conversationId != null && conversationId.length > 0) {
+      await this.openConversation(page, projectId, conversationId);
+    }
+
+    await assertProjectIdle(page, projectId);
+    await attachDesignFiles(page, request?.filePaths);
+
+    const before = await getProjectDocument(page, projectId);
+    const earlierCount = countChatMessages(
+      before.documentFields,
+      conversationId ?? null,
+    );
     const didFill = await page.fill([CHAT_COMPOSER], message);
 
     if (didFill == false) {
@@ -398,7 +443,114 @@ export class ClaudeDesign {
       throw new Error(`${DESIGN_LABEL}: the send control was not found.`);
     }
 
-    return { projectId, message };
+    const sent: DesignSentMessage = { projectId, message };
+    const waitMilliseconds = request?.waitMilliseconds ?? 0;
+
+    if (waitMilliseconds <= 0) return sent;
+
+    const replyCopy = await waitForDesignReply(
+      page,
+      projectId,
+      conversationId ?? null,
+      earlierCount,
+      waitMilliseconds,
+    );
+
+    if (replyCopy != null) sent.replyCopy = replyCopy;
+
+    return sent;
+  }
+
+  async startConversation(page: ChromeTab, projectId: string): Promise<string> {
+    await openProjectPage(page, projectId);
+
+    const hasComposer = await waitForDesignComposer(page);
+
+    if (hasComposer == false) {
+      throw new Error(`${DESIGN_LABEL}: the project composer was not found.`);
+    }
+
+    await assertProjectIdle(page, projectId);
+
+    const before = await getProjectDocument(page, projectId);
+    const knownIds = listConversationIds(before.documentFields);
+    const openedHistory = await page.clickFirst([CHAT_HISTORY]);
+
+    if (openedHistory == false) {
+      throw new Error(`${DESIGN_LABEL}: the conversation list was not found.`);
+    }
+
+    const started = await page.clickText("New chat");
+
+    if (started == false) {
+      throw new Error(`${DESIGN_LABEL}: New chat was not found.`);
+    }
+
+    const deadline = Date.now() + DESIGN_COMPOSER_WAIT_MILLISECONDS;
+
+    while (Date.now() < deadline) {
+      await setTimeout(DESIGN_COMPOSER_POLL_MILLISECONDS);
+
+      const loaded = await getProjectDocument(page, projectId);
+      const createdId = findNewConversationId(loaded.documentFields, knownIds);
+
+      if (createdId != null) return createdId;
+    }
+
+    throw new Error(
+      `${DESIGN_LABEL}: the new conversation in ${projectId} was not saved in time.`,
+    );
+  }
+
+  async openConversation(
+    page: ChromeTab,
+    projectId: string,
+    conversationId: string,
+  ): Promise<void> {
+    await assertProjectIdle(page, projectId);
+
+    const loaded = await getProjectDocument(page, projectId);
+    const didChange = activateChat(
+      loaded.documentFields,
+      projectId,
+      conversationId,
+    );
+
+    if (didChange == false) return;
+
+    await saveDesignDocument(page, projectId, loaded);
+    await reloadOpenProject(page, projectId);
+  }
+
+  async setDesignSystems(
+    page: ChromeTab,
+    projectId: string,
+    designSystemIds: readonly string[],
+  ): Promise<string[]> {
+    const designSystems: Array<{ dsProjectId: string }> = [];
+
+    for (const designSystemId of designSystemIds) {
+      designSystems.push({ dsProjectId: designSystemId });
+    }
+
+    const reply = await postDesign(page, "UpdateProjectDesignSystems", {
+      projectId,
+      designSystems,
+    });
+    const listed = reply["designSystems"];
+    const savedIds: string[] = [];
+
+    if (Array.isArray(listed) == false) return savedIds;
+
+    for (const designSystem of listed) {
+      if (isPlainObject(designSystem) == false) continue;
+
+      const savedId = pickStringField(designSystem["dsProjectId"]);
+
+      if (savedId != null && savedId.length > 0) savedIds.push(savedId);
+    }
+
+    return savedIds;
   }
 
   async getConversation(
@@ -459,21 +611,7 @@ export class ClaudeDesign {
     }
 
     renameChat(loaded.documentFields, projectId, conversationId, nextTitle);
-
-    const serialized = JSON.stringify(loaded.documentFields);
-    const encodedEdited = Buffer.from(serialized, "utf8").toString(
-      BASE64_ENCODING,
-    );
-    const updateFields: Record<string, unknown> = {
-      projectId,
-      // UpdateProjectData names the document field data.
-      data: encodedEdited,
-    };
-
-    if (loaded.version != null)
-      updateFields["expectedVersion"] = loaded.version;
-
-    await postDesign(page, "UpdateProjectData", updateFields);
+    await saveDesignDocument(page, projectId, loaded);
     await reloadOpenProject(page, projectId);
   }
 
@@ -503,10 +641,18 @@ export class ClaudeDesign {
     return copyId;
   }
 
-  async starProject(page: ChromeTab, projectId: string): Promise<void> {
+  async starProject(
+    page: ChromeTab,
+    projectId: string,
+    favorite?: boolean,
+  ): Promise<void> {
+    let isFavorite = true;
+
+    if (favorite == false) isFavorite = false;
+
     await postDesign(page, "SetProjectFavorite", {
       projectId,
-      favorite: true,
+      favorite: isFavorite,
     });
   }
 
@@ -1575,6 +1721,7 @@ async function createProjectFromPrompt(
   page: ChromeTab,
   projectName: string,
   prompt: string,
+  request?: DesignProjectRequest,
 ): Promise<DesignProject> {
   await page.goto(DESIGN_HOME_URL);
 
@@ -1583,6 +1730,14 @@ async function createProjectFromPrompt(
   if (hasComposer == false) {
     throw new Error(`${DESIGN_LABEL}: the home composer was not found.`);
   }
+
+  const template = request?.template;
+
+  if (template != null && template.length > 0) {
+    await chooseDesignTemplate(page, template);
+  }
+
+  await attachDesignFiles(page, request?.filePaths);
 
   const didFill = await page.fill([HOME_COMPOSER], prompt);
 
@@ -1596,10 +1751,16 @@ async function createProjectFromPrompt(
     throw new Error(`${DESIGN_LABEL}: the home send control was not found.`);
   }
 
-  const projectId = pickProjectId(page.url());
+  const projectId = await waitForDesignProjectId(page);
 
   if (projectId == null) {
     throw new Error(`${DESIGN_LABEL}: the new project did not open.`);
+  }
+
+  const waitMilliseconds = request?.waitMilliseconds ?? 0;
+
+  if (waitMilliseconds > 0) {
+    await waitForDesignReply(page, projectId, null, 0, waitMilliseconds);
   }
 
   // The home composer opens the project. Its generated name is replaced when the URL is ready.
@@ -1831,6 +1992,303 @@ async function getProjectDocument(
     version,
     encodedDocument,
   };
+}
+
+function clickDesignTemplate(templateName: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const buttons = document.querySelectorAll("button[aria-pressed][aria-label]");
+  var buttonLabel = "";
+
+  for (const button of buttons) {
+    buttonLabel = button.getAttribute("aria-label") ?? "";
+
+    if (buttonLabel.toLowerCase() != templateName.toLowerCase()) continue;
+
+    if (button.getAttribute("aria-pressed") == "true") return true;
+
+    if (button instanceof HTMLElement) button.click();
+
+    return true;
+  }
+
+  return false;
+}
+
+async function chooseDesignTemplate(
+  page: ChromeTab,
+  templateName: string,
+): Promise<void> {
+  const template = findDesignLabel(templateName, DESIGN_TEMPLATES);
+
+  if (template == null) {
+    throw new Error(
+      `${DESIGN_LABEL}: no template matches "${templateName}". Templates: ${DESIGN_TEMPLATES.join(", ")}`,
+    );
+  }
+
+  const clicked = await page.evaluate(clickDesignTemplate, template);
+
+  if (clicked == true) return;
+
+  throw new Error(
+    `${DESIGN_LABEL}: the "${template}" template is not on the home tray.`,
+  );
+}
+
+async function attachDesignFiles(
+  page: ChromeTab,
+  filePaths: readonly string[] | undefined,
+): Promise<void> {
+  if (filePaths == null || filePaths.length == 0) return;
+
+  const importCount = await page.count(IMPORT_BUTTON);
+
+  if (importCount > 0) {
+    await page.clickFirst([IMPORT_BUTTON]);
+
+    const pickedFromMenu = await page.pickFiles?.(
+      [ATTACH_FILE_BUTTON],
+      filePaths,
+    );
+
+    if (pickedFromMenu == true) return;
+  }
+
+  const picked = await page.pickFiles?.([ATTACH_BUTTON], filePaths);
+
+  if (picked == true) return;
+
+  const filled = await page.setInputFiles(DESIGN_FILE_FIELD, filePaths);
+
+  if (filled) return;
+
+  throw new Error(`${DESIGN_LABEL}: the file chooser was not found.`);
+}
+
+async function waitForDesignProjectId(page: ChromeTab): Promise<string | null> {
+  const openProjectId = pickProjectId(page.url());
+
+  if (openProjectId != null) return openProjectId;
+
+  const deadline = Date.now() + DESIGN_PROJECT_URL_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    await setTimeout(DESIGN_TURN_POLL_MILLISECONDS);
+
+    const projectId = pickProjectId(page.url());
+
+    if (projectId != null) return projectId;
+  }
+
+  return null;
+}
+
+async function waitForDesignReply(
+  page: ChromeTab,
+  projectId: string,
+  conversationId: string | null,
+  earlierCount: number,
+  waitMilliseconds: number,
+): Promise<string | null> {
+  const startedAt = Date.now();
+  let sawStop = false;
+
+  while (Date.now() - startedAt < waitMilliseconds) {
+    await setTimeout(DESIGN_TURN_POLL_MILLISECONDS);
+
+    const stopCount = await page.count(STOP_CONTROL);
+
+    if (stopCount > 0) {
+      sawStop = true;
+      continue;
+    }
+
+    const gracePassed =
+      Date.now() - startedAt >= DESIGN_TURN_GRACE_MILLISECONDS;
+
+    if (sawStop == false && gracePassed == false) continue;
+
+    const loaded = await getProjectDocument(page, projectId);
+    const messageCount = countChatMessages(
+      loaded.documentFields,
+      conversationId,
+    );
+    const hasNewMessage = messageCount > earlierCount;
+
+    if (hasNewMessage == false) continue;
+
+    return latestAssistantCopy(loaded.documentFields, conversationId);
+  }
+
+  throw new Error(`${DESIGN_LABEL}: the reply did not finish.`);
+}
+
+async function saveDesignDocument(
+  page: ChromeTab,
+  projectId: string,
+  loaded: DesignDocumentLoad,
+): Promise<void> {
+  const serialized = JSON.stringify(loaded.documentFields);
+  const encodedEdited = Buffer.from(serialized, "utf8").toString(
+    BASE64_ENCODING,
+  );
+  const updateFields: Record<string, unknown> = {
+    projectId,
+    // UpdateProjectData names the document field data.
+    data: encodedEdited,
+  };
+
+  if (loaded.version != null) updateFields["expectedVersion"] = loaded.version;
+
+  await postDesign(page, "UpdateProjectData", updateFields);
+}
+
+function listConversationIds(
+  documentFields: Record<string, unknown>,
+): string[] {
+  const knownIds: string[] = [];
+  const chats = documentFields["chats"];
+
+  if (isPlainObject(chats)) {
+    for (const chatId of Object.keys(chats)) knownIds.push(chatId);
+  }
+
+  const closedChats = documentFields["closedChats"];
+
+  if (Array.isArray(closedChats) == false) return knownIds;
+
+  for (const closedChat of closedChats) {
+    if (isPlainObject(closedChat) == false) continue;
+
+    const chatId = pickStringField(closedChat["id"]);
+
+    if (chatId != null && chatId.length > 0) knownIds.push(chatId);
+  }
+
+  return knownIds;
+}
+
+function findNewConversationId(
+  documentFields: Record<string, unknown>,
+  knownIds: readonly string[],
+): string | null {
+  const chats = documentFields["chats"];
+
+  if (isPlainObject(chats) == false) return null;
+
+  for (const chatId of Object.keys(chats)) {
+    if (knownIds.includes(chatId)) continue;
+
+    return chatId;
+  }
+
+  return null;
+}
+
+function countChatMessages(
+  documentFields: Record<string, unknown>,
+  conversationId: string | null,
+): number {
+  const chatFields = findChat(documentFields, conversationId);
+
+  if (chatFields == null) return 0;
+
+  const messages = chatFields["messages"];
+
+  if (Array.isArray(messages) == false) return 0;
+
+  return messages.length;
+}
+
+function latestAssistantCopy(
+  documentFields: Record<string, unknown>,
+  conversationId: string | null,
+): string | null {
+  const chatFields = findChat(documentFields, conversationId);
+
+  if (chatFields == null) return null;
+
+  const messages = listMessages(chatFields);
+  var index = messages.length - 1;
+
+  while (index >= 0) {
+    const message = messages[index];
+
+    index -= 1;
+
+    if (message == null) continue;
+    if (message.role != "assistant") continue;
+
+    return message.messageCopy;
+  }
+
+  return null;
+}
+
+function activateChat(
+  documentFields: Record<string, unknown>,
+  projectId: string,
+  conversationId: string,
+): boolean {
+  const activeChatId = pickActiveChatId(documentFields);
+  const isAlreadyOpen =
+    activeChatId == conversationId &&
+    isOpenChat(documentFields, conversationId);
+
+  if (isAlreadyOpen) return false;
+
+  let openChatFields = documentFields["viewState"];
+
+  if (isPlainObject(openChatFields) == false) {
+    openChatFields = {};
+    documentFields["viewState"] = openChatFields;
+  }
+
+  if (isPlainObject(openChatFields)) {
+    openChatFields["activeChatId"] = conversationId;
+  }
+
+  const chats = documentFields["chats"];
+
+  if (isPlainObject(chats) && isPlainObject(chats[conversationId])) {
+    return true;
+  }
+
+  const closedChat = findClosedChat(documentFields, conversationId);
+
+  if (closedChat == null) {
+    throw new Error(
+      `${DESIGN_LABEL} project ${projectId} has no conversation ${conversationId}.`,
+    );
+  }
+
+  if (isPlainObject(chats)) {
+    chats[conversationId] = closedChat;
+  } else {
+    documentFields["chats"] = { [conversationId]: closedChat };
+  }
+
+  const closedChats = documentFields["closedChats"];
+
+  if (Array.isArray(closedChats) == false) return true;
+
+  const stillClosed: unknown[] = [];
+
+  for (const closed of closedChats) {
+    if (isPlainObject(closed) == false) {
+      stillClosed.push(closed);
+      continue;
+    }
+
+    if (pickStringField(closed["id"]) == conversationId) continue;
+
+    stillClosed.push(closed);
+  }
+
+  documentFields["closedChats"] = stillClosed;
+
+  return true;
 }
 
 function renameChat(

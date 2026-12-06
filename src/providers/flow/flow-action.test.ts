@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { pickFlowAction } from "./flow-action.ts";
 
 const unknownFlowVerb =
-  "Use list-clips, list-projects, generate, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.";
+  "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.";
 
 describe("pickFlowAction", () => {
   test("picks each Flow studio operation", () => {
@@ -16,6 +16,22 @@ describe("pickFlowAction", () => {
       name: "generate",
       prompt: "red boat",
       startImagePath: "/tmp/start.png",
+    });
+    expect(
+      pickFlowAction(
+        ["generate", "red", "boat"],
+        ["/tmp/start.png"],
+        "/tmp/clips",
+      ),
+    ).toEqual({
+      name: "generate",
+      prompt: "red boat",
+      startImagePath: "/tmp/start.png",
+      directory: "/tmp/clips",
+    });
+    expect(pickFlowAction(["choose-model", "Veo", "3.1"])).toEqual({
+      name: "choose-model",
+      modelName: "Veo 3.1",
     });
     expect(pickFlowAction(["download", " /tmp/clips "])).toEqual({
       name: "download",

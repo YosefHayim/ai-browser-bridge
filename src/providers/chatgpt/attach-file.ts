@@ -6,14 +6,48 @@ import { basename } from "node:path";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 const fileFieldSelector = 'input[type="file"]';
+const attachmentTileSelector = 'form [class~="group/composer-attachment"]';
+const removeButtonSelector = 'form button[aria-label^="Remove "]';
+const removeLimit = 20;
 
 export async function attachAskFile(
   page: ChromeTab,
   filePaths: readonly string[],
 ): Promise<void> {
+  await clearComposerFiles(page);
+
   for (const filePath of filePaths) {
     await attachOneAskFile(page, filePath);
   }
+}
+
+export async function clearComposerFiles(page: ChromeTab): Promise<number> {
+  var removed = 0;
+  var guard = 0;
+
+  while (guard < removeLimit) {
+    const remaining = await page.evaluate(countComposerAttachments);
+
+    if (typeof remaining != "number" || remaining <= 0) return removed;
+
+    await page.hover(attachmentTileSelector);
+
+    const clicked = await page.clickFirst([removeButtonSelector]);
+
+    if (clicked == false) return removed;
+
+    removed += 1;
+    guard += 1;
+  }
+
+  return removed;
+}
+
+function countComposerAttachments(): number {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  return document.querySelectorAll('form [class~="group/composer-attachment"]')
+    .length;
 }
 
 async function attachOneAskFile(

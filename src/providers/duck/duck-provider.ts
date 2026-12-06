@@ -22,6 +22,7 @@ import { getFinishedReplies, waitForReply } from "./duck-reply-reader.ts";
 const duckStopControl = 'button[aria-label="Stop generating"]';
 
 const duckModelMenu: ListedChoiceMenu = {
+  selectedSelector: '[data-testid="model-picker-button"]',
   openSelectors: ['[data-testid="model-picker-button"]'],
   getNames: function getDuckModelNames(): string[] {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

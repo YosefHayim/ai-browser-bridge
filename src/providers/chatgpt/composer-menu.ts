@@ -1,6 +1,7 @@
 // Reads the model and reasoning choices on the open ChatGPT page and picks one.
 // The names come from that page. A name that is not shown is refused.
 
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 export type ComposerMenu = "model" | "reasoning";
@@ -62,6 +63,47 @@ export async function chooseComposerOption(
   if (didClick == false) {
     throw new Error(`Could not choose ${chosenChoice} on this ChatGPT page.`);
   }
+
+  if (menu == "model") await confirmComposerModel(page, chosenChoice);
+}
+
+const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;
+const MODEL_CONFIRM_POLL_MILLISECONDS = 200;
+
+async function confirmComposerModel(
+  page: ChromeTab,
+  chosenChoice: string,
+): Promise<void> {
+  const deadline = Date.now() + MODEL_CONFIRM_WAIT_MILLISECONDS;
+  const wanted = chosenChoice.toLocaleLowerCase();
+
+  while (true) {
+    const shown = await page.evaluate(readComposerSwitcherLabel);
+    const showsChosenName =
+      typeof shown == "string" && shown.toLocaleLowerCase().includes(wanted);
+
+    if (showsChosenName) return;
+
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `Could not confirm ${chosenChoice} on this ChatGPT page.`,
+      );
+    }
+
+    await setTimeout(MODEL_CONFIRM_POLL_MILLISECONDS);
+  }
+}
+
+function readComposerSwitcherLabel(): string {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const switcher = document.querySelector(
+    '[data-testid="model-switcher-dropdown-button"]',
+  );
+
+  if (switcher == null) return "";
+
+  return switcher.textContent ?? "";
 }
 
 export function requireComposerChoice(

@@ -16,7 +16,7 @@ export async function runFlowCommand(
 
   if (isProviderNamed) throw new Error("Flow does not take --provider.");
 
-  pickFlowAction(positionals, flags.file);
+  pickFlowAction(positionals, flags.file, flags.out);
 
   const settings = await getSettings(flags);
   const call: HoldCall = {
@@ -26,6 +26,7 @@ export async function runFlowCommand(
   };
 
   if (flags.file != null) call.filePaths = flags.file;
+  if (flags.out != null && flags.out.length > 0) call.flowDirectory = flags.out;
 
   const holdAnswer = await callThroughChromeHold(call);
 

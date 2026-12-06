@@ -50,6 +50,7 @@ export interface BrowserChatComposer {
 
 export interface ListedChoiceMenu {
   openSelectors: readonly string[];
+  selectedSelector?: string;
   getNames: () => string[];
   clickName: (choiceName: string) => boolean;
 }
@@ -719,6 +720,49 @@ export async function chooseListedModel(
   if (clicked == false) {
     throw new Error(`Could not choose ${chosenName} on this ${label} page.`);
   }
+
+  const selectedSelector = menu.selectedSelector;
+
+  if (selectedSelector == null || selectedSelector.length == 0) return;
+
+  await confirmListedModel(page, selectedSelector, chosenName, label);
+}
+
+const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;
+const MODEL_CONFIRM_POLL_MILLISECONDS = 200;
+
+async function confirmListedModel(
+  page: ChromeTab,
+  selectedSelector: string,
+  chosenName: string,
+  label: string,
+): Promise<void> {
+  const deadline = Date.now() + MODEL_CONFIRM_WAIT_MILLISECONDS;
+  const wanted = chosenName.toLocaleLowerCase();
+
+  while (true) {
+    const shown = await page.evaluate(readControlLabel, selectedSelector);
+    const showsChosenName =
+      typeof shown == "string" && shown.toLocaleLowerCase().includes(wanted);
+
+    if (showsChosenName) return;
+
+    if (Date.now() >= deadline) {
+      throw new Error(`Could not confirm ${chosenName} on this ${label} page.`);
+    }
+
+    await setTimeout(MODEL_CONFIRM_POLL_MILLISECONDS);
+  }
+}
+
+function readControlLabel(selector: string): string {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const control = document.querySelector(selector);
+
+  if (control == null) return "";
+
+  return control.textContent ?? "";
 }
 
 export function listedMenuName(

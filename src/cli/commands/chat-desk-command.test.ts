@@ -6,6 +6,7 @@ import {
   pickLivePageWords,
   pickProjectDeleteWords,
   pickRewindWords,
+  pickSetupConnectorWords,
   pickTasksWords,
 } from "./chat-desk-command.ts";
 
@@ -50,6 +51,10 @@ describe("chat desk command words", () => {
       "/tmp/clips",
     ]);
     expect(pickDownloadWords(["wait", "2"])).toEqual(["wait-images", "2"]);
+    expect(pickDownloadWords(["clear"])).toEqual(["clear-files"]);
+    expect(() => pickDownloadWords(["clear", "extra"])).toThrow(
+      "Clearing composer files does not take more words.",
+    );
     expect(pickRewindWords(["Say", "it", "again"])).toEqual([
       "rewind",
       "Say",
@@ -61,6 +66,18 @@ describe("chat desk command words", () => {
       "Google",
       "Drive",
     ]);
+    expect(
+      pickSetupConnectorWords(["Bridge", "desk", "https://example.com/mcp"]),
+    ).toEqual({
+      nameWords: ["Bridge", "desk"],
+      connectorUrl: "https://example.com/mcp",
+    });
+    expect(() => pickSetupConnectorWords(["Bridge"])).toThrow(
+      "Pass the connector name and address.",
+    );
+    expect(() => pickSetupConnectorWords(["Bridge", "not-a-url"])).toThrow(
+      "Pass the connector address.",
+    );
     expect(pickLivePageWords([])).toEqual(["live-status"]);
     expect(() => pickLivePageWords(["extra"])).toThrow(
       "Live page status does not take more words.",

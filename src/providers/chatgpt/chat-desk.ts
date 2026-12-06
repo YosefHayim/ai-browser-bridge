@@ -2,6 +2,7 @@
 // Each action calls the module that already does that work.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { clearComposerFiles } from "./attach-file.ts";
 import {
   archiveConversation,
   listLooseConversations,
@@ -44,10 +45,12 @@ export type ChatDeskAction =
   | { name: "wait-images"; imageCount: number }
   | { name: "rewind"; replacement?: string }
   | { name: "live-status" }
-  | { name: "turn-on-connector"; connectorName: string };
+  | { name: "turn-on-connector"; connectorName: string }
+  | { name: "setup-connector"; connectorName: string }
+  | { name: "clear-files" };
 
 const unknownDeskVerb =
-  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, or turn-on-connector.";
+  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
 export function pickChatDeskAction(
   positionals: readonly string[],
@@ -224,6 +227,27 @@ export function pickChatDeskAction(
     return { name: "turn-on-connector", connectorName };
   }
 
+  if (verb == "setup-connector") {
+    const connectorName = joinDeskWords(positionals.slice(1));
+    const isConnectorNameBlank = connectorName.length == 0;
+
+    if (isConnectorNameBlank) {
+      throw new Error("Pass the connector name.");
+    }
+
+    return { name: "setup-connector", connectorName };
+  }
+
+  if (verb == "clear-files") {
+    const hasExtraWords = positionals.length > 1;
+
+    if (hasExtraWords) {
+      throw new Error("Clearing composer files does not take more words.");
+    }
+
+    return { name: "clear-files" };
+  }
+
   throw new Error(unknownDeskVerb);
 }
 
@@ -289,6 +313,12 @@ export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
       return await getLivePageStatus(page);
     case "turn-on-connector":
       return await turnOnChatConnector(page, action.connectorName);
+    case "setup-connector":
+      throw new Error(
+        "Pass --provider claude or --provider grok to add a connector.",
+      );
+    case "clear-files":
+      return await clearComposerFiles(page);
   }
 }
 

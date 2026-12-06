@@ -25,7 +25,7 @@ describe("chooseArenaModel", () => {
           return true as never;
         }
 
-        if (browserFunction.name == "getSelectedArenaModel") {
+        if (browserFunction.name == "readControlLabel") {
           return "mimo-v2.6-flash" as never;
         }
 

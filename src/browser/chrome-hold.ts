@@ -433,11 +433,16 @@ export function parseHoldCall(callLine: string): HoldCall {
   }
 
   if (callKind == "desk") {
-    return {
+    const deskCall: HoldCall = {
       kind: "desk",
       address,
       desk: pickChatDeskAction(pickWordList(callFields, "deskWords")),
     };
+    const connectorUrl = pickOptionalString(callFields, "connectorUrl");
+
+    if (connectorUrl != null) deskCall.connectorUrl = connectorUrl;
+
+    return deskCall;
   }
 
   if (callKind == "flow") {
@@ -447,6 +452,7 @@ export function parseHoldCall(callLine: string): HoldCall {
       studio: pickFlowAction(
         pickWordList(callFields, "flowWords"),
         pickFilePaths(callFields),
+        pickOptionalString(callFields, "flowDirectory"),
       ),
     };
   }
@@ -491,9 +497,25 @@ function pickDesignExtras(fields: Record<string, unknown>): DesignActionExtras {
   const designEffort = pickOptionalString(fields, "designEffort");
   const filePaths = pickFilePaths(fields);
 
+  const designTemplate = pickOptionalString(fields, "designTemplate");
+  const designConversation = pickOptionalString(fields, "designConversation");
+  const designWaitMilliseconds = pickOptionalNumber(
+    fields,
+    "designWaitMilliseconds",
+  );
+
   if (designPrompt != null) extras.prompt = designPrompt;
   if (designEffort != null) extras.effort = designEffort;
   if (filePaths != null) extras.filePaths = filePaths;
+  if (designTemplate != null && designTemplate.length > 0) {
+    extras.template = designTemplate;
+  }
+  if (designConversation != null && designConversation.length > 0) {
+    extras.conversationId = designConversation;
+  }
+  if (designWaitMilliseconds != null) {
+    extras.waitMilliseconds = designWaitMilliseconds;
+  }
 
   return extras;
 }
@@ -658,6 +680,21 @@ function pickFilePaths(
   if (filePaths.length == 0) return undefined;
 
   return filePaths;
+}
+
+function pickOptionalNumber(
+  fields: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const field = fields[key];
+
+  if (field == null) return undefined;
+
+  if (typeof field != "number" || Number.isFinite(field) == false) {
+    throw new Error(`Chrome hold received ${key} as the wrong type.`);
+  }
+
+  return field;
 }
 
 function pickOptionalString(

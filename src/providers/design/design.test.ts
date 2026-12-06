@@ -43,6 +43,12 @@ interface DesignScript {
   clickedLabels: string[];
   serviceCalls: DesignServiceRecord[];
   urls: string[];
+  nextReplies: Record<string, unknown[]>;
+  templateReady: boolean;
+  pickFilesOk: boolean;
+  fileFieldOk: boolean;
+  clickTextOk: boolean;
+  pickedPaths: string[];
 }
 
 function designScript(overrides: Partial<DesignScript> = {}): DesignScript {
@@ -64,6 +70,12 @@ function designScript(overrides: Partial<DesignScript> = {}): DesignScript {
     clickedLabels: [],
     serviceCalls: [],
     urls: [],
+    nextReplies: {},
+    templateReady: false,
+    pickFilesOk: false,
+    fileFieldOk: false,
+    clickTextOk: true,
+    pickedPaths: [],
   };
 
   if (overrides.url != null) script.url = overrides.url;
@@ -83,6 +95,12 @@ function designScript(overrides: Partial<DesignScript> = {}): DesignScript {
   if (overrides.clickOk != null) script.clickOk = overrides.clickOk;
   if (overrides.urlAfterClick != null)
     script.urlAfterClick = overrides.urlAfterClick;
+  if (overrides.nextReplies != null) script.nextReplies = overrides.nextReplies;
+  if (overrides.templateReady != null)
+    script.templateReady = overrides.templateReady;
+  if (overrides.pickFilesOk != null) script.pickFilesOk = overrides.pickFilesOk;
+  if (overrides.fileFieldOk != null) script.fileFieldOk = overrides.fileFieldOk;
+  if (overrides.clickTextOk != null) script.clickTextOk = overrides.clickTextOk;
 
   return script;
 }
@@ -123,13 +141,24 @@ function scriptedDesignTab(script: DesignScript): ChromeTab {
     async clickText(label: string) {
       script.clickedLabels.push(label);
 
-      return true;
+      return script.clickTextOk;
     },
     async hover() {
       return false;
     },
-    async setInputFiles() {
-      return false;
+    async setInputFiles(_selector: string, paths: readonly string[]) {
+      for (const filePath of paths) script.pickedPaths.push(filePath);
+
+      return script.fileFieldOk;
+    },
+    async pickFiles(selectors: readonly string[], paths: readonly string[]) {
+      const selector = selectors[0];
+
+      if (selector != null) script.clicked.push(selector);
+
+      for (const filePath of paths) script.pickedPaths.push(filePath);
+
+      return script.pickFilesOk;
     },
     async evaluate<Argument, Expected>(
       browserFunction: (argument: Argument) => Expected | Promise<Expected>,
@@ -161,6 +190,12 @@ async function runPageFunction(
   if (functionName == "readDesignMenuLabels") return script.menuLabels;
   if (functionName == "clickDesignModelControl") return false;
 
+  if (functionName == "clickDesignTemplate") {
+    if (typeof argument == "string") script.clickedLabels.push(argument);
+
+    return script.templateReady;
+  }
+
   if (functionName == "postDesignService")
     return recordService(script, argument);
 
@@ -189,6 +224,19 @@ function recordService(script: DesignScript, argument: unknown): DesignFailure {
   }
 
   script.serviceCalls.push({ methodName, callMessage, organizationUuid });
+
+  const queued = script.nextReplies[methodName];
+
+  if (queued != null && queued.length > 0) {
+    const nextReply = queued.shift();
+
+    if (nextReply != null) {
+      return {
+        status: 200,
+        serviceMessage: JSON.stringify(nextReply),
+      };
+    }
+  }
 
   const failure = script.failures[methodName];
 
@@ -513,7 +561,16 @@ describe("createProject", function describeCreateProject() {
 
 describe("sendMessage", function describeSendMessage() {
   test("fills the composer and clicks send", async function fillsComposerAndSends() {
-    const script = designScript({ present: [CHAT_COMPOSER] });
+    const script = designScript({
+      url: PROJECT_URL,
+      present: [CHAT_COMPOSER],
+      replies: {
+        GetProjectData: {
+          data: encodeProjectDocument({ chats: {}, closedChats: [] }),
+          version: "v1",
+        },
+      },
+    });
     const sent = await design.sendMessage(
       scriptedDesignTab(script),
       "p1",
@@ -989,5 +1046,240 @@ describe("shareProject", function describeShareProject() {
       design.shareProject(scriptedDesignTab(script), "p1", "private", "owner"),
     ).rejects.toThrow(/unknown share permission/);
     expect(script.serviceCalls).toEqual([]);
+  });
+});
+
+describe("startConversation", function describeStartConversation() {
+  test("reads the conversation the page saves", async function readsSavedConversation() {
+    const script = designScript({
+      url: PROJECT_URL,
+      present: [CHAT_COMPOSER],
+      nextReplies: {
+        GetProjectData: [
+          {
+            data: encodeProjectDocument(deckDocument()),
+            version: "v1",
+          },
+          {
+            data: encodeProjectDocument({
+              chats: {
+                c1: { id: "c1", title: "Deck chat", messages: [] },
+                c2: { id: "c2", title: "New", messages: [] },
+              },
+              closedChats: [],
+              viewState: { activeChatId: "c2" },
+            }),
+            version: "v2",
+          },
+        ],
+      },
+    });
+    const conversationId = await design.startConversation(
+      scriptedDesignTab(script),
+      "p1",
+    );
+
+    expect(conversationId).toBe("c2");
+    expect(script.clickedLabels).toEqual(["New chat"]);
+  });
+
+  test("throws when New chat is missing", async function throwsWhenNewChatMissing() {
+    const script = designScript({
+      url: PROJECT_URL,
+      present: [CHAT_COMPOSER],
+      clickTextOk: false,
+      replies: {
+        GetProjectData: {
+          data: encodeProjectDocument(deckDocument()),
+          version: "v1",
+        },
+      },
+    });
+
+    await expect(
+      design.startConversation(scriptedDesignTab(script), "p1"),
+    ).rejects.toThrow(/New chat/);
+  });
+});
+
+describe("openConversation", function describeOpenConversation() {
+  test("leaves the active conversation in place", async function leavesActiveConversation() {
+    const script = designScript({
+      replies: {
+        GetProjectData: {
+          data: encodeProjectDocument(deckDocument()),
+          version: "v3",
+        },
+      },
+    });
+
+    await design.openConversation(scriptedDesignTab(script), "p1", "c1");
+
+    const methodNames: string[] = [];
+
+    for (const recordedCall of script.serviceCalls) {
+      methodNames.push(recordedCall.methodName);
+    }
+
+    expect(methodNames).toEqual(["GetProjectData"]);
+  });
+
+  test("moves a closed conversation back into the open list", async function opensClosedConversation() {
+    const script = designScript({
+      replies: {
+        GetProjectData: {
+          data: encodeProjectDocument({
+            chats: {},
+            closedChats: [{ id: "c2", title: "Old", messages: [] }],
+            viewState: { activeChatId: "c1" },
+          }),
+          version: "v4",
+        },
+        UpdateProjectData: {},
+      },
+    });
+
+    await design.openConversation(scriptedDesignTab(script), "p1", "c2");
+
+    const encoded = callField(script, "UpdateProjectData", "data");
+    const decoded: unknown = JSON.parse(
+      Buffer.from(String(encoded), "base64").toString("utf8"),
+    );
+
+    expect(decoded).toMatchObject({
+      viewState: { activeChatId: "c2" },
+      chats: { c2: { id: "c2" } },
+      closedChats: [],
+    });
+  });
+});
+
+describe("setDesignSystems", function describeSetDesignSystems() {
+  test("saves the chosen design systems", async function savesDesignSystems() {
+    const script = designScript({
+      replies: {
+        UpdateProjectDesignSystems: {
+          designSystems: [{ dsProjectId: "ds1" }],
+        },
+      },
+    });
+    const savedIds = await design.setDesignSystems(
+      scriptedDesignTab(script),
+      "p1",
+      ["ds1"],
+    );
+
+    expect(savedIds).toEqual(["ds1"]);
+    expect(
+      callField(script, "UpdateProjectDesignSystems", "designSystems"),
+    ).toEqual([{ dsProjectId: "ds1" }]);
+  });
+
+  test("clears design systems when none are passed", async function clearsDesignSystems() {
+    const script = designScript({
+      replies: { UpdateProjectDesignSystems: { designSystems: [] } },
+    });
+    const savedIds = await design.setDesignSystems(
+      scriptedDesignTab(script),
+      "p1",
+      [],
+    );
+
+    expect(savedIds).toEqual([]);
+    expect(
+      callField(script, "UpdateProjectDesignSystems", "designSystems"),
+    ).toEqual([]);
+  });
+});
+
+describe("starProject favorite", function describeUnstar() {
+  test("removes the star", async function removesTheStar() {
+    const script = designScript({ replies: { SetProjectFavorite: {} } });
+
+    await design.starProject(scriptedDesignTab(script), "p1", false);
+
+    expect(callField(script, "SetProjectFavorite", "favorite")).toBe(false);
+  });
+});
+
+describe("createProject extras", function describeCreateProjectExtras() {
+  test("clicks a home template and attaches a file", async function clicksTemplateAndFile() {
+    const script = designScript({
+      present: [
+        '[data-testid="home-composer-input"]',
+        '[data-testid="composer-import-button"]',
+      ],
+      templateReady: true,
+      pickFilesOk: true,
+      urlAfterClick: "https://claude.ai/design/p/p9",
+      replies: {
+        UpdateProject: {},
+        GetProject: { projectId: "p9", name: "Deck" },
+      },
+    });
+    const project = await design.createProject(
+      scriptedDesignTab(script),
+      "Deck",
+      "Make a deck",
+      { template: "slides", filePaths: ["/tmp/notes.txt"] },
+    );
+
+    expect(project).toMatchObject({ id: "p9", name: "Deck" });
+    expect(script.clickedLabels).toContain("Slides");
+    expect(script.pickedPaths).toEqual(["/tmp/notes.txt"]);
+    expect(script.filled).toEqual(["Make a deck"]);
+  });
+
+  test("throws when a template has no prompt", async function throwsWhenTemplateHasNoPrompt() {
+    const script = designScript();
+
+    await expect(
+      design.createProject(scriptedDesignTab(script), "Deck", undefined, {
+        template: "Slides",
+      }),
+    ).rejects.toThrow(/template needs a prompt/);
+  });
+});
+
+describe("sendMessage wait", function describeSendMessageWait() {
+  test("returns the assistant reply after the turn", async function returnsAssistantReply() {
+    const script = designScript({
+      url: PROJECT_URL,
+      present: [CHAT_COMPOSER],
+      nextReplies: {
+        GetProjectData: [
+          {
+            data: encodeProjectDocument(deckDocument()),
+            version: "v1",
+          },
+          {
+            data: encodeProjectDocument({
+              chats: {
+                c1: {
+                  id: "c1",
+                  title: "Deck chat",
+                  messages: [
+                    { id: "m1", role: "user", content: "Hello" },
+                    { id: "m2", role: "assistant", content: "Done" },
+                    { id: "m3", role: "assistant", content: "Ready" },
+                  ],
+                },
+              },
+              closedChats: [],
+              viewState: { activeChatId: "c1" },
+            }),
+            version: "v2",
+          },
+        ],
+      },
+    });
+    const sent = await design.sendMessage(
+      scriptedDesignTab(script),
+      "p1",
+      "Hello",
+      { waitMilliseconds: 5_000 },
+    );
+
+    expect(sent.replyCopy).toBe("Ready");
   });
 });

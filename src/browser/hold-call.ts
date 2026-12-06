@@ -49,6 +49,11 @@ export interface HoldCall {
   filePaths?: readonly string[];
   designPrompt?: string;
   designEffort?: string;
+  designTemplate?: string;
+  designConversation?: string;
+  designWaitMilliseconds?: number;
+  connectorUrl?: string;
+  flowDirectory?: string;
   desk?: ChatDeskAction;
   studio?: FlowAction;
   designAction?: DesignAction;

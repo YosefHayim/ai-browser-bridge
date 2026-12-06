@@ -186,6 +186,7 @@ export const perplexity = new BrowserChat({
     },
   },
   modelMenu: {
+    selectedSelector: 'button[aria-label="Model"]',
     openSelectors: ['button[aria-label="Model"]'],
     getNames: function getPerplexityModelNames(): string[] {
       // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

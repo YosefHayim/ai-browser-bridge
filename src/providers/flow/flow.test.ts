@@ -175,6 +175,8 @@ class ScriptedFlowPage implements ChromeTab {
           failed: false,
           percent: "",
         } as Expected;
+      case "readFlowModelLabels":
+        return ["Veo 3.1", "Settings"] as Expected;
       case "readClipFile":
         return {
           status: this.downloadStatus,
@@ -234,6 +236,22 @@ describe("GoogleFlow", () => {
 
     await expect(flow.listProjects(missing)).rejects.toThrow(
       "Flow project list is missing.",
+    );
+  });
+
+  test("chooseModel clicks the name the menu shows", async () => {
+    const page = new ScriptedFlowPage();
+    const chosen = await flow.chooseModel(page, "Veo 3.1");
+
+    expect(chosen).toBe("Veo 3.1");
+    expect(page.clicks).toContain("Veo 3.1");
+
+    const missing = new ScriptedFlowPage();
+
+    missing.missingClick = true;
+
+    await expect(flow.chooseModel(missing, "Veo 3.1")).rejects.toThrow(
+      "Flow: the model menu was not found.",
     );
   });
 

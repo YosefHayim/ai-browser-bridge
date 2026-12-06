@@ -8,6 +8,7 @@ import {
 } from "@/providers/browser-chat.ts";
 
 export const arenaModelMenu: ListedChoiceMenu = {
+  selectedSelector: 'button[aria-label="Model"]',
   openSelectors: ['button[aria-label="Model"]'],
   getNames: function getArenaModelNames(): string[] {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

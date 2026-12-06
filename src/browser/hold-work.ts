@@ -18,6 +18,10 @@ import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/flow-action.ts";
 import { openNamedSite } from "@/providers/open-site.ts";
+import {
+  setupClaudeConnector,
+  setupGrokConnector,
+} from "@/providers/site-connector.ts";
 
 export async function runHoldWork(
   browser: AttachedChrome,
@@ -47,6 +51,34 @@ export async function runHoldWork(
   }
 
   const provider = openNamedSite(call.address.provider);
+
+  if (call.kind == "desk" && call.desk?.name == "setup-connector") {
+    if (provider.id != "claude" && provider.id != "grok") {
+      throw new Error(
+        "Pass --provider claude or --provider grok to add a connector.",
+      );
+    }
+
+    if (call.connectorUrl == null || call.connectorUrl.length == 0) {
+      throw new Error("Pass the connector address.");
+    }
+
+    const page = await browser.findOrOpenPage(provider.homeUrl);
+
+    if (provider.id == "claude") {
+      return await setupClaudeConnector(
+        page,
+        call.desk.connectorName,
+        call.connectorUrl,
+      );
+    }
+
+    return await setupGrokConnector(
+      page,
+      call.desk.connectorName,
+      call.connectorUrl,
+    );
+  }
 
   if (call.kind == "ask") {
     if (call.ask == null) {

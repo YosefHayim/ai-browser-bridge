@@ -2,10 +2,15 @@
 // Share access and permission are checked later by the design class, not here.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { design } from "./design.ts";
+import {
+  DESIGN_TURN_WAIT_MILLISECONDS,
+  type DesignProjectRequest,
+  type DesignTurnRequest,
+  design,
+} from "./design.ts";
 
 const unknownDesignVerbSentence =
-  "Use status, list-projects, catalog, choose-model, open, create, send, conversation, rename-conversation, rename-project, duplicate, star, delete-project, list-files, put-files, delete-files, download-files, download-zip, or share.";
+  "Use status, list-projects, catalog, choose-model, open, create, send, conversation, new-conversation, open-conversation, rename-conversation, rename-project, duplicate, star, unstar, design-systems, delete-project, list-files, put-files, delete-files, download-files, download-zip, or share.";
 
 export type DesignAction =
   | { verb: "status" }
@@ -13,9 +18,25 @@ export type DesignAction =
   | { verb: "catalog" }
   | { verb: "choose-model"; modelName: string; effort?: string }
   | { verb: "open"; projectId: string }
-  | { verb: "create"; projectName: string; prompt?: string }
-  | { verb: "send"; projectId: string; message: string }
+  | {
+      verb: "create";
+      projectName: string;
+      prompt?: string;
+      template?: string;
+      filePaths?: readonly string[];
+      waitMilliseconds?: number;
+    }
+  | {
+      verb: "send";
+      projectId: string;
+      message: string;
+      conversationId?: string;
+      filePaths?: readonly string[];
+      waitMilliseconds?: number;
+    }
   | { verb: "conversation"; projectId: string; conversationId?: string }
+  | { verb: "new-conversation"; projectId: string }
+  | { verb: "open-conversation"; projectId: string; conversationId: string }
   | {
       verb: "rename-conversation";
       projectId: string;
@@ -25,6 +46,12 @@ export type DesignAction =
   | { verb: "rename-project"; projectId: string; nextName: string }
   | { verb: "duplicate"; projectId: string }
   | { verb: "star"; projectId: string }
+  | { verb: "unstar"; projectId: string }
+  | {
+      verb: "design-systems";
+      projectId: string;
+      designSystemIds: readonly string[];
+    }
   | { verb: "delete-project"; projectId: string }
   | { verb: "list-files"; projectId: string }
   | { verb: "put-files"; projectId: string; filePaths: readonly string[] }
@@ -47,6 +74,9 @@ export interface DesignActionExtras {
   prompt?: string;
   effort?: string;
   filePaths?: readonly string[];
+  template?: string;
+  conversationId?: string;
+  waitMilliseconds?: number;
 }
 
 export function pickDesignAction(
@@ -69,9 +99,13 @@ export function pickDesignAction(
     case "create":
       return pickCreateAction(positionals, extras);
     case "send":
-      return pickSendAction(positionals);
+      return pickSendAction(positionals, extras);
     case "conversation":
       return pickConversationAction(positionals);
+    case "new-conversation":
+      return pickNewConversationAction(positionals);
+    case "open-conversation":
+      return pickOpenConversationAction(positionals);
     case "rename-conversation":
       return pickRenameConversationAction(positionals);
     case "rename-project":
@@ -80,6 +114,10 @@ export function pickDesignAction(
       return pickDuplicateAction(positionals);
     case "star":
       return pickStarAction(positionals);
+    case "unstar":
+      return pickUnstarAction(positionals);
+    case "design-systems":
+      return pickDesignSystemsAction(positionals);
     case "delete-project":
       return pickDeleteProjectAction(positionals);
     case "list-files":
@@ -125,13 +163,32 @@ export async function runDesignAction(page: ChromeTab, action: DesignAction) {
     case "create": {
       const prompt = action.prompt;
 
-      if (prompt == null)
+      if (prompt == null) {
         return await design.createProject(page, action.projectName);
+      }
 
-      return await design.createProject(page, action.projectName, prompt);
+      return await design.createProject(
+        page,
+        action.projectName,
+        prompt,
+        pickProjectRequest(action),
+      );
     }
     case "send":
-      return await design.sendMessage(page, action.projectId, action.message);
+      return await design.sendMessage(
+        page,
+        action.projectId,
+        action.message,
+        pickTurnRequest(action),
+      );
+    case "new-conversation":
+      return await design.startConversation(page, action.projectId);
+    case "open-conversation":
+      return await design.openConversation(
+        page,
+        action.projectId,
+        action.conversationId,
+      );
     case "conversation": {
       const conversationId = action.conversationId;
 
@@ -162,6 +219,14 @@ export async function runDesignAction(page: ChromeTab, action: DesignAction) {
       return await design.duplicateProject(page, action.projectId);
     case "star":
       return await design.starProject(page, action.projectId);
+    case "unstar":
+      return await design.starProject(page, action.projectId, false);
+    case "design-systems":
+      return await design.setDesignSystems(
+        page,
+        action.projectId,
+        action.designSystemIds,
+      );
     case "delete-project":
       return await design.deleteProject(page, action.projectId);
     case "list-files":
@@ -272,13 +337,36 @@ function pickCreateAction(
     "Pass the project name.",
   );
   const prompt = pickSuppliedPhrase(extras?.prompt);
+  const template = pickSuppliedPhrase(extras?.template);
+  const uploadPaths = extras?.filePaths;
+  const hasUploadPaths = uploadPaths != null && uploadPaths.length > 0;
+  const waitMilliseconds = pickSuppliedWait(extras?.waitMilliseconds);
 
-  if (prompt == null) return { verb: "create", projectName };
+  if (prompt == null) {
+    if (template != null) {
+      throw new Error("A template needs a prompt.");
+    }
 
-  return { verb: "create", projectName, prompt };
+    if (hasUploadPaths) throw new Error("A file needs a prompt.");
+
+    return { verb: "create", projectName };
+  }
+
+  const created: DesignAction = { verb: "create", projectName, prompt };
+
+  if (created.verb != "create") return created;
+
+  if (template != null) created.template = template;
+  if (hasUploadPaths && uploadPaths != null) created.filePaths = uploadPaths;
+  if (waitMilliseconds != null) created.waitMilliseconds = waitMilliseconds;
+
+  return created;
 }
 
-function pickSendAction(positionals: readonly string[]): DesignAction {
+function pickSendAction(
+  positionals: readonly string[],
+  extras: DesignActionExtras | undefined,
+): DesignAction {
   const projectId = pickDesignWord(positionals[1]);
   const messageWords = positionals.slice(2);
   const isProjectIdBlank = projectId.length == 0;
@@ -293,7 +381,20 @@ function pickSendAction(positionals: readonly string[]): DesignAction {
     "Pass the project id and the message.",
   );
 
-  return { verb: "send", projectId, message };
+  const sent: DesignAction = { verb: "send", projectId, message };
+
+  if (sent.verb != "send") return sent;
+
+  const conversationId = pickSuppliedPhrase(extras?.conversationId);
+  const uploadPaths = extras?.filePaths;
+  const hasUploadPaths = uploadPaths != null && uploadPaths.length > 0;
+  const waitMilliseconds = pickSuppliedWait(extras?.waitMilliseconds);
+
+  if (conversationId != null) sent.conversationId = conversationId;
+  if (hasUploadPaths && uploadPaths != null) sent.filePaths = uploadPaths;
+  if (waitMilliseconds != null) sent.waitMilliseconds = waitMilliseconds;
+
+  return sent;
 }
 
 function pickConversationAction(positionals: readonly string[]): DesignAction {
@@ -377,6 +478,55 @@ function pickStarAction(positionals: readonly string[]): DesignAction {
   const projectId = pickLoneProjectId(positionals);
 
   return { verb: "star", projectId };
+}
+
+function pickUnstarAction(positionals: readonly string[]): DesignAction {
+  const projectId = pickLoneProjectId(positionals);
+
+  return { verb: "unstar", projectId };
+}
+
+function pickNewConversationAction(
+  positionals: readonly string[],
+): DesignAction {
+  const projectId = pickLoneProjectId(positionals);
+
+  return { verb: "new-conversation", projectId };
+}
+
+function pickOpenConversationAction(
+  positionals: readonly string[],
+): DesignAction {
+  const hasWrongWordCount = positionals.length != 3;
+
+  if (hasWrongWordCount) {
+    throw new Error("Pass the project id and the conversation id.");
+  }
+
+  const projectId = pickDesignWord(positionals[1]);
+  const conversationId = pickDesignWord(positionals[2]);
+  const isProjectIdBlank = projectId.length == 0;
+  const isConversationIdBlank = conversationId.length == 0;
+
+  if (isProjectIdBlank || isConversationIdBlank) {
+    throw new Error("Pass the project id and the conversation id.");
+  }
+
+  return { verb: "open-conversation", projectId, conversationId };
+}
+
+function pickDesignSystemsAction(positionals: readonly string[]): DesignAction {
+  const projectId = pickDesignWord(positionals[1]);
+  const isProjectIdBlank = projectId.length == 0;
+
+  if (isProjectIdBlank) throw new Error("Pass the project id.");
+
+  const designSystemIds = pickDesignPaths(
+    positionals.slice(2),
+    "Pass the project id.",
+  );
+
+  return { verb: "design-systems", projectId, designSystemIds };
 }
 
 function pickDeleteProjectAction(positionals: readonly string[]): DesignAction {
@@ -549,6 +699,58 @@ function pickDesignPaths(
   }
 
   return projectPaths;
+}
+
+function pickProjectRequest(action: DesignAction): DesignProjectRequest {
+  const request: DesignProjectRequest = {};
+
+  if (action.verb != "create") return request;
+
+  if (action.template != null) request.template = action.template;
+  if (action.filePaths != null) request.filePaths = action.filePaths;
+
+  const waitMilliseconds = action.waitMilliseconds;
+
+  if (waitMilliseconds == null) {
+    request.waitMilliseconds = DESIGN_TURN_WAIT_MILLISECONDS;
+  } else {
+    request.waitMilliseconds = waitMilliseconds;
+  }
+
+  return request;
+}
+
+function pickTurnRequest(action: DesignAction): DesignTurnRequest {
+  const request: DesignTurnRequest = {};
+
+  if (action.verb != "send") return request;
+
+  if (action.conversationId != null) {
+    request.conversationId = action.conversationId;
+  }
+
+  if (action.filePaths != null) request.filePaths = action.filePaths;
+
+  const waitMilliseconds = action.waitMilliseconds;
+
+  if (waitMilliseconds == null) {
+    request.waitMilliseconds = DESIGN_TURN_WAIT_MILLISECONDS;
+  } else {
+    request.waitMilliseconds = waitMilliseconds;
+  }
+
+  return request;
+}
+
+function pickSuppliedWait(waitMilliseconds: number | undefined): number | null {
+  if (waitMilliseconds == null) return null;
+
+  const isWaitUnusable =
+    Number.isFinite(waitMilliseconds) == false || waitMilliseconds < 0;
+
+  if (isWaitUnusable) throw new Error("Pass a timeout in milliseconds.");
+
+  return waitMilliseconds;
 }
 
 function pickSuppliedPhrase(phrase: string | undefined): string | null {

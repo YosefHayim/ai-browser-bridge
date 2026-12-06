@@ -47,6 +47,8 @@ export interface CliOptionValues {
   dryRun?: boolean;
   scrolls?: string;
   effort?: string;
+  template?: string;
+  out?: string;
 }
 
 export interface ParsedCliInvocation {
@@ -104,6 +106,8 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       "dry-run": { type: "boolean" },
       scrolls: { type: "string" },
       effort: { type: "string" },
+      template: { type: "string" },
+      out: { type: "string" },
     },
   });
 
@@ -186,6 +190,8 @@ function pickFlags(parsedValues: {
   "dry-run"?: boolean;
   scrolls?: string;
   effort?: string;
+  template?: string;
+  out?: string;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -213,6 +219,8 @@ function pickFlags(parsedValues: {
   setFileFlag(flags, parsedValues.file);
   setTextFlag(flags, "scrolls", parsedValues.scrolls);
   setTextFlag(flags, "effort", parsedValues.effort);
+  setTextFlag(flags, "template", parsedValues.template);
+  setTextFlag(flags, "out", parsedValues.out);
 
   return flags;
 }
@@ -232,7 +240,9 @@ type TextFlagName =
   | "reasoning"
   | "mode"
   | "scrolls"
-  | "effort";
+  | "effort"
+  | "template"
+  | "out";
 
 function setFileFlag(
   flags: CliOptionValues,

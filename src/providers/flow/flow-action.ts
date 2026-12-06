@@ -16,6 +16,12 @@ interface FlowClipGenerate {
   name: "generate";
   prompt: string;
   startImagePath: string;
+  directory?: string;
+}
+
+interface FlowModelChoice {
+  name: "choose-model";
+  modelName: string;
 }
 
 interface FlowClipDownload {
@@ -72,6 +78,7 @@ export type FlowAction =
   | FlowClipList
   | FlowProjectList
   | FlowClipGenerate
+  | FlowModelChoice
   | FlowClipDownload
   | FlowClipRename
   | FlowClipDelete
@@ -86,6 +93,7 @@ export type FlowAction =
 export function pickFlowAction(
   positionals: readonly string[],
   filePaths?: readonly string[],
+  directory?: string,
 ): FlowAction {
   const verb = positionals[0];
 
@@ -95,7 +103,9 @@ export function pickFlowAction(
     case "list-projects":
       return pickFlowProjectList(positionals);
     case "generate":
-      return pickFlowGenerate(positionals, filePaths);
+      return pickFlowGenerate(positionals, filePaths, directory);
+    case "choose-model":
+      return pickFlowModelChoice(positionals);
     case "download":
       return pickFlowDownload(positionals);
     case "rename-clip":
@@ -118,7 +128,7 @@ export function pickFlowAction(
       return pickFlowIngredientClear(positionals);
     default:
       throw new Error(
-        "Use list-clips, list-projects, generate, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.",
+        "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.",
       );
   }
 }
@@ -129,12 +139,22 @@ export async function runFlowAction(page: ChromeTab, action: FlowAction) {
       return await flow.listClips(page);
     case "list-projects":
       return await flow.listProjects(page);
-    case "generate":
-      return await flow.generateClip(
+    case "generate": {
+      const clip = await flow.generateClip(
         page,
         action.prompt,
         action.startImagePath,
       );
+      const directory = action.directory;
+
+      if (directory == null || directory.length == 0) return clip;
+
+      const written = await flow.downloadClips(page, directory, clip.id);
+
+      return { clip, written };
+    }
+    case "choose-model":
+      return await flow.chooseModel(page, action.modelName);
     case "download":
       return await runFlowDownload(page, action);
     case "rename-clip":
@@ -257,6 +277,7 @@ function pickFlowProjectList(positionals: readonly string[]): FlowProjectList {
 function pickFlowGenerate(
   positionals: readonly string[],
   filePaths: readonly string[] | undefined,
+  directory: string | undefined,
 ): FlowClipGenerate {
   const prompt = pickFlowPhrase(positionals.slice(1));
   const isPromptMissing = prompt == null;
@@ -285,7 +306,26 @@ function pickFlowGenerate(
     throw new Error("Flow generate takes one start image.");
   }
 
-  return { name: "generate", prompt, startImagePath };
+  const savedDirectory = directory?.trim() ?? "";
+
+  if (savedDirectory.length == 0) {
+    return { name: "generate", prompt, startImagePath };
+  }
+
+  return {
+    name: "generate",
+    prompt,
+    startImagePath,
+    directory: savedDirectory,
+  };
+}
+
+function pickFlowModelChoice(positionals: readonly string[]): FlowModelChoice {
+  const modelName = pickFlowPhrase(positionals.slice(1));
+
+  if (modelName == null) throw new Error("Pass the model name.");
+
+  return { name: "choose-model", modelName };
 }
 
 function pickFlowDownload(positionals: readonly string[]): FlowClipDownload {

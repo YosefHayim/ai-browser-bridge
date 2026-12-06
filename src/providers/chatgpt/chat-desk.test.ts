@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { pickChatDeskAction } from "./chat-desk.ts";
 
 const unknownDeskVerb =
-  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, or turn-on-connector.";
+  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
 describe("pickChatDeskAction", () => {
   test("picks every desk verb", () => {
@@ -65,6 +65,13 @@ describe("pickChatDeskAction", () => {
     expect(pickChatDeskAction(["turn-on-connector", "Drive"])).toEqual({
       name: "turn-on-connector",
       connectorName: "Drive",
+    });
+    expect(pickChatDeskAction(["setup-connector", "Bridge"])).toEqual({
+      name: "setup-connector",
+      connectorName: "Bridge",
+    });
+    expect(pickChatDeskAction(["clear-files"])).toEqual({
+      name: "clear-files",
     });
   });
 

@@ -23,6 +23,10 @@ describe("chooseModel", () => {
           return true as never;
         }
 
+        if (browserFunction.name == "readControlLabel") {
+          return "Sonnet" as never;
+        }
+
         return false as never;
       },
     });
@@ -69,6 +73,10 @@ describe("chooseModel", () => {
           typeof argument == "string"
         ) {
           return true as never;
+        }
+
+        if (browserFunction.name == "readControlLabel") {
+          return "GPT" as never;
         }
 
         return false as never;

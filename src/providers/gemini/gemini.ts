@@ -200,6 +200,7 @@ export const gemini = new BrowserChat({
     fileSelector: 'input[type="file"]',
   },
   modelMenu: {
+    selectedSelector: 'button[aria-label*="model" i]',
     openSelectors: [
       'button[aria-label*="model" i]',
       'button[aria-label*="Model" i]',

@@ -14,6 +14,10 @@ export interface ChromeTab {
   clickText(label: string): Promise<boolean>;
   hover(selector: string): Promise<boolean>;
   setInputFiles(selector: string, paths: readonly string[]): Promise<boolean>;
+  pickFiles?(
+    clickSelectors: readonly string[],
+    paths: readonly string[],
+  ): Promise<boolean>;
   evaluate<Argument, Expected>(
     browserFunction: (argument: Argument) => Expected | Promise<Expected>,
     argument?: Argument,
@@ -127,6 +131,29 @@ export class PlaywrightTab implements ChromeTab {
     if (matchingCount == 0) return false;
 
     await locator.setInputFiles([...paths]);
+
+    return true;
+  }
+
+  async pickFiles(
+    clickSelectors: readonly string[],
+    paths: readonly string[],
+  ): Promise<boolean> {
+    const attachButton = await this.findFirstUsable(clickSelectors);
+    const isAttachButtonMissing = attachButton == null;
+
+    if (isAttachButtonMissing) return false;
+
+    try {
+      const [chooser] = await Promise.all([
+        this.page.waitForEvent("filechooser", { timeout: 10_000 }),
+        attachButton.click({ timeout: 2_000 }),
+      ]);
+
+      await chooser.setFiles([...paths]);
+    } catch {
+      return false;
+    }
 
     return true;
   }

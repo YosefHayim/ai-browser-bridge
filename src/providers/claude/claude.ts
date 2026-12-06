@@ -93,6 +93,7 @@ export const claude = new BrowserChat({
     },
   },
   modelMenu: {
+    selectedSelector: '[data-testid="model-selector-dropdown"]',
     openSelectors: ['[data-testid="model-selector-dropdown"]'],
     getNames: function getClaudeModelNames(): string[] {
       // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

@@ -34,6 +34,26 @@ export async function runConnector(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
+  const providerName = flags.provider;
+  const isCustomConnector = providerName == "claude" || providerName == "grok";
+
+  if (isCustomConnector) {
+    const setup = pickSetupConnectorWords(positionals);
+    const settings = await getSettings(flags);
+    const holdAnswer = await callThroughChromeHold({
+      kind: "desk",
+      address: pickHoldAddress(settings, providerName),
+      deskWords: ["setup-connector", ...setup.nameWords],
+      connectorUrl: setup.connectorUrl,
+    });
+
+    process.stdout.write(
+      describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
+    );
+
+    return;
+  }
+
   await runDesk(flags, pickConnectorWords(positionals));
 }
 
@@ -123,6 +143,14 @@ export function pickDownloadWords(
     return ["wait-images", ...positionals.slice(1)];
   }
 
+  if (positionals[0] == "clear") {
+    if (positionals.length > 1) {
+      throw new Error("Clearing composer files does not take more words.");
+    }
+
+    return ["clear-files"];
+  }
+
   return ["download-files", ...positionals];
 }
 
@@ -136,6 +164,36 @@ export function pickConnectorWords(
   positionals: readonly string[],
 ): readonly string[] {
   return ["turn-on-connector", ...positionals];
+}
+
+export interface ConnectorSetupWords {
+  nameWords: readonly string[];
+  connectorUrl: string;
+}
+
+export function pickSetupConnectorWords(
+  positionals: readonly string[],
+): ConnectorSetupWords {
+  if (positionals.length < 2) {
+    throw new Error("Pass the connector name and address.");
+  }
+
+  const lastWord = positionals[positionals.length - 1];
+  const connectorUrl = lastWord == null ? "" : lastWord.trim();
+  const nameWords = positionals.slice(0, -1);
+  const connectorName = nameWords.join(" ").trim();
+  const isSetupMissing = connectorName.length == 0 || connectorUrl.length == 0;
+
+  if (isSetupMissing) {
+    throw new Error("Pass the connector name and address.");
+  }
+
+  const isWebAddress =
+    connectorUrl.startsWith("https://") || connectorUrl.startsWith("http://");
+
+  if (isWebAddress == false) throw new Error("Pass the connector address.");
+
+  return { nameWords, connectorUrl };
 }
 
 export function pickLivePageWords(
