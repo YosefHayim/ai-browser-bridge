@@ -14,7 +14,13 @@ export type CliCommandName =
   | "inspect"
   | "plan"
   | "thread"
-  | "projects";
+  | "projects"
+  | "tasks"
+  | "download"
+  | "rewind"
+  | "connector"
+  | "flow"
+  | "design";
 
 export interface CliOptionValues {
   repo?: string;
@@ -40,6 +46,7 @@ export interface CliOptionValues {
   research?: boolean;
   dryRun?: boolean;
   scrolls?: string;
+  effort?: string;
 }
 
 export interface ParsedCliInvocation {
@@ -60,6 +67,12 @@ const commandNames: CliCommandName[] = [
   "plan",
   "thread",
   "projects",
+  "tasks",
+  "download",
+  "rewind",
+  "connector",
+  "flow",
+  "design",
 ];
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
@@ -90,6 +103,7 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       research: { type: "boolean" },
       "dry-run": { type: "boolean" },
       scrolls: { type: "string" },
+      effort: { type: "string" },
     },
   });
 
@@ -171,6 +185,7 @@ function pickFlags(parsedValues: {
   research?: boolean;
   "dry-run"?: boolean;
   scrolls?: string;
+  effort?: string;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -197,6 +212,7 @@ function pickFlags(parsedValues: {
   setTextFlag(flags, "mode", parsedValues.mode);
   setFileFlag(flags, parsedValues.file);
   setTextFlag(flags, "scrolls", parsedValues.scrolls);
+  setTextFlag(flags, "effort", parsedValues.effort);
 
   return flags;
 }
@@ -215,7 +231,8 @@ type TextFlagName =
   | "model"
   | "reasoning"
   | "mode"
-  | "scrolls";
+  | "scrolls"
+  | "effort";
 
 function setFileFlag(
   flags: CliOptionValues,

@@ -2,7 +2,10 @@
 // Ask, search, the live thread, plugins, and projects share that connection.
 
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
+import type { ChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import type { ProjectAction } from "@/providers/chatgpt/project-list.ts";
+import type { DesignAction } from "@/providers/design/design-action.ts";
+import type { FlowAction } from "@/providers/flow/flow-action.ts";
 
 export interface AskLimits {
   startNew: boolean;
@@ -27,11 +30,28 @@ export interface HoldAddress {
 }
 
 export interface HoldCall {
-  kind: "ask" | "conversations" | "thread" | "plugins" | "projects";
+  kind:
+    | "ask"
+    | "conversations"
+    | "thread"
+    | "plugins"
+    | "projects"
+    | "desk"
+    | "flow"
+    | "design";
   address: HoldAddress;
   ask?: HeldAsk;
   query?: string;
   action?: ProjectAction;
+  deskWords?: readonly string[];
+  flowWords?: readonly string[];
+  designWords?: readonly string[];
+  filePaths?: readonly string[];
+  designPrompt?: string;
+  designEffort?: string;
+  desk?: ChatDeskAction;
+  studio?: FlowAction;
+  designAction?: DesignAction;
 }
 
 export interface HoldAnswer {

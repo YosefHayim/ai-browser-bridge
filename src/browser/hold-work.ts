@@ -10,8 +10,13 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
+import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
+import { design } from "@/providers/design/design.ts";
+import { runDesignAction } from "@/providers/design/design-action.ts";
+import { flow } from "@/providers/flow/flow.ts";
+import { runFlowAction } from "@/providers/flow/flow-action.ts";
 import { openNamedSite } from "@/providers/open-site.ts";
 
 export async function runHoldWork(
@@ -19,6 +24,28 @@ export async function runHoldWork(
   call: HoldCall,
   listener: ReplyListener | undefined,
 ): Promise<unknown> {
+  if (call.kind == "flow") {
+    if (call.studio == null) {
+      throw new Error("Chrome hold received a Flow action it could not read.");
+    }
+
+    const page = await browser.findOrOpenMatchingPage(flow.homeUrl);
+
+    return await runFlowAction(page, call.studio);
+  }
+
+  if (call.kind == "design") {
+    if (call.designAction == null) {
+      throw new Error(
+        "Chrome hold received a Design action it could not read.",
+      );
+    }
+
+    const page = await browser.findOrOpenMatchingPage(design.homeUrl);
+
+    return await runDesignAction(page, call.designAction);
+  }
+
   const provider = openNamedSite(call.address.provider);
 
   if (call.kind == "ask") {
@@ -59,6 +86,10 @@ export async function runHoldWork(
     throw new Error("Projects stays on ChatGPT.");
   }
 
+  if (provider.id != "chatgpt" && call.kind == "desk") {
+    throw new Error("ChatGPT desk stays on ChatGPT.");
+  }
+
   const page = await browser.findOrOpenPage(provider.homeUrl);
 
   if (call.kind == "conversations") {
@@ -81,6 +112,14 @@ export async function runHoldWork(
     await chatgpt.openPluginsPage(page);
 
     return { opened: true };
+  }
+
+  if (call.kind == "desk") {
+    if (call.desk == null) {
+      throw new Error("Chrome hold received a desk action it could not read.");
+    }
+
+    return await runChatDesk(page, call.desk);
   }
 
   if (call.action == null) {

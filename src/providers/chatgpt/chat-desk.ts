@@ -1,0 +1,312 @@
+// Picks a ChatGPT desk action from the words after the verb and runs it on a Chrome tab.
+// Each action calls the module that already does that work.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import {
+  archiveConversation,
+  listLooseConversations,
+  moveConversation,
+  renameConversation,
+  searchConversationHistory,
+} from "./change-conversation.ts";
+import { deleteProject } from "./change-project.ts";
+import { turnOnChatConnector } from "./chat-connector.ts";
+import {
+  downloadConversationFiles,
+  waitForGeneratedImages,
+} from "./download-conversation-files.ts";
+import { getLivePageStatus } from "./live-page-status.ts";
+import { rewindLastPrompt } from "./rewind-last-prompt.ts";
+import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
+
+export type ChatDeskAction =
+  | { name: "delete-project"; projectName: string }
+  | {
+      name: "rename-conversation";
+      conversationId: string;
+      nextTitle: string;
+    }
+  | { name: "archive-conversation"; conversationId: string }
+  | {
+      name: "move-conversation";
+      conversationId: string;
+      projectName: string;
+    }
+  | { name: "list-loose" }
+  | { name: "search-history"; query: string }
+  | { name: "list-tasks" }
+  | { name: "create-task"; title: string; when: string; prompt: string }
+  | {
+      name: "download-files";
+      directory: string;
+      attachmentIds?: readonly string[];
+    }
+  | { name: "wait-images"; imageCount: number }
+  | { name: "rewind"; replacement?: string }
+  | { name: "live-status" }
+  | { name: "turn-on-connector"; connectorName: string };
+
+const unknownDeskVerb =
+  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, or turn-on-connector.";
+
+export function pickChatDeskAction(
+  positionals: readonly string[],
+): ChatDeskAction {
+  const verb = positionals[0];
+
+  if (verb == "delete-project") {
+    const projectName = joinDeskWords(positionals.slice(1));
+    const isProjectNameBlank = projectName.length == 0;
+
+    if (isProjectNameBlank) {
+      throw new Error("Pass the project name.");
+    }
+
+    return { name: "delete-project", projectName };
+  }
+
+  if (verb == "rename-conversation") {
+    const conversationId = pickDeskWord(positionals[1]);
+    const nextTitle = joinDeskWords(positionals.slice(2));
+    const isRenameMissing = conversationId == null || nextTitle.length == 0;
+
+    if (isRenameMissing) {
+      throw new Error("Pass the conversation id and the new title.");
+    }
+
+    return { name: "rename-conversation", conversationId, nextTitle };
+  }
+
+  if (verb == "archive-conversation") {
+    const conversationId = pickDeskWord(positionals[1]);
+    const isConversationIdMissing =
+      positionals.length != 2 || conversationId == null;
+
+    if (isConversationIdMissing) {
+      throw new Error("Pass the conversation id.");
+    }
+
+    return { name: "archive-conversation", conversationId };
+  }
+
+  if (verb == "move-conversation") {
+    const conversationId = pickDeskWord(positionals[1]);
+    const projectName = joinDeskWords(positionals.slice(2));
+    const isMoveMissing = conversationId == null || projectName.length == 0;
+
+    if (isMoveMissing) {
+      throw new Error("Pass the conversation id and the project name.");
+    }
+
+    return { name: "move-conversation", conversationId, projectName };
+  }
+
+  if (verb == "list-loose") {
+    const hasExtraWords = positionals.length > 1;
+
+    if (hasExtraWords) {
+      throw new Error("Loose history does not take more words.");
+    }
+
+    return { name: "list-loose" };
+  }
+
+  if (verb == "search-history") {
+    const query = joinDeskWords(positionals.slice(1));
+    const isQueryBlank = query.length == 0;
+
+    if (isQueryBlank) {
+      throw new Error("Pass the history query.");
+    }
+
+    return { name: "search-history", query };
+  }
+
+  if (verb == "list-tasks") {
+    const hasExtraWords = positionals.length > 1;
+
+    if (hasExtraWords) {
+      throw new Error("Scheduled tasks list does not take more words.");
+    }
+
+    return { name: "list-tasks" };
+  }
+
+  if (verb == "create-task") {
+    const title = pickDeskWord(positionals[1]);
+    const when = pickDeskWord(positionals[2]);
+    const prompt = joinDeskWords(positionals.slice(3));
+    const isTaskMissing = title == null || when == null || prompt.length == 0;
+
+    if (isTaskMissing) {
+      throw new Error("Pass the task title, the time, and the prompt.");
+    }
+
+    return { name: "create-task", title, when, prompt };
+  }
+
+  if (verb == "download-files") {
+    const directory = pickDeskWord(positionals[1]);
+    const isDirectoryBlank = directory == null;
+
+    if (isDirectoryBlank) {
+      throw new Error("Pass the directory for the conversation files.");
+    }
+
+    const attachmentIds: string[] = [];
+
+    for (const word of positionals.slice(2)) {
+      const attachmentId = word.trim();
+      const isAttachmentIdBlank = attachmentId.length == 0;
+
+      if (isAttachmentIdBlank) {
+        throw new Error("Pass the directory for the conversation files.");
+      }
+
+      attachmentIds.push(attachmentId);
+    }
+
+    if (attachmentIds.length > 0) {
+      return { name: "download-files", directory, attachmentIds };
+    }
+
+    return { name: "download-files", directory };
+  }
+
+  if (verb == "wait-images") {
+    const countWord = pickDeskWord(positionals[1]);
+    const hasSingleCountWord = positionals.length == 2 && countWord != null;
+
+    if (hasSingleCountWord == false) {
+      throw new Error("Pass how many images to wait for.");
+    }
+
+    const imageCount = Number(countWord);
+    const isPositiveWholeNumber =
+      Number.isInteger(imageCount) && imageCount > 0;
+
+    if (isPositiveWholeNumber == false) {
+      throw new Error("Pass how many images to wait for.");
+    }
+
+    return { name: "wait-images", imageCount };
+  }
+
+  if (verb == "rewind") {
+    const replacement = joinDeskWords(positionals.slice(1));
+    const hasReplacement = replacement.length > 0;
+
+    if (hasReplacement) {
+      return { name: "rewind", replacement };
+    }
+
+    return { name: "rewind" };
+  }
+
+  if (verb == "live-status") {
+    const hasExtraWords = positionals.length > 1;
+
+    if (hasExtraWords) {
+      throw new Error("Live page status does not take more words.");
+    }
+
+    return { name: "live-status" };
+  }
+
+  if (verb == "turn-on-connector") {
+    const connectorName = joinDeskWords(positionals.slice(1));
+    const isConnectorNameBlank = connectorName.length == 0;
+
+    if (isConnectorNameBlank) {
+      throw new Error("Pass the connector name.");
+    }
+
+    return { name: "turn-on-connector", connectorName };
+  }
+
+  throw new Error(unknownDeskVerb);
+}
+
+export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
+  switch (action.name) {
+    case "delete-project":
+      return await deleteProject(page, action.projectName);
+    case "rename-conversation":
+      return await renameConversation(
+        page,
+        action.conversationId,
+        action.nextTitle,
+      );
+    case "archive-conversation":
+      return await archiveConversation(page, action.conversationId);
+    case "move-conversation":
+      return await moveConversation(
+        page,
+        action.conversationId,
+        action.projectName,
+      );
+    case "list-loose":
+      return await listLooseConversations(page);
+    case "search-history":
+      return await searchConversationHistory(page, action.query);
+    case "list-tasks":
+      return await listScheduledTasks(page);
+    case "create-task":
+      return await createScheduledTask(
+        page,
+        action.title,
+        action.prompt,
+        action.when,
+      );
+    case "download-files": {
+      const attachmentIds = action.attachmentIds;
+      const hasAttachmentIds =
+        attachmentIds != null && attachmentIds.length > 0;
+
+      if (hasAttachmentIds) {
+        return await downloadConversationFiles(
+          page,
+          action.directory,
+          attachmentIds,
+        );
+      }
+
+      return await downloadConversationFiles(page, action.directory);
+    }
+    case "wait-images":
+      return await waitForGeneratedImages(page, action.imageCount);
+    case "rewind": {
+      const replacement = action.replacement;
+      const hasReplacement = replacement != null && replacement.length > 0;
+
+      if (hasReplacement) {
+        return await rewindLastPrompt(page, replacement);
+      }
+
+      return await rewindLastPrompt(page);
+    }
+    case "live-status":
+      return await getLivePageStatus(page);
+    case "turn-on-connector":
+      return await turnOnChatConnector(page, action.connectorName);
+  }
+}
+
+function joinDeskWords(words: readonly string[]): string {
+  return words.join(" ").trim();
+}
+
+function pickDeskWord(word: string | undefined): string | null {
+  if (word == null) {
+    return null;
+  }
+
+  const trimmedWord = word.trim();
+  const isWordBlank = trimmedWord.length == 0;
+
+  if (isWordBlank) {
+    return null;
+  }
+
+  return trimmedWord;
+}

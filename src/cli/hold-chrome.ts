@@ -59,7 +59,11 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
     const request = parseHoldCall(await getRequestLine(socket));
     const forwarder = new HoldReplyForwarder(socket);
     const reply = await hold.runHoldCall(request, forwarder);
-    const message = request.kind == "ask" ? reply : { result: reply };
+    let storedReply = reply;
+
+    if (reply == null) storedReply = null;
+
+    const message = request.kind == "ask" ? reply : { result: storedReply };
 
     socket.write(`${JSON.stringify(message)}\n`);
   } catch (error) {

@@ -95,6 +95,39 @@ describe("ask tools and project filing", () => {
     expect(filing.positionals).toEqual(["file", "Bridge file desk"]);
   });
 
+  test("reads flow, design, and the desk commands", () => {
+    const studio = parseCli([
+      "flow",
+      "generate",
+      "a",
+      "wave",
+      "--file",
+      "/tmp/start.png",
+    ]);
+    const canvas = parseCli([
+      "design",
+      "choose-model",
+      "Opus",
+      "--effort",
+      "high",
+      "--prompt",
+      "Make a board",
+    ]);
+    const tasks = parseCli(["tasks", "create", "Digest", "tomorrow", "Send"]);
+
+    expect(studio.command).toBe("flow");
+    expect(studio.positionals).toEqual(["generate", "a", "wave"]);
+    expect(studio.flags.file).toEqual(["/tmp/start.png"]);
+    expect(canvas.command).toBe("design");
+    expect(canvas.flags.effort).toBe("high");
+    expect(canvas.flags.prompt).toBe("Make a board");
+    expect(tasks.command).toBe("tasks");
+    expect(tasks.positionals).toEqual(["create", "Digest", "tomorrow", "Send"]);
+    expect(parseCli(["download", "wait", "2"]).command).toBe("download");
+    expect(parseCli(["rewind"]).command).toBe("rewind");
+    expect(parseCli(["connector", "Drive"]).positionals).toEqual(["Drive"]);
+  });
+
   test("reads a stop, a mode, and several files", () => {
     const ask = parseCli([
       "ask",

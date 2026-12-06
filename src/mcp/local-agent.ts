@@ -64,6 +64,7 @@ export async function startOutboundServe(): Promise<void> {
 function sharedChrome(): AttachedChrome {
   return {
     findOrOpenPage: refusePrivateChrome,
+    findOrOpenMatchingPage: refusePrivateChrome,
     openPage: refusePrivateChrome,
     async disconnect() {},
   };

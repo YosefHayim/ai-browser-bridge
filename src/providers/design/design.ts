@@ -253,6 +253,7 @@ interface DesignDocumentLoad {
 
 export class ClaudeDesign {
   readonly label = DESIGN_LABEL;
+  readonly homeUrl = DESIGN_HOME_URL;
 
   async getStatus(page: ChromeTab): Promise<DesignStatus> {
     const pageUrl = page.url();

@@ -10,12 +10,18 @@ import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
   type FileChats,
   type ProjectAction,
   type ProjectEdit,
 } from "@/providers/chatgpt/project-list.ts";
+import {
+  type DesignActionExtras,
+  pickDesignAction,
+} from "@/providers/design/design-action.ts";
+import { pickFlowAction } from "@/providers/flow/flow-action.ts";
 import {
   type AttachedChrome,
   PlaywrightChromeController,
@@ -426,7 +432,70 @@ export function parseHoldCall(callLine: string): HoldCall {
     };
   }
 
+  if (callKind == "desk") {
+    return {
+      kind: "desk",
+      address,
+      desk: pickChatDeskAction(pickWordList(callFields, "deskWords")),
+    };
+  }
+
+  if (callKind == "flow") {
+    return {
+      kind: "flow",
+      address,
+      studio: pickFlowAction(
+        pickWordList(callFields, "flowWords"),
+        pickFilePaths(callFields),
+      ),
+    };
+  }
+
+  if (callKind == "design") {
+    return {
+      kind: "design",
+      address,
+      designAction: pickDesignAction(
+        pickWordList(callFields, "designWords"),
+        pickDesignExtras(callFields),
+      ),
+    };
+  }
+
   throw new Error("Chrome hold received an unknown request.");
+}
+
+function pickWordList(fields: Record<string, unknown>, key: string): string[] {
+  const listedWords = fields[key];
+
+  if (Array.isArray(listedWords) == false) {
+    throw new Error("Chrome hold received a request it could not read.");
+  }
+
+  const words: string[] = [];
+
+  for (const word of listedWords) {
+    if (typeof word != "string") {
+      throw new Error("Chrome hold received a request it could not read.");
+    }
+
+    words.push(word);
+  }
+
+  return words;
+}
+
+function pickDesignExtras(fields: Record<string, unknown>): DesignActionExtras {
+  const extras: DesignActionExtras = {};
+  const designPrompt = pickOptionalString(fields, "designPrompt");
+  const designEffort = pickOptionalString(fields, "designEffort");
+  const filePaths = pickFilePaths(fields);
+
+  if (designPrompt != null) extras.prompt = designPrompt;
+  if (designEffort != null) extras.effort = designEffort;
+  if (filePaths != null) extras.filePaths = filePaths;
+
+  return extras;
 }
 
 function pickQueryCall(

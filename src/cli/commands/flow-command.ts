@@ -1,0 +1,35 @@
+// Runs one Google Flow studio operation through the shared Chrome hold.
+// Flow is not a chat site, so a chat provider is refused.
+
+import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
+import { pickFlowAction } from "@/providers/flow/flow-action.ts";
+import { getSettings } from "@/settings.ts";
+import { pickHoldAddress } from "../fresh-hold.ts";
+import type { CliOptionValues } from "../parse-args.ts";
+import { describeHoldAnswer } from "./print-held.ts";
+
+export async function runFlowCommand(
+  flags: CliOptionValues,
+  positionals: readonly string[],
+): Promise<void> {
+  const isProviderNamed = flags.provider != null && flags.provider.length > 0;
+
+  if (isProviderNamed) throw new Error("Flow does not take --provider.");
+
+  pickFlowAction(positionals, flags.file);
+
+  const settings = await getSettings(flags);
+  const call: HoldCall = {
+    kind: "flow",
+    address: pickHoldAddress(settings),
+    flowWords: positionals,
+  };
+
+  if (flags.file != null) call.filePaths = flags.file;
+
+  const holdAnswer = await callThroughChromeHold(call);
+
+  process.stdout.write(
+    describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
+  );
+}

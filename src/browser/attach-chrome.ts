@@ -12,6 +12,7 @@ import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
 
 export interface AttachedChrome {
   findOrOpenPage(urlPrefix: string): Promise<ChromeTab>;
+  findOrOpenMatchingPage(urlPrefix: string): Promise<ChromeTab>;
   openPage(url: string): Promise<ChromeTab>;
   disconnect(): Promise<void>;
 }
@@ -79,6 +80,28 @@ export class PlaywrightChromeController implements AttachedChrome {
     this.lastPage = home;
 
     return new PlaywrightTab(home);
+  }
+
+  async findOrOpenMatchingPage(urlPrefix: string): Promise<ChromeTab> {
+    const current = this.lastPage;
+
+    if (current != null && current.isClosed() == false) {
+      if (current.url().startsWith(urlPrefix)) {
+        return new PlaywrightTab(current);
+      }
+    }
+
+    for (const page of this.browserContext.pages()) {
+      const isMatchingPage = page.url().startsWith(urlPrefix);
+
+      if (isMatchingPage == false) continue;
+
+      this.lastPage = page;
+
+      return new PlaywrightTab(page);
+    }
+
+    return await this.openPage(urlPrefix);
   }
 
   async openPage(url: string): Promise<ChromeTab> {

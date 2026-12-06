@@ -1,17 +1,26 @@
 // Lists ChatGPT conversations from the terminal.
-// A fuzzy query ranks titles, and --json prints the same list for a script.
+// A fuzzy query ranks titles. rename, archive, move, loose, and history use the desk.
 
 import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
 import { getSettings } from "@/settings.ts";
 import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
+import { pickConversationDeskWords, runDesk } from "./chat-desk-command.ts";
 
 export async function runConversations(
   flags: CliOptionValues,
-  query: string | undefined,
+  positionals: readonly string[],
 ): Promise<void> {
+  const deskWords = pickConversationDeskWords(positionals);
+
+  if (deskWords != null) {
+    await runDesk(flags, deskWords);
+    return;
+  }
+
   const settings = await getSettings(flags);
+  const query = pickConversationQuery(positionals, flags.fuzzy);
   const call: HoldCall = {
     kind: "conversations",
     address: pickHoldAddress(settings, flags.provider),
@@ -30,6 +39,19 @@ export async function runConversations(
   for (const conversation of conversations) {
     console.log(`${conversation.id}\t${conversation.title}`);
   }
+}
+
+function pickConversationQuery(
+  positionals: readonly string[],
+  fuzzy: string | undefined,
+): string | undefined {
+  const queryFromArguments = positionals.join(" ").trim();
+
+  if (queryFromArguments.length > 0) return queryFromArguments;
+
+  if (fuzzy != null && fuzzy.length > 0) return fuzzy;
+
+  return undefined;
 }
 
 function pickConversationList(heldList: unknown): SidebarConversation[] {

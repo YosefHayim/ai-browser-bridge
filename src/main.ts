@@ -4,9 +4,18 @@
 import { createInterface, type Interface } from "node:readline/promises";
 import { startOutboundServe } from "@/mcp/local-agent.ts";
 import { runAsk } from "./cli/commands/ask.ts";
+import {
+  runConnector,
+  runDownload,
+  runLivePage,
+  runRewind,
+  runTasks,
+} from "./cli/commands/chat-desk-command.ts";
 import { runConnect } from "./cli/commands/connect.ts";
+import { runDesignCommand } from "./cli/commands/design-command.ts";
 import { runDoctor } from "./cli/commands/doctor.ts";
 import { runFanOut } from "./cli/commands/fan-out.ts";
+import { runFlowCommand } from "./cli/commands/flow-command.ts";
 import { runInspect } from "./cli/commands/inspect.ts";
 import { runConversations } from "./cli/commands/list-conversations-command.ts";
 import { pickPlanConversation, runPlan } from "./cli/commands/plan.ts";
@@ -17,7 +26,6 @@ import {
   parseCli,
   pickInspectInvocation,
   pickPromptInvocation,
-  pickQueryInvocation,
 } from "./cli/parse-args.ts";
 
 let readlineInterface: Interface | undefined;
@@ -47,7 +55,7 @@ async function main(): Promise<void> {
       await runFanOut(invocation.flags, invocation.positionals);
       return;
     case "conversations":
-      await runConversations(invocation.flags, pickQueryInvocation(invocation));
+      await runConversations(invocation.flags, invocation.positionals);
       return;
     case "connect":
       await runConnect(invocation.flags, getReadline());
@@ -56,6 +64,11 @@ async function main(): Promise<void> {
       await startOutboundServe();
       return;
     case "inspect":
+      if (invocation.positionals[0] == "page") {
+        await runLivePage(invocation.flags, invocation.positionals.slice(1));
+        return;
+      }
+
       await runInspect(invocation.flags, pickInspectInvocation(invocation));
       return;
     case "plan":
@@ -69,6 +82,24 @@ async function main(): Promise<void> {
       return;
     case "projects":
       await runProjects(invocation.flags, invocation.positionals);
+      return;
+    case "tasks":
+      await runTasks(invocation.flags, invocation.positionals);
+      return;
+    case "download":
+      await runDownload(invocation.flags, invocation.positionals);
+      return;
+    case "rewind":
+      await runRewind(invocation.flags, invocation.positionals);
+      return;
+    case "connector":
+      await runConnector(invocation.flags, invocation.positionals);
+      return;
+    case "flow":
+      await runFlowCommand(invocation.flags, invocation.positionals);
+      return;
+    case "design":
+      await runDesignCommand(invocation.flags, invocation.positionals);
       return;
   }
 }

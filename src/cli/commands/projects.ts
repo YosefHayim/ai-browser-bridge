@@ -1,5 +1,5 @@
-// Lists ChatGPT projects and files loose chats into a project named in the title.
-// Nothing is deleted. A dry run prints the matches and moves nothing.
+// Lists, creates, renames, files, and deletes ChatGPT projects.
+// A dry run prints the matches and moves nothing. Delete confirms on the projects page.
 
 import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
 import {
@@ -15,12 +15,20 @@ import { requireChatGptCommand } from "@/providers/open-site.ts";
 import { getSettings } from "@/settings.ts";
 import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
+import { pickProjectDeleteWords, runDesk } from "./chat-desk-command.ts";
 
 export async function runProjects(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
   requireChatGptCommand("Projects", flags.provider);
+
+  const deleteWords = pickProjectDeleteWords(positionals);
+
+  if (deleteWords != null) {
+    await runDesk(flags, deleteWords);
+    return;
+  }
 
   const scrolls = pickScrollCount(flags.scrolls);
   const action = pickProjectCommand(positionals, flags.dryRun == true, scrolls);

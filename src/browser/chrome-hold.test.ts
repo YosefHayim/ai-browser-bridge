@@ -98,6 +98,34 @@ describe("parseHoldCall", () => {
       research: false,
       filePaths: ["/tmp/paper.txt"],
     });
+
+    const desk = parseHoldCall(
+      JSON.stringify({
+        kind: "desk",
+        deskWords: ["list-loose"],
+      }),
+    );
+    const studio = parseHoldCall(
+      JSON.stringify({
+        kind: "flow",
+        flowWords: ["list-clips"],
+      }),
+    );
+    const canvas = parseHoldCall(
+      JSON.stringify({
+        kind: "design",
+        designWords: ["create", "Board"],
+        designPrompt: "Make a board",
+      }),
+    );
+
+    expect(desk.desk).toEqual({ name: "list-loose" });
+    expect(studio.studio).toEqual({ name: "list-clips" });
+    expect(canvas.designAction).toEqual({
+      verb: "create",
+      projectName: "Board",
+      prompt: "Make a board",
+    });
   });
 });
 
