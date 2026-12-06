@@ -3,6 +3,7 @@
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 const DESIGN_LABEL = "Design";
@@ -15,6 +16,8 @@ const STOP_CONTROL = '[data-testid="pill-stop-button"]';
 const MODEL_CONTROL = '[data-testid="model-selector-button"]';
 const MODEL_TITLE_CONTROL = 'button[title="Change model"]';
 const CONFIRM_CONTROL = '[data-testid="confirm-dialog-confirm"]';
+const DESIGN_COMPOSER_WAIT_MILLISECONDS = 3_000;
+const DESIGN_COMPOSER_POLL_MILLISECONDS = 200;
 const PROJECT_LIST_LIMIT = 100;
 const DESIGN_SYSTEM_LIMIT = 200;
 const MAX_LIST_PAGES = 50;
@@ -262,10 +265,9 @@ export class ClaudeDesign {
     const isDesignPage = pageKind == "home" || pageKind == "project";
 
     if (isDesignPage) {
-      const homeCount = await page.count(HOME_COMPOSER);
-      const chatCount = await page.count(CHAT_COMPOSER);
+      const hasComposer = await waitForDesignComposer(page);
 
-      if (homeCount == 0 && chatCount == 0) {
+      if (hasComposer == false) {
         throw new Error(
           `${DESIGN_LABEL}: no composer at ${pageUrl} — sign in at claude.ai in the bridge Chrome.`,
         );
@@ -348,9 +350,9 @@ export class ClaudeDesign {
 
     await page.goto(projectUrl);
 
-    const composerCount = await page.count(CHAT_COMPOSER);
+    const hasComposer = await waitForDesignComposer(page);
 
-    if (composerCount == 0) {
+    if (hasComposer == false) {
       throw new Error(`${DESIGN_LABEL}: the project composer was not found.`);
     }
 
@@ -376,9 +378,9 @@ export class ClaudeDesign {
   ): Promise<DesignSentMessage> {
     await openProjectPage(page, projectId);
 
-    const composerCount = await page.count(CHAT_COMPOSER);
+    const hasComposer = await waitForDesignComposer(page);
 
-    if (composerCount == 0) {
+    if (hasComposer == false) {
       throw new Error(`${DESIGN_LABEL}: the project composer was not found.`);
     }
 
@@ -805,8 +807,15 @@ function readDesignModelLabel(): string {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   var labelNode = document.querySelector('button[title="Change model"]');
   var shownWords = "";
+  var compact = "";
   var line = "";
+  var modelName = "";
+  var nameStart = 0;
   const lines: string[] = [];
+
+  if (labelNode == null) {
+    labelNode = document.querySelector('[data-testid="model-selector-button"]');
+  }
 
   if (labelNode == null) {
     const buttons = document.querySelectorAll("button");
@@ -818,15 +827,20 @@ function readDesignModelLabel(): string {
         shownWords = button.getAttribute("aria-label") ?? "";
       }
 
-      const trimmedWords = shownWords.trim();
-      const prefix = trimmedWords.slice(0, 5).toLowerCase();
-      const nextCharacter = trimmedWords.slice(5, 6);
-      const isModelWord =
-        prefix == "model" &&
-        (trimmedWords.length == 5 ||
-          nextCharacter.toLowerCase() == nextCharacter.toUpperCase());
+      compact = "";
 
-      if (isModelWord == false) continue;
+      for (const character of shownWords) {
+        const isSpace = " \n\r\t".includes(character);
+
+        if (isSpace) continue;
+
+        compact += character;
+      }
+
+      const isModelButton =
+        compact.slice(0, 5).toLowerCase() == "model" && compact.length > 5;
+
+      if (isModelButton == false) continue;
 
       labelNode = button;
       break;
@@ -856,7 +870,28 @@ function readDesignModelLabel(): string {
 
   if (lastLine.length > 0) lines.push(lastLine);
 
-  return lines.join(" · ");
+  const openingLine = lines[0];
+
+  if (openingLine != null && openingLine.toLowerCase() == "model") {
+    lines.shift();
+  }
+
+  modelName = lines.join(" · ");
+
+  if (modelName.slice(0, 5).toLowerCase() != "model") return modelName;
+
+  nameStart = 5;
+
+  while (nameStart < modelName.length) {
+    const mark = modelName[nameStart];
+    const isSeparator = mark == " " || mark == "·" || mark == "\t";
+
+    if (isSeparator == false) break;
+
+    nameStart += 1;
+  }
+
+  return modelName.slice(nameStart);
 }
 
 function readDesignMenuLabels(): string[] {
@@ -1315,18 +1350,80 @@ async function presetLabel(
 }
 
 async function requireModelMenu(page: ChromeTab): Promise<void> {
+  await waitForDesignComposer(page);
+
   const selectorCount = await page.count(MODEL_CONTROL);
   const titleCount = await page.count(MODEL_TITLE_CONTROL);
+  const hasKnownControl = selectorCount > 0 || titleCount > 0;
 
-  if (selectorCount == 0 && titleCount == 0) {
-    throw new Error(`${DESIGN_LABEL}: the model control was not found.`);
+  if (hasKnownControl) {
+    const didOpen = await page.clickFirst([MODEL_CONTROL, MODEL_TITLE_CONTROL]);
+
+    if (didOpen) return;
   }
 
-  const didOpen = await page.clickFirst([MODEL_CONTROL, MODEL_TITLE_CONTROL]);
+  const didClickModel = await page.evaluate(clickDesignModelControl);
 
-  if (didOpen == false) {
-    throw new Error(`${DESIGN_LABEL}: the model control was not found.`);
+  if (didClickModel == true) return;
+
+  throw new Error(`${DESIGN_LABEL}: the model control was not found.`);
+}
+
+function clickDesignModelControl(): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  var words = "";
+  var compact = "";
+
+  for (const button of document.querySelectorAll("button")) {
+    words = button.textContent ?? "";
+    compact = "";
+
+    for (const character of words) {
+      const isSpace = " \n\r\t".includes(character);
+
+      if (isSpace) continue;
+
+      compact += character;
+    }
+
+    const isModelButton =
+      compact.slice(0, 5).toLowerCase() == "model" && compact.length > 5;
+
+    if (isModelButton == false) continue;
+
+    button.click();
+
+    return true;
   }
+
+  return false;
+}
+
+async function hasDesignComposer(page: ChromeTab): Promise<boolean> {
+  const homeCount = await page.count(HOME_COMPOSER);
+
+  if (homeCount > 0) return true;
+
+  const chatCount = await page.count(CHAT_COMPOSER);
+
+  if (chatCount > 0) return true;
+
+  return false;
+}
+
+async function waitForDesignComposer(page: ChromeTab): Promise<boolean> {
+  if (await hasDesignComposer(page)) return true;
+
+  const deadline = Date.now() + DESIGN_COMPOSER_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    await setTimeout(DESIGN_COMPOSER_POLL_MILLISECONDS);
+
+    if (await hasDesignComposer(page)) return true;
+  }
+
+  return false;
 }
 
 async function pickShownLabel(
@@ -1384,7 +1481,13 @@ async function confirmModelSwitch(page: ChromeTab): Promise<void> {
 }
 
 async function pickEffort(page: ChromeTab, effort: string): Promise<void> {
-  const didOpenEffort = await page.clickText("Effort");
+  let didOpenEffort = await page.clickText("Effort");
+
+  // Choosing a model closes the menu, so Effort is gone until it opens again.
+  if (didOpenEffort == false) {
+    await requireModelMenu(page);
+    didOpenEffort = await page.clickText("Effort");
+  }
 
   if (didOpenEffort == false) {
     const shownModel = (await page.evaluate(readDesignModelLabel)).trim();
@@ -1475,9 +1578,9 @@ async function createProjectFromPrompt(
 ): Promise<DesignProject> {
   await page.goto(DESIGN_HOME_URL);
 
-  const composerCount = await page.count(HOME_COMPOSER);
+  const hasComposer = await waitForDesignComposer(page);
 
-  if (composerCount == 0) {
+  if (hasComposer == false) {
     throw new Error(`${DESIGN_LABEL}: the home composer was not found.`);
   }
 

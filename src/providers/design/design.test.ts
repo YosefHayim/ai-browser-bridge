@@ -159,6 +159,7 @@ async function runPageFunction(
   if (functionName == "readDesignProjectTitle") return script.projectTitle;
   if (functionName == "readDesignModelLabel") return script.modelLabel;
   if (functionName == "readDesignMenuLabels") return script.menuLabels;
+  if (functionName == "clickDesignModelControl") return false;
 
   if (functionName == "postDesignService")
     return recordService(script, argument);
@@ -418,7 +419,7 @@ describe("getCatalog", function describeGetCatalog() {
 describe("chooseModel", function describeChooseModel() {
   test("picks a model and an effort", async function picksModelAndEffort() {
     const script = designScript({
-      present: [MODEL_CONTROL],
+      present: [HOME_COMPOSER, MODEL_CONTROL],
       menuLabels: ["Opus 4.5", "Sonnet 4.5", "High"],
       modelLabel: "Opus 4.5 · High",
     });
