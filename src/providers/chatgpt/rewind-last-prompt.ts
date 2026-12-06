@@ -42,7 +42,15 @@ export async function rewindLastPrompt(
 
   if (fillStep != "filled") throwRewindFailure(fillStep);
 
-  const submitStep = await page.evaluate(clickRewindSubmit);
+  let submitStep = await page.evaluate(clickRewindSubmit);
+  let submitAttempt = 0;
+
+  // The edit form paints Send after the prompt is filled.
+  while (submitStep == "missing-submit" && submitAttempt < 5) {
+    await setTimeout(editButtonSettleMilliseconds);
+    submitStep = await page.evaluate(clickRewindSubmit);
+    submitAttempt += 1;
+  }
 
   if (submitStep != "clicked") throwRewindFailure(submitStep);
 }
@@ -72,7 +80,7 @@ function getLastUserPrompt(): string {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   // "Draw\n  a fox" becomes "Draw a fox".
   const userBlocks = document.querySelectorAll(
-    '[data-message-author-role="user"], [data-user-message-bubble]',
+    '[data-message-author-role="user"], [data-conversation-role="user"], [data-user-message-bubble]',
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
@@ -111,7 +119,7 @@ function getLastUserTurnSelector(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const userBlocks = document.querySelectorAll(
-    '[data-message-author-role="user"], [data-user-message-bubble]',
+    '[data-message-author-role="user"], [data-conversation-role="user"], [data-user-message-bubble]',
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
@@ -145,7 +153,7 @@ function clickLastUserEdit(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const userBlocks = document.querySelectorAll(
-    '[data-message-author-role="user"], [data-user-message-bubble]',
+    '[data-message-author-role="user"], [data-conversation-role="user"], [data-user-message-bubble]',
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
@@ -210,7 +218,7 @@ function fillRewindEditor(replacementPrompt: string): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const userBlocks = document.querySelectorAll(
-    '[data-message-author-role="user"], [data-user-message-bubble]',
+    '[data-message-author-role="user"], [data-conversation-role="user"], [data-user-message-bubble]',
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
@@ -280,7 +288,7 @@ function clickRewindSubmit(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const userBlocks = document.querySelectorAll(
-    '[data-message-author-role="user"], [data-user-message-bubble]',
+    '[data-message-author-role="user"], [data-conversation-role="user"], [data-user-message-bubble]',
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
@@ -326,7 +334,8 @@ function clickRewindSubmit(): string {
         ariaLabel == "Send message" ||
         buttonWords == "Save & submit" ||
         buttonWords == "Submit" ||
-        buttonWords == "Update";
+        buttonWords == "Update" ||
+        buttonWords == "Send";
 
       if (isSubmitButton == false) continue;
 

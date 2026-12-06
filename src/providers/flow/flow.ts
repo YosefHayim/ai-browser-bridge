@@ -254,7 +254,16 @@ async function openProjectMenu(
     throw new Error("Flow control not found: more options");
   }
 
-  const opened = await page.clickFirst([projectMenuSelector]);
+  // The mark can disappear when the page redraws before the click.
+  let opened = await page.clickFirst([projectMenuSelector]);
+
+  if (opened == false) {
+    opened = await page.clickText("More options for the project");
+  }
+
+  if (opened == false) {
+    opened = await page.clickText("More options");
+  }
 
   if (opened == false) {
     throw new Error("Flow control not found: more options");
@@ -1199,6 +1208,7 @@ export class GoogleFlow {
 
     const confirmNames = [
       "Move to trash",
+      "Delete project",
       "Delete",
       "Remove",
       "Confirm",

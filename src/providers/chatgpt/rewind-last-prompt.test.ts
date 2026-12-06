@@ -29,6 +29,23 @@ describe("rewindLastPrompt", () => {
     ]);
   });
 
+  test("waits for the send button after the prompt is filled", async () => {
+    const steps: string[] = [];
+
+    await rewindLastPrompt(
+      createRewindPage(steps, "clicked", ["missing-submit", "clicked"]),
+      "Draw a wolf",
+    );
+
+    expect(steps).toEqual([
+      'hover [data-testid="conversation-turn-3"]',
+      "edit",
+      "fill Draw a wolf",
+      "submit",
+      "submit",
+    ]);
+  });
+
   test("throws when the edit button is missing", async () => {
     const steps: string[] = [];
 
@@ -44,7 +61,13 @@ describe("rewindLastPrompt", () => {
   });
 });
 
-function createRewindPage(steps: string[], editStep: string) {
+function createRewindPage(
+  steps: string[],
+  editStep: string,
+  submitSteps: readonly string[] = ["clicked"],
+) {
+  let submitIndex = 0;
+
   return idleTab({
     async hover(selector) {
       steps.push(`hover ${selector}`);
@@ -75,7 +98,11 @@ function createRewindPage(steps: string[], editStep: string) {
       if (functionName == "clickRewindSubmit") {
         steps.push("submit");
 
-        return "clicked" as never;
+        const submitStep = submitSteps[submitIndex] ?? "clicked";
+
+        submitIndex += 1;
+
+        return submitStep as never;
       }
 
       return "missing" as never;
