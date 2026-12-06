@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { chooseComposerOption } from "./composer-menu.ts";
+import { chooseComposerOption, modelChoiceSelector } from "./composer-menu.ts";
 import { idleTab } from "./idle-tab.ts";
 
 describe("chooseComposerOption", () => {
@@ -11,9 +11,16 @@ describe("chooseComposerOption", () => {
 
         return true;
       },
-      async evaluate(browserFunction) {
-        if (browserFunction.name == "getMountedComposerChoices") {
-          return { model: ["Instant"], reasoning: [] } as never;
+      async evaluate(browserFunction, argument) {
+        if (
+          browserFunction.name == "getListedModelNames" &&
+          argument == modelChoiceSelector
+        ) {
+          return ["Instant"] as never;
+        }
+
+        if (browserFunction.name == "getListedModelNames") {
+          return [] as never;
         }
 
         if (browserFunction.name == "readComposerSwitcherLabel") {

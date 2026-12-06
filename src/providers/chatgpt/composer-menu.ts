@@ -3,6 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { getListedModelNames } from "@/providers/browser-chat.ts";
 
 export type ComposerMenu = "model" | "reasoning";
 
@@ -17,6 +18,19 @@ const pickerTriggers = [
   '[data-testid*="model-selector"]',
   'button[aria-label*="model" i]',
 ];
+
+export const modelChoiceSelector = [
+  '[data-model-picker-view] [role="menuitemradio"]',
+  '[data-testid*="model-switcher"] [role="option"]',
+  '[data-testid="composer-intelligence-picker-content"] [role="option"]',
+].join(", ");
+
+const reasoningChoiceSelector = [
+  '[role="radiogroup"] [role="radio"]',
+  '[data-reasoning-slider] [role="option"]',
+  '[data-testid*="reasoning"] [role="option"]',
+  '[data-testid*="reasoning"] [role="radio"]',
+].join(", ");
 
 export async function getComposerMenu(
   page: ChromeTab,
@@ -155,98 +169,11 @@ function menuLabel(menu: ComposerMenu): string {
 }
 
 async function getMountedMenus(page: ChromeTab): Promise<ComposerMenus> {
-  const snapshot = await page.evaluate(getMountedComposerChoices);
-  const emptyMenus = { model: [], reasoning: [] };
-
-  if (snapshot == null || typeof snapshot != "object") return emptyMenus;
-  if (Array.isArray(snapshot)) return emptyMenus;
-  if ("model" in snapshot == false) return emptyMenus;
-  if ("reasoning" in snapshot == false) return emptyMenus;
-  if (Array.isArray(snapshot.model) == false) return emptyMenus;
-  if (Array.isArray(snapshot.reasoning) == false) return emptyMenus;
-
-  return { model: snapshot.model, reasoning: snapshot.reasoning };
-}
-
-function getMountedComposerChoices(): ComposerMenus {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  // Menu labels collapse the same way: "GPT\n  5" becomes "GPT 5".
-  const model: string[] = [];
-  const reasoning: string[] = [];
-  const modelNodes = Array.from(
-    document.querySelectorAll(
-      [
-        '[data-model-picker-view] [role="menuitemradio"]',
-        '[data-testid*="model-switcher"] [role="option"]',
-        '[data-testid="composer-intelligence-picker-content"] [role="option"]',
-      ].join(", "),
-    ),
+  const model = await page.evaluate(getListedModelNames, modelChoiceSelector);
+  const reasoning = await page.evaluate(
+    getListedModelNames,
+    reasoningChoiceSelector,
   );
-  const reasoningNodes = Array.from(
-    document.querySelectorAll(
-      [
-        '[role="radiogroup"] [role="radio"]',
-        '[data-reasoning-slider] [role="option"]',
-        '[data-testid*="reasoning"] [role="option"]',
-        '[data-testid*="reasoning"] [role="radio"]',
-      ].join(", "),
-    ),
-  );
-
-  for (const modelNode of modelNodes) {
-    const spacedModelName = modelNode.textContent ?? "";
-    let modelName = "";
-    let wasPreviousSpace = false;
-
-    for (const character of spacedModelName) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (space) {
-        wasPreviousSpace = modelName.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) modelName += " ";
-
-      wasPreviousSpace = false;
-      modelName += character;
-    }
-
-    const isModelNameBlank = modelName.length == 0;
-
-    if (isModelNameBlank) continue;
-    if (model.includes(modelName)) continue;
-
-    model.push(modelName);
-  }
-
-  for (const reasoningNode of reasoningNodes) {
-    const spacedReasoningName = reasoningNode.textContent ?? "";
-    let reasoningName = "";
-    let wasPreviousSpace = false;
-
-    for (const character of spacedReasoningName) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (space) {
-        wasPreviousSpace = reasoningName.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) reasoningName += " ";
-
-      wasPreviousSpace = false;
-      reasoningName += character;
-    }
-
-    const isReasoningNameBlank = reasoningName.length == 0;
-
-    if (isReasoningNameBlank) continue;
-    if (reasoning.includes(reasoningName)) continue;
-
-    reasoning.push(reasoningName);
-  }
 
   return { model, reasoning };
 }

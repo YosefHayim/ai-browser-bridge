@@ -3,6 +3,10 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import {
+  clickListedModel,
+  getListedModelNames,
+} from "@/providers/browser-chat.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
 import {
   openChatAddress,
@@ -12,12 +16,13 @@ import { collapsePageWords } from "@/providers/page-text.ts";
 import { rankConversations } from "@/providers/rank-conversation-titles.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";
+const duckSidebarSelector = "[data-testid='ChatsList'] [role='button']";
 
 export async function listConversations(
   page: ChromeTab,
   query?: string,
 ): Promise<SidebarConversation[]> {
-  const titles = await page.evaluate(getDuckSidebarTitles);
+  const titles = await page.evaluate(getListedModelNames, duckSidebarSelector);
   const conversations: SidebarConversation[] = [];
   const seenTitles = new Set<string>();
 
@@ -66,7 +71,10 @@ export async function openConversation(
       return;
     }
 
-    const clicked = await page.evaluate(clickDuckSidebarChat, conversationId);
+    const clicked = await page.evaluate(clickListedModel, {
+      choiceSelector: duckSidebarSelector,
+      choiceName: conversationId,
+    });
 
     if (clicked == false) throw new Error("Duck.ai chat was not found.");
 
@@ -212,46 +220,6 @@ async function waitForDuckTurn(page: ChromeTab): Promise<void> {
   }
 }
 
-function getDuckSidebarTitles(): string[] {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const titles: string[] = [];
-  const chatButtons = document.querySelectorAll(
-    "[data-testid='ChatsList'] [role='button']",
-  );
-  var sidebarTitle = "";
-  var wasPreviousSpace = false;
-
-  for (const chatButton of chatButtons) {
-    const spacedTitle = chatButton.textContent ?? "";
-
-    sidebarTitle = "";
-    wasPreviousSpace = false;
-
-    for (const character of spacedTitle) {
-      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (isSpace) {
-        wasPreviousSpace = sidebarTitle.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) sidebarTitle += " ";
-
-      wasPreviousSpace = false;
-      sidebarTitle += character;
-    }
-
-    const isTitleBlank = sidebarTitle.length == 0;
-
-    if (isTitleBlank) continue;
-
-    titles.push(sidebarTitle);
-  }
-
-  return titles;
-}
-
 function clickNewDuckChat(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
@@ -283,46 +251,6 @@ function clickNewDuckChat(): boolean {
     if (newChatButton instanceof HTMLElement == false) continue;
 
     newChatButton.click();
-
-    return true;
-  }
-
-  return false;
-}
-
-function clickDuckSidebarChat(title: string): boolean {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const chatButtons = document.querySelectorAll(
-    "[data-testid='ChatsList'] [role='button']",
-  );
-  var sidebarTitle = "";
-  var wasPreviousSpace = false;
-
-  for (const chatButton of chatButtons) {
-    const spacedTitle = chatButton.textContent ?? "";
-
-    sidebarTitle = "";
-    wasPreviousSpace = false;
-
-    for (const character of spacedTitle) {
-      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (isSpace) {
-        wasPreviousSpace = sidebarTitle.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) sidebarTitle += " ";
-
-      wasPreviousSpace = false;
-      sidebarTitle += character;
-    }
-
-    if (sidebarTitle != title) continue;
-    if (chatButton instanceof HTMLElement == false) continue;
-
-    chatButton.click();
 
     return true;
   }

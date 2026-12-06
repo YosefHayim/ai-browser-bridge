@@ -8,6 +8,7 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { getChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { parseMessageFields, pickStringField } from "./message-fields.ts";
 
 export interface SavedConversationFile {
   id: string;
@@ -220,7 +221,7 @@ async function getChatFields(
     throw new Error(`ChatGPT ${label} failed with HTTP ${http.status}.`);
   }
 
-  return pickObject(http.bodyText, `ChatGPT ${label}`);
+  return parseMessageFields(http.bodyText, `ChatGPT ${label}`);
 }
 
 function listConversationFiles(
@@ -387,37 +388,6 @@ function pickFileId(assetPointer: string): string {
   }
 
   return fileId;
-}
-
-function pickObject(
-  httpMessage: string,
-  label: string,
-): Record<string, unknown> {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(httpMessage);
-  } catch {
-    throw new Error(`${label} was not JSON.`);
-  }
-
-  if (typeof parsed != "object" || parsed == null || Array.isArray(parsed)) {
-    throw new Error(`${label} was not an object.`);
-  }
-
-  const copiedFields: Record<string, unknown> = {};
-
-  for (const [key, field] of Object.entries(parsed)) {
-    copiedFields[key] = field;
-  }
-
-  return copiedFields;
-}
-
-function pickStringField(field: unknown): string | undefined {
-  if (typeof field != "string") return undefined;
-
-  return field;
 }
 
 async function fetchConversationFile(downloadUrl: string): Promise<number[]> {

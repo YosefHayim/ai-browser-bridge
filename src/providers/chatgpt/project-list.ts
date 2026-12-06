@@ -4,6 +4,7 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { parseMessageFields, pickStringField } from "./message-fields.ts";
 
 export interface ChatProject {
   id: string;
@@ -724,7 +725,10 @@ function pickProjectSidebar(httpMessage: string): {
   projects: ChatProject[];
   cursor?: string;
 } {
-  const projectListFields = pickObject(httpMessage, "ChatGPT project list");
+  const projectListFields = parseMessageFields(
+    httpMessage,
+    "ChatGPT project list",
+  );
   const listedProjects = projectListFields["items"];
   const projects: ChatProject[] = [];
 
@@ -776,7 +780,7 @@ function pickConversationPage(httpMessage: string): {
   pageCount: number;
   filedCount: number;
 } {
-  const conversationListFields = pickObject(
+  const conversationListFields = parseMessageFields(
     httpMessage,
     "ChatGPT conversation list",
   );
@@ -822,43 +826,12 @@ function pickConversationPage(httpMessage: string): {
 }
 
 function pickTemplateId(httpMessage: string): string {
-  const chatFields = pickObject(httpMessage, "ChatGPT chat");
+  const chatFields = parseMessageFields(httpMessage, "ChatGPT chat");
   const templateId = pickStringField(chatFields["conversation_template_id"]);
 
   if (templateId == null) return "";
 
   return templateId;
-}
-
-function pickObject(
-  httpMessage: string,
-  label: string,
-): Record<string, unknown> {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(httpMessage);
-  } catch {
-    throw new Error(`${label} was not JSON.`);
-  }
-
-  if (typeof parsed != "object" || parsed == null || Array.isArray(parsed)) {
-    throw new Error(`${label} was not an object.`);
-  }
-
-  const copiedFields: Record<string, unknown> = {};
-
-  for (const [key, field] of Object.entries(parsed)) {
-    copiedFields[key] = field;
-  }
-
-  return copiedFields;
-}
-
-function pickStringField(field: unknown): string | undefined {
-  if (typeof field != "string") return undefined;
-
-  return field;
 }
 
 function requireProjectName(

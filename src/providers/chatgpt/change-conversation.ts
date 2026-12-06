@@ -5,6 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { openChatAddress } from "@/providers/conversation-url.ts";
 import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { parseMessageFields, pickStringField } from "./message-fields.ts";
 import { runProjectAction } from "./project-list.ts";
 
 export interface HistoryConversation {
@@ -399,7 +400,7 @@ function pickHistoryPage(httpMessage: string): {
   conversations: ListedConversation[];
   pageCount: number;
 } {
-  const conversationListFields = pickObject(
+  const conversationListFields = parseMessageFields(
     httpMessage,
     "ChatGPT conversation list",
   );
@@ -459,7 +460,7 @@ function pickListedConversation(
 }
 
 function pickTitle(httpMessage: string): string {
-  const conversationFields = pickObject(httpMessage, "ChatGPT chat");
+  const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
   const title = pickStringField(conversationFields["title"]);
 
   if (title == null) return "";
@@ -468,7 +469,7 @@ function pickTitle(httpMessage: string): string {
 }
 
 function pickTemplateId(httpMessage: string): string {
-  const conversationFields = pickObject(httpMessage, "ChatGPT chat");
+  const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
   const templateId = pickStringField(
     conversationFields["conversation_template_id"],
   );
@@ -476,35 +477,4 @@ function pickTemplateId(httpMessage: string): string {
   if (templateId == null) return "";
 
   return templateId;
-}
-
-function pickObject(
-  httpMessage: string,
-  label: string,
-): Record<string, unknown> {
-  let parsed: unknown;
-
-  try {
-    parsed = JSON.parse(httpMessage);
-  } catch {
-    throw new Error(`${label} was not JSON.`);
-  }
-
-  if (typeof parsed != "object" || parsed == null || Array.isArray(parsed)) {
-    throw new Error(`${label} was not an object.`);
-  }
-
-  const copiedFields: Record<string, unknown> = {};
-
-  for (const [key, field] of Object.entries(parsed)) {
-    copiedFields[key] = field;
-  }
-
-  return copiedFields;
-}
-
-function pickStringField(field: unknown): string | undefined {
-  if (typeof field != "string") return undefined;
-
-  return field;
 }
