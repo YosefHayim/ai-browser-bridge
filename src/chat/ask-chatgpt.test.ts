@@ -5,7 +5,10 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange } from "@/exchange-log.ts";
 import { HoldingBrowser } from "@/mcp/holding-browser.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
+import {
+  pickSiteLabel,
+  type SidebarConversation,
+} from "@/providers/chat-site.ts";
 import { openConversation } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import type { ComposerMenu } from "@/providers/chatgpt/composer-menu.ts";
@@ -153,6 +156,7 @@ describe("askChatGpt", () => {
 
 class ScriptedChat implements ChatGptPage {
   readonly id = "chatgpt" as const;
+  readonly label = pickSiteLabel(this.id);
   readonly homeUrl = "https://chatgpt.com/";
   readonly sent: string[] = [];
   readonly opened: string[] = [];

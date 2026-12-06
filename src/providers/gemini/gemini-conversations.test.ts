@@ -1,19 +1,15 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import {
-  conversationFromGeminiLink,
-  openConversation,
-  pickGeminiConversationId,
-} from "./gemini-conversations.ts";
+import { gemini } from "./gemini.ts";
 
 describe("pickGeminiConversationId", () => {
   test("reads the id after /app/", () => {
-    const id = pickGeminiConversationId(
+    const id = gemini.pickConversationId(
       "https://gemini.google.com/app/kept?hl=en",
     );
 
     expect(id).toBe("kept");
-    expect(pickGeminiConversationId("https://gemini.google.com/app")).toBe(
+    expect(gemini.pickConversationId("https://gemini.google.com/app")).toBe(
       undefined,
     );
   });
@@ -21,7 +17,7 @@ describe("pickGeminiConversationId", () => {
 
 describe("conversationFromGeminiLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = conversationFromGeminiLink(
+    const conversation = gemini.conversationFromLink(
       "/app/abc",
       "Hello\n  there",
     );
@@ -38,8 +34,8 @@ describe("openConversation", () => {
   test("opens a new chat and a named chat", async () => {
     const page = new VisitingPage("https://gemini.google.com/");
 
-    await openConversation(page, undefined, true);
-    await openConversation(page, "kept", false);
+    await gemini.openConversation(page, undefined, true);
+    await gemini.openConversation(page, "kept", false);
 
     expect(page.visits).toEqual([
       "https://gemini.google.com/app",

@@ -32,7 +32,7 @@ import {
 } from "@/chat/search-conversations.ts";
 import {
   type ChatGptPage,
-  ChatGptProvider,
+  chatgpt,
 } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { findRepoRoot } from "@/settings.ts";
 import {
@@ -49,13 +49,7 @@ export async function startOutboundServe(): Promise<void> {
   const repoPath = await findRepoRoot(process.cwd());
   const active: RememberedConversation = {};
   const handle = serveStdio(() =>
-    createOutboundMcpServer(
-      sharedChrome(),
-      new ChatGptProvider(),
-      repoPath,
-      active,
-      true,
-    ),
+    createOutboundMcpServer(sharedChrome(), chatgpt, repoPath, active, true),
   );
 
   process.once("SIGINT", stopServer);

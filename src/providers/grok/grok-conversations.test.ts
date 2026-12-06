@@ -1,21 +1,17 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import {
-  conversationFromGrokLink,
-  openConversation,
-  pickGrokConversationId,
-} from "./grok-conversations.ts";
+import { grok } from "./grok.ts";
 
 describe("pickGrokConversationId", () => {
   test("reads the id after /c/", () => {
-    expect(pickGrokConversationId("https://grok.com/c/kept?x=1")).toBe("kept");
-    expect(pickGrokConversationId("https://grok.com/")).toBeUndefined();
+    expect(grok.pickConversationId("https://grok.com/c/kept?x=1")).toBe("kept");
+    expect(grok.pickConversationId("https://grok.com/")).toBeUndefined();
   });
 });
 
 describe("conversationFromGrokLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = conversationFromGrokLink("/c/abc", "Hello\n  there");
+    const conversation = grok.conversationFromLink("/c/abc", "Hello\n  there");
 
     expect(conversation).toEqual({
       id: "abc",
@@ -29,8 +25,8 @@ describe("openConversation", () => {
   test("opens a new chat and a named chat", async () => {
     const page = new VisitingPage("https://grok.com/c/older");
 
-    await openConversation(page, undefined, true);
-    await openConversation(page, "kept", false);
+    await grok.openConversation(page, undefined, true);
+    await grok.openConversation(page, "kept", false);
 
     expect(page.visits).toEqual([
       "https://grok.com/",

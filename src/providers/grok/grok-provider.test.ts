@@ -1,10 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { GrokProvider } from "./grok-provider.ts";
+import { grok } from "./grok.ts";
 
 describe("GrokProvider", () => {
+  let provider = grok;
+
+  beforeEach(function assignGrok() {
+    provider = grok;
+  });
+
   test("treats a sign-in link as signed out", async () => {
-    const provider = new GrokProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("/sign-in")) return 1;
@@ -18,7 +23,6 @@ describe("GrokProvider", () => {
   });
 
   test("treats the composer as signed in", async () => {
-    const provider = new GrokProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("Message Grok")) return 1;
@@ -32,7 +36,6 @@ describe("GrokProvider", () => {
   });
 
   test("fills the composer and clicks send", async () => {
-    const provider = new GrokProvider();
     const filled: string[] = [];
     const clicked: string[][] = [];
     const page = idleTab({

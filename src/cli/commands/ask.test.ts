@@ -40,7 +40,7 @@ describe("pickAskConversation", () => {
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "duck", research: true })),
-    ).toThrow("Duck.ai ask does not take --research.");
+    ).toThrow("Duck ask does not take --research.");
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "arena", file: "notes.txt" })),
     ).not.toThrow();

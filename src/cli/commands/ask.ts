@@ -12,8 +12,7 @@ import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
-import type { SiteId } from "@/providers/chat-site.ts";
-import { siteLabel } from "@/providers/open-site.ts";
+import { openNamedSite } from "@/providers/open-site.ts";
 import { refuseSiteTool } from "@/providers/site-capabilities.ts";
 import { getSettings, type ResolvedSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
@@ -114,15 +113,15 @@ async function runInteractiveAsk(
 
   refuseExtraAskFlags(flags);
 
-  const siteName = siteLabel(flags.provider);
+  const site = openNamedSite(flags.provider);
   var promptLabel = "chatgpt";
 
-  if (siteName != "ChatGPT" && flags.provider != null) {
-    promptLabel = flags.provider;
+  if (site.id != "chatgpt") {
+    promptLabel = site.id;
   }
 
   console.log(
-    `${siteName} is ready. Type /new for a new conversation, or /exit to leave.`,
+    `${site.label} is ready. Type /new for a new conversation, or /exit to leave.`,
   );
 
   while (true) {
@@ -136,7 +135,7 @@ async function runInteractiveAsk(
     if (isNewConversation) {
       startNew = true;
       pendingQuery = undefined;
-      console.log(`Next prompt starts a new ${siteName} conversation.`);
+      console.log(`Next prompt starts a new ${site.label} conversation.`);
       continue;
     }
 
@@ -220,45 +219,36 @@ function createHeldAsk(
 }
 
 export function refuseExtraAskFlags(flags: CliOptionValues): void {
-  const label = siteLabel(flags.provider);
+  const site = openNamedSite(flags.provider);
 
-  if (label == "ChatGPT") return;
-
-  const id = pickSiteId(flags.provider);
+  if (site.id == "chatgpt") return;
 
   const requestedName = flags.model;
   const isNameRefused =
-    requestedName != null && requestedName.length > 0 && id != "arena";
+    requestedName != null && requestedName.length > 0 && site.id != "arena";
 
   if (isNameRefused) {
-    throw new Error(`${label} ask does not take --model.`);
+    throw new Error(`${site.label} ask does not take --model.`);
   }
 
   const reasoningLevel = flags.reasoning;
   const isReasoningSet = reasoningLevel != null && reasoningLevel.length > 0;
 
   if (isReasoningSet) {
-    throw new Error(`${label} ask does not take --reasoning.`);
+    throw new Error(`${site.label} ask does not take --reasoning.`);
   }
 
   const filePath = flags.file;
 
-  refuseSiteTool(label, id, "file", filePath != null && filePath.length > 0);
-  refuseSiteTool(label, id, "search", flags.search == true);
-  refuseSiteTool(label, id, "image", flags.image == true);
-  refuseSiteTool(label, id, "research", flags.research == true);
-}
-
-function pickSiteId(provider: string | undefined): SiteId {
-  if (provider == "claude") return "claude";
-  if (provider == "gemini") return "gemini";
-  if (provider == "grok") return "grok";
-  if (provider == "perplexity") return "perplexity";
-  if (provider == "deepseek") return "deepseek";
-  if (provider == "duck") return "duck";
-  if (provider == "arena") return "arena";
-
-  return "chatgpt";
+  refuseSiteTool(
+    site.label,
+    site.id,
+    "file",
+    filePath != null && filePath.length > 0,
+  );
+  refuseSiteTool(site.label, site.id, "search", flags.search == true);
+  refuseSiteTool(site.label, site.id, "image", flags.image == true);
+  refuseSiteTool(site.label, site.id, "research", flags.research == true);
 }
 
 function pickAskTarget(

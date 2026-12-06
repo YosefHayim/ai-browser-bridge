@@ -5,16 +5,12 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import { attachComposerFile } from "@/providers/attach-composer-file.ts";
 import type { SiteId } from "@/providers/chat-site.ts";
-import { chooseDeepSeekTools } from "@/providers/deepseek/deepseek-composer-tools.ts";
+import { deepseek } from "@/providers/deepseek/deepseek.ts";
 import { chooseDuckTools } from "@/providers/duck/duck-composer-tools.ts";
-import {
-  chooseGeminiTools,
-  finishGeminiFileField,
-  prepareGeminiFileField,
-} from "@/providers/gemini/gemini-composer-tools.ts";
-import { chooseGrokTools } from "@/providers/grok/grok-composer-tools.ts";
-import { siteLabel } from "@/providers/open-site.ts";
-import { choosePerplexityTools } from "@/providers/perplexity/perplexity-composer-tools.ts";
+import { gemini } from "@/providers/gemini/gemini.ts";
+import { grok } from "@/providers/grok/grok.ts";
+import { openNamedSite } from "@/providers/open-site.ts";
+import { perplexity } from "@/providers/perplexity/perplexity.ts";
 
 export async function chooseSiteTools(
   id: SiteId,
@@ -23,17 +19,19 @@ export async function chooseSiteTools(
 ): Promise<void> {
   if (tools == null) return;
 
-  if (id == "gemini") await chooseGeminiTools(page, tools);
-  if (id == "grok") await chooseGrokTools(page, tools);
-  if (id == "perplexity") await choosePerplexityTools(page, tools);
-  if (id == "deepseek") await chooseDeepSeekTools(page, tools);
+  if (id == "gemini") await gemini.chooseTools(page, tools);
+  if (id == "grok") await grok.chooseTools(page, tools);
+  if (id == "perplexity") await perplexity.chooseTools(page, tools);
+  if (id == "deepseek") await deepseek.chooseTools(page, tools);
   if (id == "duck") await chooseDuckTools(page, tools);
 
   if (tools.filePath == null) return;
 
-  if (id == "gemini") await prepareGeminiFileField(page);
+  if (id == "gemini") await gemini.prepareFileField(page);
 
-  await attachComposerFile(page, tools.filePath, siteLabel(id));
+  const site = openNamedSite(id);
 
-  if (id == "gemini") await finishGeminiFileField(page);
+  await attachComposerFile(page, tools.filePath, site.label);
+
+  if (id == "gemini") await gemini.finishFileField(page);
 }

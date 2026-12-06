@@ -1,10 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { ArenaProvider } from "./arena-provider.ts";
+import { arena } from "./arena-provider.ts";
 
 describe("ArenaProvider", () => {
+  let provider = arena;
+
+  beforeEach(function assignArena() {
+    provider = arena;
+  });
+
   test("treats Log in as signed out", async () => {
-    const provider = new ArenaProvider();
     const page = idleTab({
       async count() {
         return 0;
@@ -19,7 +24,6 @@ describe("ArenaProvider", () => {
   });
 
   test("treats the Chat composer as signed in", async () => {
-    const provider = new ArenaProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("[contenteditable='true']")) return 1;
@@ -33,7 +37,6 @@ describe("ArenaProvider", () => {
   });
 
   test("fills the composer and clicks send", async () => {
-    const provider = new ArenaProvider();
     const filled: string[] = [];
     const usedSelectors: string[][] = [];
     const clicked: string[][] = [];

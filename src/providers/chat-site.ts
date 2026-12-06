@@ -24,6 +24,7 @@ export type SiteId =
 
 export interface ChatSite {
   id: SiteId;
+  label: string;
   homeUrl: string;
   isSignedIn(page: ChromeTab): Promise<boolean>;
   openConversation(
@@ -44,4 +45,52 @@ export interface ChatSite {
     listener?: ReplyListener,
   ): Promise<string>;
   getThread(page: ChromeTab): Promise<PageTurn[]>;
+}
+
+const knownSiteIds: readonly SiteId[] = [
+  "chatgpt",
+  "claude",
+  "gemini",
+  "grok",
+  "perplexity",
+  "deepseek",
+  "duck",
+  "arena",
+];
+
+// The site name is the host name after https:// and before the dots.
+// www.perplexity.ai is perplexity. chat.deepseek.com is deepseek.
+function pickSiteName(homeUrl: string): string {
+  const hostNames = new URL(homeUrl).hostname.split(".");
+  const firstHostName = hostNames[0];
+  const nextHostName = hostNames[1];
+
+  if (firstHostName == null || firstHostName.length == 0) {
+    throw new Error(`No chat site matches ${homeUrl}.`);
+  }
+
+  const isSharedHostPrefix = firstHostName == "www" || firstHostName == "chat";
+  const hasProductHostName =
+    nextHostName != null && nextHostName != "com" && nextHostName != "ai";
+
+  if (isSharedHostPrefix && hasProductHostName) return nextHostName;
+
+  return firstHostName;
+}
+
+export function pickSiteId(homeUrl: string): SiteId {
+  const siteName = pickSiteName(homeUrl);
+
+  for (const knownSiteId of knownSiteIds) {
+    if (knownSiteId == siteName) return knownSiteId;
+  }
+
+  throw new Error(`No chat site matches ${homeUrl}.`);
+}
+
+export function pickSiteLabel(siteName: string): string {
+  const firstLetter = siteName.slice(0, 1).toUpperCase();
+  const remainingLetters = siteName.slice(1).toLowerCase();
+
+  return `${firstLetter}${remainingLetters}`;
 }

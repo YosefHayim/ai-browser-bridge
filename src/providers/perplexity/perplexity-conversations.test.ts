@@ -1,28 +1,24 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import {
-  conversationFromPerplexityLink,
-  openConversation,
-  pickPerplexityConversationId,
-} from "./perplexity-conversations.ts";
+import { perplexity } from "./perplexity.ts";
 
 describe("pickPerplexityConversationId", () => {
   test("reads the id after /session/ or /search/", () => {
     expect(
-      pickPerplexityConversationId("https://www.perplexity.ai/search/kept"),
+      perplexity.pickConversationId("https://www.perplexity.ai/search/kept"),
     ).toBe("kept");
     expect(
-      pickPerplexityConversationId("https://www.perplexity.ai/session/kept"),
+      perplexity.pickConversationId("https://www.perplexity.ai/session/kept"),
     ).toBe("kept");
     expect(
-      pickPerplexityConversationId("https://www.perplexity.ai/"),
+      perplexity.pickConversationId("https://www.perplexity.ai/"),
     ).toBeUndefined();
   });
 });
 
 describe("conversationFromPerplexityLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = conversationFromPerplexityLink(
+    const conversation = perplexity.conversationFromLink(
       "/search/abc",
       "Hello\n  there",
     );
@@ -39,9 +35,9 @@ describe("openConversation", () => {
   test("opens a new chat and a named chat", async () => {
     const page = new VisitingPage("https://www.perplexity.ai/search/older");
 
-    await openConversation(page, undefined, true);
-    await openConversation(page, "kept", false);
-    await openConversation(
+    await perplexity.openConversation(page, undefined, true);
+    await perplexity.openConversation(page, "kept", false);
+    await perplexity.openConversation(
       page,
       "https://www.perplexity.ai/search/older",
       false,

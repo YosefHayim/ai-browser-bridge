@@ -1,25 +1,21 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import {
-  conversationFromClaudeLink,
-  openConversation,
-  pickClaudeConversationId,
-} from "./claude-conversations.ts";
+import { claude } from "./claude.ts";
 
 describe("pickClaudeConversationId", () => {
   test("reads the id after /chat/", () => {
-    const id = pickClaudeConversationId(
+    const id = claude.pickConversationId(
       "https://claude.ai/chat/kept?model=opus",
     );
 
     expect(id).toBe("kept");
-    expect(pickClaudeConversationId("https://claude.ai/new")).toBeUndefined();
+    expect(claude.pickConversationId("https://claude.ai/new")).toBeUndefined();
   });
 });
 
 describe("conversationFromClaudeLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = conversationFromClaudeLink(
+    const conversation = claude.conversationFromLink(
       "/chat/abc",
       "Hello\n  there",
     );
@@ -36,8 +32,8 @@ describe("openConversation", () => {
   test("opens a new chat and a named chat", async () => {
     const page = new VisitingPage("https://claude.ai/");
 
-    await openConversation(page, undefined, true);
-    await openConversation(page, "kept", false);
+    await claude.openConversation(page, undefined, true);
+    await claude.openConversation(page, "kept", false);
 
     expect(page.visits).toEqual([
       "https://claude.ai/new",

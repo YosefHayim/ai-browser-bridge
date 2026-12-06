@@ -14,7 +14,6 @@ import {
   countLargeImages,
   waitForNewLargeImage,
 } from "@/providers/large-image.ts";
-import { siteLabel } from "@/providers/open-site.ts";
 import { refuseSiteTool } from "@/providers/site-capabilities.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
 import { chooseSiteTools } from "./choose-site-tools.ts";
@@ -38,7 +37,7 @@ export async function askSite(
     );
   }
 
-  const label = siteLabel(askServices.provider.id);
+  const label = askServices.provider.label;
 
   refuseBrowserAskTarget(label, askServices.provider.id, target);
 

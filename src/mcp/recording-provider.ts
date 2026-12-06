@@ -3,12 +3,16 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
+import {
+  pickSiteLabel,
+  type SidebarConversation,
+} from "@/providers/chat-site.ts";
 import { openConversation } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 
 export class RecordingProvider implements ChatGptPage {
   readonly id = "chatgpt" as const;
+  readonly label = pickSiteLabel(this.id);
   readonly homeUrl = "https://chatgpt.com/";
   readonly opened: Array<{ conversationId?: string; startNew?: boolean }> = [];
   private turn = 0;

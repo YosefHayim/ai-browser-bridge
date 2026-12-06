@@ -1,10 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { ClaudeProvider } from "./claude-provider.ts";
+import { claude } from "./claude.ts";
 
 describe("ClaudeProvider", () => {
+  let provider = claude;
+
+  beforeEach(function assignClaude() {
+    provider = claude;
+  });
+
   test("treats a login link as signed out", async () => {
-    const provider = new ClaudeProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("/login")) return 1;
@@ -18,7 +23,6 @@ describe("ClaudeProvider", () => {
   });
 
   test("treats the composer as signed in", async () => {
-    const provider = new ClaudeProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("chat-input")) return 1;
@@ -32,7 +36,6 @@ describe("ClaudeProvider", () => {
   });
 
   test("fills the composer and clicks send", async () => {
-    const provider = new ClaudeProvider();
     const filled: string[] = [];
     const clicked: string[][] = [];
     const page = idleTab({

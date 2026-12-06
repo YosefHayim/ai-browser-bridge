@@ -1,10 +1,15 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { GeminiProvider } from "./gemini-provider.ts";
+import { gemini } from "./gemini.ts";
 
 describe("GeminiProvider", () => {
+  let provider = gemini;
+
+  beforeEach(function assignGemini() {
+    provider = gemini;
+  });
+
   test("treats a sign-in button as signed out", async () => {
-    const provider = new GeminiProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("Sign in")) return 1;
@@ -18,7 +23,6 @@ describe("GeminiProvider", () => {
   });
 
   test("treats the composer as signed in", async () => {
-    const provider = new GeminiProvider();
     const page = idleTab({
       async count(selector: string) {
         if (selector.includes("Enter a prompt for Gemini")) return 1;
@@ -32,7 +36,6 @@ describe("GeminiProvider", () => {
   });
 
   test("fills the composer and clicks send", async () => {
-    const provider = new GeminiProvider();
     const filled: string[] = [];
     const clicked: string[][] = [];
     const page = idleTab({

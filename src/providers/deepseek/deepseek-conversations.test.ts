@@ -1,19 +1,15 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import {
-  conversationFromDeepSeekLink,
-  openConversation,
-  pickDeepSeekConversationId,
-} from "./deepseek-conversations.ts";
+import { deepseek } from "./deepseek.ts";
 
 describe("pickDeepSeekConversationId", () => {
   test("reads the id after /a/chat/s/", () => {
-    const id = pickDeepSeekConversationId(
+    const id = deepseek.pickConversationId(
       "https://chat.deepseek.com/a/chat/s/kept?x=1",
     );
 
     expect(id).toBe("kept");
-    expect(pickDeepSeekConversationId("https://chat.deepseek.com/")).toBe(
+    expect(deepseek.pickConversationId("https://chat.deepseek.com/")).toBe(
       undefined,
     );
   });
@@ -21,7 +17,7 @@ describe("pickDeepSeekConversationId", () => {
 
 describe("conversationFromDeepSeekLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = conversationFromDeepSeekLink(
+    const conversation = deepseek.conversationFromLink(
       "/a/chat/s/abc",
       "Hello\n  there",
     );
@@ -38,8 +34,8 @@ describe("openConversation", () => {
   test("opens a new chat and a named chat", async () => {
     const page = new VisitingPage("https://chat.deepseek.com/a/chat/s/older");
 
-    await openConversation(page, undefined, true);
-    await openConversation(page, "kept", false);
+    await deepseek.openConversation(page, undefined, true);
+    await deepseek.openConversation(page, "kept", false);
 
     expect(page.visits).toEqual([
       "https://chat.deepseek.com/",

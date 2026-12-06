@@ -1,0 +1,671 @@
+// One browser chat for the sites whose sidebar, composer, replies, and
+// composer tools differ by address, selectors, and the page functions.
+// Spawn it with those pieces. A subclass cannot own the page functions:
+// Playwright copies the function source into the page.
+// ChatGPT's plus menu, Duck.ai's radio menu, and Arena's mode and model
+// stay their own files. Those steps are not this tool list.
+
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { AskTools } from "@/chat/ask-chatgpt.ts";
+import type { ReplyListener } from "@/chat/reply-listener.ts";
+import {
+  type ChatSite,
+  pickSiteId,
+  pickSiteLabel,
+  type SidebarConversation,
+  type SiteId,
+} from "@/providers/chat-site.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import {
+  openChatAddress,
+  pickPathSegment,
+} from "@/providers/conversation-url.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
+import { rankConversations } from "@/providers/rank-conversation-titles.ts";
+import {
+  getSettledReplies,
+  waitForSettledReply,
+} from "@/providers/settled-replies.ts";
+
+// The composer shows a chosen tool within this wait. Grok's first click waits longer.
+const TOOL_SHOWN_WAIT_MILLISECONDS = 2_000;
+const TOOL_SHOWN_PAUSE_MILLISECONDS = 200;
+
+export interface BrowserChatAddress {
+  origin: string;
+  newChatUrl: string;
+  conversationMarkers: readonly string[];
+  sidebarSelector: string;
+  stayWhenAddressIncludesMarker?: boolean;
+}
+
+export interface BrowserChatComposer {
+  fillSelectors?: readonly string[];
+  sendSelectors?: readonly string[];
+  sendPrompt?: (page: ChromeTab, prompt: string) => Promise<void>;
+}
+
+export interface BrowserChatSignIn {
+  readySelector: string;
+  signedOutSelector?: string;
+  signedOutUrlMarker?: string;
+  waitMilliseconds?: number;
+}
+
+export interface BrowserChatReading {
+  replies: () => string[];
+  turns: () => PageTurn[];
+}
+
+export type BrowserChatToolFlag = "search" | "image" | "research";
+
+export interface BrowserChatToggle {
+  askedFlag: BrowserChatToolFlag;
+  label: string;
+  getStatus: (label: string) => string;
+  clickInPage?: (label: string) => boolean;
+}
+
+export interface BrowserChatImagePoll {
+  clickLabel: string;
+  confirmLabel: string;
+  isShown: () => string;
+  clickWaitMilliseconds: number;
+  clickPauseMilliseconds: number;
+}
+
+export interface BrowserChatResearchMenu {
+  addButtonSelector: string;
+  choiceLabel: string;
+  getUpgrade: () => string;
+  getChip: () => string;
+  closeSelector: string;
+}
+
+export interface BrowserChatMenuChoice {
+  askedFlag: BrowserChatToolFlag;
+  label: string;
+}
+
+export interface BrowserChatMenuCheck {
+  choices: readonly BrowserChatMenuChoice[];
+  isOpen: () => boolean;
+  clickMenu: () => boolean;
+  getCheck: (label: string) => string;
+  pressEscape: () => void;
+}
+
+export interface BrowserChatTools {
+  toggles?: readonly BrowserChatToggle[];
+  imagePoll?: BrowserChatImagePoll;
+  researchMenu?: BrowserChatResearchMenu;
+  menuCheck?: BrowserChatMenuCheck;
+  fileSelector?: string;
+}
+
+export interface BrowserChatDescription {
+  homeUrl: string;
+  address: BrowserChatAddress;
+  composer: BrowserChatComposer;
+  signIn: BrowserChatSignIn;
+  reading: BrowserChatReading;
+  tools?: BrowserChatTools;
+}
+
+interface SidebarLink {
+  href: string;
+  title: string;
+}
+
+export class BrowserChat implements ChatSite {
+  readonly homeUrl: string;
+  readonly id: SiteId;
+  readonly label: string;
+  private readonly address: BrowserChatAddress;
+  private readonly composer: BrowserChatComposer;
+  private readonly signIn: BrowserChatSignIn;
+  private readonly reading: BrowserChatReading;
+  private readonly tools: BrowserChatTools | undefined;
+
+  constructor(browserChat: BrowserChatDescription) {
+    this.homeUrl = browserChat.homeUrl;
+    this.id = pickSiteId(this.homeUrl);
+    this.label = pickSiteLabel(this.id);
+    this.address = browserChat.address;
+    this.composer = browserChat.composer;
+    this.signIn = browserChat.signIn;
+    this.reading = browserChat.reading;
+    this.tools = browserChat.tools;
+  }
+
+  async listConversations(
+    page: ChromeTab,
+    query?: string,
+  ): Promise<SidebarConversation[]> {
+    const links = await page.evaluate(
+      getSidebarLinks,
+      this.address.sidebarSelector,
+    );
+    const conversations: SidebarConversation[] = [];
+
+    for (const link of links) {
+      const conversation = this.conversationFromLink(link.href, link.title);
+
+      if (conversation == null) continue;
+
+      conversations.push(conversation);
+    }
+
+    return rankConversations(conversations, query);
+  }
+
+  async openConversation(
+    page: ChromeTab,
+    conversationId?: string,
+    startNew = false,
+  ): Promise<void> {
+    const isNewChat = startNew;
+
+    if (isNewChat) {
+      await openChatAddress(page, this.address.newChatUrl);
+      return;
+    }
+
+    const hasConversationId =
+      conversationId != null && conversationId.length > 0;
+
+    if (hasConversationId) {
+      const fromUrl = this.pickConversationId(conversationId);
+      let chatId = conversationId;
+
+      if (fromUrl != null) chatId = fromUrl;
+
+      const marker = this.pickAddressMarker(conversationId);
+      const address = `${this.address.origin}${marker}${encodeURIComponent(chatId)}`;
+
+      await openChatAddress(page, address);
+      return;
+    }
+
+    const isAlreadyOpen = this.isConversationAlreadyOpen(page);
+
+    if (isAlreadyOpen) return;
+
+    await openChatAddress(page, this.address.newChatUrl);
+  }
+
+  pickConversationId(conversationUrl: string): string | undefined {
+    for (const marker of this.address.conversationMarkers) {
+      const conversationId = pickPathSegment(conversationUrl, marker);
+
+      if (conversationId != null) return conversationId;
+    }
+
+    return undefined;
+  }
+
+  conversationFromLink(
+    href: string,
+    sidebarTitle: string,
+  ): SidebarConversation | undefined {
+    const fromUrl = this.pickConversationId(href);
+
+    if (fromUrl == null) return undefined;
+
+    const title = collapsePageWords(sidebarTitle);
+    const isTitleMissing = title.length == 0;
+
+    if (isTitleMissing) return undefined;
+
+    return {
+      id: fromUrl,
+      title,
+      href: new URL(href, this.address.origin).toString(),
+    };
+  }
+
+  async sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
+    const sendPrompt = this.composer.sendPrompt;
+
+    if (sendPrompt != null) {
+      await sendPrompt(page, prompt);
+      return;
+    }
+
+    const fillSelectors = this.composer.fillSelectors;
+    const sendSelectors = this.composer.sendSelectors;
+    const isComposerMissing = fillSelectors == null || sendSelectors == null;
+
+    if (isComposerMissing) {
+      throw new Error(`${this.label} composer was not found.`);
+    }
+
+    const didFill = await page.fill(fillSelectors, prompt);
+    const isBoxMissing = didFill == false;
+
+    if (isBoxMissing) {
+      throw new Error(`${this.label} composer was not found.`);
+    }
+
+    const didSubmit = await page.clickFirst(sendSelectors);
+
+    if (didSubmit == false) await page.pressEnter();
+  }
+
+  async isSignedIn(page: ChromeTab): Promise<boolean> {
+    const waitMilliseconds = this.signIn.waitMilliseconds ?? 0;
+    const deadline = Date.now() + waitMilliseconds;
+    let keepLooking = true;
+
+    while (keepLooking) {
+      const isSignedOutAddress = this.isSignedOutAddress(page);
+
+      if (isSignedOutAddress) return false;
+
+      const loggedOutCount = await this.countSignedOut(page);
+      const composerCount = await page.count(this.signIn.readySelector);
+      const isReady = loggedOutCount == 0 && composerCount > 0;
+
+      if (isReady) return true;
+
+      const isImmediateCheck = waitMilliseconds == 0;
+
+      if (isImmediateCheck) return false;
+
+      keepLooking = Date.now() < deadline;
+
+      if (keepLooking) await setTimeout(300);
+    }
+
+    return false;
+  }
+
+  getReplies(page: ChromeTab): Promise<string[]> {
+    return getSettledReplies(page, this.reading.replies);
+  }
+
+  waitForReply(
+    page: ChromeTab,
+    previousReplies: readonly string[],
+    timeoutMs: number,
+    listener?: ReplyListener,
+  ): Promise<string> {
+    return waitForSettledReply(
+      page,
+      this.reading.replies,
+      previousReplies,
+      timeoutMs,
+      listener,
+      this.label,
+    );
+  }
+
+  async getThread(page: ChromeTab): Promise<PageTurn[]> {
+    const listedTurns = await page.evaluate(this.reading.turns);
+    const turns: PageTurn[] = [];
+
+    for (const turn of listedTurns) {
+      const collapsedTurn = collapsePageWords(turn.text);
+      const isEmpty = collapsedTurn.length == 0;
+
+      if (isEmpty) continue;
+
+      turns.push({ speaker: turn.speaker, text: collapsedTurn });
+    }
+
+    return turns;
+  }
+
+  async chooseTools(page: ChromeTab, asked: AskTools): Promise<void> {
+    const tools = this.tools;
+
+    if (tools == null) return;
+
+    const toggles = tools.toggles ?? [];
+
+    for (const toggle of toggles) {
+      const isRequested = asked[toggle.askedFlag] == true;
+
+      if (isRequested == false) continue;
+
+      await this.confirmToggle(page, toggle);
+    }
+
+    const imagePoll = tools.imagePoll;
+    const isImageRequested = asked.image == true;
+
+    if (imagePoll != null && isImageRequested) {
+      await this.pollImageChoice(page, imagePoll);
+    }
+
+    const researchMenu = tools.researchMenu;
+    const isResearchRequested = asked.research == true;
+
+    if (researchMenu != null && isResearchRequested) {
+      await this.chooseResearchMenu(page, researchMenu);
+    }
+
+    const menuCheck = tools.menuCheck;
+
+    if (menuCheck == null) return;
+
+    for (const menuChoice of menuCheck.choices) {
+      const isRequested = asked[menuChoice.askedFlag] == true;
+
+      if (isRequested == false) continue;
+
+      await this.chooseMenuCheck(page, menuCheck, menuChoice);
+    }
+  }
+
+  async prepareFileField(page: ChromeTab): Promise<void> {
+    const fileSelector = this.tools?.fileSelector;
+    const menuCheck = this.tools?.menuCheck;
+
+    if (fileSelector == null) return;
+
+    if (menuCheck == null) {
+      throw new Error(`${this.label} file field has no tools menu.`);
+    }
+
+    const fileFieldCount = await page.count(fileSelector);
+    const hasFileField = fileFieldCount > 0;
+
+    if (hasFileField) return;
+
+    await this.setMenuOpen(page, menuCheck, true);
+
+    const deadline = Date.now() + TOOL_SHOWN_WAIT_MILLISECONDS;
+
+    while (Date.now() < deadline) {
+      const laterCount = await page.count(fileSelector);
+      const isFileFieldShown = laterCount > 0;
+
+      if (isFileFieldShown) return;
+
+      await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
+    }
+  }
+
+  async finishFileField(page: ChromeTab): Promise<void> {
+    const fileSelector = this.tools?.fileSelector;
+    const menuCheck = this.tools?.menuCheck;
+
+    if (fileSelector == null) return;
+
+    if (menuCheck == null) {
+      throw new Error(`${this.label} file field has no tools menu.`);
+    }
+
+    await this.setMenuOpen(page, menuCheck, false);
+
+    const stillOpen = await page.evaluate(menuCheck.isOpen);
+
+    if (stillOpen == false) return;
+
+    await page.evaluate(menuCheck.pressEscape);
+  }
+
+  private pickAddressMarker(conversationId: string): string {
+    for (const marker of this.address.conversationMarkers) {
+      if (conversationId.includes(marker)) return marker;
+    }
+
+    const defaultMarker = this.address.conversationMarkers[0];
+
+    if (defaultMarker == null) {
+      throw new Error(`${this.label} has no conversation marker.`);
+    }
+
+    return defaultMarker;
+  }
+
+  private isConversationAlreadyOpen(page: ChromeTab): boolean {
+    const stayOnMarker = this.address.stayWhenAddressIncludesMarker == true;
+
+    if (stayOnMarker) {
+      const marker = this.address.conversationMarkers[0] ?? "";
+
+      return page.url().includes(marker);
+    }
+
+    return this.pickConversationId(page.url()) != null;
+  }
+
+  private isSignedOutAddress(page: ChromeTab): boolean {
+    const marker = this.signIn.signedOutUrlMarker;
+
+    if (marker == null) return false;
+
+    return page.url().includes(marker);
+  }
+
+  private async countSignedOut(page: ChromeTab): Promise<number> {
+    const selector = this.signIn.signedOutSelector;
+
+    if (selector == null) return 0;
+
+    return await page.count(selector);
+  }
+
+  private async confirmToggle(
+    page: ChromeTab,
+    toggle: BrowserChatToggle,
+  ): Promise<void> {
+    const toggleStatus = await page.evaluate(toggle.getStatus, toggle.label);
+
+    if (toggleStatus == "on") return;
+
+    const clickInPage = toggle.clickInPage;
+    let clicked = false;
+
+    if (clickInPage != null) {
+      clicked = await page.evaluate(clickInPage, toggle.label);
+    }
+
+    if (clickInPage == null) {
+      clicked = await page.clickText(toggle.label);
+    }
+
+    if (clicked == false) {
+      throw new Error(
+        `Could not choose ${toggle.label} on this ${this.label} page.`,
+      );
+    }
+
+    const laterStatus = await page.evaluate(toggle.getStatus, toggle.label);
+
+    if (laterStatus == "on") return;
+
+    throw new Error(
+      `Could not see ${toggle.label} turned on for ${this.label}.`,
+    );
+  }
+
+  private async pollImageChoice(
+    page: ChromeTab,
+    imagePoll: BrowserChatImagePoll,
+  ): Promise<void> {
+    const alreadyShown = await page.evaluate(imagePoll.isShown);
+
+    if (alreadyShown == "shown") return;
+
+    const deadline = Date.now() + imagePoll.clickWaitMilliseconds;
+    let clicked = false;
+
+    while (Date.now() < deadline && clicked == false) {
+      clicked = await page.clickText(imagePoll.clickLabel);
+
+      if (clicked == false) {
+        await setTimeout(imagePoll.clickPauseMilliseconds);
+      }
+    }
+
+    if (clicked == false) {
+      throw new Error(
+        `Could not choose ${imagePoll.clickLabel} on this ${this.label} page.`,
+      );
+    }
+
+    const confirmDeadline = Date.now() + TOOL_SHOWN_WAIT_MILLISECONDS;
+
+    while (Date.now() < confirmDeadline) {
+      const imageChoice = await page.evaluate(imagePoll.isShown);
+
+      if (imageChoice == "shown") return;
+
+      await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
+    }
+
+    throw new Error(
+      `Could not see ${imagePoll.confirmLabel} on the ${this.label} composer.`,
+    );
+  }
+
+  private async chooseResearchMenu(
+    page: ChromeTab,
+    researchMenu: BrowserChatResearchMenu,
+  ): Promise<void> {
+    const opened = await page.clickFirst([researchMenu.addButtonSelector]);
+
+    if (opened == false) {
+      throw new Error(`Could not open the ${this.label} tools menu.`);
+    }
+
+    const chosen = await page.clickText(researchMenu.choiceLabel);
+
+    if (chosen == false) {
+      throw new Error(
+        `Could not choose ${researchMenu.choiceLabel} on this ${this.label} page.`,
+      );
+    }
+
+    const deadline = Date.now() + TOOL_SHOWN_WAIT_MILLISECONDS;
+    let isChipShown = false;
+
+    while (Date.now() < deadline) {
+      await this.throwWhenResearchUpgradeIsOpen(page, researchMenu);
+
+      const researchChip = await page.evaluate(researchMenu.getChip);
+
+      if (researchChip == "shown") isChipShown = true;
+
+      await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
+    }
+
+    await this.throwWhenResearchUpgradeIsOpen(page, researchMenu);
+
+    if (isChipShown) return;
+
+    throw new Error(
+      `Could not see ${researchMenu.choiceLabel} on the ${this.label} composer.`,
+    );
+  }
+
+  private async throwWhenResearchUpgradeIsOpen(
+    page: ChromeTab,
+    researchMenu: BrowserChatResearchMenu,
+  ): Promise<void> {
+    const upgrade = await page.evaluate(researchMenu.getUpgrade);
+
+    if (upgrade != "open") return;
+
+    await page.clickFirst([researchMenu.closeSelector]);
+
+    throw new Error(
+      `${this.label} ${researchMenu.choiceLabel} is not available on this account.`,
+    );
+  }
+
+  private async chooseMenuCheck(
+    page: ChromeTab,
+    menuCheck: BrowserChatMenuCheck,
+    menuChoice: BrowserChatMenuChoice,
+  ): Promise<void> {
+    await this.setMenuOpen(page, menuCheck, true);
+    await this.waitForMenuCheck(page, menuCheck, menuChoice.label);
+
+    const menuStatus = await page.evaluate(
+      menuCheck.getCheck,
+      menuChoice.label,
+    );
+
+    if (menuStatus != "on") {
+      const chosen = await page.clickText(menuChoice.label);
+
+      if (chosen == false) {
+        throw new Error(
+          `Could not choose ${menuChoice.label} on this ${this.label} page.`,
+        );
+      }
+
+      await this.setMenuOpen(page, menuCheck, true);
+      await this.waitForMenuCheck(page, menuCheck, menuChoice.label);
+    }
+
+    const laterStatus = await page.evaluate(
+      menuCheck.getCheck,
+      menuChoice.label,
+    );
+
+    await this.setMenuOpen(page, menuCheck, false);
+
+    if (laterStatus != "on") {
+      throw new Error(
+        `Could not see ${menuChoice.label} turned on for ${this.label}.`,
+      );
+    }
+  }
+
+  private async waitForMenuCheck(
+    page: ChromeTab,
+    menuCheck: BrowserChatMenuCheck,
+    label: string,
+  ): Promise<void> {
+    const deadline = Date.now() + TOOL_SHOWN_WAIT_MILLISECONDS;
+
+    while (Date.now() < deadline) {
+      const menuStatus = await page.evaluate(menuCheck.getCheck, label);
+
+      if (menuStatus != "missing") return;
+
+      await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
+    }
+  }
+
+  private async setMenuOpen(
+    page: ChromeTab,
+    menuCheck: BrowserChatMenuCheck,
+    shouldOpen: boolean,
+  ): Promise<void> {
+    const isOpen = await page.evaluate(menuCheck.isOpen);
+
+    if (isOpen == shouldOpen) return;
+
+    const clicked = await page.evaluate(menuCheck.clickMenu);
+
+    if (clicked == true) return;
+
+    throw new Error(`Could not open the ${this.label} tools menu.`);
+  }
+}
+
+function getSidebarLinks(sidebarSelector: string): SidebarLink[] {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const links: SidebarLink[] = [];
+  const chatLinks = document.querySelectorAll(sidebarSelector);
+
+  for (const chatLink of chatLinks) {
+    const href = chatLink.getAttribute("href") ?? "";
+    const title = chatLink.textContent ?? "";
+    const isHrefBlank = href.length == 0;
+
+    if (isHrefBlank) continue;
+
+    links.push({ href, title });
+  }
+
+  return links;
+}

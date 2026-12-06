@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { chooseDeepSeekTools } from "./deepseek-composer-tools.ts";
+import { deepseek } from "./deepseek.ts";
 
 const tools: AskTools = {
   search: true,
@@ -23,7 +23,7 @@ describe("chooseDeepSeekTools", () => {
       },
     });
 
-    await chooseDeepSeekTools(page, tools);
+    await deepseek.chooseTools(page, tools);
 
     expect(clicks).toBe(0);
   });
@@ -43,7 +43,7 @@ describe("chooseDeepSeekTools", () => {
       },
     });
 
-    await chooseDeepSeekTools(page, tools);
+    await deepseek.chooseTools(page, tools);
 
     expect(clicks).toBe(1);
   });

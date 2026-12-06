@@ -3,7 +3,11 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
+import {
+  pickSiteId,
+  pickSiteLabel,
+  type SidebarConversation,
+} from "@/providers/chat-site.ts";
 import { sendPrompt } from "./chatgpt-composer.ts";
 import {
   listConversations,
@@ -19,6 +23,7 @@ import {
 
 export interface ChatGptPage {
   id: "chatgpt";
+  label: string;
   homeUrl: string;
   isSignedIn(page: ChromeTab): Promise<boolean>;
   openConversation(
@@ -49,8 +54,9 @@ export interface ChatGptPage {
 }
 
 export class ChatGptProvider implements ChatGptPage {
-  readonly id = "chatgpt" as const;
   readonly homeUrl = "https://chatgpt.com/";
+  readonly id: "chatgpt";
+  readonly label: string;
   readonly getReplies = getSettledReplies;
   readonly getThread = getPageThread;
   readonly listComposerChoices = getComposerMenu;
@@ -61,6 +67,14 @@ export class ChatGptProvider implements ChatGptPage {
   readonly waitForReply: typeof waitForReply;
 
   constructor() {
+    const siteId = pickSiteId(this.homeUrl);
+
+    if (siteId != "chatgpt") {
+      throw new Error(`No chat site matches ${this.homeUrl}.`);
+    }
+
+    this.id = siteId;
+    this.label = pickSiteLabel(siteId);
     this.openConversation = openConversation;
     this.listConversations = listConversations;
     this.sendPrompt = sendPrompt;
@@ -81,3 +95,5 @@ export class ChatGptProvider implements ChatGptPage {
     await page.goto("https://chatgpt.com/plugins");
   }
 }
+
+export const chatgpt = new ChatGptProvider();

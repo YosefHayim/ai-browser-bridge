@@ -10,7 +10,7 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
-import { ChatGptProvider } from "@/providers/chatgpt/chatgpt-provider.ts";
+import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
 import { openNamedSite } from "@/providers/open-site.ts";
 
@@ -42,8 +42,6 @@ export async function runHoldWork(
         call.ask.target,
       );
     }
-
-    const chatgpt = new ChatGptProvider();
 
     return await askChatGpt(
       { browser, provider: chatgpt, repoRoot: call.ask.repoRoot },
@@ -80,7 +78,7 @@ export async function runHoldWork(
   }
 
   if (call.kind == "plugins") {
-    await new ChatGptProvider().openPluginsPage(page);
+    await chatgpt.openPluginsPage(page);
 
     return { opened: true };
   }

@@ -3,15 +3,21 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { ChatSite } from "@/providers/chat-site.ts";
+import {
+  type ChatSite,
+  pickSiteId,
+  pickSiteLabel,
+  type SiteId,
+} from "@/providers/chat-site.ts";
 import { ARENA_COMPOSER_SELECTOR, sendPrompt } from "./arena-composer.ts";
 import { listConversations, openConversation } from "./arena-conversations.ts";
 import { getPageThread } from "./arena-page-thread.ts";
 import { getFinishedReplies, waitForReply } from "./arena-reply-reader.ts";
 
 export class ArenaProvider implements ChatSite {
-  readonly id = "arena" as const;
   readonly homeUrl = "https://arena.ai/code/direct";
+  readonly id: SiteId;
+  readonly label: string;
   readonly getReplies = getFinishedReplies;
   readonly getThread = getPageThread;
   readonly openConversation: typeof openConversation;
@@ -20,6 +26,8 @@ export class ArenaProvider implements ChatSite {
   readonly waitForReply: typeof waitForReply;
 
   constructor() {
+    this.id = pickSiteId(this.homeUrl);
+    this.label = pickSiteLabel(this.id);
     this.openConversation = openConversation;
     this.listConversations = listConversations;
     this.sendPrompt = sendPrompt;
@@ -48,6 +56,8 @@ export class ArenaProvider implements ChatSite {
     return false;
   }
 }
+
+export const arena = new ArenaProvider();
 
 function isArenaLoginShowing(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { describePageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { getPageThread } from "./gemini-page-thread.ts";
+import { gemini } from "./gemini.ts";
 
 describe("getPageThread", () => {
   test("prints the speaker and the collapsed text", async () => {
@@ -15,7 +15,7 @@ describe("getPageThread", () => {
         return turns as never;
       },
     });
-    const turns = await getPageThread(page);
+    const turns = await gemini.getThread(page);
 
     expect(describePageThread(turns)).toBe(
       "\nYou:\n\nHello there\n\nGemini:\n\nready\n",

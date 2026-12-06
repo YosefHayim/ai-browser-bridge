@@ -3,15 +3,21 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { ChatSite } from "@/providers/chat-site.ts";
+import {
+  type ChatSite,
+  pickSiteId,
+  pickSiteLabel,
+  type SiteId,
+} from "@/providers/chat-site.ts";
 import { sendPrompt } from "./duck-composer.ts";
 import { listConversations, openConversation } from "./duck-conversations.ts";
 import { getPageThread } from "./duck-page-thread.ts";
 import { getFinishedReplies, waitForReply } from "./duck-reply-reader.ts";
 
 export class DuckProvider implements ChatSite {
-  readonly id = "duck" as const;
   readonly homeUrl = "https://duck.ai/chat";
+  readonly id: SiteId;
+  readonly label: string;
   readonly getReplies = getFinishedReplies;
   readonly getThread = getPageThread;
   readonly openConversation: typeof openConversation;
@@ -20,6 +26,8 @@ export class DuckProvider implements ChatSite {
   readonly waitForReply: typeof waitForReply;
 
   constructor() {
+    this.id = pickSiteId(this.homeUrl);
+    this.label = pickSiteLabel(this.id);
     this.openConversation = openConversation;
     this.listConversations = listConversations;
     this.sendPrompt = sendPrompt;
@@ -44,3 +52,5 @@ export class DuckProvider implements ChatSite {
     return false;
   }
 }
+
+export const duck = new DuckProvider();
