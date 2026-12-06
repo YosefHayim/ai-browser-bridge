@@ -14,7 +14,7 @@ describe("chooseArenaModel", () => {
     var clicks = 0;
     const page = idleTab({
       async evaluate(browserFunction) {
-        if (browserFunction.name == "readArenaModelNames") {
+        if (browserFunction.name == "getArenaModelNames") {
           return ["Max", "mimo-v2.6-flash"] as never;
         }
 
@@ -24,7 +24,7 @@ describe("chooseArenaModel", () => {
           return true as never;
         }
 
-        if (browserFunction.name == "readSelectedArenaModel") {
+        if (browserFunction.name == "getSelectedArenaModel") {
           return "mimo-v2.6-flash" as never;
         }
 
@@ -43,7 +43,7 @@ describe("chooseArenaModel", () => {
   test("refuses a model the page does not show", async () => {
     const page = idleTab({
       async evaluate(browserFunction) {
-        if (browserFunction.name == "readArenaModelNames") {
+        if (browserFunction.name == "getArenaModelNames") {
           return ["Max"] as never;
         }
 

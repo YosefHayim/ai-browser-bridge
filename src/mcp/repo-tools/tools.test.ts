@@ -12,28 +12,28 @@ describe("createToolReply", () => {
   test("keeps short Tool output intact", () => {
     const reply = createToolReply("file is unchanged");
 
-    expect(readReplyText(reply)).toBe("file is unchanged");
+    expect(pickToolReply(reply)).toBe("file is unchanged");
   });
 
   test("trims oversized Tool output", () => {
     const outputLimit = 20_000;
     const longMessage = `${"a".repeat(outputLimit)}trailing text`;
     const reply = createToolReply(longMessage);
-    const replyText = readReplyText(reply);
+    const printedReply = pickToolReply(reply);
 
-    expect(replyText.startsWith("a".repeat(outputLimit))).toBe(true);
-    expect(replyText).toContain("[trimmed: output exceeded 20000 chars]");
+    expect(printedReply.startsWith("a".repeat(outputLimit))).toBe(true);
+    expect(printedReply).toContain("[trimmed: output exceeded 20000 chars]");
   });
 
   test("sanitizes control sequences and inline secrets", () => {
     const reply = createToolReply(
       "\u001B[31mtoken: abc123456\u001B[0m sk-livekey123456",
     );
-    const replyText = readReplyText(reply);
+    const printedReply = pickToolReply(reply);
 
-    expect(replyText).not.toContain("\u001B");
-    expect(replyText).toContain("token: [redacted]");
-    expect(replyText).not.toContain("sk-livekey123456");
+    expect(printedReply).not.toContain("\u001B");
+    expect(printedReply).toContain("token: [redacted]");
+    expect(printedReply).not.toContain("sk-livekey123456");
   });
 });
 
@@ -41,9 +41,9 @@ describe("createToolRateLimiter", () => {
   test("allows each Tool once per window", () => {
     const rateLimiter = createToolRateLimiter(60_000, 1);
 
-    expect(rateLimiter.allows("read_file")).toBe(true);
-    expect(rateLimiter.allows("read_file")).toBe(false);
-    expect(rateLimiter.allows("git_diff")).toBe(true);
+    expect(rateLimiter.canAcceptToolCall("read_file")).toBe(true);
+    expect(rateLimiter.canAcceptToolCall("read_file")).toBe(false);
+    expect(rateLimiter.canAcceptToolCall("git_diff")).toBe(true);
   });
 
   test("runTool returns an error after the Tool window is exhausted", async () => {
@@ -54,11 +54,11 @@ describe("createToolRateLimiter", () => {
     const limitedReply = await runTool("unknown_tool", {}, toolContext);
 
     expect(limitedReply.isError).toBe(true);
-    expect(readReplyText(limitedReply)).toContain("rate limited");
+    expect(pickToolReply(limitedReply)).toContain("rate limited");
   });
 });
 
-function readReplyText(reply: { content: Array<{ text: string }> }): string {
+function pickToolReply(reply: { content: Array<{ text: string }> }): string {
   const [content] = reply.content;
   if (content == null) throw new Error("Tool reply has no content");
 

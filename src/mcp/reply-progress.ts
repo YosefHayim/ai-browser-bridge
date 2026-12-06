@@ -27,8 +27,8 @@ export class McpReplyProgress extends ReplyListener {
     this.sender = sender;
   }
 
-  override async receive(replyText: string): Promise<void> {
-    const isEmpty = replyText.length == 0;
+  override async receive(reply: string): Promise<void> {
+    const isEmpty = reply.length == 0;
     if (isEmpty) return;
 
     this.progress += 1;
@@ -37,7 +37,7 @@ export class McpReplyProgress extends ReplyListener {
       params: {
         progressToken: this.progressToken,
         progress: this.progress,
-        message: replyText,
+        message: reply,
       },
     });
   }

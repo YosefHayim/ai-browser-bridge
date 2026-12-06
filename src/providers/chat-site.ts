@@ -3,7 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import type { PageTurn } from "@/providers/chatgpt/page-thread.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 
 export interface SidebarConversation {
   id: string;

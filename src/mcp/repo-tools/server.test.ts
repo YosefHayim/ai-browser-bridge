@@ -41,7 +41,7 @@ describe("startInboundMcpServer", () => {
       expect(client.getProtocolEra()).toBe("modern");
 
       const listedTools = await client.listTools();
-      const toolNames = listedTools.tools.map(readToolName).sort();
+      const toolNames = listedTools.tools.map(pickToolName).sort();
       expect(toolNames).toEqual([
         "apply_patch",
         "git_diff",
@@ -50,16 +50,16 @@ describe("startInboundMcpServer", () => {
         "read_file",
       ]);
 
-      const readTool = findTool(listedTools.tools, "read_file");
-      expect(readTool.annotations?.readOnlyHint).toBe(true);
+      const pickTool = findTool(listedTools.tools, "read_file");
+      expect(pickTool.annotations?.readOnlyHint).toBe(true);
       const installTool = findTool(listedTools.tools, "install");
       expect(installTool.annotations?.destructiveHint).toBe(true);
 
-      const readReply = await client.callTool({
+      const pickReply = await client.callTool({
         name: "read_file",
         arguments: { path: "note.txt" },
       });
-      expect(JSON.stringify(readReply)).toContain("hello from the sandbox");
+      expect(JSON.stringify(pickReply)).toContain("hello from the sandbox");
 
       const rejected = await fetch(handle.localUrl, {
         method: "POST",
@@ -76,7 +76,7 @@ describe("startInboundMcpServer", () => {
   });
 });
 
-function readToolName(tool: { name: string }): string {
+function pickToolName(tool: { name: string }): string {
   return tool.name;
 }
 

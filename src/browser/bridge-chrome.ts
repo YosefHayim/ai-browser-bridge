@@ -11,7 +11,7 @@ import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 
 // The everyday Chrome already listens on 9222 in inspect mode, and that mode
 // asks for Allow on every connection. The bridge profile uses its own port.
-export const bridgeDebugPort = 9333;
+export const BRIDGE_DEBUG_PORT = 9333;
 
 const bridgeStartWaitMilliseconds = 30_000;
 const bridgeStartPollMilliseconds = 200;
@@ -24,7 +24,7 @@ export interface BridgeChromeCommand {
 export interface BridgeChromeLaunch {
   port: number;
   profileRoot: string;
-  readVersion: (endpoint: string) => Promise<boolean>;
+  isVersionReady: (endpoint: string) => Promise<boolean>;
   launch: (chromeArguments: string[]) => void;
   waitMilliseconds?: number;
 }
@@ -69,14 +69,14 @@ export function commandForBridgeChrome(
   };
 }
 
-export async function readBridgePortStatus(
-  launch: Pick<BridgeChromeLaunch, "port" | "readVersion"> = {
-    port: bridgeDebugPort,
-    readVersion: getVersionReady,
+export async function getBridgePortStatus(
+  launch: Pick<BridgeChromeLaunch, "port" | "isVersionReady"> = {
+    port: BRIDGE_DEBUG_PORT,
+    isVersionReady: isVersionReady,
   },
 ): Promise<"ready" | "closed"> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
-  const ready = await launch.readVersion(endpoint);
+  const ready = await launch.isVersionReady(endpoint);
 
   if (ready) return "ready";
 
@@ -87,7 +87,7 @@ export async function ensureBridgeChrome(
   launch: BridgeChromeLaunch = defaultBridgeChromeLaunch(),
 ): Promise<string> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
-  const alreadyOpen = await launch.readVersion(endpoint);
+  const alreadyOpen = await launch.isVersionReady(endpoint);
 
   if (alreadyOpen) return endpoint;
 
@@ -107,7 +107,7 @@ export async function ensureBridgeChrome(
   while (Date.now() < deadline) {
     await setTimeout(bridgeStartPollMilliseconds);
 
-    const opened = await launch.readVersion(endpoint);
+    const opened = await launch.isVersionReady(endpoint);
 
     if (opened) return endpoint;
   }
@@ -117,9 +117,9 @@ export async function ensureBridgeChrome(
 
 function defaultBridgeChromeLaunch(): BridgeChromeLaunch {
   return {
-    port: bridgeDebugPort,
+    port: BRIDGE_DEBUG_PORT,
     profileRoot: bridgeChromeProfileRoot(),
-    readVersion: getVersionReady,
+    isVersionReady: isVersionReady,
     launch: startBridgeChromeProcess,
   };
 }
@@ -134,7 +134,7 @@ function startBridgeChromeProcess(chromeArguments: string[]): void {
   child.unref();
 }
 
-async function getVersionReady(endpoint: string): Promise<boolean> {
+async function isVersionReady(endpoint: string): Promise<boolean> {
   try {
     const reply = await fetch(`${endpoint}/json/version`, {
       signal: AbortSignal.timeout(1_500),

@@ -1,109 +1,116 @@
 // Checks the fields of one MCP tool call.
 // Each reader accepts only the type that tool is willing to run.
 
-export function readArgumentRecord(value: unknown): Record<string, unknown> {
-  if (value == null) return {};
-  if (typeof value != "object" || Array.isArray(value)) {
+export function pickArgumentFields(
+  toolArguments: unknown,
+): Record<string, unknown> {
+  if (toolArguments == null) return {};
+  if (typeof toolArguments != "object" || Array.isArray(toolArguments)) {
     throw new Error("Tool arguments must be an object");
   }
 
-  const record: Record<string, unknown> = {};
-  for (const [key, field] of Object.entries(value)) {
-    record[key] = field;
+  const argumentFields: Record<string, unknown> = {};
+  for (const [key, field] of Object.entries(toolArguments)) {
+    argumentFields[key] = field;
   }
 
-  return record;
+  return argumentFields;
 }
 
-export function readRequiredString(
-  record: Record<string, unknown>,
+export function pickRequiredString(
+  argumentFields: Record<string, unknown>,
   key: string,
 ): string {
-  const value = record[key];
+  const argumentField = argumentFields[key];
 
-  if (typeof value != "string") throw new Error(`${key} must be a string`);
+  if (typeof argumentField != "string")
+    throw new Error(`${key} must be a string`);
 
-  return value;
+  return argumentField;
 }
 
-export function readOptionalString(
-  record: Record<string, unknown>,
+export function pickOptionalString(
+  argumentFields: Record<string, unknown>,
   key: string,
 ): string | undefined {
-  if (key in record == false) return undefined;
+  if (key in argumentFields == false) return undefined;
 
-  const value = record[key];
+  const argumentField = argumentFields[key];
 
-  if (value == null) return undefined;
-  if (typeof value != "string") throw new Error(`${key} must be a string`);
+  if (argumentField == null) return undefined;
+  if (typeof argumentField != "string")
+    throw new Error(`${key} must be a string`);
 
-  return value;
+  return argumentField;
 }
 
-export function readOptionalBoolean(
-  record: Record<string, unknown>,
+export function pickOptionalBoolean(
+  argumentFields: Record<string, unknown>,
   key: string,
 ): boolean | undefined {
-  if (key in record == false) return undefined;
+  if (key in argumentFields == false) return undefined;
 
-  const value = record[key];
+  const argumentField = argumentFields[key];
 
-  if (value == null) return undefined;
-  if (typeof value != "boolean") throw new Error(`${key} must be a boolean`);
+  if (argumentField == null) return undefined;
+  if (typeof argumentField != "boolean")
+    throw new Error(`${key} must be a boolean`);
 
-  return value;
+  return argumentField;
 }
 
-export function readOptionalPositiveInteger(
-  record: Record<string, unknown>,
+export function pickOptionalPositiveInteger(
+  argumentFields: Record<string, unknown>,
   key: string,
 ): number | undefined {
-  if (key in record == false) return undefined;
+  if (key in argumentFields == false) return undefined;
 
-  const value = record[key];
+  const argumentField = argumentFields[key];
 
-  if (value == null) return undefined;
+  if (argumentField == null) return undefined;
 
   const isPositiveInteger =
-    typeof value == "number" && Number.isInteger(value) && value > 0;
+    typeof argumentField == "number" &&
+    Number.isInteger(argumentField) &&
+    argumentField > 0;
   if (isPositiveInteger == false) {
     throw new Error(`${key} must be a positive integer`);
   }
 
-  return value;
+  return argumentField;
 }
 
-export function readRequiredStrings(
-  record: Record<string, unknown>,
+export function pickRequiredStrings(
+  argumentFields: Record<string, unknown>,
   key: string,
 ): string[] {
-  const value = record[key];
+  const argumentField = argumentFields[key];
 
-  if (Array.isArray(value) == false || value.length == 0) {
+  if (Array.isArray(argumentField) == false || argumentField.length == 0) {
     throw new Error(`${key} must be a non-empty array of strings`);
   }
 
-  const texts: string[] = [];
-  for (const item of value) {
-    if (typeof item != "string") {
+  const argumentStrings: string[] = [];
+  for (const listedArgument of argumentField) {
+    if (typeof listedArgument != "string") {
       throw new Error(`${key} must be a non-empty array of strings`);
     }
 
-    texts.push(item);
+    argumentStrings.push(listedArgument);
   }
 
-  return texts;
+  return argumentStrings;
 }
 
-export function readChoice<Choice extends string>(
-  record: Record<string, unknown>,
+export function pickChoice<Choice extends string>(
+  argumentFields: Record<string, unknown>,
   key: string,
   choices: readonly Choice[],
 ): Choice {
-  const value = readRequiredString(record, key);
+  const argumentField = pickRequiredString(argumentFields, key);
 
   for (const choice of choices) {
-    if (choice == value) return choice;
+    if (choice == argumentField) return choice;
   }
 
   throw new Error(`${key} must be one of: ${choices.join(", ")}`);

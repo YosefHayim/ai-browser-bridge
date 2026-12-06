@@ -99,14 +99,14 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
 
   return {
     command: command as CliCommandName,
-    flags: readFlags(parsed.values),
+    flags: pickFlags(parsed.values),
 
     // Drop the command so each command receives only its own arguments.
     positionals: parsed.positionals.slice(1),
   };
 }
 
-export function readPromptInvocation(
+export function pickPromptInvocation(
   invocation: ParsedCliInvocation,
 ): string | undefined {
   const promptFromArguments = invocation.positionals.join(" ").trim();
@@ -117,7 +117,7 @@ export function readPromptInvocation(
   return invocation.flags.prompt;
 }
 
-export function readQueryInvocation(
+export function pickQueryInvocation(
   invocation: ParsedCliInvocation,
 ): string | undefined {
   const queryFromArguments = invocation.positionals.join(" ").trim();
@@ -128,7 +128,7 @@ export function readQueryInvocation(
   return invocation.flags.fuzzy;
 }
 
-export function readInspectInvocation(
+export function pickInspectInvocation(
   invocation: ParsedCliInvocation,
 ): string | undefined {
   if (invocation.positionals.length > 1)
@@ -141,7 +141,7 @@ export function readInspectInvocation(
   return conversationId;
 }
 
-function readFlags(parsedValues: {
+function pickFlags(parsedValues: {
   repo?: string;
   port?: string;
   provider?: string;

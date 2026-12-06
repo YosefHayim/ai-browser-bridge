@@ -10,8 +10,8 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
+import { ChatGptProvider } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
-import { ChatGptProvider } from "@/providers/chatgpt/provider.ts";
 import { openNamedSite } from "@/providers/open-site.ts";
 
 export async function runHoldWork(

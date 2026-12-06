@@ -15,7 +15,7 @@ import {
 import type { SiteId } from "@/providers/chat-site.ts";
 import { siteLabel } from "@/providers/open-site.ts";
 import { refuseSiteTool } from "@/providers/site-capabilities.ts";
-import { type ResolvedSettings, readSettings } from "@/settings.ts";
+import { getSettings, type ResolvedSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
 import { TerminalReplyPrinter } from "./terminal-reply.ts";
@@ -25,7 +25,7 @@ export interface AskConversationChoice {
   startNew: boolean;
 }
 
-export function readAskConversation(
+export function pickAskConversation(
   flags: CliOptionValues,
 ): AskConversationChoice {
   const conversationId = flags.conversation;
@@ -45,18 +45,21 @@ export async function runAsk(
   prompt: string | undefined,
   readline: Interface,
 ): Promise<void> {
-  const timeoutMs = readTimeout(flags.timeout);
-  const providedPrompt = readProvidedPrompt(prompt);
-  const isHeadlessWithoutPrompt = needsTerminal(providedPrompt, flags.asJson);
+  const timeoutMs = pickTimeout(flags.timeout);
+  const providedPrompt = pickProvidedPrompt(prompt);
+  const isAskMissingPrompt = isHeadlessWithoutPrompt(
+    providedPrompt,
+    flags.asJson,
+  );
 
-  if (isHeadlessWithoutPrompt) {
+  if (isAskMissingPrompt) {
     throw new Error(
       "Interactive ask needs a terminal. Pass a prompt or pipe text into --prompt.",
     );
   }
 
-  const conversationChoice = readAskConversation(flags);
-  const settings = await readSettings(flags);
+  const conversationChoice = pickAskConversation(flags);
+  const settings = await getSettings(flags);
   const hasProvidedPrompt = providedPrompt != null;
 
   if (hasProvidedPrompt) {
@@ -68,12 +71,12 @@ export async function runAsk(
 
     try {
       const holdAnswer = await askThroughChromeHold(
-        buildHeldAsk(
+        createHeldAsk(
           settings,
           providedPrompt,
           timeoutMs,
           undefined,
-          readAskTarget(flags, conversationChoice),
+          pickAskTarget(flags, conversationChoice),
           conversationChoice.startNew,
         ),
         undefined,
@@ -123,14 +126,12 @@ async function runInteractiveAsk(
   );
 
   while (true) {
-    const promptFromReader = (
-      await readline.question(`${promptLabel}> `)
-    ).trim();
-    const isExitRequested = isExitPrompt(promptFromReader);
+    const typedPrompt = (await readline.question(`${promptLabel}> `)).trim();
+    const isExitRequested = isExitPrompt(typedPrompt);
 
     if (isExitRequested) break;
 
-    const isNewConversation = promptFromReader == "/new";
+    const isNewConversation = typedPrompt == "/new";
 
     if (isNewConversation) {
       startNew = true;
@@ -139,12 +140,12 @@ async function runInteractiveAsk(
       continue;
     }
 
-    const isPromptEmpty = promptFromReader.length == 0;
+    const isPromptEmpty = typedPrompt.length == 0;
 
     if (isPromptEmpty) continue;
 
     const turnStartsNew = startNew;
-    const target = readAskTarget(flags, {
+    const target = pickAskTarget(flags, {
       startNew: turnStartsNew,
     });
 
@@ -167,9 +168,9 @@ async function runInteractiveAsk(
 
     try {
       const holdAnswer = await askThroughChromeHold(
-        buildHeldAsk(
+        createHeldAsk(
           settings,
-          promptFromReader,
+          typedPrompt,
           timeoutMs,
           conversationId,
           target,
@@ -194,7 +195,7 @@ async function runInteractiveAsk(
   }
 }
 
-function buildHeldAsk(
+function createHeldAsk(
   settings: ResolvedSettings,
   prompt: string,
   timeoutMs: number | undefined,
@@ -223,7 +224,7 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
 
   if (label == "ChatGPT") return;
 
-  const id = readSiteId(flags.provider);
+  const id = pickSiteId(flags.provider);
 
   const requestedName = flags.model;
   const isNameRefused =
@@ -248,7 +249,7 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
   refuseSiteTool(label, id, "research", flags.research == true);
 }
 
-function readSiteId(provider: string | undefined): SiteId {
+function pickSiteId(provider: string | undefined): SiteId {
   if (provider == "claude") return "claude";
   if (provider == "gemini") return "gemini";
   if (provider == "grok") return "grok";
@@ -260,7 +261,7 @@ function readSiteId(provider: string | undefined): SiteId {
   return "chatgpt";
 }
 
-function readAskTarget(
+function pickAskTarget(
   flags: CliOptionValues,
   conversationChoice: AskConversationChoice,
 ): AskTarget {
@@ -280,14 +281,14 @@ function readAskTarget(
 
   if (hasQuery) target.query = query;
 
-  const tools = readAskTools(flags);
+  const tools = pickAskTools(flags);
 
   if (tools != null) target.tools = tools;
 
   return target;
 }
 
-function readAskTools(flags: CliOptionValues): AskTools | undefined {
+function pickAskTools(flags: CliOptionValues): AskTools | undefined {
   const filePath = flags.file;
   const hasFile = filePath != null && filePath.length > 0;
   const hasTool =
@@ -309,15 +310,18 @@ function readAskTools(flags: CliOptionValues): AskTools | undefined {
   return tools;
 }
 
-function needsTerminal(prompt: string | undefined, asJson: boolean): boolean {
+function isHeadlessWithoutPrompt(
+  prompt: string | undefined,
+  asJson: boolean,
+): boolean {
   const hasPrompt = prompt != null;
 
   if (hasPrompt) return false;
 
-  return isJsonOutput(asJson);
+  return isHeadlessAsk(asJson);
 }
 
-function isJsonOutput(asJson: boolean): boolean {
+function isHeadlessAsk(asJson: boolean): boolean {
   if (asJson) return true;
   return process.stdin.isTTY == false;
 }
@@ -330,7 +334,7 @@ function isExitPrompt(prompt: string): boolean {
   return prompt == "/quit";
 }
 
-function readProvidedPrompt(candidate: string | undefined): string | undefined {
+function pickProvidedPrompt(candidate: string | undefined): string | undefined {
   if (candidate == null) return undefined;
 
   const isEmpty = candidate.length == 0;
@@ -340,7 +344,7 @@ function readProvidedPrompt(candidate: string | undefined): string | undefined {
   return candidate;
 }
 
-function readTimeout(candidate: string | undefined): number | undefined {
+function pickTimeout(candidate: string | undefined): number | undefined {
   if (candidate == null) return undefined;
 
   const timeoutMs = Number(candidate);

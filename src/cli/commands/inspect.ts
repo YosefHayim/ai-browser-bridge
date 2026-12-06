@@ -1,10 +1,10 @@
 // Prints a saved conversation between ChatGPT and a local agent.
 // Each speaker is its own block, with a blank line after the name and between turns.
 
-import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import type { ExchangeLine } from "@/exchange-log.ts";
-import { ExchangeTail, readExchanges } from "@/exchange-log.ts";
-import { readSettings } from "@/settings.ts";
+import { ExchangeTail, getExchanges } from "@/exchange-log.ts";
+import { getSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export interface InspectFilter {
@@ -12,7 +12,7 @@ export interface InspectFilter {
   from?: string;
 }
 
-export interface TailState {
+export interface InspectTail {
   conversationId?: string;
   pinned: boolean;
   from?: string;
@@ -24,14 +24,16 @@ export async function runInspect(
   flags: CliOptionValues,
   requestedConversation: string | undefined,
 ): Promise<void> {
-  const settings = await readSettings(flags);
-  const filter = readInspectFilter(flags, requestedConversation);
-  const exchanges = await readExchanges(settings.repoPath);
+  const settings = await getSettings(flags);
+  const filter = pickInspectFilter(flags, requestedConversation);
+  const exchanges = await getExchanges(settings.repoPath);
   const picked = pickExchanges(exchanges, filter);
-  const tail = createTailState(exchanges, picked, filter);
+  const tail = createInspectTail(exchanges, picked, filter);
 
   if (flags.follow == false) {
-    process.stdout.write(renderSnapshot(exchanges, picked, tail, flags.asJson));
+    process.stdout.write(
+      describeInspectSnapshot(exchanges, picked, tail, flags.asJson),
+    );
     return;
   }
 
@@ -39,7 +41,7 @@ export async function runInspect(
     for (const exchange of picked) console.log(JSON.stringify(exchange));
   }
   if (flags.asJson == false && picked.length > 0)
-    process.stdout.write(renderInspect(picked, tail));
+    process.stdout.write(describeInspect(picked, tail));
 
   const controller = new AbortController();
   process.once("SIGINT", stopTail);
@@ -84,51 +86,51 @@ export function pickExchanges(
 }
 
 export function stepTail(
-  state: TailState,
+  tail: InspectTail,
   exchange: ExchangeLine,
-): { state: TailState; ready: ExchangeLine[] } {
-  const isChosenSpeaker = isForSpeaker(exchange, state.from);
+): { tail: InspectTail; ready: ExchangeLine[] } {
+  const isChosenSpeaker = isForSpeaker(exchange, tail.from);
 
   if (isChosenSpeaker == false) {
-    return { state: dropHeldTurn(state, exchange), ready: [] };
+    return { tail: dropHeldTurn(tail, exchange), ready: [] };
   }
 
   const isInFlight = exchange.conversationId == null;
 
   if (
     isInFlight &&
-    state.pinned &&
-    state.turnIds.includes(exchange.turnId) == false
+    tail.pinned &&
+    tail.turnIds.includes(exchange.turnId) == false
   ) {
-    return { state: { ...state, held: [...state.held, exchange] }, ready: [] };
+    return { tail: { ...tail, held: [...tail.held, exchange] }, ready: [] };
   }
 
-  if (isInFlight) return acceptExchange(state, exchange, state.conversationId);
+  if (isInFlight) return acceptExchange(tail, exchange, tail.conversationId);
 
   const isSameConversation =
-    state.conversationId == null ||
-    exchange.conversationId == state.conversationId;
+    tail.conversationId == null ||
+    exchange.conversationId == tail.conversationId;
 
   if (isSameConversation) {
     return acceptExchange(
-      state,
+      tail,
       exchange,
-      state.conversationId ?? exchange.conversationId,
+      tail.conversationId ?? exchange.conversationId,
     );
   }
 
-  const turnAlreadyShown = state.turnIds.includes(exchange.turnId);
+  const turnAlreadyShown = tail.turnIds.includes(exchange.turnId);
 
-  if (turnAlreadyShown && state.pinned == false) {
-    return acceptExchange(state, exchange, exchange.conversationId);
+  if (turnAlreadyShown && tail.pinned == false) {
+    return acceptExchange(tail, exchange, exchange.conversationId);
   }
 
-  return { state: dropHeldTurn(state, exchange), ready: [] };
+  return { tail: dropHeldTurn(tail, exchange), ready: [] };
 }
 
-export function renderInspect(
+export function describeInspect(
   exchanges: ExchangeLine[],
-  tail: TailState,
+  tail: InspectTail,
 ): string {
   if (exchanges.length == 0) return "No conversation yet.\n";
 
@@ -136,14 +138,14 @@ export function renderInspect(
 
   if (headerId == null) headerId = "new";
 
-  return `conversation ${headerId}\n\n${describeThreadSize(exchanges)}${exchanges.map(formatExchange).join("")}`;
+  return `conversation ${headerId}\n\n${describeThreadSize(exchanges)}${exchanges.map(describeExchange).join("")}`;
 }
 
-function createTailState(
+function createInspectTail(
   exchanges: ExchangeLine[],
   picked: ExchangeLine[],
   filter: InspectFilter,
-): TailState {
+): InspectTail {
   const pinned =
     filter.conversationId != null && filter.conversationId.length > 0;
   const turnIds: string[] = [];
@@ -152,7 +154,7 @@ function createTailState(
       turnIds.push(exchange.turnId);
   }
 
-  const tail: TailState = {
+  const tail: InspectTail = {
     pinned,
     turnIds,
     held: [],
@@ -172,34 +174,34 @@ function createTailState(
 async function followMatching(
   repoRoot: string,
   seenLineCount: number,
-  tail: TailState,
+  tail: InspectTail,
   asJson: boolean,
   shownHeader: string | undefined,
   signal: AbortSignal,
 ): Promise<void> {
-  var state = tail;
+  var currentTail = tail;
   var header = shownHeader;
   const exchangeTail = new ExchangeTail(repoRoot, seenLineCount);
 
   while (signal.aborted == false) {
-    const freshExchanges = await exchangeTail.readNew(signal);
+    const freshExchanges = await exchangeTail.getNew(signal);
 
     for (const exchange of freshExchanges) {
-      const step = stepTail(state, exchange);
+      const step = stepTail(currentTail, exchange);
 
-      state = step.state;
+      currentTail = step.tail;
 
-      const nextHeader = state.conversationId ?? header ?? "new";
+      const nextHeader = currentTail.conversationId ?? header ?? "new";
 
       for (const ready of step.ready) {
-        writeReadyExchange(ready, nextHeader, asJson, header);
+        printReadyExchange(ready, nextHeader, asJson, header);
         header = nextHeader;
       }
     }
   }
 }
 
-function writeReadyExchange(
+function printReadyExchange(
   exchange: ExchangeLine,
   header: string,
   asJson: boolean,
@@ -212,13 +214,13 @@ function writeReadyExchange(
 
   if (header != shownHeader) process.stdout.write(`conversation ${header}\n`);
 
-  process.stdout.write(formatExchange(exchange));
+  process.stdout.write(describeExchange(exchange));
 }
 
-function renderSnapshot(
+function describeInspectSnapshot(
   exchanges: ExchangeLine[],
   picked: ExchangeLine[],
-  tail: TailState,
+  tail: InspectTail,
   asJson: boolean,
 ): string {
   if (picked.length == 0) {
@@ -226,33 +228,33 @@ function renderSnapshot(
     return "No matching turns.\n";
   }
 
-  if (asJson) return renderInspectJson(picked);
+  if (asJson) return describeInspectJson(picked);
 
-  return renderInspect(picked, tail);
+  return describeInspect(picked, tail);
 }
 
-function readInspectFilter(
+function pickInspectFilter(
   flags: CliOptionValues,
   requestedConversation: string | undefined,
 ): InspectFilter {
   const filter: InspectFilter = {};
-  const conversationId = readRequestedConversation(requestedConversation);
-  const from = readRequestedSpeaker(flags.from);
+  const conversationId = pickRequestedConversation(requestedConversation);
+  const from = pickRequestedSpeaker(flags.from);
   if (conversationId != null) filter.conversationId = conversationId;
   if (from != null) filter.from = from;
 
   return filter;
 }
 
-function readRequestedConversation(
+function pickRequestedConversation(
   candidate: string | undefined,
 ): string | undefined {
   if (candidate == null || candidate.length == 0) return undefined;
 
-  return readConversationIdFromUrl(candidate) ?? candidate;
+  return pickConversationIdFromUrl(candidate) ?? candidate;
 }
 
-function readRequestedSpeaker(
+function pickRequestedSpeaker(
   candidate: string | undefined,
 ): string | undefined {
   if (candidate == null) return undefined;
@@ -351,38 +353,38 @@ function latestConversationId(exchanges: ExchangeLine[]): string | undefined {
 }
 
 function acceptExchange(
-  state: TailState,
+  tail: InspectTail,
   exchange: ExchangeLine,
   conversationId: string | undefined,
-): { state: TailState; ready: ExchangeLine[] } {
-  const heldForTurn = state.held.filter(function sameTurn(held) {
+): { tail: InspectTail; ready: ExchangeLine[] } {
+  const heldForTurn = tail.held.filter(function sameTurn(held) {
     return held.turnId == exchange.turnId;
   });
-  const heldRest = state.held.filter(function otherTurn(held) {
+  const heldRest = tail.held.filter(function otherTurn(held) {
     return held.turnId != exchange.turnId;
   });
-  let turnIds = state.turnIds;
+  let turnIds = tail.turnIds;
 
-  if (state.turnIds.includes(exchange.turnId) == false) {
-    turnIds = [...state.turnIds, exchange.turnId];
+  if (tail.turnIds.includes(exchange.turnId) == false) {
+    turnIds = [...tail.turnIds, exchange.turnId];
   }
 
-  const nextState: TailState = { ...state, turnIds, held: heldRest };
-  if (conversationId != null) nextState.conversationId = conversationId;
-  else delete nextState.conversationId;
+  const nextTail: InspectTail = { ...tail, turnIds, held: heldRest };
+  if (conversationId != null) nextTail.conversationId = conversationId;
+  else delete nextTail.conversationId;
 
   return {
-    state: nextState,
+    tail: nextTail,
     ready: [...heldForTurn, exchange],
   };
 }
 
-function dropHeldTurn(state: TailState, exchange: ExchangeLine): TailState {
-  if (exchange.conversationId == null) return state;
+function dropHeldTurn(tail: InspectTail, exchange: ExchangeLine): InspectTail {
+  if (exchange.conversationId == null) return tail;
 
   return {
-    ...state,
-    held: state.held.filter(function otherTurn(held) {
+    ...tail,
+    held: tail.held.filter(function otherTurn(held) {
       return held.turnId != exchange.turnId;
     }),
   };
@@ -435,7 +437,7 @@ function latestLocalPrompt(
   return undefined;
 }
 
-function formatExchange(exchange: ExchangeLine): string {
+function describeExchange(exchange: ExchangeLine): string {
   const speaker = speakerLabel(exchange.from);
   const shownWords = stripChatGptLabel(exchange.text);
 
@@ -490,6 +492,6 @@ function stripChatGptLabel(turnWords: string): string {
   return turnWords.trim();
 }
 
-function renderInspectJson(exchanges: ExchangeLine[]): string {
+function describeInspectJson(exchanges: ExchangeLine[]): string {
   return `${JSON.stringify(exchanges, null, 2)}\n`;
 }

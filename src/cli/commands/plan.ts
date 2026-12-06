@@ -1,14 +1,14 @@
 // Prints the latest decision written in the conversation log.
 // A decision is a turn whose text starts with Plan:.
 
-import { readConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import type { ExchangeLine } from "@/exchange-log.ts";
-import { readExchanges } from "@/exchange-log.ts";
-import { readSettings } from "@/settings.ts";
+import { getExchanges } from "@/exchange-log.ts";
+import { getSettings } from "@/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { type InspectFilter, pickExchanges } from "./inspect.ts";
 
-export function readPlanConversation(
+export function pickPlanConversation(
   positionals: string[],
 ): string | undefined {
   if (positionals.length > 1) throw new Error("Pass one conversation id.");
@@ -17,7 +17,7 @@ export function readPlanConversation(
 
   if (requested == null || requested.length == 0) return undefined;
 
-  const idInUrl = readConversationIdFromUrl(requested);
+  const idInUrl = pickConversationIdFromUrl(requested);
 
   if (idInUrl != null) return idInUrl;
 
@@ -28,8 +28,8 @@ export async function runPlan(
   flags: CliOptionValues,
   requestedConversation: string | undefined,
 ): Promise<void> {
-  const settings = await readSettings(flags);
-  const exchanges = await readExchanges(settings.repoPath);
+  const settings = await getSettings(flags);
+  const exchanges = await getExchanges(settings.repoPath);
   const filter: InspectFilter = {};
 
   if (requestedConversation != null) {
@@ -49,7 +49,7 @@ export async function runPlan(
     return;
   }
 
-  process.stdout.write(formatPlan(plan));
+  process.stdout.write(describePlan(plan));
 }
 
 export function latestPlan(
@@ -72,7 +72,7 @@ export function latestPlan(
   return undefined;
 }
 
-function formatPlan(plan: ExchangeLine): string {
+function describePlan(plan: ExchangeLine): string {
   let conversationId = "new";
 
   if (plan.conversationId != null) conversationId = plan.conversationId;

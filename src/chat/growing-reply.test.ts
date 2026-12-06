@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { readReplyDelta } from "./growing-reply.ts";
+import { getReplyDelta } from "./growing-reply.ts";
 
-describe("readReplyDelta", () => {
+describe("getReplyDelta", () => {
   test("returns only the new characters", () => {
-    expect(readReplyDelta("Hello", "Hello there")).toBe(" there");
+    expect(getReplyDelta("Hello", "Hello there")).toBe(" there");
   });
 
   test("returns the full reply when the text is rewritten", () => {
-    expect(readReplyDelta("Hello there", "Hi")).toBe("Hi");
+    expect(getReplyDelta("Hello there", "Hi")).toBe("Hi");
   });
 });

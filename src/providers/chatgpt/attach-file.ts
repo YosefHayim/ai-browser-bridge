@@ -5,7 +5,7 @@ import { access } from "node:fs/promises";
 import { basename } from "node:path";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
-const fileInput = 'input[type="file"]';
+const fileFieldSelector = 'input[type="file"]';
 
 export async function attachAskFile(
   page: ChromeTab,
@@ -18,10 +18,10 @@ export async function attachAskFile(
   }
 
   const fileName = basename(filePath);
-  const attached = await page.setInputFiles(fileInput, [filePath]);
+  const attached = await page.setInputFiles(fileFieldSelector, [filePath]);
 
   if (attached) {
-    const shown = await page.evaluate(readAttachedFile, fileName);
+    const shown = await page.evaluate(getAttachedFile, fileName);
 
     if (shown == "shown") return;
   }
@@ -34,23 +34,23 @@ export async function attachAskFile(
 
   if (opened) await page.clickText("Add photos & files");
 
-  const retried = await page.setInputFiles(fileInput, [filePath]);
+  const retried = await page.setInputFiles(fileFieldSelector, [filePath]);
 
   if (retried == false) throw new Error("ChatGPT file input was not found.");
 
-  const shown = await page.evaluate(readAttachedFile, fileName);
+  const shown = await page.evaluate(getAttachedFile, fileName);
 
   if (shown != "shown") {
     throw new Error(`ChatGPT did not show the attached file. ${shown}`);
   }
 }
 
-function readAttachedFile(fileName: string): string {
-  const bodyElement = document.body;
-  var body = "";
+function getAttachedFile(fileName: string): string {
+  const pageElement = document.body;
+  var pageCopy = "";
 
-  if (bodyElement != null) body = bodyElement.innerText;
-  if (body.includes(fileName)) return "shown";
+  if (pageElement != null) pageCopy = pageElement.innerText;
+  if (pageCopy.includes(fileName)) return "shown";
 
   const inputs = document.querySelectorAll('input[type="file"]');
   var report = `inputs ${inputs.length}`;
@@ -58,8 +58,8 @@ function readAttachedFile(fileName: string): string {
   var mark = "";
   var parent: Element | null = null;
 
-  for (const input of inputs) {
-    parent = input.parentElement;
+  for (const fileChooser of inputs) {
+    parent = fileChooser.parentElement;
     mark = "";
 
     if (parent != null) {

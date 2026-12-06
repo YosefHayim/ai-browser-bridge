@@ -5,31 +5,31 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 
-export async function readUniqueReplies(
+export async function getUniqueReplies(
   page: ChromeTab,
-  readInPage: () => string[],
+  getInPage: () => string[],
 ): Promise<string[]> {
-  const replies = await page.evaluate(readInPage);
+  const replies = await page.evaluate(getInPage);
   const uniqueReplies = new Set(replies);
 
   return [...uniqueReplies];
 }
 
-export async function readSettledReplies(
+export async function getSettledReplies(
   page: ChromeTab,
-  readInPage: () => string[],
+  getInPage: () => string[],
 ): Promise<string[]> {
   // Older turns can finish drawing after the page opens.
   // Wait until the same list appears twice, so those turns are not a new reply.
   const settleDelayMilliseconds = 250;
   const settleTimeoutMilliseconds = 2_000;
   const deadline = Date.now() + settleTimeoutMilliseconds;
-  let previousReplies = await readReplySnapshot(page, readInPage);
+  let previousReplies = await getReplySnapshot(page, getInPage);
 
   while (Date.now() < deadline) {
     await setTimeout(settleDelayMilliseconds);
 
-    const currentReplies = await readReplySnapshot(page, readInPage);
+    const currentReplies = await getReplySnapshot(page, getInPage);
 
     if (currentReplies == null) continue;
 
@@ -38,7 +38,7 @@ export async function readSettledReplies(
       continue;
     }
 
-    const areTurnsUnchanged = sameReplyList(previousReplies, currentReplies);
+    const areTurnsUnchanged = isSameReplyList(previousReplies, currentReplies);
 
     if (areTurnsUnchanged) return currentReplies;
 
@@ -52,7 +52,7 @@ export async function readSettledReplies(
 
 export async function waitForSettledReply(
   page: ChromeTab,
-  readInPage: () => string[],
+  getInPage: () => string[],
   previousReplies: readonly string[],
   timeoutMs: number,
   listener: ReplyListener | undefined,
@@ -65,14 +65,14 @@ export async function waitForSettledReply(
   let announcedReply = "";
 
   while (Date.now() < deadline) {
-    const replies = await readReplySnapshot(page, readInPage);
+    const replies = await getReplySnapshot(page, getInPage);
 
     if (replies == null) {
       await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
-    const newestReply = readExtendedReply(replies, previousReplies);
+    const newestReply = pickExtendedReply(replies, previousReplies);
 
     if (newestReply == null) {
       await setTimeout(pollDelayMilliseconds);
@@ -83,14 +83,14 @@ export async function waitForSettledReply(
 
     await setTimeout(settleDelayMilliseconds);
 
-    const settledReplies = await readReplySnapshot(page, readInPage);
+    const settledReplies = await getReplySnapshot(page, getInPage);
 
     if (settledReplies == null) {
       await setTimeout(pollDelayMilliseconds);
       continue;
     }
 
-    const settledReply = readExtendedReply(settledReplies, previousReplies);
+    const settledReply = pickExtendedReply(settledReplies, previousReplies);
 
     if (settledReply == null) {
       await setTimeout(pollDelayMilliseconds);
@@ -115,12 +115,12 @@ export async function waitForSettledReply(
   );
 }
 
-async function readReplySnapshot(
+async function getReplySnapshot(
   page: ChromeTab,
-  readInPage: () => string[],
+  getInPage: () => string[],
 ): Promise<string[] | undefined> {
   try {
-    return await readUniqueReplies(page, readInPage);
+    return await getUniqueReplies(page, getInPage);
   } catch (error) {
     if (error instanceof Error == false) throw error;
 
@@ -134,7 +134,7 @@ async function readReplySnapshot(
   }
 }
 
-function readExtendedReply(
+function pickExtendedReply(
   replies: readonly string[],
   previousReplies: readonly string[],
 ): string | undefined {
@@ -151,7 +151,7 @@ function readExtendedReply(
   return replies.at(-1);
 }
 
-function sameReplyList(
+function isSameReplyList(
   earlierReplies: readonly string[],
   laterReplies: readonly string[],
 ): boolean {

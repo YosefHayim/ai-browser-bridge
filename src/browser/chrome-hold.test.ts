@@ -15,8 +15,8 @@ import {
 class HeardProgress extends ReplyListener {
   readonly lines: string[] = [];
 
-  override async receive(replyText: string): Promise<void> {
-    this.lines.push(replyText);
+  override async receive(reply: string): Promise<void> {
+    this.lines.push(reply);
   }
 }
 
@@ -159,9 +159,9 @@ describe("sendHeldAsk", () => {
     }
 
     function answer(connection: Socket): void {
-      connection.once("data", writeReply);
+      connection.once("data", sendReply);
 
-      function writeReply(): void {
+      function sendReply(): void {
         connection.write(`${JSON.stringify({ progress: "morning" })}\n`);
         connection.write(
           `${JSON.stringify({

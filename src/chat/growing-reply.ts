@@ -1,15 +1,15 @@
 // Turns a growing ChatGPT reply into the next piece of text to show.
 // The terminal printer uses the new part, and progress reads the token from the request.
 
-export function readReplyDelta(shownReply: string, replyText: string): string {
-  const isExtension = replyText.startsWith(shownReply);
+export function getReplyDelta(shownReply: string, reply: string): string {
+  const isExtension = reply.startsWith(shownReply);
 
-  if (isExtension) return replyText.slice(shownReply.length);
+  if (isExtension) return reply.slice(shownReply.length);
 
-  return replyText;
+  return reply;
 }
 
-export function readProgressToken(meta: unknown): string | number | undefined {
+export function pickProgressToken(meta: unknown): string | number | undefined {
   if (typeof meta != "object" || meta == null) return undefined;
   if ("progressToken" in meta == false) return undefined;
 

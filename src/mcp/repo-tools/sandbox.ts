@@ -25,7 +25,7 @@ export async function findSafePath(
 
   const root = await realpath(repoRoot);
   const candidate = await findRealPath(resolve(root, requestedPath));
-  const isEscape = escapesRoot(root, candidate);
+  const isEscape = isOutsideRepo(root, candidate);
 
   if (isEscape) throw new Error(`Path escapes Target repo: ${requestedPath}`);
 
@@ -46,7 +46,7 @@ async function findRealPath(candidate: string): Promise<string> {
   }
 }
 
-function escapesRoot(root: string, candidate: string): boolean {
+function isOutsideRepo(root: string, candidate: string): boolean {
   const relativePath = relative(root, candidate);
   const isParent = relativePath == "..";
 

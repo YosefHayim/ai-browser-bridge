@@ -2,7 +2,7 @@
 // A caller extends this class and replaces receive.
 
 export class ReplyListener {
-  async receive(replyText: string): Promise<void> {
-    void replyText;
+  async receive(reply: string): Promise<void> {
+    void reply;
   }
 }

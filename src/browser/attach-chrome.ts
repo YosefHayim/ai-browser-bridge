@@ -7,7 +7,7 @@ import {
   chromium,
   type Page,
 } from "playwright-core";
-import { bridgeDebugPort } from "./bridge-chrome.ts";
+import { BRIDGE_DEBUG_PORT } from "./bridge-chrome.ts";
 import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
 
 export interface AttachedChrome {
@@ -36,7 +36,7 @@ export class PlaywrightChromeController implements AttachedChrome {
   static async connect(
     settings: ChromeDebugAddress,
   ): Promise<PlaywrightChromeController> {
-    const endpoint = readEndpoint(settings);
+    const endpoint = pickEndpoint(settings);
     const connectTimeoutMs = settings.connectTimeoutMs ?? 30_000;
     const browser = await chromium.connectOverCDP(endpoint, {
       isLocal: true,
@@ -104,12 +104,12 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 }
 
-function readEndpoint(settings: ChromeDebugAddress): string {
+function pickEndpoint(settings: ChromeDebugAddress): string {
   const cdpUrl = settings.cdpUrl;
 
   if (cdpUrl != null) return cdpUrl;
 
-  const debugPort = settings.debugPort ?? bridgeDebugPort;
+  const debugPort = settings.debugPort ?? BRIDGE_DEBUG_PORT;
   // An HTTP debugging port does not show Chrome's Allow dialog.
   // The inspect websocket does, so this path never uses it.
 

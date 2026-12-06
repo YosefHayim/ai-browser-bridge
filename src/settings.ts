@@ -19,26 +19,26 @@ export interface RawCliSettings {
   cdpUrl?: string;
 }
 
-export async function findRepoRoot(inputPath: string): Promise<string> {
-  const absoluteInput = resolve(inputPath);
+export async function findRepoRoot(directory: string): Promise<string> {
+  const absoluteDirectory = resolve(directory);
 
   try {
-    const repoOutput = execFileSync(
+    const gitRoot = execFileSync(
       "git",
-      ["-C", absoluteInput, "rev-parse", "--show-toplevel"],
+      ["-C", absoluteDirectory, "rev-parse", "--show-toplevel"],
       {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
       },
     ).trim();
 
-    return await realpath(repoOutput);
+    return await realpath(gitRoot);
   } catch {
-    return await realpath(absoluteInput);
+    return await realpath(absoluteDirectory);
   }
 }
 
-export async function readSettings(
+export async function getSettings(
   flags: RawCliSettings,
 ): Promise<ResolvedSettings> {
   const defaultMcpPort = 8_765;

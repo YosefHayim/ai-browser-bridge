@@ -11,8 +11,8 @@ import {
   diagnoseChrome,
   inspectDebugPort,
   listChromeExecutablePaths,
+  pickBrowserSocketAddress,
   probeDebugPort,
-  readBrowserSocketAddress,
 } from "./chrome-doctor.ts";
 
 describe("listChromeExecutablePaths", () => {
@@ -113,9 +113,9 @@ describe("probeDebugPort", () => {
   });
 });
 
-describe("readBrowserSocketAddress", () => {
+describe("pickBrowserSocketAddress", () => {
   test("builds the websocket from Chrome's two-line port file", () => {
-    const address = readBrowserSocketAddress(
+    const address = pickBrowserSocketAddress(
       "9222\n/devtools/browser/abc",
       9222,
     );
@@ -124,7 +124,7 @@ describe("readBrowserSocketAddress", () => {
   });
 
   test("ignores a websocket published for a different port", () => {
-    const address = readBrowserSocketAddress(
+    const address = pickBrowserSocketAddress(
       "58134\n/devtools/browser/other",
       9222,
     );
@@ -133,7 +133,7 @@ describe("readBrowserSocketAddress", () => {
   });
 
   test("rejects a port that is not a decimal integer", () => {
-    const address = readBrowserSocketAddress("0x10\n/devtools/browser/abc", 16);
+    const address = pickBrowserSocketAddress("0x10\n/devtools/browser/abc", 16);
 
     expect(address).toBeUndefined();
   });

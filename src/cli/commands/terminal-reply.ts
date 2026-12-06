@@ -1,34 +1,34 @@
 // Prints a ChatGPT reply in the terminal as it grows.
 // Each receive clears the wait dots, then writes only the new characters.
 
-import { readReplyDelta } from "@/chat/growing-reply.ts";
+import { getReplyDelta } from "@/chat/growing-reply.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import type { WaitingDots } from "../waiting-dots.ts";
 
 export class TerminalReplyPrinter extends ReplyListener {
   private shownReply = "";
-  private readonly output: NodeJS.WriteStream;
+  private readonly terminalStream: NodeJS.WriteStream;
   private readonly waitingDots: WaitingDots | undefined;
 
-  constructor(waitingDots?: WaitingDots, output?: NodeJS.WriteStream) {
+  constructor(waitingDots?: WaitingDots, terminalStream?: NodeJS.WriteStream) {
     super();
-    this.output = process.stdout;
+    this.terminalStream = process.stdout;
     this.waitingDots = waitingDots;
 
-    if (output != null) this.output = output;
+    if (terminalStream != null) this.terminalStream = terminalStream;
   }
 
-  override async receive(replyText: string): Promise<void> {
+  override async receive(reply: string): Promise<void> {
     if (this.waitingDots != null) this.waitingDots.stop();
 
-    const delta = readReplyDelta(this.shownReply, replyText);
-    const isReplacement = replyText.startsWith(this.shownReply) == false;
+    const delta = getReplyDelta(this.shownReply, reply);
+    const isReplacement = reply.startsWith(this.shownReply) == false;
     const isFirstText = this.shownReply.length == 0;
 
-    if (isFirstText) this.output.write("\n");
-    if (isReplacement && isFirstText == false) this.output.write("\n");
+    if (isFirstText) this.terminalStream.write("\n");
+    if (isReplacement && isFirstText == false) this.terminalStream.write("\n");
 
-    this.output.write(delta);
-    this.shownReply = replyText;
+    this.terminalStream.write(delta);
+    this.shownReply = reply;
   }
 }

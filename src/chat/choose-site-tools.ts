@@ -5,16 +5,16 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import { attachComposerFile } from "@/providers/attach-composer-file.ts";
 import type { SiteId } from "@/providers/chat-site.ts";
-import { chooseDeepSeekTools } from "@/providers/deepseek/composer-tools.ts";
-import { chooseDuckTools } from "@/providers/duck/composer-tools.ts";
+import { chooseDeepSeekTools } from "@/providers/deepseek/deepseek-composer-tools.ts";
+import { chooseDuckTools } from "@/providers/duck/duck-composer-tools.ts";
 import {
   chooseGeminiTools,
   finishGeminiFileField,
   prepareGeminiFileField,
-} from "@/providers/gemini/composer-tools.ts";
-import { chooseGrokTools } from "@/providers/grok/composer-tools.ts";
+} from "@/providers/gemini/gemini-composer-tools.ts";
+import { chooseGrokTools } from "@/providers/grok/grok-composer-tools.ts";
 import { siteLabel } from "@/providers/open-site.ts";
-import { choosePerplexityTools } from "@/providers/perplexity/composer-tools.ts";
+import { choosePerplexityTools } from "@/providers/perplexity/perplexity-composer-tools.ts";
 
 export async function chooseSiteTools(
   id: SiteId,

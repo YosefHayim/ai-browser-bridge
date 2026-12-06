@@ -5,7 +5,7 @@ import type { SiteId } from "@/providers/chat-site.ts";
 
 export type SiteToolName = "file" | "search" | "image" | "research";
 
-export function siteAllowsTool(id: SiteId, tool: SiteToolName): boolean {
+export function canSiteUseTool(id: SiteId, tool: SiteToolName): boolean {
   if (id == "chatgpt") return true;
   if (id == "claude") return tool == "file";
   if (id == "gemini") {
@@ -35,7 +35,7 @@ export function refuseSiteTool(
   enabled: boolean,
 ): void {
   if (enabled == false) return;
-  if (siteAllowsTool(id, tool)) return;
+  if (canSiteUseTool(id, tool)) return;
 
   throw new Error(`${label} ask does not take --${tool}.`);
 }

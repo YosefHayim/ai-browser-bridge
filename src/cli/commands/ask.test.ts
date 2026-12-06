@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { CliOptionValues } from "../parse-args.ts";
-import { readAskConversation, refuseExtraAskFlags } from "./ask.ts";
+import { pickAskConversation, refuseExtraAskFlags } from "./ask.ts";
 
 function flags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {
@@ -11,9 +11,9 @@ function flags(overrides: Partial<CliOptionValues>): CliOptionValues {
   };
 }
 
-describe("readAskConversation", () => {
+describe("pickAskConversation", () => {
   test("continues an existing Conversation", () => {
-    expect(readAskConversation(flags({ conversation: "kept" }))).toEqual({
+    expect(pickAskConversation(flags({ conversation: "kept" }))).toEqual({
       conversationId: "kept",
       startNew: false,
     });
@@ -60,7 +60,7 @@ describe("readAskConversation", () => {
 
   test("rejects a new Conversation and an existing one together", () => {
     expect(() =>
-      readAskConversation(flags({ conversation: "kept", startNew: true })),
+      pickAskConversation(flags({ conversation: "kept", startNew: true })),
     ).toThrow("either --new or --conversation");
   });
 });

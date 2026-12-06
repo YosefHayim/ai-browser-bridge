@@ -13,19 +13,19 @@ export class WaitingDots {
   private frameIndex = 0;
   private drawn = false;
   private timer: ReturnType<typeof setInterval> | undefined;
-  private readonly output: NodeJS.WriteStream;
+  private readonly terminalStream: NodeJS.WriteStream;
 
-  constructor(output?: NodeJS.WriteStream) {
-    this.output = process.stdout;
+  constructor(terminalStream?: NodeJS.WriteStream) {
+    this.terminalStream = process.stdout;
 
-    if (output != null) this.output = output;
+    if (terminalStream != null) this.terminalStream = terminalStream;
   }
 
   start(): void {
     if (this.timer != null) return;
-    if (this.output.isTTY != true) return;
+    if (this.terminalStream.isTTY != true) return;
 
-    this.output.write(hideCursor);
+    this.terminalStream.write(hideCursor);
     this.paint();
     this.timer = setInterval(showNextFrame, frameMilliseconds);
     this.timer.unref();
@@ -46,19 +46,19 @@ export class WaitingDots {
 
     if (this.drawn == false) return;
 
-    moveCursor(this.output, 0, -2);
-    cursorTo(this.output, 0);
-    this.output.write(deleteThreeRows);
-    this.output.write(showCursor);
+    moveCursor(this.terminalStream, 0, -2);
+    cursorTo(this.terminalStream, 0);
+    this.terminalStream.write(deleteThreeRows);
+    this.terminalStream.write(showCursor);
     this.drawn = false;
     this.frameIndex = 0;
   }
 
   private paint(): void {
-    if (this.drawn) moveCursor(this.output, 0, -2);
+    if (this.drawn) moveCursor(this.terminalStream, 0, -2);
 
-    cursorTo(this.output, 0);
-    this.output.write(dotPicture(this.frameIndex));
+    cursorTo(this.terminalStream, 0);
+    this.terminalStream.write(dotPicture(this.frameIndex));
     this.drawn = true;
   }
 }

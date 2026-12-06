@@ -3,7 +3,7 @@
 
 import type { HoldAddress } from "@/browser/hold-call.ts";
 
-export function readHoldAddress(
+export function pickHoldAddress(
   settings: HoldAddress,
   provider?: string,
 ): HoldAddress {

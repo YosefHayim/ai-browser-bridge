@@ -5,15 +5,15 @@ import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
 import {
   type ChatFiling,
   type ChatProject,
-  defaultChatScrolls,
+  DEFAULT_CHAT_SCROLLS,
+  describeProjectReport,
   type FileSkip,
-  formatProjectReport,
   type ProjectAction,
   type ProjectReport,
 } from "@/providers/chatgpt/project-list.ts";
 import { requireChatGptCommand } from "@/providers/open-site.ts";
-import { readSettings } from "@/settings.ts";
-import { readHoldAddress } from "../fresh-hold.ts";
+import { getSettings } from "@/settings.ts";
+import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runProjects(
@@ -22,29 +22,29 @@ export async function runProjects(
 ): Promise<void> {
   requireChatGptCommand("Projects", flags.provider);
 
-  const scrolls = readScrollCount(flags.scrolls);
-  const action = readProjectCommand(positionals, flags.dryRun == true, scrolls);
-  const settings = await readSettings(flags);
+  const scrolls = pickScrollCount(flags.scrolls);
+  const action = pickProjectCommand(positionals, flags.dryRun == true, scrolls);
+  const settings = await getSettings(flags);
   const holdAnswer = await callThroughChromeHold({
     kind: "projects",
-    address: readHoldAddress(settings),
+    address: pickHoldAddress(settings),
     action,
   });
 
-  const projectReport = readProjectReport(holdAnswer.heldMessage);
+  const projectReport = pickProjectReport(holdAnswer.heldMessage);
 
   if (flags.asJson) {
     console.log(JSON.stringify(projectReport, null, 2));
     return;
   }
 
-  process.stdout.write(formatProjectReport(projectReport));
+  process.stdout.write(describeProjectReport(projectReport));
 }
 
-export function readScrollCount(scrollFlag: string | undefined): number {
+export function pickScrollCount(scrollFlag: string | undefined): number {
   const isScrollFlagBlank = scrollFlag == null || scrollFlag.length == 0;
 
-  if (isScrollFlagBlank) return defaultChatScrolls;
+  if (isScrollFlagBlank) return DEFAULT_CHAT_SCROLLS;
 
   const scrolls = Number(scrollFlag);
   const isWholeNumber = Number.isInteger(scrolls) && scrolls > 0;
@@ -56,10 +56,10 @@ export function readScrollCount(scrollFlag: string | undefined): number {
   return scrolls;
 }
 
-export function readProjectCommand(
+export function pickProjectCommand(
   positionals: readonly string[],
   dryRun: boolean,
-  scrolls = defaultChatScrolls,
+  scrolls = DEFAULT_CHAT_SCROLLS,
 ): ProjectAction {
   const verb = positionals[0];
 
@@ -106,7 +106,7 @@ export function readProjectCommand(
   throw new Error("Use list, create, rename, or file.");
 }
 
-function readProjectReport(heldReport: unknown): ProjectReport {
+function pickProjectReport(heldReport: unknown): ProjectReport {
   if (typeof heldReport != "object" || heldReport == null) {
     throw new Error("Chrome hold returned an unexpected project report.");
   }
@@ -126,10 +126,10 @@ function readProjectReport(heldReport: unknown): ProjectReport {
   }
 
   const projectReport: ProjectReport = {
-    projects: projects.map(readProject),
-    matches: filedChats.map(readChatFiling),
-    skipped: skipped.map(readSkip),
-    moved: moved.map(readChatFiling),
+    projects: projects.map(pickProject),
+    matches: filedChats.map(pickChatFiling),
+    skipped: skipped.map(pickSkip),
+    moved: moved.map(pickChatFiling),
   };
   const notice = Reflect.get(heldReport, "notice");
 
@@ -138,31 +138,31 @@ function readProjectReport(heldReport: unknown): ProjectReport {
   return projectReport;
 }
 
-function readProject(heldProject: unknown): ChatProject {
-  const id = readField(heldProject, "id");
-  const projectName = readField(heldProject, "name");
+function pickProject(heldProject: unknown): ChatProject {
+  const id = pickField(heldProject, "id");
+  const projectName = pickField(heldProject, "name");
 
   return { id, name: projectName };
 }
 
-function readChatFiling(heldFiling: unknown): ChatFiling {
+function pickChatFiling(heldFiling: unknown): ChatFiling {
   return {
-    chatId: readField(heldFiling, "chatId"),
-    title: readField(heldFiling, "title"),
-    projectId: readField(heldFiling, "projectId"),
-    projectName: readField(heldFiling, "projectName"),
+    chatId: pickField(heldFiling, "chatId"),
+    title: pickField(heldFiling, "title"),
+    projectId: pickField(heldFiling, "projectId"),
+    projectName: pickField(heldFiling, "projectName"),
   };
 }
 
-function readSkip(heldSkip: unknown): FileSkip {
+function pickSkip(heldSkip: unknown): FileSkip {
   return {
-    chatId: readField(heldSkip, "chatId"),
-    title: readField(heldSkip, "title"),
-    reason: readField(heldSkip, "reason"),
+    chatId: pickField(heldSkip, "chatId"),
+    title: pickField(heldSkip, "title"),
+    reason: pickField(heldSkip, "reason"),
   };
 }
 
-function readField(heldObject: unknown, key: string): string {
+function pickField(heldObject: unknown, key: string): string {
   if (typeof heldObject != "object" || heldObject == null) {
     throw new Error("Chrome hold returned an unexpected project report.");
   }

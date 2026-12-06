@@ -17,18 +17,18 @@ const pickerTriggers = [
   'button[aria-label*="model" i]',
 ];
 
-export async function readComposerMenu(
+export async function getComposerMenu(
   page: ChromeTab,
   menu: ComposerMenu,
 ): Promise<string[]> {
-  var menus = await readMountedMenus(page);
+  var menus = await getMountedMenus(page);
   var choices = menus[menu];
 
   if (choices.length > 0) return choices;
 
   await page.clickFirst(pickerTriggers);
 
-  menus = await readMountedMenus(page);
+  menus = await getMountedMenus(page);
   choices = menus[menu];
 
   return choices;
@@ -39,7 +39,7 @@ export async function chooseComposerOption(
   menu: ComposerMenu,
   choiceName: string,
 ): Promise<void> {
-  var menus = await readMountedMenus(page);
+  var menus = await getMountedMenus(page);
   var choices = menus[menu];
   var chosenChoice = listedChoice(choices, choiceName);
   var didClick = false;
@@ -47,7 +47,7 @@ export async function chooseComposerOption(
   if (chosenChoice == null) {
     await page.clickFirst(pickerTriggers);
 
-    menus = await readMountedMenus(page);
+    menus = await getMountedMenus(page);
     choices = menus[menu];
     chosenChoice = requireComposerChoice(menu, choiceName, choices);
   }
@@ -79,7 +79,7 @@ export function requireComposerChoice(
     );
   }
 
-  throw new Error(formatMissingChoice(menu, requested, choices));
+  throw new Error(describeMissingChoice(menu, requested, choices));
 }
 
 function listedChoice(
@@ -95,7 +95,7 @@ function listedChoice(
   return undefined;
 }
 
-function formatMissingChoice(
+function describeMissingChoice(
   menu: ComposerMenu,
   requested: string,
   choices: string[],
@@ -112,8 +112,8 @@ function menuLabel(menu: ComposerMenu): string {
   return "reasoning level";
 }
 
-async function readMountedMenus(page: ChromeTab): Promise<ComposerMenus> {
-  const snapshot = await page.evaluate(readMountedComposerChoices);
+async function getMountedMenus(page: ChromeTab): Promise<ComposerMenus> {
+  const snapshot = await page.evaluate(getMountedComposerChoices);
   const emptyMenus = { model: [], reasoning: [] };
 
   if (snapshot == null || typeof snapshot != "object") return emptyMenus;
@@ -126,7 +126,7 @@ async function readMountedMenus(page: ChromeTab): Promise<ComposerMenus> {
   return { model: snapshot.model, reasoning: snapshot.reasoning };
 }
 
-function readMountedComposerChoices(): ComposerMenus {
+function getMountedComposerChoices(): ComposerMenus {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   // Menu labels collapse the same way: "GPT\n  5" becomes "GPT 5".

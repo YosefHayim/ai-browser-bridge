@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
   parseCli,
-  readInspectInvocation,
-  readPromptInvocation,
-  readQueryInvocation,
+  pickInspectInvocation,
+  pickPromptInvocation,
+  pickQueryInvocation,
 } from "./parse-args.ts";
 
 describe("parseCli", () => {
@@ -48,19 +48,19 @@ describe("parseCli", () => {
   });
 });
 
-describe("readPromptInvocation", () => {
+describe("pickPromptInvocation", () => {
   test("joins positional words into a prompt", () => {
     const invocation = parseCli(["ask", "explain", "this"]);
 
-    expect(readPromptInvocation(invocation)).toBe("explain this");
+    expect(pickPromptInvocation(invocation)).toBe("explain this");
   });
 });
 
-describe("readQueryInvocation", () => {
+describe("pickQueryInvocation", () => {
   test("reads the fuzzy flag", () => {
     const invocation = parseCli(["conversations", "--fuzzy", "mcp"]);
 
-    expect(readQueryInvocation(invocation)).toBe("mcp");
+    expect(pickQueryInvocation(invocation)).toBe("mcp");
   });
 });
 
@@ -95,7 +95,7 @@ describe("ask tools and project filing", () => {
   });
 });
 
-describe("readInspectInvocation", () => {
+describe("pickInspectInvocation", () => {
   test("reads a conversation id, a local model, and follow", () => {
     const invocation = parseCli([
       "inspect",
@@ -105,7 +105,7 @@ describe("readInspectInvocation", () => {
       "--follow",
     ]);
 
-    expect(readInspectInvocation(invocation)).toBe("kept");
+    expect(pickInspectInvocation(invocation)).toBe("kept");
     expect(invocation.flags.from).toBe("opencode");
     expect(invocation.flags.follow).toBe(true);
   });
@@ -113,6 +113,6 @@ describe("readInspectInvocation", () => {
   test("rejects a local model typed as a second word", () => {
     const invocation = parseCli(["inspect", "kept", "opencode"]);
 
-    expect(() => readInspectInvocation(invocation)).toThrow("--from");
+    expect(() => pickInspectInvocation(invocation)).toThrow("--from");
   });
 });

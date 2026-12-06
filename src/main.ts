@@ -5,18 +5,18 @@ import { createInterface, type Interface } from "node:readline/promises";
 import { startOutboundServe } from "@/mcp/local-agent.ts";
 import { runAsk } from "./cli/commands/ask.ts";
 import { runConnect } from "./cli/commands/connect.ts";
-import { runConversations } from "./cli/commands/conversations.ts";
 import { runDoctor } from "./cli/commands/doctor.ts";
 import { runInspect } from "./cli/commands/inspect.ts";
-import { readPlanConversation, runPlan } from "./cli/commands/plan.ts";
+import { runConversations } from "./cli/commands/list-conversations-command.ts";
+import { pickPlanConversation, runPlan } from "./cli/commands/plan.ts";
 import { runProjects } from "./cli/commands/projects.ts";
 import { runStatus } from "./cli/commands/status.ts";
 import { runThread } from "./cli/commands/thread.ts";
 import {
   parseCli,
-  readInspectInvocation,
-  readPromptInvocation,
-  readQueryInvocation,
+  pickInspectInvocation,
+  pickPromptInvocation,
+  pickQueryInvocation,
 } from "./cli/parse-args.ts";
 
 let readlineInterface: Interface | undefined;
@@ -38,12 +38,12 @@ async function main(): Promise<void> {
     case "ask":
       await runAsk(
         invocation.flags,
-        readPromptInvocation(invocation),
+        pickPromptInvocation(invocation),
         getReadline(),
       );
       return;
     case "conversations":
-      await runConversations(invocation.flags, readQueryInvocation(invocation));
+      await runConversations(invocation.flags, pickQueryInvocation(invocation));
       return;
     case "connect":
       await runConnect(invocation.flags, getReadline());
@@ -52,12 +52,12 @@ async function main(): Promise<void> {
       await startOutboundServe();
       return;
     case "inspect":
-      await runInspect(invocation.flags, readInspectInvocation(invocation));
+      await runInspect(invocation.flags, pickInspectInvocation(invocation));
       return;
     case "plan":
       await runPlan(
         invocation.flags,
-        readPlanConversation(invocation.positionals),
+        pickPlanConversation(invocation.positionals),
       );
       return;
     case "thread":

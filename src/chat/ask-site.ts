@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
-import { prepareArenaComposer } from "@/providers/arena/composer-tools.ts";
+import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
 import type { ChatSite, SiteId } from "@/providers/chat-site.ts";
-import { findConversationId } from "@/providers/chatgpt/conversations.ts";
-import { readPathSegment } from "@/providers/conversation-url.ts";
-import { readDuckConversationId } from "@/providers/duck/conversations.ts";
+import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import { pickPathSegment } from "@/providers/conversation-url.ts";
+import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
 import {
   countLargeImages,
   waitForNewLargeImage,
@@ -53,13 +53,13 @@ export async function askSite(
     page = await askServices.browser.findOrOpenPage(homeUrl);
   }
 
-  var conversationId = readSiteConversationId(
+  var conversationId = pickSiteConversationId(
     askServices.provider.id,
     askRequest.conversationId,
   );
 
   if (startNew == false && conversationId == null && target?.query != null) {
-    const fromUrl = readSiteConversationId(
+    const fromUrl = pickSiteConversationId(
       askServices.provider.id,
       target.query,
     );
@@ -83,7 +83,7 @@ export async function askSite(
     );
   }
 
-  const pageConversationId = readSiteConversationId(
+  const pageConversationId = pickSiteConversationId(
     askServices.provider.id,
     page.url(),
   );
@@ -136,7 +136,7 @@ export async function askSite(
 
   if (target?.tools?.image) {
     await waitForNewLargeImage(page, imagesBefore, timeoutMs);
-    reply = await readNewestReply(askServices.provider, page, previousReplies);
+    reply = await getNewestReply(askServices.provider, page, previousReplies);
   } else {
     reply = await askServices.provider.waitForReply(
       page,
@@ -150,7 +150,7 @@ export async function askSite(
   if (isNewChat)
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
 
-  var settledConversationId = readSiteConversationId(
+  var settledConversationId = pickSiteConversationId(
     askServices.provider.id,
     conversationUrl,
   );
@@ -202,7 +202,7 @@ export function refuseBrowserAskTarget(
   refuseSiteTool(label, id, "research", target.tools.research);
 }
 
-async function readNewestReply(
+async function getNewestReply(
   provider: ChatSite,
   page: ChromeTab,
   previousReplies: readonly string[],
@@ -218,7 +218,7 @@ async function readNewestReply(
   return "image";
 }
 
-function readSiteConversationId(
+function pickSiteConversationId(
   id: SiteId,
   pageAddress: string | undefined,
 ): string | undefined {
@@ -227,11 +227,11 @@ function readSiteConversationId(
   if (isAddressBlank) return undefined;
 
   // Duck.ai keeps the chat on this device. The home address has no id.
-  if (id == "duck") return readDuckConversationId(pageAddress);
+  if (id == "duck") return pickDuckConversationId(pageAddress);
 
   // A new Perplexity chat uses /session/. Older chats still use /search/.
   if (id == "perplexity") {
-    const fromSession = readPathSegment(pageAddress, "/session/");
+    const fromSession = pickPathSegment(pageAddress, "/session/");
 
     if (fromSession != null) return fromSession;
   }
@@ -240,7 +240,7 @@ function readSiteConversationId(
 
   if (marker == null) return pageAddress;
 
-  const fromUrl = readPathSegment(pageAddress, marker);
+  const fromUrl = pickPathSegment(pageAddress, marker);
 
   if (fromUrl != null) return fromUrl;
 

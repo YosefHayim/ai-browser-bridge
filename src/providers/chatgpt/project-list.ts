@@ -3,7 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { getChatGpt, patchChatGpt, readHttpKind } from "./chatgpt-api.ts";
+import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
 
 export interface ChatProject {
   id: string;
@@ -71,7 +71,7 @@ const minimumProjectNameLength = 3;
 
 // Each scroll asks for the next screen of chats. ChatGPT's total grows by
 // about one page, so a full page means the rest are still unloaded.
-export const defaultChatScrolls = 80;
+export const DEFAULT_CHAT_SCROLLS = 80;
 
 export async function runProjectAction(
   page: ChromeTab,
@@ -83,19 +83,19 @@ export async function runProjectAction(
     return await renameReport(page, action.project, action.nextName);
   }
 
-  if (action.name == "file") return await fileReport(page, action);
+  if (action.name == "file") return await fileLooseChats(page, action);
 
   throw new Error("Use list, create, rename, or file.");
 }
 
-export function chatPageHasMore(
+export function hasMoreChatPages(
   pageCount: number,
-  pagesRead: number,
+  fetchedPageCount: number,
   scrolls: number,
 ): boolean {
   if (pageCount < conversationListLimit) return false;
 
-  return pagesRead < scrolls;
+  return fetchedPageCount < scrolls;
 }
 
 export function planChatFilings(
@@ -142,7 +142,7 @@ export function planChatFilings(
   return { matches: filedChats, skipped };
 }
 
-export function limitChats(
+export function listChatsWithTitle(
   chats: readonly LooseChat[],
   title: string | undefined,
 ): LooseChat[] {
@@ -192,7 +192,7 @@ export async function moveChatFilings(
   return { moved };
 }
 
-export function formatProjectReport(report: ProjectReport): string {
+export function describeProjectReport(report: ProjectReport): string {
   const isPlainList =
     report.matches.length == 0 &&
     report.skipped.length == 0 &&
@@ -244,7 +244,7 @@ export function formatProjectReport(report: ProjectReport): string {
 async function listReport(page: ChromeTab): Promise<ProjectReport> {
   const projects = await listProjects(page);
 
-  return emptyReport(projects);
+  return createEmptyProjectReport(projects);
 }
 
 async function createReport(
@@ -255,7 +255,7 @@ async function createReport(
 
   await createProject(page, projectName);
 
-  return emptyReport([], `Created ${projectName}.`);
+  return createEmptyProjectReport([], `Created ${projectName}.`);
 }
 
 async function renameReport(
@@ -274,18 +274,18 @@ async function renameReport(
 
   await renameProject(page, current, renamed);
 
-  return emptyReport([], `Renamed ${current} to ${renamed}.`);
+  return createEmptyProjectReport([], `Renamed ${current} to ${renamed}.`);
 }
 
-async function fileReport(
+async function fileLooseChats(
   page: ChromeTab,
   action: FileChats,
 ): Promise<ProjectReport> {
   const projects = await listProjects(page);
   const history = await listLooseChats(page, action.scrolls);
-  const loose = limitChats(history.chats, action.title);
+  const loose = listChatsWithTitle(history.chats, action.title);
   const plan = planChatFilings(loose, projects);
-  const projectReport = emptyReport(projects);
+  const projectReport = createEmptyProjectReport(projects);
   var notice = "";
 
   projectReport.matches = plan.matches;
@@ -329,10 +329,10 @@ async function fileReport(
 async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
   const projects: ChatProject[] = [];
   var cursor: string | undefined;
-  var pagesRead = 0;
+  var fetchedPageCount = 0;
   var apiPath = projectListPath;
 
-  while (pagesRead < maxListPages) {
+  while (fetchedPageCount < maxListPages) {
     apiPath = projectListPath;
 
     if (cursor != null) {
@@ -340,7 +340,7 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
     }
 
     const http = await getChatGpt(page, apiPath);
-    const httpKind = readHttpKind(http.status);
+    const httpKind = pickHttpKind(http.status);
 
     if (httpKind == "rate-limited") {
       throw new Error(
@@ -352,11 +352,11 @@ async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
       throw new Error(`ChatGPT project list failed with HTTP ${http.status}.`);
     }
 
-    const sidebar = readProjectSidebar(http.bodyText);
+    const sidebar = pickProjectSidebar(http.bodyText);
 
     for (const project of sidebar.projects) projects.push(project);
 
-    pagesRead += 1;
+    fetchedPageCount += 1;
     cursor = sidebar.cursor;
 
     if (cursor == null || sidebar.projects.length == 0) return projects;
@@ -373,14 +373,14 @@ async function listLooseChats(
 ): Promise<{ chats: LooseChat[]; capped: boolean }> {
   const chats: LooseChat[] = [];
   var offset = 0;
-  var pagesRead = 0;
+  var fetchedPageCount = 0;
 
-  while (pagesRead < scrolls) {
+  while (fetchedPageCount < scrolls) {
     const apiPath =
       `/backend-api/conversations?offset=${offset}` +
       `&limit=${conversationListLimit}&order=updated`;
     const http = await getChatGpt(page, apiPath);
-    const httpKind = readHttpKind(http.status);
+    const httpKind = pickHttpKind(http.status);
 
     if (httpKind == "rate-limited") {
       throw new Error(
@@ -394,14 +394,18 @@ async function listLooseChats(
       );
     }
 
-    const history = readConversationPage(http.bodyText);
+    const history = pickConversationPage(http.bodyText);
 
     for (const chat of history.chats) chats.push(chat);
 
-    pagesRead += 1;
+    fetchedPageCount += 1;
     offset += history.pageCount;
 
-    const hasMore = chatPageHasMore(history.pageCount, pagesRead, scrolls);
+    const hasMore = hasMoreChatPages(
+      history.pageCount,
+      fetchedPageCount,
+      scrolls,
+    );
 
     if (hasMore == false) {
       return { chats, capped: history.pageCount >= conversationListLimit };
@@ -421,7 +425,7 @@ async function moveChat(
   const moveCall = JSON.stringify({ gizmo_id: chatFiling.projectId });
 
   const http = await patchChatGpt(page, apiPath, moveCall);
-  const httpKind = readHttpKind(http.status);
+  const httpKind = pickHttpKind(http.status);
 
   if (httpKind == "rate-limited") return "rate-limited";
 
@@ -449,7 +453,7 @@ async function getChatProjectId(
   const apiPath = `/backend-api/conversation/${encodeURIComponent(chatId)}`;
 
   const http = await getChatGpt(page, apiPath);
-  const httpKind = readHttpKind(http.status);
+  const httpKind = pickHttpKind(http.status);
 
   if (httpKind == "rate-limited") {
     throw new Error("ChatGPT rate-limited a move (HTTP 429). Resume later.");
@@ -459,7 +463,7 @@ async function getChatProjectId(
     throw new Error(`ChatGPT returned HTTP ${http.status} for the chat.`);
   }
 
-  return readTemplateId(http.bodyText);
+  return pickTemplateId(http.bodyText);
 }
 
 async function createProject(
@@ -517,7 +521,7 @@ async function createProject(
   }
 
   if (openedMenu == false) {
-    const projectControls = await page.evaluate(readProjectControls);
+    const projectControls = await page.evaluate(getProjectControls);
 
     throw new Error(
       `Could not find the new ChatGPT project button. ${projectControls}`,
@@ -605,7 +609,7 @@ function clickNamedControl(label: string): boolean {
   return false;
 }
 
-function readProjectControls(): string {
+function getProjectControls(): string {
   const projectButtons = document.querySelectorAll("button");
   var controlNotes = location.pathname;
   var buttonName = "";
@@ -647,7 +651,7 @@ async function waitForProjectsPage(page: ChromeTab): Promise<void> {
   var projectControls = "";
 
   while (attempt < 20) {
-    projectControls = await page.evaluate(readProjectControls);
+    projectControls = await page.evaluate(getProjectControls);
 
     if (projectControls.includes("Create")) return;
     if (projectControls.includes("Project actions")) return;
@@ -716,11 +720,11 @@ function findTitleProjects(
   return titleProjects;
 }
 
-function readProjectSidebar(httpMessage: string): {
+function pickProjectSidebar(httpMessage: string): {
   projects: ChatProject[];
   cursor?: string;
 } {
-  const projectListFields = readObject(httpMessage, "ChatGPT project list");
+  const projectListFields = pickObject(httpMessage, "ChatGPT project list");
   const listedProjects = projectListFields["items"];
   const projects: ChatProject[] = [];
 
@@ -729,12 +733,12 @@ function readProjectSidebar(httpMessage: string): {
   }
 
   for (const listedProject of listedProjects) {
-    const project = readProject(listedProject);
+    const project = pickProject(listedProject);
 
     if (project != null) projects.push(project);
   }
 
-  const cursor = readStringField(projectListFields["cursor"]);
+  const cursor = pickStringField(projectListFields["cursor"]);
   const sidebar: { projects: ChatProject[]; cursor?: string } = { projects };
 
   if (cursor != null && cursor.length > 0) sidebar.cursor = cursor;
@@ -742,7 +746,7 @@ function readProjectSidebar(httpMessage: string): {
   return sidebar;
 }
 
-function readProject(listedProject: unknown): ChatProject | undefined {
+function pickProject(listedProject: unknown): ChatProject | undefined {
   if (typeof listedProject != "object" || listedProject == null)
     return undefined;
 
@@ -750,14 +754,14 @@ function readProject(listedProject: unknown): ChatProject | undefined {
 
   if (typeof gizmo != "object" || gizmo == null) return undefined;
 
-  const id = readStringField(Reflect.get(gizmo, "id"));
+  const id = pickStringField(Reflect.get(gizmo, "id"));
   const display = Reflect.get(gizmo, "display");
 
   if (id == null || typeof display != "object" || display == null) {
     return undefined;
   }
 
-  const projectName = readStringField(Reflect.get(display, "name"));
+  const projectName = pickStringField(Reflect.get(display, "name"));
 
   const isProjectNameMissing = projectName == null || projectName.length == 0;
 
@@ -766,13 +770,13 @@ function readProject(listedProject: unknown): ChatProject | undefined {
   return { id, name: projectName };
 }
 
-function readConversationPage(httpMessage: string): {
+function pickConversationPage(httpMessage: string): {
   chats: LooseChat[];
   total: number;
   pageCount: number;
   filedCount: number;
 } {
-  const conversationListFields = readObject(
+  const conversationListFields = pickObject(
     httpMessage,
     "ChatGPT conversation list",
   );
@@ -790,7 +794,7 @@ function readConversationPage(httpMessage: string): {
 
     if (typeof listedChat != "object" || listedChat == null) continue;
 
-    const templateId = readStringField(
+    const templateId = pickStringField(
       Reflect.get(listedChat, "conversation_template_id"),
     );
     // A project chat id starts with g-p-. A missing id is still loose.
@@ -801,8 +805,8 @@ function readConversationPage(httpMessage: string): {
       continue;
     }
 
-    const id = readStringField(Reflect.get(listedChat, "id"));
-    const title = readStringField(Reflect.get(listedChat, "title")) ?? "";
+    const id = pickStringField(Reflect.get(listedChat, "id"));
+    const title = pickStringField(Reflect.get(listedChat, "title")) ?? "";
 
     if (id == null) continue;
 
@@ -817,16 +821,16 @@ function readConversationPage(httpMessage: string): {
   return { chats, total: totalCount, pageCount, filedCount };
 }
 
-function readTemplateId(httpMessage: string): string {
-  const chatFields = readObject(httpMessage, "ChatGPT chat");
-  const templateId = readStringField(chatFields["conversation_template_id"]);
+function pickTemplateId(httpMessage: string): string {
+  const chatFields = pickObject(httpMessage, "ChatGPT chat");
+  const templateId = pickStringField(chatFields["conversation_template_id"]);
 
   if (templateId == null) return "";
 
   return templateId;
 }
 
-function readObject(
+function pickObject(
   httpMessage: string,
   label: string,
 ): Record<string, unknown> {
@@ -851,7 +855,7 @@ function readObject(
   return copiedFields;
 }
 
-function readStringField(field: unknown): string | undefined {
+function pickStringField(field: unknown): string | undefined {
   if (typeof field != "string") return undefined;
 
   return field;
@@ -870,7 +874,7 @@ function requireProjectName(
   return trimmed;
 }
 
-function emptyReport(
+function createEmptyProjectReport(
   projects: ChatProject[] = [],
   notice?: string,
 ): ProjectReport {

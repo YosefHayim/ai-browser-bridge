@@ -20,8 +20,8 @@ class HoldReplyForwarder extends ReplyListener {
     this.socket = socket;
   }
 
-  override async receive(replyText: string): Promise<void> {
-    this.socket.write(`${JSON.stringify({ progress: replyText })}\n`);
+  override async receive(reply: string): Promise<void> {
+    this.socket.write(`${JSON.stringify({ progress: reply })}\n`);
   }
 }
 
@@ -56,9 +56,9 @@ function acceptHeldAsk(socket: Socket): void {
 
 async function answerHeldAsk(socket: Socket): Promise<void> {
   try {
-    const request = parseHoldCall(await readRequestLine(socket));
+    const request = parseHoldCall(await getRequestLine(socket));
     const forwarder = new HoldReplyForwarder(socket);
-    const reply = await hold.handle(request, forwarder);
+    const reply = await hold.runHoldCall(request, forwarder);
     const message = request.kind == "ask" ? reply : { result: reply };
 
     socket.write(`${JSON.stringify(message)}\n`);
@@ -73,24 +73,24 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
   }
 }
 
-function readRequestLine(socket: Socket): Promise<string> {
+function getRequestLine(socket: Socket): Promise<string> {
   let received = "";
 
   socket.setEncoding("utf8");
 
   return new Promise((resolve, reject) => {
-    socket.on("data", readChunk);
+    socket.on("data", receiveRequestChunk);
     socket.once("end", reportClosed);
     socket.once("error", reject);
 
-    function readChunk(chunk: string): void {
+    function receiveRequestChunk(chunk: string): void {
       received += chunk;
 
       const newline = received.indexOf("\n");
 
       if (newline < 0) return;
 
-      socket.off("data", readChunk);
+      socket.off("data", receiveRequestChunk);
       socket.off("end", reportClosed);
       resolve(received.slice(0, newline));
     }

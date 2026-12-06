@@ -54,11 +54,11 @@ export class HoldingPage implements ChromeTab {
   async evaluate<Argument, Expected>(
     browserFunction: (argument: Argument) => Expected | Promise<Expected>,
   ): Promise<Expected> {
-    const isThreadRead = browserFunction.name == "readPageTurns";
+    const isGetPageTurns = browserFunction.name == "getPageTurns";
     const hasConversation = this.currentUrl.includes("/c/");
     const hasPrompt = this.filledText.length > 0;
 
-    if (isThreadRead && hasConversation && hasPrompt) {
+    if (isGetPageTurns && hasConversation && hasPrompt) {
       const turns = [{ speaker: "You", text: this.filledText }];
 
       return turns as Expected;

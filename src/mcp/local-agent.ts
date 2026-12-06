@@ -20,7 +20,7 @@ import {
   askChatGpt,
   createChatAsk,
 } from "@/chat/ask-chatgpt.ts";
-import { readProgressToken } from "@/chat/growing-reply.ts";
+import { pickProgressToken } from "@/chat/growing-reply.ts";
 import {
   type RememberedConversation,
   rememberConversation,
@@ -33,14 +33,14 @@ import {
 import {
   type ChatGptPage,
   ChatGptProvider,
-} from "@/providers/chatgpt/provider.ts";
+} from "@/providers/chatgpt/chatgpt-provider.ts";
 import { findRepoRoot } from "@/settings.ts";
 import {
-  readArgumentRecord,
-  readOptionalBoolean,
-  readOptionalPositiveInteger,
-  readOptionalString,
-  readRequiredString,
+  pickArgumentFields,
+  pickOptionalBoolean,
+  pickOptionalPositiveInteger,
+  pickOptionalString,
+  pickRequiredString,
 } from "./check-arguments.ts";
 import { McpReplyProgress } from "./reply-progress.ts";
 import { describeToolInput } from "./tool-input.ts";
@@ -150,7 +150,7 @@ export function createOutboundMcpServer(
           },
           required: ["prompt"],
         },
-        readAskArguments,
+        pickAskArguments,
       ),
       annotations: {
         readOnlyHint: false,
@@ -159,11 +159,11 @@ export function createOutboundMcpServer(
         openWorldHint: true,
       },
     },
-    async (toolArguments, ctx) =>
+    async (toolArguments, mcpCall) =>
       await runAskTool(
         toolArguments,
         { browser, provider, repoRoot, active, throughHold },
-        ctx.mcpReq,
+        mcpCall.mcpReq,
       ),
   );
 
@@ -183,7 +183,7 @@ export function createOutboundMcpServer(
             },
           },
         },
-        readSearchArguments,
+        pickSearchArguments,
       ),
       annotations: {
         readOnlyHint: true,
@@ -272,8 +272,8 @@ async function runAskTool(
     rememberedId = services.active.conversationId;
   }
 
-  const progressToken = readProgressToken(toolRequest._meta);
-  const listener = readReplyListener(progressToken, toolRequest);
+  const progressToken = pickProgressToken(toolRequest._meta);
+  const listener = createReplyListener(progressToken, toolRequest);
 
   if (services.throughHold) {
     return await askThroughHold(
@@ -296,7 +296,7 @@ async function runAskTool(
       toolArguments.timeoutMs,
       listener,
     ),
-    readLocalClientName(toolRequest.envelope),
+    pickLocalClientName(toolRequest.envelope),
     target,
   );
   rememberConversation(services.active, chatReply.conversationUrl);
@@ -324,7 +324,7 @@ async function askThroughHold(
     {
       repoRoot: services.repoRoot,
       prompt: requirePrompt(toolArguments.prompt),
-      speaker: readLocalClientName(toolRequest.envelope),
+      speaker: pickLocalClientName(toolRequest.envelope),
       target,
       limits,
     },
@@ -363,10 +363,10 @@ function createMcpTextReply(reply: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(reply, null, 2) }] };
 }
 
-function readLocalClientName(envelope: unknown): string {
+function pickLocalClientName(envelope: unknown): string {
   if (typeof envelope != "object" || envelope == null) return "local";
 
-  const clientInfo = readEnvelopeField(envelope, CLIENT_INFO_META_KEY);
+  const clientInfo = pickEnvelopeField(envelope, CLIENT_INFO_META_KEY);
 
   if (typeof clientInfo != "object" || clientInfo == null) return "local";
   if ("name" in clientInfo == false) return "local";
@@ -379,32 +379,32 @@ function readLocalClientName(envelope: unknown): string {
   return name;
 }
 
-function readEnvelopeField(envelope: object, key: string): unknown {
+function pickEnvelopeField(envelope: object, key: string): unknown {
   if (key in envelope == false) return undefined;
 
   return Reflect.get(envelope, key);
 }
 
-function readAskArguments(value: unknown): AskToolArguments {
-  const record = readArgumentRecord(value);
+function pickAskArguments(toolArguments: unknown): AskToolArguments {
+  const argumentFields = pickArgumentFields(toolArguments);
   const target: AskTarget = {};
-  const model = readComposerName(record, "model");
-  const reasoning = readComposerName(record, "reasoning");
+  const model = pickComposerName(argumentFields, "model");
+  const reasoning = pickComposerName(argumentFields, "reasoning");
 
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
 
-  const tools = readAskTools(record);
+  const tools = pickAskTools(argumentFields);
 
   if (tools != null) target.tools = tools;
 
   const ask: AskToolArguments = {
-    prompt: readRequiredString(record, "prompt"),
+    prompt: pickRequiredString(argumentFields, "prompt"),
     target,
   };
-  const conversationId = readOptionalString(record, "conversationId");
-  const fresh = readOptionalBoolean(record, "fresh");
-  const timeoutMs = readOptionalPositiveInteger(record, "timeoutMs");
+  const conversationId = pickOptionalString(argumentFields, "conversationId");
+  const fresh = pickOptionalBoolean(argumentFields, "fresh");
+  const timeoutMs = pickOptionalPositiveInteger(argumentFields, "timeoutMs");
 
   if (conversationId != null) ask.conversationId = conversationId;
   if (fresh != null) ask.fresh = fresh;
@@ -413,11 +413,13 @@ function readAskArguments(value: unknown): AskToolArguments {
   return ask;
 }
 
-function readAskTools(record: Record<string, unknown>): AskTools | undefined {
-  const filePath = readOptionalString(record, "file");
-  const search = readOptionalBoolean(record, "search") == true;
-  const image = readOptionalBoolean(record, "image") == true;
-  const research = readOptionalBoolean(record, "research") == true;
+function pickAskTools(
+  argumentFields: Record<string, unknown>,
+): AskTools | undefined {
+  const filePath = pickOptionalString(argumentFields, "file");
+  const search = pickOptionalBoolean(argumentFields, "search") == true;
+  const image = pickOptionalBoolean(argumentFields, "image") == true;
+  const research = pickOptionalBoolean(argumentFields, "research") == true;
   const hasFile = filePath != null && filePath.length > 0;
   const hasTool = search || image || research || hasFile;
 
@@ -430,11 +432,11 @@ function readAskTools(record: Record<string, unknown>): AskTools | undefined {
   return tools;
 }
 
-function readComposerName(
-  record: Record<string, unknown>,
+function pickComposerName(
+  argumentFields: Record<string, unknown>,
   key: string,
 ): string | undefined {
-  const name = readOptionalString(record, key);
+  const name = pickOptionalString(argumentFields, key);
 
   if (name == null) return undefined;
 
@@ -445,16 +447,16 @@ function readComposerName(
   return trimmed;
 }
 
-function readSearchArguments(value: unknown): SearchToolArguments {
+function pickSearchArguments(toolArguments: unknown): SearchToolArguments {
   const search: SearchToolArguments = {};
-  const query = readOptionalString(readArgumentRecord(value), "query");
+  const query = pickOptionalString(pickArgumentFields(toolArguments), "query");
 
   if (query != null) search.query = query;
 
   return search;
 }
 
-function readReplyListener(
+function createReplyListener(
   progressToken: string | number | undefined,
   toolRequest: ToolRequestMeta,
 ): ReplyListener | undefined {

@@ -29,7 +29,7 @@ export async function attachComposerFile(
   const deadline = Date.now() + 2_000;
 
   while (Date.now() < deadline) {
-    const attachedFile = await page.evaluate(readAttachedName, fileName);
+    const attachedFile = await page.evaluate(getAttachedName, fileName);
 
     if (attachedFile == "shown") return;
 
@@ -43,7 +43,7 @@ export async function attachComposerFile(
   throw new Error(`${label} did not show the attached file.`);
 }
 
-function readAttachedName(fileName: string): string {
+function getAttachedName(fileName: string): string {
   const pageRoot = document.body;
 
   if (pageRoot != null && (pageRoot.textContent ?? "").includes(fileName)) {

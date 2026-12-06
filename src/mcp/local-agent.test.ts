@@ -6,7 +6,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { describe, expect, test } from "vitest";
 import type { RememberedConversation } from "@/chat/remembered-conversation.ts";
-import { readExchanges } from "@/exchange-log.ts";
+import { getExchanges } from "@/exchange-log.ts";
 import { HoldingBrowser } from "./holding-browser.ts";
 import { createOutboundMcpServer } from "./local-agent.ts";
 import { RecordingProvider } from "./recording-provider.ts";
@@ -60,16 +60,16 @@ describe("ask_chatgpt", () => {
         throw new Error("Expected two progress updates");
       }
       expect(secondProgress).toBeGreaterThan(firstProgress);
-      expect(readToolText(firstReply)).toContain("Hello there");
-      expect(readToolText(firstReply)).toContain("/c/kept");
+      expect(pickToolReply(firstReply)).toContain("Hello there");
+      expect(pickToolReply(firstReply)).toContain("/c/kept");
       expect(provider.opened[1]?.conversationId).toBe("kept");
-      expect(readToolText(secondReply)).toContain("Still here");
+      expect(pickToolReply(secondReply)).toContain("Still here");
       expect(provider.opened[2]?.startNew).toBe(true);
       expect(provider.opened[2]?.conversationId).toBeUndefined();
-      expect(readToolText(freshReply)).toContain("Fresh");
+      expect(pickToolReply(freshReply)).toContain("Fresh");
       expect(browser.page.url()).toBe("https://chatgpt.com/c/fresh");
 
-      const exchanges = await readExchanges(repoRoot);
+      const exchanges = await getExchanges(repoRoot);
       expect(exchanges.map(describeExchange)).toEqual([
         "bridge-serve-test -> chatgpt: hello",
         "chatgpt -> bridge-serve-test: Hello there",
@@ -89,13 +89,13 @@ describe("ask_chatgpt", () => {
   });
 });
 
-function readToolText(reply: {
+function pickToolReply(reply: {
   content: Array<{ type: string; text?: string }>;
 }): string {
-  return reply.content.map(readContentText).join("\n");
+  return reply.content.map(pickBlockWords).join("\n");
 }
 
-function readContentText(content: { text?: string }): string {
+function pickBlockWords(content: { text?: string }): string {
   return content.text ?? "";
 }
 

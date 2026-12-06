@@ -20,14 +20,14 @@ class FixedPrompt implements UserApprovalPrompt {
   }
 }
 
-const writeRequest: ToolApprovalRequest = {
-  kind: "write",
+const patchRequest: ToolApprovalRequest = {
+  kind: "patch",
   toolName: "apply_patch",
   preview: "src/server.ts | 4 +++-",
 };
 
-const anotherWriteRequest: ToolApprovalRequest = {
-  kind: "write",
+const anotherPatchRequest: ToolApprovalRequest = {
+  kind: "patch",
   toolName: "apply_patch",
   preview: "src/cli/main.ts | 9 +++++++--",
 };
@@ -37,8 +37,8 @@ describe("SessionApprovals", () => {
     const prompt = new FixedPrompt("allow-session");
     const approvals = new SessionApprovals(prompt);
 
-    const firstDecision = await approvals.authorize(writeRequest);
-    const secondDecision = await approvals.authorize(anotherWriteRequest);
+    const firstDecision = await approvals.authorize(patchRequest);
+    const secondDecision = await approvals.authorize(anotherPatchRequest);
 
     expect(firstDecision).toBe(true);
     expect(secondDecision).toBe(true);
@@ -48,7 +48,7 @@ describe("SessionApprovals", () => {
   test("deny blocks the Tool call", async () => {
     const approvals = new SessionApprovals(new FixedPrompt("deny"));
 
-    const decision = await approvals.authorize(writeRequest);
+    const decision = await approvals.authorize(patchRequest);
 
     expect(decision).toBe(false);
   });

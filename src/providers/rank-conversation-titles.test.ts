@@ -28,10 +28,10 @@ describe("rankConversations", () => {
 
     const ranked = rankConversations(conversations, "mcp");
 
-    expect(ranked.map(readConversationId)).toEqual(["3", "2"]);
+    expect(ranked.map(pickConversationId)).toEqual(["3", "2"]);
   });
 });
 
-function readConversationId(conversation: SidebarConversation): string {
+function pickConversationId(conversation: SidebarConversation): string {
   return conversation.id;
 }

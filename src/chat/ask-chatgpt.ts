@@ -6,11 +6,11 @@ import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
-import { chooseAskTools } from "@/providers/chatgpt/composer-tools.ts";
-import { findConversationId } from "@/providers/chatgpt/conversations.ts";
-import { readPageThread } from "@/providers/chatgpt/page-thread.ts";
-import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
-import { readConversationIdFromUrl } from "./remembered-conversation.ts";
+import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
+import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import { getPageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
+import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 import type { ReplyListener } from "./reply-listener.ts";
 
@@ -79,7 +79,7 @@ export async function askChatGpt(
   if (startNew == false && askRequest.conversationId != null) {
     conversationId = askRequest.conversationId;
 
-    const idInUrl = readConversationIdFromUrl(conversationId);
+    const idInUrl = pickConversationIdFromUrl(conversationId);
 
     if (idInUrl != null) conversationId = idInUrl;
   }
@@ -95,7 +95,7 @@ export async function askChatGpt(
 
   if (startNew) await requireBlankChat(page);
 
-  const pageConversationId = readConversationIdFromUrl(page.url());
+  const pageConversationId = pickConversationIdFromUrl(page.url());
 
   if (pageConversationId != null) conversationId = pageConversationId;
 
@@ -148,7 +148,7 @@ export async function askChatGpt(
 
   if (startNew) await requirePromptOnPage(page, askRequest.prompt);
 
-  var settledConversationId = readConversationIdFromUrl(conversationUrl);
+  var settledConversationId = pickConversationIdFromUrl(conversationUrl);
 
   if (settledConversationId == null) settledConversationId = conversationId;
 
@@ -191,7 +191,7 @@ export function createChatAsk(
 }
 
 async function requireBlankChat(page: ChromeTab): Promise<void> {
-  const conversationId = readConversationIdFromUrl(page.url());
+  const conversationId = pickConversationIdFromUrl(page.url());
 
   if (conversationId != null) {
     throw new Error(
@@ -199,7 +199,7 @@ async function requireBlankChat(page: ChromeTab): Promise<void> {
     );
   }
 
-  const turns = await readPageThread(page);
+  const turns = await getPageThread(page);
 
   for (const turn of turns) {
     if (turn.speaker != "You") continue;
@@ -214,7 +214,7 @@ async function requirePromptOnPage(
   page: ChromeTab,
   prompt: string,
 ): Promise<void> {
-  const turns = await readPageThread(page);
+  const turns = await getPageThread(page);
 
   for (const turn of turns) {
     if (turn.speaker != "You") continue;

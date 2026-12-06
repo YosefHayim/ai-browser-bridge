@@ -14,7 +14,7 @@ import {
   toNodeHandler,
 } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { whitespaceCharacter } from "@/text-characters.ts";
+import { isWhitespaceCharacter } from "@/text-characters.ts";
 import {
   createToolRateLimiter,
   type McpToolReply,
@@ -54,7 +54,7 @@ export async function startInboundMcpServer(
   ]);
   const server = createServer(answerIncoming);
   await new Promise<void>(listen);
-  const port = readBoundPort(server, requestedPort);
+  const port = pickBoundPort(server, requestedPort);
 
   return {
     port,
@@ -107,7 +107,7 @@ export async function startInboundMcpServer(
     const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
     const isWrongPath = requestUrl.pathname != "/mcp";
     if (isWrongPath) {
-      writeJson(reply, 404, { error: "Not found" });
+      sendJson(reply, 404, { error: "Not found" });
       return;
     }
 
@@ -116,22 +116,22 @@ export async function startInboundMcpServer(
 
     // ChatGPT's custom MCP form accepts only a URL, so keep the query token for local testing.
     const suppliedToken =
-      readBearerToken(readHeader(request.headers.authorization)) ??
-      readHeader(request.headers["x-bridge-token"]) ??
+      pickBearerToken(pickHeader(request.headers.authorization)) ??
+      pickHeader(request.headers["x-bridge-token"]) ??
       requestUrl.searchParams.get("token");
     const isTokenInvalid = suppliedToken != serverToken;
     if (isTokenInvalid) {
-      writeJson(reply, 401, { error: "Invalid bridge token" });
+      sendJson(reply, 401, { error: "Invalid bridge token" });
       return;
     }
 
-    const allowedOrigins = readAllowedOrigins();
-    const isOriginDenied = checkOrigin(
-      readHeader(request.headers.origin),
+    const allowedOrigins = pickAllowedOrigins();
+    const isOriginDenied = isDeniedOrigin(
+      pickHeader(request.headers.origin),
       allowedOrigins,
     );
     if (isOriginDenied) {
-      writeJson(reply, 403, { error: "Origin not allowed" });
+      sendJson(reply, 403, { error: "Origin not allowed" });
       return;
     }
 
@@ -142,16 +142,16 @@ export async function startInboundMcpServer(
       return;
     }
 
-    const mediaTypeHeader = readHeader(request.headers["content-type"]) ?? "";
+    const mediaTypeHeader = pickHeader(request.headers["content-type"]) ?? "";
     const mediaType = mediaTypeHeader.toLowerCase();
     const isWrongMediaType = mediaType.startsWith("application/json") == false;
 
     if (isWrongMediaType) {
-      writeJson(reply, 415, { error: "Content-Type must be application/json" });
+      sendJson(reply, 415, { error: "Content-Type must be application/json" });
       return;
     }
 
-    await nodeHandler(toHandlerRequest(request), reply);
+    await nodeHandler(createHandlerRequest(request), reply);
   }
 }
 
@@ -201,7 +201,9 @@ function createToolRunner(
   };
 }
 
-function toHandlerRequest(request: IncomingMessage): NodeIncomingMessageLike {
+function createHandlerRequest(
+  request: IncomingMessage,
+): NodeIncomingMessageLike {
   const headers: Record<string, string | string[] | undefined> = {};
   for (const [name, value] of Object.entries(request.headers)) {
     headers[name] = value;
@@ -220,21 +222,21 @@ function toHandlerRequest(request: IncomingMessage): NodeIncomingMessageLike {
   return handlerRequest;
 }
 
-function readHeader(
+function pickHeader(
   candidate: string | string[] | undefined,
 ): string | undefined {
-  const isText = typeof candidate == "string";
+  const isString = typeof candidate == "string";
 
-  if (isText) return candidate;
+  if (isString) return candidate;
 
   // Node combines repeated headers into an array; MCP uses the first value.
-  const [firstValue] = candidate ?? [];
-  return firstValue;
+  const [firstHeader] = candidate ?? [];
+  return firstHeader;
 }
 
 // The token after the word Bearer and the spaces that follow it.
 // "Bearer abc" gives "abc". "BearerToken" is not a bearer header.
-function readBearerToken(candidate: string | undefined): string | undefined {
+function pickBearerToken(candidate: string | undefined): string | undefined {
   if (candidate == null) return undefined;
 
   const scheme = "bearer";
@@ -245,12 +247,12 @@ function readBearerToken(candidate: string | undefined): string | undefined {
   let index = scheme.length;
   const first = candidate[index];
 
-  if (first == null || whitespaceCharacter(first) == false) return undefined;
+  if (first == null || isWhitespaceCharacter(first) == false) return undefined;
 
   while (index < candidate.length) {
     const character = candidate[index];
 
-    if (character == null || whitespaceCharacter(character) == false) break;
+    if (character == null || isWhitespaceCharacter(character) == false) break;
 
     index += 1;
   }
@@ -263,7 +265,7 @@ function readBearerToken(candidate: string | undefined): string | undefined {
   return presentedToken;
 }
 
-function readAllowedOrigins(): string[] {
+function pickAllowedOrigins(): string[] {
   const configuredOrigins = (process.env["AI_BRIDGE_ALLOWED_ORIGINS"] ?? "")
     .split(",")
     .map(trimOrigin)
@@ -283,7 +285,7 @@ function isNonEmptyOrigin(origin: string): boolean {
   return origin.length > 0;
 }
 
-function checkOrigin(
+function isDeniedOrigin(
   origin: string | undefined,
   allowedOrigins: string[],
 ): boolean {
@@ -300,7 +302,7 @@ function checkOrigin(
   return isAllowed == false;
 }
 
-function readBoundPort(server: Server, fallback: number): number {
+function pickBoundPort(server: Server, fallback: number): number {
   const address = server.address();
   const isAddressObject = typeof address == "object";
 
@@ -310,7 +312,7 @@ function readBoundPort(server: Server, fallback: number): number {
   return address.port;
 }
 
-function writeJson(
+function sendJson(
   reply: ServerResponse,
   httpStatus: number,
   replyDocument: unknown,

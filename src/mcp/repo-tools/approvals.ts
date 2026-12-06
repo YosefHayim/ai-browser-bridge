@@ -1,7 +1,7 @@
 // Remembers which repo tools the user allowed.
 // A session grant skips the question until the process exits.
 
-export type ApprovalKind = "read" | "write" | "install";
+export type ApprovalKind = "get" | "patch" | "install";
 export type ApprovalDecision = "allow-once" | "allow-session" | "deny";
 
 export interface ToolApprovalRequest {
@@ -28,8 +28,8 @@ export class SessionApprovals implements ToolApprovalGate {
 
   async authorize(request: ToolApprovalRequest): Promise<boolean> {
     const approvalKey = createApprovalKey(request);
-    const isReadOnly = request.kind == "read";
-    if (isReadOnly) return true;
+    const isGetOnly = request.kind == "get";
+    if (isGetOnly) return true;
 
     const isAlreadyGranted = this.grantedKeys.has(approvalKey);
     if (isAlreadyGranted) return true;

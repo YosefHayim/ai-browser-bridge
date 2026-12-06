@@ -19,42 +19,46 @@ describe("WaitingDots", () => {
 
   test("lights a 3 by 3 grid until the reply arrives", async () => {
     vi.useFakeTimers();
-    const output = new TerminalCapture();
-    const dots = new WaitingDots(output as unknown as NodeJS.WriteStream);
+    const terminalCapture = new TerminalCapture();
+    const dots = new WaitingDots(
+      terminalCapture as unknown as NodeJS.WriteStream,
+    );
     const printer = new TerminalReplyPrinter(
       dots,
-      output as unknown as NodeJS.WriteStream,
+      terminalCapture as unknown as NodeJS.WriteStream,
     );
 
     dots.start();
 
-    expect(output.chunks.join("")).toContain("● ● ●\n· · ·\n· · ·");
+    expect(terminalCapture.chunks.join("")).toContain("● ● ●\n· · ·\n· · ·");
 
     await vi.advanceTimersByTimeAsync(80);
 
-    expect(output.chunks.join("")).toContain("· ● ●\n· · ●\n· · ·");
+    expect(terminalCapture.chunks.join("")).toContain("· ● ●\n· · ●\n· · ·");
 
     await printer.receive("Hello");
 
-    const written = output.chunks.join("");
-    const lengthWhenReplyArrives = output.chunks.length;
+    const written = terminalCapture.chunks.join("");
+    const lengthWhenReplyArrives = terminalCapture.chunks.length;
 
     expect(written.endsWith("\nHello")).toBe(true);
 
     await vi.advanceTimersByTimeAsync(400);
 
-    expect(output.chunks.length).toBe(lengthWhenReplyArrives);
+    expect(terminalCapture.chunks.length).toBe(lengthWhenReplyArrives);
   });
 
   test("stays quiet when the output is not a terminal", () => {
-    const output = new TerminalCapture();
+    const terminalCapture = new TerminalCapture();
 
-    output.isTTY = false;
+    terminalCapture.isTTY = false;
 
-    const dots = new WaitingDots(output as unknown as NodeJS.WriteStream);
+    const dots = new WaitingDots(
+      terminalCapture as unknown as NodeJS.WriteStream,
+    );
 
     dots.start();
 
-    expect(output.chunks).toEqual([]);
+    expect(terminalCapture.chunks).toEqual([]);
   });
 });

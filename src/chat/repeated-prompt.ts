@@ -2,8 +2,8 @@
 // A short quote still goes through, and the prompt is never rewritten.
 
 import type { ExchangeLine } from "@/exchange-log.ts";
-import { readExchanges } from "@/exchange-log.ts";
-import { whitespaceCharacter } from "@/text-characters.ts";
+import { getExchanges } from "@/exchange-log.ts";
+import { isWhitespaceCharacter } from "@/text-characters.ts";
 
 const shortQuoteLength = 240;
 const minimumRepeatedTurn = 40;
@@ -15,7 +15,7 @@ export async function refuseRepeatedPrompt(
 ): Promise<void> {
   if (conversationId == null) return;
 
-  const exchanges = await readExchanges(repoRoot);
+  const exchanges = await getExchanges(repoRoot);
   const earlierTurns = loggedTurnTexts(exchanges, conversationId);
   const repeats = promptRepeatsLoggedTurns(prompt, earlierTurns);
 
@@ -84,7 +84,7 @@ function collapseSpaces(text: string): string {
   let word = "";
 
   for (const character of text) {
-    if (whitespaceCharacter(character)) {
+    if (isWhitespaceCharacter(character)) {
       if (word.length == 0) continue;
 
       words.push(word);

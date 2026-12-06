@@ -23,7 +23,7 @@ export function diagnoseChrome(): ChromeDiagnosticReport {
   );
 
   for (const executablePath of executablePaths) {
-    const installedVersion = readChromeVersion(executablePath);
+    const installedVersion = getChromeVersion(executablePath);
     const isFound = installedVersion != null;
 
     if (isFound) return createFoundReport(installedVersion);
@@ -36,10 +36,10 @@ export function listChromeExecutablePaths(
   platform: NodeJS.Platform,
   environment: NodeJS.ProcessEnv,
 ): string[] {
-  if (platform == "darwin") return macChromeExecutablePaths(environment);
-  if (platform == "win32") return windowsChromeExecutablePaths(environment);
+  if (platform == "darwin") return listMacChromeExecutablePaths(environment);
+  if (platform == "win32") return listWindowsChromeExecutablePaths(environment);
 
-  return linuxChromeExecutablePaths();
+  return listLinuxChromeExecutablePaths();
 }
 
 export async function inspectDebugPort(port: number): Promise<DebugPortStatus> {
@@ -49,7 +49,7 @@ export async function inspectDebugPort(port: number): Promise<DebugPortStatus> {
 
   // chrome://inspect remote debugging has no /json/version page. A 404 there
   // is normal once Chrome has written DevToolsActivePort for this port.
-  const browserSocket = readPublishedBrowserSocket(port);
+  const browserSocket = getPublishedBrowserSocket(port);
 
   if (browserSocket != null) return "ready";
 
@@ -107,7 +107,9 @@ export async function probeDebugPort(port: number): Promise<boolean> {
   }
 }
 
-function macChromeExecutablePaths(environment: NodeJS.ProcessEnv): string[] {
+function listMacChromeExecutablePaths(
+  environment: NodeJS.ProcessEnv,
+): string[] {
   const systemPath =
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   const home = environment["HOME"];
@@ -126,7 +128,7 @@ function macChromeExecutablePaths(environment: NodeJS.ProcessEnv): string[] {
   return [systemPath, userPath];
 }
 
-function windowsChromeExecutablePaths(
+function listWindowsChromeExecutablePaths(
   environment: NodeJS.ProcessEnv,
 ): string[] {
   const executablePaths: string[] = [];
@@ -154,7 +156,7 @@ function windowsChromeExecutablePaths(
   return executablePaths;
 }
 
-function linuxChromeExecutablePaths(): string[] {
+function listLinuxChromeExecutablePaths(): string[] {
   return [
     "/usr/bin/google-chrome",
     "/usr/bin/google-chrome-stable",
@@ -187,7 +189,7 @@ function createMissingReport(): ChromeDiagnosticReport {
 // Chrome's DevToolsActivePort file is the debug port, then the websocket path.
 // "9222\n/devtools/browser/abc" for port 9222 becomes
 // "ws://127.0.0.1:9222/devtools/browser/abc". A different port gives nothing.
-export function readBrowserSocketAddress(
+export function pickBrowserSocketAddress(
   fileText: string,
   debugPort: number,
 ): string | undefined {
@@ -208,7 +210,7 @@ export function readBrowserSocketAddress(
     break;
   }
 
-  const publishedPort = readDecimalPort(portText);
+  const publishedPort = pickDecimalPort(portText);
   const isSamePort = publishedPort == debugPort;
   const isBrowserPath = socketPath.startsWith("/");
 
@@ -218,7 +220,7 @@ export function readBrowserSocketAddress(
   return `ws://127.0.0.1:${publishedPort}${socketPath}`;
 }
 
-export function readPublishedBrowserSocket(
+export function getPublishedBrowserSocket(
   debugPort: number,
 ): string | undefined {
   const directory = chromeUserDataDirectory(process.platform, process.env);
@@ -234,7 +236,7 @@ export function readPublishedBrowserSocket(
     return undefined;
   }
 
-  return readBrowserSocketAddress(fileText, debugPort);
+  return pickBrowserSocketAddress(fileText, debugPort);
 }
 
 export function chromeUserDataDirectory(
@@ -250,7 +252,7 @@ export function chromeUserDataDirectory(
 // A debug port is a decimal integer from 1 to 65535.
 // "9222" is a port. "9222abc" and "0x10" are not, because Number() would
 // accept the hex form.
-function readDecimalPort(text: string): number | undefined {
+function pickDecimalPort(text: string): number | undefined {
   if (text.length == 0) return undefined;
 
   for (const character of text) {
@@ -312,7 +314,7 @@ function linuxChromeUserDataDirectory(
   return join(configHome, "google-chrome");
 }
 
-function readChromeVersion(executablePath: string): string | null {
+function getChromeVersion(executablePath: string): string | null {
   const versionProbeTimeoutMilliseconds = 5_000;
 
   try {

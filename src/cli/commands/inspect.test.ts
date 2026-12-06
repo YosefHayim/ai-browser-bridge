@@ -5,11 +5,11 @@ import { describe, expect, test } from "vitest";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import {
+  describeInspect,
+  type InspectTail,
   pickExchanges,
-  renderInspect,
   runInspect,
   stepTail,
-  type TailState,
 } from "./inspect.ts";
 
 describe("inspect", () => {
@@ -37,7 +37,7 @@ describe("inspect", () => {
       }),
     ];
     const picked = pickExchanges(exchanges, {});
-    const text = renderInspect(picked, tailFor(picked, {}));
+    const text = describeInspect(picked, tailFor(picked, {}));
 
     expect(text).toBe(
       [
@@ -73,7 +73,7 @@ describe("inspect", () => {
       }),
     ];
     const picked = pickExchanges(exchanges, {});
-    const text = renderInspect(picked, tailFor(picked, {}));
+    const text = describeInspect(picked, tailFor(picked, {}));
 
     expect(text).toContain("Agent:\n\nReply with the single word pong.");
     expect(text).toContain("ChatGPT:\n\npong");
@@ -117,7 +117,7 @@ describe("inspect", () => {
       from: "opencode",
     });
 
-    expect(picked.map(readText)).toEqual(["from opencode", "back"]);
+    expect(picked.map(pickExchangeWords)).toEqual(["from opencode", "back"]);
   });
 
   test("prints a saved conversation from the repo log", async () => {
@@ -154,14 +154,14 @@ describe("inspect", () => {
   });
 
   test("holds a prompt with no id until the reply names the pinned conversation", () => {
-    const state: TailState = {
+    const tail: InspectTail = {
       conversationId: "kept",
       pinned: true,
       turnIds: [],
       held: [],
     };
     const prompt = exchange({ text: "summarize this branch" });
-    const held = stepTail(state, prompt);
+    const held = stepTail(tail, prompt);
     const reply = exchange({
       at: "2026-12-01T00:00:02.000Z",
       from: "chatgpt",
@@ -169,19 +169,19 @@ describe("inspect", () => {
       conversationId: "kept",
       text: "ahead",
     });
-    const settled = stepTail(held.state, reply);
+    const settled = stepTail(held.tail, reply);
 
     expect(held.ready).toEqual([]);
-    expect(settled.ready.map(readText)).toEqual([
+    expect(settled.ready.map(pickExchangeWords)).toEqual([
       "summarize this branch",
       "ahead",
     ]);
   });
 
   test("prints an in-flight prompt immediately when no conversation is pinned", () => {
-    const state: TailState = { pinned: false, turnIds: [], held: [] };
+    const tail: InspectTail = { pinned: false, turnIds: [], held: [] };
     const prompt = exchange({ text: "summarize this branch" });
-    const shown = stepTail(state, prompt);
+    const shown = stepTail(tail, prompt);
     const reply = exchange({
       at: "2026-12-01T00:00:02.000Z",
       from: "chatgpt",
@@ -189,11 +189,13 @@ describe("inspect", () => {
       conversationId: "kept",
       text: "ahead",
     });
-    const settled = stepTail(shown.state, reply);
+    const settled = stepTail(shown.tail, reply);
 
-    expect(shown.ready.map(readText)).toEqual(["summarize this branch"]);
-    expect(settled.ready.map(readText)).toEqual(["ahead"]);
-    expect(settled.state.conversationId).toBe("kept");
+    expect(shown.ready.map(pickExchangeWords)).toEqual([
+      "summarize this branch",
+    ]);
+    expect(settled.ready.map(pickExchangeWords)).toEqual(["ahead"]);
+    expect(settled.tail.conversationId).toBe("kept");
   });
 });
 
@@ -211,13 +213,13 @@ function exchange(overrides: Partial<ExchangeLine>): ExchangeLine {
 function tailFor(
   picked: ExchangeLine[],
   filter: { conversationId?: string },
-): TailState {
+): InspectTail {
   const turnIds: string[] = [];
   for (const line of picked) {
     if (turnIds.includes(line.turnId) == false) turnIds.push(line.turnId);
   }
 
-  const tail: TailState = {
+  const tail: InspectTail = {
     pinned: filter.conversationId != null,
     turnIds,
     held: [],
@@ -232,6 +234,6 @@ function inspectFlags(repo: string): CliOptionValues {
   return { asJson: false, startNew: false, follow: false, repo };
 }
 
-function readText(line: ExchangeLine): string {
+function pickExchangeWords(line: ExchangeLine): string {
   return line.text;
 }

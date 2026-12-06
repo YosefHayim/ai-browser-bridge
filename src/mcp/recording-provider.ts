@@ -4,8 +4,8 @@
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
-import { openConversation } from "@/providers/chatgpt/conversations.ts";
-import type { ChatGptPage } from "@/providers/chatgpt/provider.ts";
+import { openConversation } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 
 export class RecordingProvider implements ChatGptPage {
   readonly id = "chatgpt" as const;

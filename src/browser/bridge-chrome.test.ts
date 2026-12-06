@@ -2,13 +2,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
+  BRIDGE_DEBUG_PORT,
   type BridgeChromeLaunch,
   bridgeChromeProfileRoot,
-  bridgeDebugPort,
   commandForBridgeChrome,
   ensureBridgeChrome,
+  getBridgePortStatus,
   listBridgeChromeArguments,
-  readBridgePortStatus,
 } from "./bridge-chrome.ts";
 
 describe("listBridgeChromeArguments", () => {
@@ -16,12 +16,12 @@ describe("listBridgeChromeArguments", () => {
     const profileRoot = bridgeChromeProfileRoot("/Users/ada");
     const chromeArguments = listBridgeChromeArguments(
       profileRoot,
-      bridgeDebugPort,
+      BRIDGE_DEBUG_PORT,
     );
 
     expect(profileRoot).toBe("/Users/ada/.ai-browser-bridge/chrome-profile");
     expect(chromeArguments).toContain(
-      `--remote-debugging-port=${bridgeDebugPort}`,
+      `--remote-debugging-port=${BRIDGE_DEBUG_PORT}`,
     );
     expect(chromeArguments).toContain("--remote-allow-origins=*");
     expect(chromeArguments).toContain(`--user-data-dir=${profileRoot}`);
@@ -34,7 +34,7 @@ describe("commandForBridgeChrome", () => {
     const profileRoot = bridgeChromeProfileRoot("/Users/ada");
     const chromeArguments = listBridgeChromeArguments(
       profileRoot,
-      bridgeDebugPort,
+      BRIDGE_DEBUG_PORT,
     );
     const command = commandForBridgeChrome("darwin", chromeArguments);
 
@@ -53,7 +53,7 @@ describe("ensureBridgeChrome", () => {
     const launch = recordingLaunch(async () => true);
     const endpoint = await ensureBridgeChrome(launch);
 
-    expect(endpoint).toBe(`http://127.0.0.1:${bridgeDebugPort}`);
+    expect(endpoint).toBe(`http://127.0.0.1:${BRIDGE_DEBUG_PORT}`);
     expect(launch.started).toEqual([]);
   });
 
@@ -66,7 +66,7 @@ describe("ensureBridgeChrome", () => {
     });
     const endpoint = await ensureBridgeChrome(launch);
 
-    expect(endpoint).toBe(`http://127.0.0.1:${bridgeDebugPort}`);
+    expect(endpoint).toBe(`http://127.0.0.1:${BRIDGE_DEBUG_PORT}`);
     expect(launch.started).toHaveLength(1);
     expect(launch.started[0]).toContain(
       `--user-data-dir=${launch.profileRoot}`,
@@ -85,15 +85,15 @@ describe("ensureBridgeChrome", () => {
   });
 });
 
-describe("readBridgePortStatus", () => {
+describe("getBridgePortStatus", () => {
   test("reports the bridge port ready only when the version page answers", async () => {
-    const open = await readBridgePortStatus({
-      port: bridgeDebugPort,
-      readVersion: async () => true,
+    const open = await getBridgePortStatus({
+      port: BRIDGE_DEBUG_PORT,
+      isVersionReady: async () => true,
     });
-    const closed = await readBridgePortStatus({
-      port: bridgeDebugPort,
-      readVersion: async () => false,
+    const closed = await getBridgePortStatus({
+      port: BRIDGE_DEBUG_PORT,
+      isVersionReady: async () => false,
     });
 
     expect(open).toBe("ready");
@@ -102,13 +102,13 @@ describe("readBridgePortStatus", () => {
 });
 
 function recordingLaunch(
-  readVersion: (endpoint: string) => Promise<boolean>,
+  isVersionReady: (endpoint: string) => Promise<boolean>,
 ): BridgeChromeLaunch & { started: string[][] } {
   const started: string[][] = [];
   const launch: BridgeChromeLaunch & { started: string[][] } = {
-    port: bridgeDebugPort,
+    port: BRIDGE_DEBUG_PORT,
     profileRoot: join(tmpdir(), "bridge-chrome-unit"),
-    readVersion,
+    isVersionReady: isVersionReady,
     launch: remember,
     waitMilliseconds: 2_000,
     started,

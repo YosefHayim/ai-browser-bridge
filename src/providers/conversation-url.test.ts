@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { readPathSegment } from "./conversation-url.ts";
+import { pickPathSegment } from "./conversation-url.ts";
 
-describe("readPathSegment", () => {
+describe("pickPathSegment", () => {
   test("reads the id after the marker and ignores a bare home path", () => {
-    expect(readPathSegment("https://grok.com/c/kept?x=1", "/c/")).toBe("kept");
-    expect(readPathSegment("https://gemini.google.com/app", "/app/")).toBe(
+    expect(pickPathSegment("https://grok.com/c/kept?x=1", "/c/")).toBe("kept");
+    expect(pickPathSegment("https://gemini.google.com/app", "/app/")).toBe(
       undefined,
     );
     expect(
-      readPathSegment("https://www.perplexity.ai/search/kept#top", "/search/"),
+      pickPathSegment("https://www.perplexity.ai/search/kept#top", "/search/"),
     ).toBe("kept");
   });
 });

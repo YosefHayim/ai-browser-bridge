@@ -3,7 +3,7 @@
 
 // A letter, digit, or underscore counts as one word character.
 // "api_key" is one word. The hyphen in "api-key" is not.
-export function wordCharacter(character: string): boolean {
+export function isWordCharacter(character: string): boolean {
   if (character >= "A" && character <= "Z") return true;
   if (character >= "a" && character <= "z") return true;
   if (character >= "0" && character <= "9") return true;
@@ -13,7 +13,7 @@ export function wordCharacter(character: string): boolean {
 
 // A space you can see, or one a web page hides in copied text.
 // "hello\u00a0world" is still two words, and "\u3000" is the wide CJK space.
-export function whitespaceCharacter(character: string): boolean {
+export function isWhitespaceCharacter(character: string): boolean {
   if (character == " ") return true;
   if (character == "\n") return true;
   if (character == "\r") return true;
@@ -44,24 +44,24 @@ export function whitespaceCharacter(character: string): boolean {
 
 // True at the edge of a word, where a word character meets something else.
 // "my token" has an edge before token. "tokens" does not, so it is not a label.
-export function wordBoundary(text: string, index: number): boolean {
+export function isWordBoundary(characters: string, index: number): boolean {
   var previous = "";
   var current = "";
 
   if (index > 0) {
-    const earlier = text[index - 1];
+    const earlier = characters[index - 1];
 
     if (earlier != null) previous = earlier;
   }
 
-  if (index < text.length) {
-    const later = text[index];
+  if (index < characters.length) {
+    const later = characters[index];
 
     if (later != null) current = later;
   }
 
-  const previousIsWord = wordCharacter(previous);
-  const currentIsWord = wordCharacter(current);
+  const previousIsWord = isWordCharacter(previous);
+  const currentIsWord = isWordCharacter(current);
 
   return previousIsWord != currentIsWord;
 }

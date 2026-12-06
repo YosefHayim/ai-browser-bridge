@@ -29,8 +29,8 @@ export async function appendExchange(
   await appendFile(join(sessionDirectory, "exchanges.jsonl"), line, "utf8");
 }
 
-export async function readExchanges(repoRoot: string): Promise<ExchangeLine[]> {
-  const exchangeText = await readExchangeText(repoRoot);
+export async function getExchanges(repoRoot: string): Promise<ExchangeLine[]> {
+  const exchangeText = await getExchangeLog(repoRoot);
   const completeLines = splitCompleteLines(exchangeText);
   const exchanges: ExchangeLine[] = [];
 
@@ -52,9 +52,9 @@ export class ExchangeTail {
     this.seenLines = seenLineCount;
   }
 
-  async readNew(signal: AbortSignal): Promise<ExchangeLine[]> {
+  async getNew(signal: AbortSignal): Promise<ExchangeLine[]> {
     while (signal.aborted == false) {
-      const exchanges = await readExchanges(this.repoRoot);
+      const exchanges = await getExchanges(this.repoRoot);
 
       if (exchanges.length < this.seenLines) this.seenLines = exchanges.length;
 
@@ -72,7 +72,7 @@ export class ExchangeTail {
   }
 }
 
-async function readExchangeText(repoRoot: string): Promise<string> {
+async function getExchangeLog(repoRoot: string): Promise<string> {
   try {
     return await readFile(exchangePath(repoRoot), "utf8");
   } catch (error) {
@@ -101,11 +101,11 @@ function parseExchangeLine(line: string): ExchangeLine | undefined {
   const parsed = parseJsonObject(line);
   if (parsed == null) return undefined;
 
-  const at = readString(parsed, "at");
-  const turnId = readString(parsed, "turnId");
-  const from = readString(parsed, "from");
-  const to = readString(parsed, "to");
-  const text = readString(parsed, "text");
+  const at = pickString(parsed, "at");
+  const turnId = pickString(parsed, "turnId");
+  const from = pickString(parsed, "from");
+  const to = pickString(parsed, "to");
+  const text = pickString(parsed, "text");
 
   if (
     at == null ||
@@ -118,7 +118,7 @@ function parseExchangeLine(line: string): ExchangeLine | undefined {
   }
 
   const exchange: ExchangeLine = { at, turnId, from, to, text };
-  const conversationId = readString(parsed, "conversationId");
+  const conversationId = pickString(parsed, "conversationId");
 
   if (conversationId != null && conversationId.length > 0) {
     exchange.conversationId = conversationId;
@@ -139,7 +139,7 @@ function parseJsonObject(line: string): object | undefined {
   }
 }
 
-function readString(parsed: object, key: string): string | undefined {
+function pickString(parsed: object, key: string): string | undefined {
   if (key in parsed == false) return undefined;
 
   const value: unknown = parsed[key as keyof typeof parsed];
@@ -152,7 +152,7 @@ function readString(parsed: object, key: string): string | undefined {
 function waitForPoll(signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
 
-  return new Promise(function resolveOnPoll(resolve) {
+  return new Promise(function startPollWait(resolve) {
     const timer = setTimeout(finish, pollWaitMs);
 
     signal.addEventListener("abort", finish, { once: true });

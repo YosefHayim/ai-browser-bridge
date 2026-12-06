@@ -7,9 +7,9 @@ import { SessionApprovals } from "@/mcp/repo-tools/approvals.ts";
 import { startInboundMcpServer } from "@/mcp/repo-tools/server.ts";
 import { startNgrokTunnel } from "@/ngrok-tunnel.ts";
 import { requireChatGptCommand } from "@/providers/open-site.ts";
-import { type ResolvedSettings, readSettings } from "@/settings.ts";
+import { getSettings, type ResolvedSettings } from "@/settings.ts";
 import { ReadlineApprovalPrompt } from "../approval-prompt.ts";
-import { readHoldAddress } from "../fresh-hold.ts";
+import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runConnect(
@@ -18,7 +18,7 @@ export async function runConnect(
 ): Promise<void> {
   requireChatGptCommand("Connect", flags.provider);
 
-  const settings = await readSettings(flags);
+  const settings = await getSettings(flags);
   const approvals = new SessionApprovals(new ReadlineApprovalPrompt(readline));
 
   const mcp = await startInboundMcpServer(
@@ -44,7 +44,7 @@ async function publishConnectorAddress(
 ): Promise<void> {
   await callThroughChromeHold({
     kind: "plugins",
-    address: readHoldAddress(settings),
+    address: pickHoldAddress(settings),
   });
 
   console.log("ChatGPT plugin setup:");

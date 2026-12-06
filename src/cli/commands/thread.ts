@@ -3,38 +3,38 @@
 
 import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
 import {
-  formatPageThread,
+  describePageThread,
   type PageTurn,
-} from "@/providers/chatgpt/page-thread.ts";
-import { readSettings } from "@/settings.ts";
-import { readHoldAddress } from "../fresh-hold.ts";
+} from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { getSettings } from "@/settings.ts";
+import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runThread(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const settings = await readSettings(flags);
+  const settings = await getSettings(flags);
   const query = positionals.join(" ").trim();
   const call: HoldCall = {
     kind: "thread",
-    address: readHoldAddress(settings, flags.provider),
+    address: pickHoldAddress(settings, flags.provider),
   };
 
   if (query.length > 0) call.query = query;
 
   const holdAnswer = await callThroughChromeHold(call);
-  const turns = readPageTurns(holdAnswer.heldMessage);
+  const turns = pickPageTurns(holdAnswer.heldMessage);
 
   if (flags.asJson) {
     console.log(JSON.stringify(turns, null, 2));
     return;
   }
 
-  process.stdout.write(formatPageThread(turns));
+  process.stdout.write(describePageThread(turns));
 }
 
-function readPageTurns(heldTurns: unknown): PageTurn[] {
+function pickPageTurns(heldTurns: unknown): PageTurn[] {
   if (Array.isArray(heldTurns) == false) {
     throw new Error("Chrome hold returned an unexpected thread.");
   }

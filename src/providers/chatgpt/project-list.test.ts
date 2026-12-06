@@ -3,10 +3,10 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { idleTab } from "./idle-tab.ts";
 import {
   type ChatFiling,
-  chatPageHasMore,
-  formatProjectReport,
+  describeProjectReport,
+  hasMoreChatPages,
   type LooseChat,
-  limitChats,
+  listChatsWithTitle,
   moveChatFilings,
   planChatFilings,
 } from "./project-list.ts";
@@ -57,19 +57,19 @@ describe("planChatFilings", () => {
   });
 });
 
-describe("limitChats", () => {
+describe("listChatsWithTitle", () => {
   test("keeps one exact title", () => {
-    expect(limitChats(chats, "Bridge notes")).toEqual([
+    expect(listChatsWithTitle(chats, "Bridge notes")).toEqual([
       { id: "1", title: "Bridge notes" },
     ]);
-    expect(limitChats(chats, undefined)).toEqual(chats);
+    expect(listChatsWithTitle(chats, undefined)).toEqual(chats);
   });
 });
 
-describe("formatProjectReport", () => {
+describe("describeProjectReport", () => {
   test("prints project names, and a dry run notice when nothing matches", () => {
     expect(
-      formatProjectReport({
+      describeProjectReport({
         projects: [
           { id: "g-p-bridge", name: "Bridge" },
           { id: "g-p-desk", name: "Desk" },
@@ -80,7 +80,7 @@ describe("formatProjectReport", () => {
       }),
     ).toBe("Bridge\nDesk\n");
     expect(
-      formatProjectReport({
+      describeProjectReport({
         projects: [{ id: "g-p-bridge", name: "Bridge" }],
         matches: [],
         skipped: [],
@@ -91,18 +91,18 @@ describe("formatProjectReport", () => {
   });
 });
 
-describe("chatPageHasMore", () => {
+describe("hasMoreChatPages", () => {
   test("loads another screen while the page is full and scrolls remain", () => {
-    expect(chatPageHasMore(100, 1, 80)).toBe(true);
-    expect(chatPageHasMore(100, 80, 80)).toBe(false);
-    expect(chatPageHasMore(40, 1, 80)).toBe(false);
+    expect(hasMoreChatPages(100, 1, 80)).toBe(true);
+    expect(hasMoreChatPages(100, 80, 80)).toBe(false);
+    expect(hasMoreChatPages(40, 1, 80)).toBe(false);
   });
 });
 
-describe("formatProjectReport skips", () => {
+describe("describeProjectReport skips", () => {
   test("prints matches and keeps untitled chats as a count", () => {
     expect(
-      formatProjectReport({
+      describeProjectReport({
         projects: [],
         matches: [
           {
@@ -168,7 +168,7 @@ describe("moveChatFilings", () => {
 
 function recordMove(calls: string[]): ChromeTab["evaluate"] {
   return async (_browserFunction, argument) => {
-    calls.push(readApiPath(argument));
+    calls.push(pickApiPath(argument));
 
     const http = { status: 429, bodyText: "" };
 
@@ -176,7 +176,7 @@ function recordMove(calls: string[]): ChromeTab["evaluate"] {
   };
 }
 
-function readApiPath(argument: unknown): string {
+function pickApiPath(argument: unknown): string {
   if (typeof argument != "object" || argument == null) return "";
 
   const apiPath = Reflect.get(argument, "apiPath");

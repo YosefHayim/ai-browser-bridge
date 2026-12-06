@@ -33,7 +33,7 @@ function sendChatGpt(page: ChromeTab, call: ChatGptCall): Promise<ChatGptHttp> {
   return page.evaluate(sendChatGptHttp, call);
 }
 
-export function readHttpKind(
+export function pickHttpKind(
   httpStatus: number,
 ): "ok" | "rate-limited" | "failed" {
   if (httpStatus == 429) return "rate-limited";

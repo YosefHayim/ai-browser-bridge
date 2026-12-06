@@ -3,7 +3,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import type { Readable } from "node:stream";
-import { whitespaceCharacter } from "@/text-characters.ts";
+import { isWhitespaceCharacter } from "@/text-characters.ts";
 
 export interface NgrokTunnelHandle {
   url: string;
@@ -36,22 +36,22 @@ export async function startNgrokTunnel(
     finish: (handle: NgrokTunnelHandle) => void,
     reject: (error: Error) => void,
   ): void {
-    var publishedOutput = "";
+    var ngrokLog = "";
     var processErrors = "";
     var isSettled = false;
     const timeout = setTimeout(reportTimeout, tunnelTimeoutMilliseconds);
 
     outputStream.setEncoding("utf8");
     errorStream.setEncoding("utf8");
-    outputStream.on("data", readPublishedAddress);
+    outputStream.on("data", receivePublishedAddress);
     errorStream.on("data", collectProcessError);
     child.on("error", reportChildError);
     child.on("close", reportEarlyExit);
 
-    function readPublishedAddress(chunk: string): void {
-      publishedOutput += chunk;
+    function receivePublishedAddress(chunk: string): void {
+      ngrokLog += chunk;
 
-      const publicAddress = readNgrokAddress(publishedOutput);
+      const publicAddress = pickNgrokAddress(ngrokLog);
 
       if (publicAddress == null) return;
 
@@ -146,30 +146,30 @@ async function closeNgrokProcess(child: ChildProcess): Promise<void> {
 
 // The first https address in ngrok's log that contains ".ngrok".
 // `tunnel https://abc.ngrok-free.app.` gives "https://abc.ngrok-free.app".
-function readNgrokAddress(output: string): string | undefined {
+function pickNgrokAddress(ngrokLog: string): string | undefined {
   const marker = "https://";
-  const lowerOutput = output.toLowerCase();
+  const lowerLog = ngrokLog.toLowerCase();
   var searchFrom = 0;
   var end = 0;
 
-  while (searchFrom < output.length) {
-    const start = lowerOutput.indexOf(marker, searchFrom);
+  while (searchFrom < ngrokLog.length) {
+    const start = lowerLog.indexOf(marker, searchFrom);
 
     if (start < 0) return undefined;
 
     end = start + marker.length;
 
-    while (end < output.length) {
-      const character = output[end];
+    while (end < ngrokLog.length) {
+      const character = ngrokLog[end];
 
       if (character == null) break;
-      if (whitespaceCharacter(character)) break;
+      if (isWhitespaceCharacter(character)) break;
       if (character == '"' || character == "'") break;
 
       end += 1;
     }
 
-    const address = output.slice(start, end);
+    const address = ngrokLog.slice(start, end);
 
     if (address.toLowerCase().includes(".ngrok")) {
       return trimTrailingPunctuation(address);

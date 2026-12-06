@@ -4,13 +4,13 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
-const modelButton = 'button[aria-label="Model"]';
+const MODEL_BUTTON = 'button[aria-label="Model"]';
 
 export async function chooseArenaModel(
   page: ChromeTab,
   requested: string,
 ): Promise<void> {
-  const opened = await page.clickFirst([modelButton]);
+  const opened = await page.clickFirst([MODEL_BUTTON]);
 
   if (opened == false) {
     throw new Error("Could not open the Arena model list.");
@@ -18,20 +18,20 @@ export async function chooseArenaModel(
 
   await setTimeout(300);
 
-  const names = await page.evaluate(readArenaModelNames);
-  const choices = arrayOfNames(names);
+  const names = await page.evaluate(getArenaModelNames);
+  const choices = pickModelNames(names);
   const chosenName = listedArenaModel(choices, requested);
 
   const isChoiceListEmpty = choices.length == 0;
 
   if (isChoiceListEmpty) {
-    await page.clickFirst([modelButton]);
+    await page.clickFirst([MODEL_BUTTON]);
 
     throw new Error("Could not read the model list on this Arena page.");
   }
 
   if (chosenName == null) {
-    await page.clickFirst([modelButton]);
+    await page.clickFirst([MODEL_BUTTON]);
 
     throw new Error(describeMissingModel(requested, choices));
   }
@@ -47,11 +47,11 @@ export async function chooseArenaModel(
   const deadline = Date.now() + 2_000;
 
   while (Date.now() < deadline) {
-    const selected = await page.evaluate(readSelectedArenaModel);
+    const selected = await page.evaluate(getSelectedArenaModel);
 
     if (selected.toLocaleLowerCase() == chosenName.toLocaleLowerCase()) return;
 
-    const currentModelName = await page.evaluate(readArenaModelButton);
+    const currentModelName = await page.evaluate(getArenaModelButton);
 
     if (currentModelName.toLocaleLowerCase() == chosenName.toLocaleLowerCase())
       return;
@@ -76,15 +76,15 @@ export function listedArenaModel(
 }
 
 async function closeArenaModelMenu(page: ChromeTab): Promise<void> {
-  const open = await page.evaluate(arenaModelMenuIsOpen);
+  const open = await page.evaluate(isArenaModelMenuOpen);
 
   if (open != true) return;
 
-  await page.clickFirst([modelButton]);
+  await page.clickFirst([MODEL_BUTTON]);
   await setTimeout(300);
 }
 
-function arenaModelMenuIsOpen(): boolean {
+function isArenaModelMenuOpen(): boolean {
   const buttons = document.querySelectorAll('button[aria-label="Model"]');
 
   for (const button of buttons) {
@@ -100,7 +100,7 @@ function arenaModelMenuIsOpen(): boolean {
   return false;
 }
 
-function arrayOfNames(names: unknown): string[] {
+function pickModelNames(names: unknown): string[] {
   if (Array.isArray(names) == false) return [];
 
   const choices: string[] = [];
@@ -126,7 +126,7 @@ function describeMissingModel(
   return `${requested} is not a model on this page. Available models: ${available}.`;
 }
 
-function readArenaModelNames(): string[] {
+function getArenaModelNames(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const names: string[] = [];
@@ -211,7 +211,7 @@ function clickArenaModel(wantedModelName: string): boolean {
   return false;
 }
 
-function readSelectedArenaModel(): string {
+function getSelectedArenaModel(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const modelChoices = document.querySelectorAll("[role='option']");
@@ -250,7 +250,7 @@ function readSelectedArenaModel(): string {
   return "";
 }
 
-function readArenaModelButton(): string {
+function getArenaModelButton(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const button = document.querySelector('button[aria-label="Model"]');

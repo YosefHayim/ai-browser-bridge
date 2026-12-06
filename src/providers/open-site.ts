@@ -1,15 +1,15 @@
 // Picks the chat site a command named.
 // An omitted name stays ChatGPT. Projects and connect do not leave ChatGPT.
 
-import { ArenaProvider } from "@/providers/arena/provider.ts";
+import { ArenaProvider } from "@/providers/arena/arena-provider.ts";
 import type { ChatSite } from "@/providers/chat-site.ts";
-import { ChatGptProvider } from "@/providers/chatgpt/provider.ts";
-import { ClaudeProvider } from "@/providers/claude/provider.ts";
-import { DeepSeekProvider } from "@/providers/deepseek/provider.ts";
-import { DuckProvider } from "@/providers/duck/provider.ts";
-import { GeminiProvider } from "@/providers/gemini/provider.ts";
-import { GrokProvider } from "@/providers/grok/provider.ts";
-import { PerplexityProvider } from "@/providers/perplexity/provider.ts";
+import { ChatGptProvider } from "@/providers/chatgpt/chatgpt-provider.ts";
+import { ClaudeProvider } from "@/providers/claude/claude-provider.ts";
+import { DeepSeekProvider } from "@/providers/deepseek/deepseek-provider.ts";
+import { DuckProvider } from "@/providers/duck/duck-provider.ts";
+import { GeminiProvider } from "@/providers/gemini/gemini-provider.ts";
+import { GrokProvider } from "@/providers/grok/grok-provider.ts";
+import { PerplexityProvider } from "@/providers/perplexity/perplexity-provider.ts";
 
 export function openNamedSite(siteName: string | undefined): ChatSite {
   const isChatGptSite =

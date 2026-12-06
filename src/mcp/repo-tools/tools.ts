@@ -8,25 +8,25 @@ import { dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { isMissingFile } from "@/is-missing-file.ts";
 import {
-  whitespaceCharacter,
-  wordBoundary,
-  wordCharacter,
+  isWhitespaceCharacter,
+  isWordBoundary,
+  isWordCharacter,
 } from "@/text-characters.ts";
 import {
-  readArgumentRecord,
-  readChoice,
-  readOptionalString,
-  readRequiredString,
-  readRequiredStrings,
+  pickArgumentFields,
+  pickChoice,
+  pickOptionalString,
+  pickRequiredString,
+  pickRequiredStrings,
 } from "../check-arguments.ts";
 import { describeToolInput } from "../tool-input.ts";
 import type { ToolApprovalGate } from "./approvals.ts";
 import { findSafePath } from "./sandbox.ts";
 
 const execFileAsync = promisify(execFile);
-const packageManagers = ["npm", "pnpm", "yarn", "pip", "cargo"] as const;
+const PACKAGE_MANAGERS = ["npm", "pnpm", "yarn", "pip", "cargo"] as const;
 
-type PackageManager = (typeof packageManagers)[number];
+type PackageManager = (typeof PACKAGE_MANAGERS)[number];
 
 export const toolDefinitions = {
   read_file: {
@@ -44,7 +44,7 @@ export const toolDefinitions = {
         },
         required: ["path"],
       },
-      readFileArguments,
+      pickFileArguments,
     ),
     annotations: {
       readOnlyHint: true,
@@ -69,7 +69,7 @@ export const toolDefinitions = {
         },
         required: ["query"],
       },
-      readGrepArguments,
+      pickGrepArguments,
     ),
     annotations: {
       readOnlyHint: true,
@@ -84,7 +84,7 @@ export const toolDefinitions = {
       "Read the current uncommitted Git diff and diff stat for the target repository.",
     inputSchema: describeToolInput(
       { type: "object", properties: {} },
-      readEmptyArguments,
+      pickEmptyArguments,
     ),
     annotations: {
       readOnlyHint: true,
@@ -105,7 +105,7 @@ export const toolDefinitions = {
         },
         required: ["patch"],
       },
-      readPatchArguments,
+      pickPatchArguments,
     ),
     annotations: {
       readOnlyHint: false,
@@ -124,7 +124,7 @@ export const toolDefinitions = {
         properties: {
           manager: {
             type: "string",
-            enum: [...packageManagers],
+            enum: [...PACKAGE_MANAGERS],
             description: "Package manager to run",
           },
           packages: {
@@ -140,7 +140,7 @@ export const toolDefinitions = {
         },
         required: ["manager", "packages"],
       },
-      readInstallArguments,
+      pickInstallArguments,
     ),
     annotations: {
       readOnlyHint: false,
@@ -151,52 +151,59 @@ export const toolDefinitions = {
   },
 };
 
-function readFileArguments(value: unknown): { path: string } {
-  return { path: readRequiredString(readArgumentRecord(value), "path") };
+function pickFileArguments(toolArguments: unknown): { path: string } {
+  return {
+    path: pickRequiredString(pickArgumentFields(toolArguments), "path"),
+  };
 }
 
-function readGrepArguments(value: unknown): { query: string; path?: string } {
-  const record = readArgumentRecord(value);
+function pickGrepArguments(toolArguments: unknown): {
+  query: string;
+  path?: string;
+} {
+  const argumentFields = pickArgumentFields(toolArguments);
   const grep: { query: string; path?: string } = {
-    query: readRequiredString(record, "query"),
+    query: pickRequiredString(argumentFields, "query"),
   };
-  const path = readOptionalString(record, "path");
+  const path = pickOptionalString(argumentFields, "path");
   if (path != null) grep.path = path;
 
   return grep;
 }
 
-function readEmptyArguments(value: unknown): Record<string, never> {
-  readArgumentRecord(value);
+function pickEmptyArguments(toolArguments: unknown): Record<string, never> {
+  pickArgumentFields(toolArguments);
   return {};
 }
 
-function readPatchArguments(value: unknown): { patch: string } {
-  return { patch: readRequiredString(readArgumentRecord(value), "patch") };
+function pickPatchArguments(toolArguments: unknown): { patch: string } {
+  return {
+    patch: pickRequiredString(pickArgumentFields(toolArguments), "patch"),
+  };
 }
 
-function readInstallArguments(value: unknown): {
+function pickInstallArguments(toolArguments: unknown): {
   manager: PackageManager;
   packages: string[];
   path?: string;
 } {
-  const record = readArgumentRecord(value);
+  const argumentFields = pickArgumentFields(toolArguments);
   const install: {
     manager: PackageManager;
     packages: string[];
     path?: string;
   } = {
-    manager: readChoice(record, "manager", packageManagers),
-    packages: readRequiredStrings(record, "packages"),
+    manager: pickChoice(argumentFields, "manager", PACKAGE_MANAGERS),
+    packages: pickRequiredStrings(argumentFields, "packages"),
   };
-  const path = readOptionalString(record, "path");
+  const path = pickOptionalString(argumentFields, "path");
   if (path != null) install.path = path;
 
   return install;
 }
 
 export interface ToolRateLimiter {
-  allows(toolName: string): boolean;
+  canAcceptToolCall(toolName: string): boolean;
 }
 
 export interface RepoToolContext {
@@ -212,7 +219,7 @@ export function createToolRateLimiter(
   const callsByTool = new Map<string, number[]>();
 
   return {
-    allows(toolName: string): boolean {
+    canAcceptToolCall(toolName: string): boolean {
       const now = Date.now();
       const cutoff = now - windowMs;
       const recentCalls = (callsByTool.get(toolName) ?? []).filter(
@@ -242,7 +249,8 @@ export async function runTool(
   toolArguments: Record<string, unknown>,
   toolContext: RepoToolContext,
 ): Promise<McpToolReply> {
-  const isRateLimited = toolContext.rateLimiter?.allows(toolName) == false;
+  const isRateLimited =
+    toolContext.rateLimiter?.canAcceptToolCall(toolName) == false;
   if (isRateLimited) {
     return createToolReply(
       `Tool ${toolName} is rate limited. Try again shortly.`,
@@ -253,7 +261,7 @@ export async function runTool(
   try {
     switch (toolName) {
       case "read_file":
-        return await readFileTool(toolArguments, toolContext);
+        return await getFileTool(toolArguments, toolContext);
       case "grep_code":
         return await grepCodeTool(toolArguments, toolContext);
       case "git_diff":
@@ -266,7 +274,7 @@ export async function runTool(
         return createToolReply(`Unknown Tool: ${toolName}`, true);
     }
   } catch (error) {
-    return createToolReply(readErrorMessage(error), true);
+    return createToolReply(pickErrorMessage(error), true);
   }
 }
 
@@ -405,10 +413,10 @@ function redactInlineSecrets(message: string): string {
       continue;
     }
 
-    const valueEnd = secretValueEnd(message, separator.valueStart);
+    const secretEnd = findSecretEnd(message, separator.secretStart);
 
     cleanedMessage += `${label}${separator.text}${separator.quote}[redacted]`;
-    index = valueEnd;
+    index = secretEnd;
   }
 
   return cleanedMessage;
@@ -420,14 +428,14 @@ function secretLabelAt(message: string, index: number): string | undefined {
   const names = ["token", "secret", "password", "api_key", "api-key", "apikey"];
   const rest = message.slice(index).toLowerCase();
 
-  if (wordBoundary(message, index) == false) return undefined;
+  if (isWordBoundary(message, index) == false) return undefined;
 
   for (const name of names) {
     if (rest.startsWith(name) == false) continue;
 
     const end = index + name.length;
 
-    if (wordBoundary(message, end) == false) continue;
+    if (isWordBoundary(message, end) == false) continue;
 
     return message.slice(index, end);
   }
@@ -440,14 +448,14 @@ function secretLabelAt(message: string, index: number): string | undefined {
 function secretSeparatorAt(
   message: string,
   index: number,
-): { text: string; quote: string; valueStart: number } | undefined {
+): { text: string; quote: string; secretStart: number } | undefined {
   var cursor = index;
   var quote = "";
 
   while (cursor < message.length) {
     const character = message[cursor];
 
-    if (character == null || whitespaceCharacter(character) == false) break;
+    if (character == null || isWhitespaceCharacter(character) == false) break;
 
     cursor += 1;
   }
@@ -461,7 +469,7 @@ function secretSeparatorAt(
   while (cursor < message.length) {
     const character = message[cursor];
 
-    if (character == null || whitespaceCharacter(character) == false) break;
+    if (character == null || isWhitespaceCharacter(character) == false) break;
 
     cursor += 1;
   }
@@ -473,27 +481,27 @@ function secretSeparatorAt(
     cursor += 1;
   }
 
-  const valueCharacter = message[cursor];
+  const secretCharacter = message[cursor];
 
-  if (valueCharacter == null) return undefined;
-  if (secretValueCharacter(valueCharacter) == false) return undefined;
+  if (secretCharacter == null) return undefined;
+  if (isSecretCharacter(secretCharacter) == false) return undefined;
 
   return {
     text: message.slice(index, cursor - quote.length),
     quote,
-    valueStart: cursor,
+    secretStart: cursor,
   };
 }
 
 // The value runs until a space, quote, comma, or semicolon.
 // In "token: abc, next", the hidden value is "abc".
-function secretValueEnd(message: string, index: number): number {
+function findSecretEnd(message: string, index: number): number {
   let cursor = index;
 
   while (cursor < message.length) {
     const character = message[cursor];
 
-    if (character == null || secretValueCharacter(character) == false) break;
+    if (character == null || isSecretCharacter(character) == false) break;
 
     cursor += 1;
   }
@@ -503,8 +511,8 @@ function secretValueEnd(message: string, index: number): number {
 
 // A character that can still belong to the secret value.
 // A space, quote, comma, or semicolon ends the value instead.
-function secretValueCharacter(character: string): boolean {
-  if (whitespaceCharacter(character)) return false;
+function isSecretCharacter(character: string): boolean {
+  if (isWhitespaceCharacter(character)) return false;
   if (character == "'" || character == '"') return false;
   if (character == "," || character == ";") return false;
 
@@ -539,7 +547,7 @@ function redactProviderKeys(message: string): string {
 // The end of a key: "sk" or "gh" plus p, o, u, s, or r, then - or _, then 8 or more key characters.
 // A hyphen after the key stays visible, so "sk-livekey12-" hides only "sk-livekey12".
 function providerKeyEnd(message: string, index: number): number {
-  if (wordBoundary(message, index) == false) return index;
+  if (isWordBoundary(message, index) == false) return index;
 
   var cursor = index;
   const startsWithSk = message.startsWith("sk", index);
@@ -569,36 +577,36 @@ function providerKeyEnd(message: string, index: number): number {
 
   cursor += 1;
 
-  var valueLength = 0;
+  var keyLength = 0;
 
   while (cursor < message.length) {
     const character = message[cursor];
 
-    if (character == null || keyCharacter(character) == false) break;
+    if (character == null || isKeyCharacter(character) == false) break;
 
     cursor += 1;
-    valueLength += 1;
+    keyLength += 1;
   }
 
-  while (valueLength >= 8 && wordBoundary(message, cursor) == false) {
+  while (keyLength >= 8 && isWordBoundary(message, cursor) == false) {
     cursor -= 1;
-    valueLength -= 1;
+    keyLength -= 1;
   }
 
-  if (valueLength < 8) return index;
-  if (wordBoundary(message, cursor) == false) return index;
+  if (keyLength < 8) return index;
+  if (isWordBoundary(message, cursor) == false) return index;
 
   return cursor;
 }
 
 // A letter, digit, underscore, or hyphen inside the body of a provider key.
-function keyCharacter(character: string): boolean {
-  if (wordCharacter(character)) return true;
+function isKeyCharacter(character: string): boolean {
+  if (isWordCharacter(character)) return true;
 
   return character == "-";
 }
 
-async function readFileTool(
+async function getFileTool(
   toolArguments: Record<string, unknown>,
   toolContext: RepoToolContext,
 ): Promise<McpToolReply> {
@@ -660,7 +668,7 @@ async function applyPatchTool(
   // Show only the first 14 patch lines in the approval prompt.
   const patchPreview = gitPatch.split("\n").slice(0, 14).join("\n");
   const isAllowed = await toolContext.approvals.authorize({
-    kind: "write",
+    kind: "patch",
     toolName: "apply_patch",
     preview: patchPreview,
   });
@@ -688,7 +696,7 @@ async function installTool(
     toolArguments["manager"],
     "manager",
   ) as PackageManager;
-  const isSupportedManager = packageManagers.includes(manager);
+  const isSupportedManager = PACKAGE_MANAGERS.includes(manager);
 
   if (isSupportedManager == false) {
     throw new Error(`Unsupported manager: ${manager}`);
@@ -708,7 +716,7 @@ async function installTool(
       requireString(toolArguments["path"], "path"),
     );
   }
-  const verb = readInstallVerb(manager);
+  const verb = pickInstallVerb(manager);
   const commandLine = `${manager} ${verb} ${packages.join(" ")}`;
   const isAllowed = await toolContext.approvals.authorize({
     kind: "install",
@@ -725,7 +733,7 @@ async function installTool(
   return createToolReply(`${stdout}\n${stderr}`.trim());
 }
 
-function readInstallVerb(manager: PackageManager): string {
+function pickInstallVerb(manager: PackageManager): string {
   const isNpm = manager == "npm";
 
   if (isNpm) return "install";
@@ -738,8 +746,8 @@ function readInstallVerb(manager: PackageManager): string {
 }
 
 function requireString(candidate: unknown, label: string): string {
-  const isText = typeof candidate == "string";
-  if (isText == false) throw new Error(`${label} must be a non-empty string`);
+  const isString = typeof candidate == "string";
+  if (isString == false) throw new Error(`${label} must be a non-empty string`);
 
   const isEmpty = candidate.length == 0;
   if (isEmpty) throw new Error(`${label} must be a non-empty string`);
@@ -757,7 +765,7 @@ function requirePackageName(candidate: unknown): string {
   }
 
   for (const character of packageName) {
-    if (packageCharacter(character)) continue;
+    if (isPackageCharacter(character)) continue;
 
     throw new Error(`Unsafe package name: ${packageName}`);
   }
@@ -767,7 +775,7 @@ function requirePackageName(candidate: unknown): string {
 
 // One character that is safe inside a package name.
 // A space or an exclamation mark is not.
-function packageCharacter(character: string): boolean {
+function isPackageCharacter(character: string): boolean {
   if (character >= "A" && character <= "Z") return true;
   if (character >= "a" && character <= "z") return true;
   if (character >= "0" && character <= "9") return true;
@@ -777,7 +785,7 @@ function packageCharacter(character: string): boolean {
   return allowed.includes(character);
 }
 
-function readErrorMessage(error: unknown): string {
+function pickErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
 
   return String(error);
