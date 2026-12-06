@@ -1,5 +1,5 @@
-// Attaches one local file to the open composer.
-// The page's file input can stay hidden.
+// Attaches local files to the open composer, one after the next.
+// The page's file input can stay hidden. Each name must show before the next file.
 
 import { access } from "node:fs/promises";
 import { basename } from "node:path";
@@ -9,6 +9,16 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 const fileFieldSelector = 'input[type="file"]';
 
 export async function attachComposerFile(
+  page: ChromeTab,
+  filePaths: readonly string[],
+  label: string,
+): Promise<void> {
+  for (const filePath of filePaths) {
+    await attachOneComposerFile(page, filePath, label);
+  }
+}
+
+async function attachOneComposerFile(
   page: ChromeTab,
   filePath: string,
   label: string,
@@ -27,11 +37,15 @@ export async function attachComposerFile(
   }
 
   const deadline = Date.now() + 2_000;
+  var isFileShown = false;
 
   while (Date.now() < deadline) {
     const attachedFile = await page.evaluate(getAttachedName, fileName);
 
-    if (attachedFile == "shown") return;
+    if (attachedFile == "shown") {
+      isFileShown = true;
+      break;
+    }
 
     if (attachedFile == "too-small") {
       throw new Error(`${label} rejected the file because it is too small.`);
@@ -39,6 +53,8 @@ export async function attachComposerFile(
 
     await setTimeout(200);
   }
+
+  if (isFileShown) return;
 
   throw new Error(`${label} did not show the attached file.`);
 }

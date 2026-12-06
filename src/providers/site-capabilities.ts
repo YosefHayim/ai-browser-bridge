@@ -1,9 +1,32 @@
-// Says which ask tools each site actually has.
-// ChatGPT keeps every tool. The other sites only keep the ones on their page.
+// Says which ask flags each site actually has.
+// ChatGPT keeps every tool. --model, --stop, and --mode follow the page.
 
 import type { SiteId } from "@/providers/chat-site.ts";
 
 export type SiteToolName = "file" | "search" | "image" | "research";
+
+export type SiteAskFlag =
+  | SiteToolName
+  | "model"
+  | "reasoning"
+  | "stop"
+  | "mode";
+
+export function canSiteUseAskFlag(id: SiteId, flag: SiteAskFlag): boolean {
+  if (flag == "model") return id != "deepseek";
+  if (flag == "reasoning") return id == "chatgpt";
+
+  if (flag == "stop") {
+    if (id == "gemini") return false;
+    if (id == "arena") return false;
+
+    return true;
+  }
+
+  if (flag == "mode") return id == "arena";
+
+  return canSiteUseTool(id, flag);
+}
 
 export function canSiteUseTool(id: SiteId, tool: SiteToolName): boolean {
   if (id == "chatgpt") return true;
@@ -31,11 +54,11 @@ export function canSiteUseTool(id: SiteId, tool: SiteToolName): boolean {
 export function refuseSiteTool(
   label: string,
   id: SiteId,
-  tool: SiteToolName,
+  flag: SiteAskFlag,
   enabled: boolean,
 ): void {
   if (enabled == false) return;
-  if (canSiteUseTool(id, tool)) return;
+  if (canSiteUseAskFlag(id, flag)) return;
 
-  throw new Error(`${label} ask does not take --${tool}.`);
+  throw new Error(`${label} ask does not take --${flag}.`);
 }

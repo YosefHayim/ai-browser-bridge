@@ -20,7 +20,7 @@ describe("attachAskFile", () => {
           return "shown" as never;
         },
       }),
-      filePath,
+      [filePath],
     );
 
     expect(attached).toEqual([filePath]);
@@ -53,7 +53,7 @@ describe("attachAskFile", () => {
           return "shown" as never;
         },
       }),
-      filePath,
+      [filePath],
     );
 
     expect(labels).toEqual(["Add photos & files"]);
@@ -68,10 +68,35 @@ describe("attachAskFile", () => {
         idleTab({
           setInputFiles: recordFiles(attached),
         }),
-        join(tmpdir(), "missing-bridge-file.txt"),
+        [join(tmpdir(), "missing-bridge-file.txt")],
       ),
     ).rejects.toThrow("ChatGPT file was not found");
     expect(attached).toEqual([]);
+  });
+
+  test("attaches two files in order", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "bridge-files-"));
+    const firstPath = join(directory, "paper.txt");
+    const secondPath = join(directory, "notes.txt");
+    const attached: string[][] = [];
+
+    await writeFile(firstPath, "paper\n");
+    await writeFile(secondPath, "notes\n");
+    await attachAskFile(
+      idleTab({
+        async setInputFiles(_selector, paths) {
+          attached.push([...paths]);
+
+          return true;
+        },
+        async evaluate() {
+          return "shown" as never;
+        },
+      }),
+      [firstPath, secondPath],
+    );
+
+    expect(attached).toEqual([[firstPath], [secondPath]]);
   });
 });
 

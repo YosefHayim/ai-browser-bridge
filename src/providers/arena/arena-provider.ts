@@ -3,16 +3,19 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { chooseListedModel } from "@/providers/browser-chat.ts";
 import {
   type ChatSite,
   pickSiteId,
   pickSiteLabel,
   type SiteId,
 } from "@/providers/chat-site.ts";
+import { openChatAddress } from "@/providers/conversation-url.ts";
 import { ARENA_COMPOSER_SELECTOR, sendPrompt } from "./arena-composer.ts";
 import { listConversations, openConversation } from "./arena-conversations.ts";
 import { getPageThread } from "./arena-page-thread.ts";
 import { getFinishedReplies, waitForReply } from "./arena-reply-reader.ts";
+import { arenaModelMenu } from "./model-menu.ts";
 
 export class ArenaProvider implements ChatSite {
   readonly homeUrl = "https://arena.ai/code/direct";
@@ -54,6 +57,39 @@ export class ArenaProvider implements ChatSite {
     }
 
     return false;
+  }
+
+  async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {
+    await chooseListedModel(page, arenaModelMenu, this.label, choiceName);
+  }
+
+  async openMode(page: ChromeTab, modeName: string): Promise<void> {
+    const address = arenaModeAddress(modeName);
+
+    if (address == null) {
+      throw new Error(`Could not choose ${modeName} on this Arena page.`);
+    }
+
+    await openChatAddress(page, address);
+  }
+}
+
+function arenaModeAddress(modeName: string): string | undefined {
+  const lowered = modeName.trim().toLowerCase();
+
+  switch (lowered) {
+    case "direct":
+      return "https://arena.ai/code/direct";
+    case "battle":
+      return "https://arena.ai/code";
+    case "agent":
+      return "https://arena.ai/agent";
+    case "side-by-side":
+      return "https://arena.ai/text/side-by-side";
+    case "side by side":
+      return "https://arena.ai/text/side-by-side";
+    default:
+      return undefined;
   }
 }
 

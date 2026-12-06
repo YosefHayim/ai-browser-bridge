@@ -210,6 +210,12 @@ class ScriptedChat implements ChatGptPage {
     this.chosen.push(`${menu}:${chosenChoice}`);
   }
 
+  async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {
+    await this.chooseComposerChoice(page, "model", choiceName);
+  }
+
+  async stopReply(): Promise<void> {}
+
   async getReplies(): Promise<string[]> {
     return [];
   }

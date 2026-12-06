@@ -63,6 +63,7 @@ export const deepseek = new BrowserChat({
 
       await page.pressEnter();
     },
+    stopSelectors: ['div[role="button"][aria-label*="Stop"]'],
   },
   signIn: {
     readySelector:

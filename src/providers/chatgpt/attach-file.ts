@@ -1,4 +1,4 @@
-// Attaches one local file to the open ChatGPT composer.
+// Attaches local files to the open ChatGPT composer, one after the next.
 // It uses the page's file input, which can stay hidden.
 
 import { access } from "node:fs/promises";
@@ -8,6 +8,15 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 const fileFieldSelector = 'input[type="file"]';
 
 export async function attachAskFile(
+  page: ChromeTab,
+  filePaths: readonly string[],
+): Promise<void> {
+  for (const filePath of filePaths) {
+    await attachOneAskFile(page, filePath);
+  }
+}
+
+async function attachOneAskFile(
   page: ChromeTab,
   filePath: string,
 ): Promise<void> {

@@ -44,7 +44,7 @@ export interface ChatReply {
 }
 
 export interface AskTools {
-  filePath?: string;
+  filePaths?: readonly string[];
   search: boolean;
   image: boolean;
   research: boolean;
@@ -54,6 +54,8 @@ export interface AskTarget {
   query?: string;
   model?: string;
   reasoning?: string;
+  stop?: boolean;
+  mode?: string;
   tools?: AskTools;
 }
 
@@ -106,11 +108,18 @@ export async function askChatGpt(
   );
   await chooseAskTools(page, target?.tools);
 
-  if (target?.tools?.filePath != null) {
-    await attachAskFile(page, target.tools.filePath);
+  const filePaths = target?.tools?.filePaths;
+
+  if (filePaths != null && filePaths.length > 0) {
+    await attachAskFile(page, filePaths);
   }
 
   if (startNew) await requireBlankChat(page);
+
+  // Stop the reply already on the open page. --stop does not send a prompt by itself.
+  if (target?.stop == true) {
+    await askServices.provider.stopReply(page);
+  }
 
   const previousReplies = await askServices.provider.getReplies(page);
 
@@ -236,7 +245,7 @@ async function chooseComposer(
   if (target == null) return;
 
   if (target.model != null) {
-    await provider.chooseComposerChoice(page, "model", target.model);
+    await provider.chooseModel(page, target.model);
   }
 
   if (target.reasoning != null) {

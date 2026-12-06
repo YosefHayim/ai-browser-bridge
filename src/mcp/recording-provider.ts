@@ -47,6 +47,10 @@ export class RecordingProvider implements ChatGptPage {
 
   async chooseComposerChoice(): Promise<void> {}
 
+  async chooseModel(): Promise<void> {}
+
+  async stopReply(): Promise<void> {}
+
   async getReplies(): Promise<string[]> {
     return [];
   }

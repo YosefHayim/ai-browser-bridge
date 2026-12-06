@@ -199,4 +199,95 @@ export const gemini = new BrowserChat({
     },
     fileSelector: 'input[type="file"]',
   },
+  modelMenu: {
+    openSelectors: [
+      'button[aria-label*="model" i]',
+      'button[aria-label*="Model" i]',
+      '[data-test-id="model-selector"]',
+      'button:has-text("Gemini")',
+      'button:has-text("Flash")',
+      'button:has-text("Pro")',
+    ],
+    getNames: function getGeminiModelNames(): string[] {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      // Gemini's model click builds this from the open menu and the row roles.
+      const openMenu = '[role="menu"], [role="listbox"], mat-menu-panel';
+      const menuRows = `${openMenu} [role="menuitem"], ${openMenu} [role="option"]`;
+      const names: string[] = [];
+      const choiceNodes = document.querySelectorAll(menuRows);
+      var shownName = "";
+      var wasPreviousSpace = false;
+
+      for (const choiceNode of choiceNodes) {
+        const spacedName = choiceNode.textContent ?? "";
+
+        shownName = "";
+        wasPreviousSpace = false;
+
+        for (const character of spacedName) {
+          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+          if (isSpace) {
+            wasPreviousSpace = shownName.length > 0;
+            continue;
+          }
+
+          if (wasPreviousSpace) shownName += " ";
+
+          wasPreviousSpace = false;
+          shownName += character;
+        }
+
+        const isShownNameBlank = shownName.length == 0;
+
+        if (isShownNameBlank) continue;
+        if (names.includes(shownName)) continue;
+
+        names.push(shownName);
+      }
+
+      return names;
+    },
+    clickName: function clickGeminiModel(choiceName: string): boolean {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      // Gemini's model click builds this from the open menu and the row roles.
+      const openMenu = '[role="menu"], [role="listbox"], mat-menu-panel';
+      const menuRows = `${openMenu} [role="menuitem"], ${openMenu} [role="option"]`;
+      const choiceNodes = document.querySelectorAll(menuRows);
+      var shownName = "";
+      var wasPreviousSpace = false;
+
+      for (const choiceNode of choiceNodes) {
+        const spacedName = choiceNode.textContent ?? "";
+
+        shownName = "";
+        wasPreviousSpace = false;
+
+        for (const character of spacedName) {
+          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+          if (isSpace) {
+            wasPreviousSpace = shownName.length > 0;
+            continue;
+          }
+
+          if (wasPreviousSpace) shownName += " ";
+
+          wasPreviousSpace = false;
+          shownName += character;
+        }
+
+        if (shownName != choiceName) continue;
+        if (choiceNode instanceof HTMLElement == false) continue;
+
+        choiceNode.click();
+
+        return true;
+      }
+
+      return false;
+    },
+  },
 });

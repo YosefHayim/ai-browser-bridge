@@ -21,7 +21,7 @@ describe("pickAskConversation", () => {
 
   test("allows only the tools that site shows", () => {
     expect(() =>
-      refuseExtraAskFlags(flags({ provider: "claude", file: "notes.txt" })),
+      refuseExtraAskFlags(flags({ provider: "claude", file: ["notes.txt"] })),
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "claude", search: true })),
@@ -36,13 +36,31 @@ describe("pickAskConversation", () => {
       refuseExtraAskFlags(flags({ provider: "deepseek", research: true })),
     ).not.toThrow();
     expect(() =>
+      refuseExtraAskFlags(flags({ provider: "deepseek", model: "chat" })),
+    ).toThrow("Deepseek ask does not take --model.");
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "claude", model: "Sonnet" })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "gemini", stop: true })),
+    ).toThrow("Gemini ask does not take --stop.");
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "claude", stop: true })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "arena", mode: "battle" })),
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(flags({ provider: "claude", mode: "battle" })),
+    ).toThrow("Claude ask does not take --mode.");
+    expect(() =>
       refuseExtraAskFlags(flags({ provider: "duck", search: true })),
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "duck", research: true })),
     ).toThrow("Duck ask does not take --research.");
     expect(() =>
-      refuseExtraAskFlags(flags({ provider: "arena", file: "notes.txt" })),
+      refuseExtraAskFlags(flags({ provider: "arena", file: ["notes.txt"] })),
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(flags({ provider: "arena", image: true })),

@@ -26,7 +26,7 @@ describe("prepareArenaComposer", () => {
       },
     });
 
-    await prepareArenaComposer(page, undefined, undefined);
+    await prepareArenaComposer(page, undefined);
 
     expect(clicks).toBe(0);
   });
@@ -62,7 +62,7 @@ describe("prepareArenaComposer", () => {
       },
     });
 
-    await prepareArenaComposer(page, undefined, searchTools);
+    await prepareArenaComposer(page, searchTools);
 
     expect(opened).toBe(1);
     expect(chosen).toBe(1);
@@ -76,7 +76,7 @@ describe("prepareArenaComposer", () => {
       research: false,
     };
 
-    await expect(prepareArenaComposer(page, undefined, both)).rejects.toThrow(
+    await expect(prepareArenaComposer(page, both)).rejects.toThrow(
       "Arena ask takes --search or --image, not both.",
     );
   });
@@ -87,10 +87,10 @@ describe("prepareArenaComposer", () => {
       search: false,
       image: false,
       research: false,
-      filePath: "notes.txt",
+      filePaths: ["diagram.png", "notes.txt"],
     };
 
-    await expect(prepareArenaComposer(page, undefined, tools)).rejects.toThrow(
+    await expect(prepareArenaComposer(page, tools)).rejects.toThrow(
       "Arena file control accepts a png, jpg, or webp image.",
     );
   });

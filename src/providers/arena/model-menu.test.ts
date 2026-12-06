@@ -1,11 +1,12 @@
 import { describe, expect, test } from "vitest";
+import { listedMenuName } from "@/providers/browser-chat.ts";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
-import { chooseArenaModel, listedArenaModel } from "./model-menu.ts";
+import { chooseArenaModel } from "./model-menu.ts";
 
-describe("listedArenaModel", () => {
+describe("listedMenuName", () => {
   test("matches the name shown on the page", () => {
-    expect(listedArenaModel(["Max", "mimo-v2.6-flash"], "max")).toBe("Max");
-    expect(listedArenaModel(["Max"], "missing")).toBeUndefined();
+    expect(listedMenuName(["Max", "mimo-v2.6-flash"], "max")).toBe("Max");
+    expect(listedMenuName(["Max"], "missing")).toBeUndefined();
   });
 });
 
@@ -55,7 +56,7 @@ describe("chooseArenaModel", () => {
     });
 
     await expect(chooseArenaModel(page, "missing")).rejects.toThrow(
-      "missing is not a model on this page. Available models: Max.",
+      "Could not choose missing on this Arena page. Available models: Max.",
     );
   });
 });

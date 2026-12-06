@@ -95,11 +95,46 @@ export async function askSite(
     askRequest.prompt,
   );
 
+  const modeName = target?.mode;
+
+  if (modeName != null && modeName.length > 0) {
+    const openMode = askServices.provider.openMode;
+
+    if (openMode == null) {
+      throw new Error(`${label} ask does not take --mode.`);
+    }
+
+    await openMode.call(askServices.provider, page, modeName);
+  }
+
+  const requestedModel = target?.model;
+
+  if (requestedModel != null && requestedModel.length > 0) {
+    const chooseModel = askServices.provider.chooseModel;
+
+    if (chooseModel == null) {
+      throw new Error(`${label} ask does not take --model.`);
+    }
+
+    await chooseModel.call(askServices.provider, page, requestedModel);
+  }
+
   if (askServices.provider.id == "arena") {
-    await prepareArenaComposer(page, target?.model, target?.tools);
+    await prepareArenaComposer(page, target?.tools);
   }
 
   await chooseSiteTools(askServices.provider.id, page, target?.tools);
+
+  // Stop the reply already on the open page. --stop does not send a prompt by itself.
+  if (target?.stop == true) {
+    const stopReply = askServices.provider.stopReply;
+
+    if (stopReply == null) {
+      throw new Error(`${label} ask does not take --stop.`);
+    }
+
+    await stopReply.call(askServices.provider, page);
+  }
 
   const previousReplies = await askServices.provider.getReplies(page);
   var imagesBefore = 0;
@@ -185,17 +220,28 @@ export function refuseBrowserAskTarget(
 ): void {
   if (target == null) return;
 
-  if (target.model != null && id != "arena") {
-    throw new Error(`${label} ask does not take --model.`);
-  }
+  const requestedModel = target.model;
+  const hasModel = requestedModel != null && requestedModel.length > 0;
 
-  if (target.reasoning != null) {
-    throw new Error(`${label} ask does not take --reasoning.`);
-  }
+  refuseSiteTool(label, id, "model", hasModel);
+
+  const reasoningLevel = target.reasoning;
+  const hasReasoning = reasoningLevel != null && reasoningLevel.length > 0;
+
+  refuseSiteTool(label, id, "reasoning", hasReasoning);
+  refuseSiteTool(label, id, "stop", target.stop == true);
+
+  const modeName = target.mode;
+  const hasMode = modeName != null && modeName.length > 0;
+
+  refuseSiteTool(label, id, "mode", hasMode);
 
   if (target.tools == null) return;
 
-  refuseSiteTool(label, id, "file", target.tools.filePath != null);
+  const filePaths = target.tools.filePaths;
+  const hasFile = filePaths != null && filePaths.length > 0;
+
+  refuseSiteTool(label, id, "file", hasFile);
   refuseSiteTool(label, id, "search", target.tools.search);
   refuseSiteTool(label, id, "image", target.tools.image);
   refuseSiteTool(label, id, "research", target.tools.research);

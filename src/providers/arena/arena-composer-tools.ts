@@ -1,11 +1,11 @@
-// Sets Arena Chat, modality, and model before the prompt is sent.
+// Sets Arena Chat and modality before the prompt is sent.
 // Web Search and Image are separate modalities, so one ask uses one of them.
+// The model is chosen earlier, by the shared model list.
 
 import { extname } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
-import { chooseArenaModel } from "./model-menu.ts";
 
 const modeButton = 'button[aria-label="Mode"]';
 const modalityButton = 'button[aria-label^="Modality"]';
@@ -13,21 +13,19 @@ const imageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
 
 export async function prepareArenaComposer(
   page: ChromeTab,
-  model: string | undefined,
   tools: AskTools | undefined,
 ): Promise<void> {
-  if (tools?.filePath != null) requireArenaImageFile(tools.filePath);
+  const filePaths = tools?.filePaths;
+
+  if (filePaths != null) {
+    for (const filePath of filePaths) {
+      requireArenaImageFile(filePath);
+    }
+  }
 
   const modality = arenaModality(tools);
 
   await ensureArenaChat(page);
-
-  const isNameSet = model != null && model.length > 0;
-
-  if (isNameSet) {
-    await chooseArenaModel(page, model);
-  }
-
   await chooseArenaModality(page, modality);
 }
 

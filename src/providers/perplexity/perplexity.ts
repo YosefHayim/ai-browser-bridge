@@ -15,6 +15,7 @@ export const perplexity = new BrowserChat({
   composer: {
     fillSelectors: ['[aria-label="Ask anything…"]', "#ask-input", "textarea"],
     sendSelectors: ['button[aria-label="Submit"]'],
+    stopSelectors: ['button[aria-label*="Stop"]'],
   },
   signIn: {
     readySelector: '[aria-label="Ask anything…"]',
@@ -182,6 +183,88 @@ export const perplexity = new BrowserChat({
         return "missing";
       },
       closeSelector: "button[aria-label='Close']",
+    },
+  },
+  modelMenu: {
+    openSelectors: ['button[aria-label="Model"]'],
+    getNames: function getPerplexityModelNames(): string[] {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      const names: string[] = [];
+      const choiceNodes = document.querySelectorAll(
+        '[role="menuitem"], [role="menuitemradio"]',
+      );
+      var shownName = "";
+      var wasPreviousSpace = false;
+
+      for (const choiceNode of choiceNodes) {
+        const spacedName = choiceNode.textContent ?? "";
+
+        shownName = "";
+        wasPreviousSpace = false;
+
+        for (const character of spacedName) {
+          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+          if (isSpace) {
+            wasPreviousSpace = shownName.length > 0;
+            continue;
+          }
+
+          if (wasPreviousSpace) shownName += " ";
+
+          wasPreviousSpace = false;
+          shownName += character;
+        }
+
+        const isShownNameBlank = shownName.length == 0;
+
+        if (isShownNameBlank) continue;
+        if (names.includes(shownName)) continue;
+
+        names.push(shownName);
+      }
+
+      return names;
+    },
+    clickName: function clickPerplexityModel(choiceName: string): boolean {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      const choiceNodes = document.querySelectorAll(
+        '[role="menuitem"], [role="menuitemradio"]',
+      );
+      var shownName = "";
+      var wasPreviousSpace = false;
+
+      for (const choiceNode of choiceNodes) {
+        const spacedName = choiceNode.textContent ?? "";
+
+        shownName = "";
+        wasPreviousSpace = false;
+
+        for (const character of spacedName) {
+          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+          if (isSpace) {
+            wasPreviousSpace = shownName.length > 0;
+            continue;
+          }
+
+          if (wasPreviousSpace) shownName += " ";
+
+          wasPreviousSpace = false;
+          shownName += character;
+        }
+
+        if (shownName != choiceName) continue;
+        if (choiceNode instanceof HTMLElement == false) continue;
+
+        choiceNode.click();
+
+        return true;
+      }
+
+      return false;
     },
   },
 });

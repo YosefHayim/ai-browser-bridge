@@ -45,6 +45,9 @@ export interface ChatSite {
     listener?: ReplyListener,
   ): Promise<string>;
   getThread(page: ChromeTab): Promise<PageTurn[]>;
+  chooseModel?(page: ChromeTab, choiceName: string): Promise<void>;
+  stopReply?(page: ChromeTab): Promise<void>;
+  openMode?(page: ChromeTab, modeName: string): Promise<void>;
 }
 
 const knownSiteIds: readonly SiteId[] = [

@@ -364,10 +364,14 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const query = pickOptionalString(askTargetFields, "query");
   const model = pickOptionalString(askTargetFields, "model");
   const reasoning = pickOptionalString(askTargetFields, "reasoning");
+  const mode = pickOptionalString(askTargetFields, "mode");
+  const stop = askTargetFields["stop"] == true;
 
   if (query != null) target.query = query;
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
+  if (mode != null && mode.length > 0) target.mode = mode;
+  if (stop) target.stop = true;
 
   const tools = pickAskTools(askTargetFields["tools"]);
 
@@ -519,9 +523,9 @@ function pickAskTools(unparsedTools: unknown): AskTools | undefined {
     image: toolFields["image"] == true,
     research: toolFields["research"] == true,
   };
-  const filePath = pickOptionalString(toolFields, "filePath");
+  const filePaths = pickFilePaths(toolFields);
 
-  if (filePath != null) tools.filePath = filePath;
+  if (filePaths != null) tools.filePaths = filePaths;
 
   return tools;
 }
@@ -559,6 +563,32 @@ function pickRequiredString(
   }
 
   return field;
+}
+
+function pickFilePaths(
+  fields: Record<string, unknown>,
+): readonly string[] | undefined {
+  const listedPaths = fields["filePaths"];
+
+  if (listedPaths == null) return undefined;
+
+  if (Array.isArray(listedPaths) == false) {
+    throw new Error("Chrome hold received filePaths as the wrong type.");
+  }
+
+  const filePaths: string[] = [];
+
+  for (const filePath of listedPaths) {
+    if (typeof filePath != "string") {
+      throw new Error("Chrome hold received filePaths as the wrong type.");
+    }
+
+    filePaths.push(filePath);
+  }
+
+  if (filePaths.length == 0) return undefined;
+
+  return filePaths;
 }
 
 function pickOptionalString(

@@ -84,7 +84,8 @@ describe("ask tools and project filing", () => {
       "40",
     ]);
 
-    expect(ask.flags.file).toBe("/tmp/paper.txt");
+    expect(ask.flags.file).toEqual(["/tmp/paper.txt"]);
+    expect(ask.flags.stop).toBe(false);
     expect(ask.flags.search).toBe(true);
     expect(ask.flags.image).toBe(true);
     expect(ask.flags.research).toBe(true);
@@ -92,6 +93,24 @@ describe("ask tools and project filing", () => {
     expect(filing.flags.dryRun).toBe(true);
     expect(filing.flags.scrolls).toBe("40");
     expect(filing.positionals).toEqual(["file", "Bridge file desk"]);
+  });
+
+  test("reads a stop, a mode, and several files", () => {
+    const ask = parseCli([
+      "ask",
+      "--stop",
+      "--mode",
+      "battle",
+      "--file",
+      "a.txt",
+      "--file",
+      "b.txt",
+      "hello",
+    ]);
+
+    expect(ask.flags.stop).toBe(true);
+    expect(ask.flags.mode).toBe("battle");
+    expect(ask.flags.file).toEqual(["a.txt", "b.txt"]);
   });
 });
 

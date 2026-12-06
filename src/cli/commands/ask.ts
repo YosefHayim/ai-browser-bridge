@@ -220,32 +220,26 @@ function createHeldAsk(
 
 export function refuseExtraAskFlags(flags: CliOptionValues): void {
   const site = openNamedSite(flags.provider);
+  const requestedModel = flags.model;
+  const hasModel = requestedModel != null && requestedModel.length > 0;
 
-  if (site.id == "chatgpt") return;
-
-  const requestedName = flags.model;
-  const isNameRefused =
-    requestedName != null && requestedName.length > 0 && site.id != "arena";
-
-  if (isNameRefused) {
-    throw new Error(`${site.label} ask does not take --model.`);
-  }
+  refuseSiteTool(site.label, site.id, "model", hasModel);
 
   const reasoningLevel = flags.reasoning;
-  const isReasoningSet = reasoningLevel != null && reasoningLevel.length > 0;
+  const hasReasoning = reasoningLevel != null && reasoningLevel.length > 0;
 
-  if (isReasoningSet) {
-    throw new Error(`${site.label} ask does not take --reasoning.`);
-  }
+  refuseSiteTool(site.label, site.id, "reasoning", hasReasoning);
+  refuseSiteTool(site.label, site.id, "stop", flags.stop == true);
 
-  const filePath = flags.file;
+  const modeName = flags.mode;
+  const hasMode = modeName != null && modeName.length > 0;
 
-  refuseSiteTool(
-    site.label,
-    site.id,
-    "file",
-    filePath != null && filePath.length > 0,
-  );
+  refuseSiteTool(site.label, site.id, "mode", hasMode);
+
+  const filePaths = flags.file;
+  const hasFile = filePaths != null && filePaths.length > 0;
+
+  refuseSiteTool(site.label, site.id, "file", hasFile);
   refuseSiteTool(site.label, site.id, "search", flags.search == true);
   refuseSiteTool(site.label, site.id, "image", flags.image == true);
   refuseSiteTool(site.label, site.id, "research", flags.research == true);
@@ -265,6 +259,12 @@ function pickAskTarget(
     target.reasoning = flags.reasoning;
   }
 
+  if (flags.stop == true) target.stop = true;
+
+  if (flags.mode != null && flags.mode.length > 0) {
+    target.mode = flags.mode;
+  }
+
   const query = conversationChoice.conversationId;
   const hasQuery =
     conversationChoice.startNew == false && query != null && query.length > 0;
@@ -279,8 +279,8 @@ function pickAskTarget(
 }
 
 function pickAskTools(flags: CliOptionValues): AskTools | undefined {
-  const filePath = flags.file;
-  const hasFile = filePath != null && filePath.length > 0;
+  const filePaths = flags.file;
+  const hasFile = filePaths != null && filePaths.length > 0;
   const hasTool =
     flags.search == true ||
     flags.image == true ||
@@ -295,7 +295,7 @@ function pickAskTools(flags: CliOptionValues): AskTools | undefined {
     research: flags.research == true,
   };
 
-  if (filePath != null && filePath.length > 0) tools.filePath = filePath;
+  if (hasFile && filePaths != null) tools.filePaths = filePaths;
 
   return tools;
 }

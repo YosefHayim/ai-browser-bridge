@@ -2,8 +2,9 @@
 // composer tools differ by address, selectors, and the page functions.
 // Spawn it with those pieces. A subclass cannot own the page functions:
 // Playwright copies the function source into the page.
-// ChatGPT's plus menu, Duck.ai's radio menu, and Arena's mode and model
-// stay their own files. Those steps are not this tool list.
+// ChatGPT's plus menu, Duck.ai's radio menu, and Arena's mode stay their
+// own files. The model list uses one flow; each site still writes the
+// page functions. Those steps are not this tool list.
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
@@ -43,7 +44,14 @@ export interface BrowserChatAddress {
 export interface BrowserChatComposer {
   fillSelectors?: readonly string[];
   sendSelectors?: readonly string[];
+  stopSelectors?: readonly string[];
   sendPrompt?: (page: ChromeTab, prompt: string) => Promise<void>;
+}
+
+export interface ListedChoiceMenu {
+  openSelectors: readonly string[];
+  getNames: () => string[];
+  clickName: (choiceName: string) => boolean;
 }
 
 export interface BrowserChatSignIn {
@@ -111,6 +119,7 @@ export interface BrowserChatDescription {
   signIn: BrowserChatSignIn;
   reading: BrowserChatReading;
   tools?: BrowserChatTools;
+  modelMenu?: ListedChoiceMenu;
 }
 
 interface SidebarLink {
@@ -127,6 +136,7 @@ export class BrowserChat implements ChatSite {
   private readonly signIn: BrowserChatSignIn;
   private readonly reading: BrowserChatReading;
   private readonly tools: BrowserChatTools | undefined;
+  private readonly modelMenu: ListedChoiceMenu | undefined;
 
   constructor(browserChat: BrowserChatDescription) {
     this.homeUrl = browserChat.homeUrl;
@@ -137,6 +147,7 @@ export class BrowserChat implements ChatSite {
     this.signIn = browserChat.signIn;
     this.reading = browserChat.reading;
     this.tools = browserChat.tools;
+    this.modelMenu = browserChat.modelMenu;
   }
 
   async listConversations(
@@ -315,6 +326,20 @@ export class BrowserChat implements ChatSite {
     }
 
     return turns;
+  }
+
+  async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {
+    const modelMenu = this.modelMenu;
+
+    if (modelMenu == null) {
+      throw new Error(`${this.label} ask does not take --model.`);
+    }
+
+    await chooseListedModel(page, modelMenu, this.label, choiceName);
+  }
+
+  async stopReply(page: ChromeTab): Promise<void> {
+    await stopOpenReply(page, this.composer.stopSelectors, this.label);
   }
 
   async chooseTools(page: ChromeTab, asked: AskTools): Promise<void> {
@@ -649,6 +674,98 @@ export class BrowserChat implements ChatSite {
 
     throw new Error(`Could not open the ${this.label} tools menu.`);
   }
+}
+
+const MODEL_LIST_PAUSE_MILLISECONDS = 300;
+
+export async function chooseListedModel(
+  page: ChromeTab,
+  menu: ListedChoiceMenu,
+  label: string,
+  choiceName: string,
+): Promise<void> {
+  const opened = await page.clickFirst(menu.openSelectors);
+
+  if (opened == false) {
+    throw new Error(`Could not open the ${label} model list.`);
+  }
+
+  // The menu paints after the click. Reading immediately sees an empty list.
+  await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
+
+  const names = await page.evaluate(menu.getNames);
+  const choices = pickMenuNames(names);
+  const chosenName = listedMenuName(choices, choiceName);
+  const isChoiceListEmpty = choices.length == 0;
+
+  if (isChoiceListEmpty) {
+    await page.clickFirst(menu.openSelectors);
+
+    throw new Error(`Could not read the model list on this ${label} page.`);
+  }
+
+  if (chosenName == null) {
+    await page.clickFirst(menu.openSelectors);
+
+    const available = choices.join(", ");
+
+    throw new Error(
+      `Could not choose ${choiceName} on this ${label} page. Available models: ${available}.`,
+    );
+  }
+
+  const clicked = await page.evaluate(menu.clickName, chosenName);
+
+  if (clicked == false) {
+    throw new Error(`Could not choose ${chosenName} on this ${label} page.`);
+  }
+}
+
+export function listedMenuName(
+  choices: readonly string[],
+  requested: string,
+): string | undefined {
+  const wanted = requested.trim().toLocaleLowerCase();
+
+  for (const choice of choices) {
+    if (choice.toLocaleLowerCase() == wanted) return choice;
+  }
+
+  return undefined;
+}
+
+export async function stopOpenReply(
+  page: ChromeTab,
+  stopSelectors: readonly string[] | undefined,
+  label: string,
+): Promise<void> {
+  if (stopSelectors == null) {
+    throw new Error(`${label} ask does not take --stop.`);
+  }
+
+  const stopped = await page.clickFirst(stopSelectors);
+
+  if (stopped == false) {
+    throw new Error(`Could not stop this ${label} reply.`);
+  }
+}
+
+function pickMenuNames(names: unknown): string[] {
+  if (Array.isArray(names) == false) return [];
+
+  const choices: string[] = [];
+
+  for (const modelName of names) {
+    if (typeof modelName != "string") continue;
+
+    const isModelNameBlank = modelName.length == 0;
+
+    if (isModelNameBlank) continue;
+
+    choices.push(modelName);
+  }
+
+  return choices;
 }
 
 function getSidebarLinks(sidebarSelector: string): SidebarLink[] {

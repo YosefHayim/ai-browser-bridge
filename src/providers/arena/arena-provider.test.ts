@@ -62,4 +62,31 @@ describe("ArenaProvider", () => {
     );
     expect(clicked[0]?.[0]).toBe('button[aria-label="Send message"]');
   });
+
+  test("opens direct and battle at their addresses", async () => {
+    const addresses: string[] = [];
+    const page = idleTab({
+      async goto(address: string) {
+        addresses.push(address);
+      },
+    });
+
+    await provider.openMode(page, "direct");
+    await provider.openMode(page, "battle");
+    await provider.openMode(page, "Side by Side");
+
+    expect(addresses).toEqual([
+      "https://arena.ai/code/direct",
+      "https://arena.ai/code",
+      "https://arena.ai/text/side-by-side",
+    ]);
+  });
+
+  test("refuses an unknown mode", async () => {
+    const page = idleTab();
+
+    await expect(provider.openMode(page, "code")).rejects.toThrow(
+      "Could not choose code on this Arena page.",
+    );
+  });
 });

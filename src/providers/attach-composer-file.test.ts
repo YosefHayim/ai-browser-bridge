@@ -1,4 +1,5 @@
-import { writeFile } from "node:fs/promises";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
@@ -9,7 +10,7 @@ describe("attachComposerFile", () => {
     const page = idleTab();
 
     await expect(
-      attachComposerFile(page, "/tmp/missing-bridge-file.txt", "Claude"),
+      attachComposerFile(page, ["/tmp/missing-bridge-file.txt"], "Claude"),
     ).rejects.toThrow("Claude file was not found");
   });
 
@@ -24,9 +25,9 @@ describe("attachComposerFile", () => {
       },
     });
 
-    await expect(attachComposerFile(page, filePath, "Gemini")).rejects.toThrow(
-      "Gemini file input was not found.",
-    );
+    await expect(
+      attachComposerFile(page, [filePath], "Gemini"),
+    ).rejects.toThrow("Gemini file input was not found.");
   });
 
   test("accepts a file once the page shows its name", async () => {
@@ -44,7 +45,7 @@ describe("attachComposerFile", () => {
     });
 
     await expect(
-      attachComposerFile(page, filePath, "DeepSeek"),
+      attachComposerFile(page, [filePath], "DeepSeek"),
     ).resolves.toBeUndefined();
   });
 
@@ -68,7 +69,7 @@ describe("attachComposerFile", () => {
     });
 
     await expect(
-      attachComposerFile(page, filePath, "Gemini"),
+      attachComposerFile(page, [filePath], "Gemini"),
     ).resolves.toBeUndefined();
   });
 
@@ -87,7 +88,32 @@ describe("attachComposerFile", () => {
     });
 
     await expect(
-      attachComposerFile(page, filePath, "Perplexity"),
+      attachComposerFile(page, [filePath], "Perplexity"),
     ).rejects.toThrow("Perplexity rejected the file because it is too small.");
+  });
+
+  test("attaches two files in order", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "bridge-files-"));
+    const firstPath = join(directory, "harbor.txt");
+    const secondPath = join(directory, "notes.txt");
+    const attached: string[][] = [];
+
+    await writeFile(firstPath, "harbor\n");
+    await writeFile(secondPath, "notes\n");
+
+    const page = idleTab({
+      async setInputFiles(_selector, paths) {
+        attached.push([...paths]);
+
+        return true;
+      },
+      async evaluate() {
+        return "shown" as never;
+      },
+    });
+
+    await attachComposerFile(page, [firstPath, secondPath], "Claude");
+
+    expect(attached).toEqual([[firstPath], [secondPath]]);
   });
 });

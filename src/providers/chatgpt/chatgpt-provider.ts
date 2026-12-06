@@ -3,6 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { stopOpenReply } from "@/providers/browser-chat.ts";
 import {
   pickSiteId,
   pickSiteLabel,
@@ -20,6 +21,13 @@ import {
   chooseComposerOption,
   getComposerMenu,
 } from "./composer-menu.ts";
+
+const chatGptStopControl = [
+  'button[aria-label="Stop generating"]',
+  'button[aria-label="Stop streaming"]',
+  'button[aria-label*="Stop" i]',
+  'button[data-testid="stop-button"]',
+].join(", ");
 
 export interface ChatGptPage {
   id: "chatgpt";
@@ -42,6 +50,8 @@ export interface ChatGptPage {
     menu: ComposerMenu,
     choiceName: string,
   ): Promise<void>;
+  chooseModel(page: ChromeTab, choiceName: string): Promise<void>;
+  stopReply(page: ChromeTab): Promise<void>;
   getReplies(page: ChromeTab): Promise<string[]>;
   getThread(page: ChromeTab): Promise<PageTurn[]>;
   waitForReply(
@@ -93,6 +103,14 @@ export class ChatGptProvider implements ChatGptPage {
 
   async openPluginsPage(page: ChromeTab): Promise<void> {
     await page.goto("https://chatgpt.com/plugins");
+  }
+
+  async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {
+    await this.chooseComposerChoice(page, "model", choiceName);
+  }
+
+  async stopReply(page: ChromeTab): Promise<void> {
+    await stopOpenReply(page, [chatGptStopControl], this.label);
   }
 }
 

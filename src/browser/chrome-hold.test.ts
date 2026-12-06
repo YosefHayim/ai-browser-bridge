@@ -64,7 +64,7 @@ describe("parseHoldCall", () => {
               search: true,
               image: false,
               research: false,
-              filePath: "/tmp/paper.txt",
+              filePaths: ["/tmp/paper.txt"],
             },
           },
           limits: { startNew: true },
@@ -96,7 +96,7 @@ describe("parseHoldCall", () => {
       search: true,
       image: false,
       research: false,
-      filePath: "/tmp/paper.txt",
+      filePaths: ["/tmp/paper.txt"],
     });
   });
 });

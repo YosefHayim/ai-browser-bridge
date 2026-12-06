@@ -31,7 +31,9 @@ export interface CliOptionValues {
   follow: boolean;
   model?: string;
   reasoning?: string;
-  file?: string;
+  file?: string[];
+  stop?: boolean;
+  mode?: string;
   search?: boolean;
   image?: boolean;
   research?: boolean;
@@ -78,7 +80,9 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       follow: { type: "boolean" },
       model: { type: "string" },
       reasoning: { type: "string" },
-      file: { type: "string" },
+      file: { type: "string", multiple: true },
+      stop: { type: "boolean" },
+      mode: { type: "string" },
       search: { type: "boolean" },
       image: { type: "boolean" },
       research: { type: "boolean" },
@@ -157,7 +161,9 @@ function pickFlags(parsedValues: {
   follow?: boolean;
   model?: string;
   reasoning?: string;
-  file?: string;
+  file?: string[];
+  stop?: boolean;
+  mode?: string;
   search?: boolean;
   image?: boolean;
   research?: boolean;
@@ -172,6 +178,7 @@ function pickFlags(parsedValues: {
     image: parsedValues.image ?? false,
     research: parsedValues.research ?? false,
     dryRun: parsedValues["dry-run"] ?? false,
+    stop: parsedValues.stop ?? false,
   };
   setTextFlag(flags, "repo", parsedValues.repo);
   setTextFlag(flags, "port", parsedValues.port);
@@ -185,7 +192,8 @@ function pickFlags(parsedValues: {
   setTextFlag(flags, "from", parsedValues.from);
   setTextFlag(flags, "model", parsedValues.model);
   setTextFlag(flags, "reasoning", parsedValues.reasoning);
-  setTextFlag(flags, "file", parsedValues.file);
+  setTextFlag(flags, "mode", parsedValues.mode);
+  setFileFlag(flags, parsedValues.file);
   setTextFlag(flags, "scrolls", parsedValues.scrolls);
 
   return flags;
@@ -204,8 +212,27 @@ type TextFlagName =
   | "from"
   | "model"
   | "reasoning"
-  | "file"
+  | "mode"
   | "scrolls";
+
+function setFileFlag(
+  flags: CliOptionValues,
+  parsedFile: string[] | undefined,
+): void {
+  if (parsedFile == null) return;
+
+  const filePaths: string[] = [];
+
+  for (const filePath of parsedFile) {
+    if (filePath.length == 0) continue;
+
+    filePaths.push(filePath);
+  }
+
+  if (filePaths.length == 0) return;
+
+  flags.file = filePaths;
+}
 
 function setTextFlag(
   flags: CliOptionValues,

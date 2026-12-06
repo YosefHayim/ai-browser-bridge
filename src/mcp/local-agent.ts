@@ -421,7 +421,7 @@ function pickAskTools(
 
   const tools: AskTools = { search, image, research };
 
-  if (filePath != null && filePath.length > 0) tools.filePath = filePath;
+  if (filePath != null && filePath.length > 0) tools.filePaths = [filePath];
 
   return tools;
 }

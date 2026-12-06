@@ -25,13 +25,15 @@ export async function chooseSiteTools(
   if (id == "deepseek") await deepseek.chooseTools(page, tools);
   if (id == "duck") await chooseDuckTools(page, tools);
 
-  if (tools.filePath == null) return;
+  const filePaths = tools.filePaths;
+
+  if (filePaths == null || filePaths.length == 0) return;
 
   if (id == "gemini") await gemini.prepareFileField(page);
 
   const site = openNamedSite(id);
 
-  await attachComposerFile(page, tools.filePath, site.label);
+  await attachComposerFile(page, filePaths, site.label);
 
   if (id == "gemini") await gemini.finishFileField(page);
 }
