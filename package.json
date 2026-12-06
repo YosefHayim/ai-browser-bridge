@@ -8,9 +8,9 @@
     "node": ">=24.11.0"
   },
   "scripts": {
-    "bridge": "tsx src/main.ts",
-    "dev": "tsx watch src/main.ts",
-    "prod": "tsx src/main.ts",
+    "bridge": "tsx src/cli/main.ts",
+    "dev": "tsx watch src/cli/main.ts",
+    "prod": "tsx src/cli/main.ts",
     "prepare": "husky",
     "test": "vitest run",
     "test:watch": "vitest",

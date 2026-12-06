@@ -7,7 +7,7 @@ import {
   getSettledReplies,
   getUniqueReplies,
   waitForSettledReply,
-} from "@/providers/settled-replies.ts";
+} from "@/providers/chat/settled-replies.ts";
 
 export function getReplies(page: ChromeTab): Promise<string[]> {
   return getUniqueReplies(page, getDuckReplies);

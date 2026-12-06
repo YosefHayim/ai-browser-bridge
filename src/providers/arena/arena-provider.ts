@@ -3,14 +3,14 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { chooseListedModel } from "@/providers/browser-chat.ts";
+import { chooseListedModel } from "@/providers/chat/browser-chat.ts";
+import { openChatAddress } from "@/providers/chat/conversation-url.ts";
 import {
   type ChatSite,
   pickSiteId,
   pickSiteLabel,
   type SiteId,
-} from "@/providers/chat-site.ts";
-import { openChatAddress } from "@/providers/conversation-url.ts";
+} from "@/providers/sites/chat-site.ts";
 import { ARENA_COMPOSER_SELECTOR, sendPrompt } from "./arena-composer.ts";
 import { listConversations, openConversation } from "./arena-conversations.ts";
 import { getPageThread } from "./arena-page-thread.ts";

@@ -12,9 +12,9 @@ import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
-import { openNamedSite } from "@/providers/open-site.ts";
-import { refuseSiteTool } from "@/providers/site-capabilities.ts";
-import { getSettings, type ResolvedSettings } from "@/settings.ts";
+import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
+import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
 import { TerminalReplyPrinter } from "./terminal-reply.ts";

@@ -6,14 +6,14 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   clickListedModel,
   getListedModelNames,
-} from "@/providers/browser-chat.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
+} from "@/providers/chat/browser-chat.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/conversation-url.ts";
-import { collapsePageWords } from "@/providers/page-text.ts";
-import { rankConversations } from "@/providers/rank-conversation-titles.ts";
+} from "@/providers/chat/conversation-url.ts";
+import { collapsePageWords } from "@/providers/chat/page-text.ts";
+import { rankConversations } from "@/providers/chat/rank-conversation-titles.ts";
+import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";
 const duckSidebarSelector = "[data-testid='ChatsList'] [role='button']";

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
+import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import {
   findConversationId,
   openConversation,

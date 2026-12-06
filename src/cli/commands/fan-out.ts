@@ -4,7 +4,7 @@
 import { readFile } from "node:fs/promises";
 import { askThroughChromeHold } from "@/browser/chrome-hold.ts";
 import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
-import { getSettings } from "@/settings.ts";
+import { getSettings } from "@/cli/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";
 

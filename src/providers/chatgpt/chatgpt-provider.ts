@@ -3,12 +3,12 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import { stopOpenReply } from "@/providers/browser-chat.ts";
+import { stopOpenReply } from "@/providers/chat/browser-chat.ts";
 import {
   pickSiteId,
   pickSiteLabel,
   type SidebarConversation,
-} from "@/providers/chat-site.ts";
+} from "@/providers/sites/chat-site.ts";
 import { sendPrompt } from "./chatgpt-composer.ts";
 import {
   listConversations,

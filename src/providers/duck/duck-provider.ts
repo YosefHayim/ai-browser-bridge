@@ -9,13 +9,13 @@ import {
   getListedModelNames,
   type ListedChoiceMenu,
   stopOpenReply,
-} from "@/providers/browser-chat.ts";
+} from "@/providers/chat/browser-chat.ts";
 import {
   type ChatSite,
   pickSiteId,
   pickSiteLabel,
   type SiteId,
-} from "@/providers/chat-site.ts";
+} from "@/providers/sites/chat-site.ts";
 import { sendPrompt } from "./duck-composer.ts";
 import { listConversations, openConversation } from "./duck-conversations.ts";
 import { getPageThread } from "./duck-page-thread.ts";

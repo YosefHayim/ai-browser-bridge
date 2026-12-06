@@ -2,11 +2,11 @@
 // Pass a conversation id or title to open that thread first.
 
 import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
+import { getSettings } from "@/cli/settings.ts";
 import {
   describePageThread,
   type PageTurn,
 } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { getSettings } from "@/settings.ts";
 import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 

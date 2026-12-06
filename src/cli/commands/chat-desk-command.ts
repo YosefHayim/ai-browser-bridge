@@ -2,9 +2,9 @@
 // Projects, conversations, tasks, files, rewind, and the connector each map onto one desk verb.
 
 import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
+import { getSettings } from "@/cli/settings.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
-import { requireChatGptCommand } from "@/providers/open-site.ts";
-import { getSettings } from "@/settings.ts";
+import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { describeHoldAnswer } from "./print-held.ts";

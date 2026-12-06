@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
 import {
   getFuzzyScore,
   rankConversations,
-} from "@/providers/rank-conversation-titles.ts";
+} from "@/providers/chat/rank-conversation-titles.ts";
+import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
 describe("getFuzzyScore", () => {
   test("prefers direct matches", () => {

@@ -6,7 +6,7 @@ import {
   chooseListedModel,
   type ListedChoiceMenu,
   type ListedModelClick,
-} from "@/providers/browser-chat.ts";
+} from "@/providers/chat/browser-chat.ts";
 
 export const arenaModelMenu: ListedChoiceMenu = {
   selectedSelector: 'button[aria-label="Model"]',

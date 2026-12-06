@@ -2,11 +2,11 @@
 // Design is not a chat site, so a chat provider is refused.
 
 import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
+import { getSettings } from "@/cli/settings.ts";
 import {
   type DesignActionExtras,
   pickDesignAction,
 } from "@/providers/design/design-action.ts";
-import { getSettings } from "@/settings.ts";
 import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { describeHoldAnswer } from "./print-held.ts";

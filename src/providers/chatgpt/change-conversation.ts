@@ -3,7 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { openChatAddress } from "@/providers/conversation-url.ts";
+import { openChatAddress } from "@/providers/chat/conversation-url.ts";
 import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
 import { parseMessageFields, pickStringField } from "./message-fields.ts";
 import { runProjectAction } from "./project-list.ts";

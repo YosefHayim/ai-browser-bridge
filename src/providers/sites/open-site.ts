@@ -3,7 +3,6 @@
 // Every site is the one instance from its file. A later call returns that same chat.
 
 import { arena } from "@/providers/arena/arena-provider.ts";
-import type { ChatSite } from "@/providers/chat-site.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { claude } from "@/providers/claude/claude.ts";
 import { deepseek } from "@/providers/deepseek/deepseek.ts";
@@ -11,6 +10,7 @@ import { duck } from "@/providers/duck/duck-provider.ts";
 import { gemini } from "@/providers/gemini/gemini.ts";
 import { grok } from "@/providers/grok/grok.ts";
 import { perplexity } from "@/providers/perplexity/perplexity.ts";
+import type { ChatSite } from "@/providers/sites/chat-site.ts";
 
 export function openNamedSite(siteName: string | undefined): ChatSite {
   const isChatGptSite =

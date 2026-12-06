@@ -1,10 +1,10 @@
 // Prints the latest decision written in the conversation log.
 // A decision is a turn whose text starts with Plan:.
 
+import type { ExchangeLine } from "@/chat/exchange-log.ts";
+import { getExchanges } from "@/chat/exchange-log.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import type { ExchangeLine } from "@/exchange-log.ts";
-import { getExchanges } from "@/exchange-log.ts";
-import { getSettings } from "@/settings.ts";
+import { getSettings } from "@/cli/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { type InspectFilter, pickExchanges } from "./inspect.ts";
 

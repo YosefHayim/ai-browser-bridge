@@ -13,15 +13,15 @@ import {
 import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
+import {
+  setupClaudeConnector,
+  setupGrokConnector,
+} from "@/providers/connectors/site-connector.ts";
 import { design } from "@/providers/design/design.ts";
 import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/flow-action.ts";
-import { openNamedSite } from "@/providers/open-site.ts";
-import {
-  setupClaudeConnector,
-  setupGrokConnector,
-} from "@/providers/site-connector.ts";
+import { openNamedSite } from "@/providers/sites/open-site.ts";
 
 export async function runHoldWork(
   browser: AttachedChrome,

@@ -3,7 +3,7 @@
 
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isMissingFile } from "@/is-missing-file.ts";
+import { isMissingFile } from "@/files/is-missing-file.ts";
 
 export interface ExchangeLine {
   at: string;

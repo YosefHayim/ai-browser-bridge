@@ -3,30 +3,30 @@
 
 import { createInterface, type Interface } from "node:readline/promises";
 import { startOutboundServe } from "@/mcp/local-agent.ts";
-import { runAsk } from "./cli/commands/ask.ts";
+import { runAsk } from "./commands/ask.ts";
 import {
   runConnector,
   runDownload,
   runLivePage,
   runRewind,
   runTasks,
-} from "./cli/commands/chat-desk-command.ts";
-import { runConnect } from "./cli/commands/connect.ts";
-import { runDesignCommand } from "./cli/commands/design-command.ts";
-import { runDoctor } from "./cli/commands/doctor.ts";
-import { runFanOut } from "./cli/commands/fan-out.ts";
-import { runFlowCommand } from "./cli/commands/flow-command.ts";
-import { runInspect } from "./cli/commands/inspect.ts";
-import { runConversations } from "./cli/commands/list-conversations-command.ts";
-import { pickPlanConversation, runPlan } from "./cli/commands/plan.ts";
-import { runProjects } from "./cli/commands/projects.ts";
-import { runStatus } from "./cli/commands/status.ts";
-import { runThread } from "./cli/commands/thread.ts";
+} from "./commands/chat-desk-command.ts";
+import { runConnect } from "./commands/connect.ts";
+import { runDesignCommand } from "./commands/design-command.ts";
+import { runDoctor } from "./commands/doctor.ts";
+import { runFanOut } from "./commands/fan-out.ts";
+import { runFlowCommand } from "./commands/flow-command.ts";
+import { runInspect } from "./commands/inspect.ts";
+import { runConversations } from "./commands/list-conversations-command.ts";
+import { pickPlanConversation, runPlan } from "./commands/plan.ts";
+import { runProjects } from "./commands/projects.ts";
+import { runStatus } from "./commands/status.ts";
+import { runThread } from "./commands/thread.ts";
 import {
   parseCli,
   pickInspectInvocation,
   pickPromptInvocation,
-} from "./cli/parse-args.ts";
+} from "./parse-args.ts";
 
 let readlineInterface: Interface | undefined;
 

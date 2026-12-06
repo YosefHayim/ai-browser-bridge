@@ -1,7 +1,7 @@
 // Says which ask flags each site actually has.
 // ChatGPT keeps every tool. --model, --stop, and --mode follow the page.
 
-import type { SiteId } from "@/providers/chat-site.ts";
+import type { SiteId } from "@/providers/sites/chat-site.ts";
 
 export type SiteToolName = "file" | "search" | "image" | "research";
 

@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";

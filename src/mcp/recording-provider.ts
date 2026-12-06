@@ -3,12 +3,12 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { openConversation } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import {
   pickSiteLabel,
   type SidebarConversation,
-} from "@/providers/chat-site.ts";
-import { openConversation } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
+} from "@/providers/sites/chat-site.ts";
 
 export class RecordingProvider implements ChatGptPage {
   readonly id = "chatgpt" as const;

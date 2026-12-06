@@ -3,14 +3,14 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { getSidebarLinks } from "@/providers/browser-chat.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
+import { getSidebarLinks } from "@/providers/chat/browser-chat.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/conversation-url.ts";
-import { collapsePageWords } from "@/providers/page-text.ts";
-import { rankConversations } from "@/providers/rank-conversation-titles.ts";
+} from "@/providers/chat/conversation-url.ts";
+import { collapsePageWords } from "@/providers/chat/page-text.ts";
+import { rankConversations } from "@/providers/chat/rank-conversation-titles.ts";
+import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import { ARENA_COMPOSER_SELECTOR } from "./arena-composer.ts";
 
 const ARENA_ORIGIN = "https://arena.ai";

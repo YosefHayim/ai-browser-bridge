@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pickListedMenuName } from "@/providers/browser-chat.ts";
+import { pickListedMenuName } from "@/providers/chat/browser-chat.ts";
 import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { chooseArenaModel } from "./model-menu.ts";
 

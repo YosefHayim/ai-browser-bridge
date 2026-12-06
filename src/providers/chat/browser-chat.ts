@@ -12,23 +12,23 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
+  openChatAddress,
+  pickPathSegment,
+} from "@/providers/chat/conversation-url.ts";
+import { collapsePageWords } from "@/providers/chat/page-text.ts";
+import { rankConversations } from "@/providers/chat/rank-conversation-titles.ts";
+import {
+  getSettledReplies,
+  waitForSettledReply,
+} from "@/providers/chat/settled-replies.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import {
   type ChatSite,
   pickSiteId,
   pickSiteLabel,
   type SidebarConversation,
   type SiteId,
-} from "@/providers/chat-site.ts";
-import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import {
-  openChatAddress,
-  pickPathSegment,
-} from "@/providers/conversation-url.ts";
-import { collapsePageWords } from "@/providers/page-text.ts";
-import { rankConversations } from "@/providers/rank-conversation-titles.ts";
-import {
-  getSettledReplies,
-  waitForSettledReply,
-} from "@/providers/settled-replies.ts";
+} from "@/providers/sites/chat-site.ts";
 
 // The composer shows a chosen tool within this wait. Grok's first click waits longer.
 const TOOL_SHOWN_WAIT_MILLISECONDS = 2_000;

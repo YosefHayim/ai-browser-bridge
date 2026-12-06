@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import {
   advanceInspectTail,

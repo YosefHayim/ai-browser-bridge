@@ -30,11 +30,11 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
+import { findRepoRoot } from "@/cli/settings.ts";
 import {
   type ChatGptPage,
   chatgpt,
 } from "@/providers/chatgpt/chatgpt-provider.ts";
-import { findRepoRoot } from "@/settings.ts";
 import {
   pickArgumentFields,
   pickOptionalBoolean,

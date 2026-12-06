@@ -1,9 +1,9 @@
 // Stops a prompt that mostly repeats text already in the ChatGPT thread.
 // A short quote still goes through, and the prompt is never rewritten.
 
-import type { ExchangeLine } from "@/exchange-log.ts";
-import { getExchanges } from "@/exchange-log.ts";
-import { isWhitespaceCharacter } from "@/text-characters.ts";
+import type { ExchangeLine } from "@/chat/exchange-log.ts";
+import { getExchanges } from "@/chat/exchange-log.ts";
+import { isWhitespaceCharacter } from "@/parse/text-characters.ts";
 
 const shortQuoteLength = 240;
 const minimumRepeatedTurn = 40;

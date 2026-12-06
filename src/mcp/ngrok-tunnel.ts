@@ -3,7 +3,7 @@
 
 import { type ChildProcess, spawn } from "node:child_process";
 import type { Readable } from "node:stream";
-import { isWhitespaceCharacter } from "@/text-characters.ts";
+import { isWhitespaceCharacter } from "@/parse/text-characters.ts";
 
 export interface NgrokTunnelHandle {
   url: string;

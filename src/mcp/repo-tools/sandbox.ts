@@ -11,7 +11,7 @@ import {
   resolve,
   sep,
 } from "node:path";
-import { isMissingFile } from "@/is-missing-file.ts";
+import { isMissingFile } from "@/files/is-missing-file.ts";
 
 export async function findSafePath(
   repoRoot: string,

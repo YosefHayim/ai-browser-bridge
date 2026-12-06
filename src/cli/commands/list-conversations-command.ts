@@ -2,8 +2,8 @@
 // A fuzzy query ranks titles. rename, archive, move, loose, and history use the desk.
 
 import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
-import type { SidebarConversation } from "@/providers/chat-site.ts";
-import { getSettings } from "@/settings.ts";
+import { getSettings } from "@/cli/settings.ts";
+import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { pickConversationDeskWords, runDesk } from "./chat-desk-command.ts";

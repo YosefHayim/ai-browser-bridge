@@ -2,7 +2,10 @@
 // An empty query lists them, and a query ranks the closest titles.
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
-import type { ChatSite, SidebarConversation } from "@/providers/chat-site.ts";
+import type {
+  ChatSite,
+  SidebarConversation,
+} from "@/providers/sites/chat-site.ts";
 
 export interface ConversationSearchRequest {
   query?: string;

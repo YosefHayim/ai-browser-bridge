@@ -3,7 +3,7 @@ import {
   clickListedModel,
   getListedModelNames,
   type ListedModelClick,
-} from "@/providers/browser-chat.ts";
+} from "@/providers/chat/browser-chat.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { claude } from "@/providers/claude/claude.ts";

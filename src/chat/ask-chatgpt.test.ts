@@ -3,16 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { appendExchange } from "@/exchange-log.ts";
+import { appendExchange } from "@/chat/exchange-log.ts";
 import { HoldingBrowser } from "@/mcp/holding-browser.ts";
-import {
-  pickSiteLabel,
-  type SidebarConversation,
-} from "@/providers/chat-site.ts";
 import { openConversation } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import type { ComposerMenu } from "@/providers/chatgpt/composer-menu.ts";
 import { requireComposerChoice } from "@/providers/chatgpt/composer-menu.ts";
+import {
+  pickSiteLabel,
+  type SidebarConversation,
+} from "@/providers/sites/chat-site.ts";
 import { type AskTarget, askChatGpt, createChatAsk } from "./ask-chatgpt.ts";
 import type { ReplyListener } from "./reply-listener.ts";
 

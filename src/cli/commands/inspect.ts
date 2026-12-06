@@ -1,10 +1,10 @@
 // Prints a saved conversation between ChatGPT and a local agent.
 // Each speaker is its own block, with a blank line after the name and between turns.
 
+import type { ExchangeLine } from "@/chat/exchange-log.ts";
+import { ExchangeTail, getExchanges } from "@/chat/exchange-log.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import type { ExchangeLine } from "@/exchange-log.ts";
-import { ExchangeTail, getExchanges } from "@/exchange-log.ts";
-import { getSettings } from "@/settings.ts";
+import { getSettings } from "@/cli/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export interface InspectFilter {

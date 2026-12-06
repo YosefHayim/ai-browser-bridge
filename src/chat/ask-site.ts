@@ -4,17 +4,17 @@
 import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
+import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
-import type { ChatSite, SiteId } from "@/providers/chat-site.ts";
-import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import { pickPathSegment } from "@/providers/conversation-url.ts";
-import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
+import { pickPathSegment } from "@/providers/chat/conversation-url.ts";
 import {
   countLargeImages,
   waitForNewLargeImage,
-} from "@/providers/large-image.ts";
-import { refuseSiteTool } from "@/providers/site-capabilities.ts";
+} from "@/providers/chat/large-image.ts";
+import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
+import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
+import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
 import { chooseSiteTools } from "./choose-site-tools.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
