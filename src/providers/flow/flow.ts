@@ -115,7 +115,7 @@ function pickFlowLabel(flowName: string): string {
 // Example: "?name=abc-123" -> "abc-123".
 const clipNamePattern = /[?&]name=([^&#]+)/;
 
-function readClipId(mediaUrl: string): string {
+function pickClipId(mediaUrl: string): string {
   const nameParts = clipNamePattern.exec(mediaUrl);
   const clipId = nameParts?.[1];
 
@@ -134,7 +134,7 @@ function createClipUrl(clipId: string): string {
 // Example: "/project/abc/edit/def" -> "abc".
 const projectIdPattern = /\/project\/([^/?#]+)/;
 
-function readProjectId(href: string): string {
+function pickProjectId(href: string): string {
   const projectParts = projectIdPattern.exec(href);
   const projectId = projectParts?.[1];
 
@@ -143,7 +143,7 @@ function readProjectId(href: string): string {
   return projectId;
 }
 
-function fileLabelPrefix(imagePath: string): string {
+function pickUploadStem(imagePath: string): string {
   const fileName = basename(imagePath);
   const dot = fileName.lastIndexOf(".");
   var stem = fileName;
@@ -409,7 +409,7 @@ async function attachStartImage(
     throw new Error("Flow: no file input in the asset picker.");
   }
 
-  const labelPrefix = fileLabelPrefix(startImagePath);
+  const labelPrefix = pickUploadStem(startImagePath);
   var round = 0;
   var clickCount = 0;
   var assigned = false;
@@ -528,7 +528,7 @@ async function waitForFreshClip(
 
   while (Date.now() - startedAt <= generationTimeoutMilliseconds) {
     const mediaUrl = await page.evaluate(readTopClipUrl);
-    const topId = readClipId(mediaUrl);
+    const topId = pickClipId(mediaUrl);
 
     isKnown = false;
 
@@ -606,7 +606,7 @@ export class GoogleFlow {
     let mediaIndex = 0;
 
     for (const mediaUrl of mediaUrls) {
-      const clipId = readClipId(mediaUrl);
+      const clipId = pickClipId(mediaUrl);
       const isDuplicate = seenIds.has(clipId);
       const isSkipped = clipId.length == 0 || isDuplicate;
 
@@ -636,7 +636,7 @@ export class GoogleFlow {
     const seenIds = new Set<string>();
 
     for (const projectLink of projectLinks) {
-      const projectId = readProjectId(projectLink.href);
+      const projectId = pickProjectId(projectLink.href);
       const isDuplicate = seenIds.has(projectId);
       const isSkipped = projectId.length == 0 || isDuplicate;
 
@@ -880,7 +880,7 @@ export class GoogleFlow {
     let mediaIndex = 0;
 
     for (const mediaUrl of mediaUrls) {
-      const ingredientId = readClipId(mediaUrl);
+      const ingredientId = pickClipId(mediaUrl);
       const isDuplicate = seenIds.has(ingredientId);
       const isSkipped = ingredientId.length == 0 || isDuplicate;
 

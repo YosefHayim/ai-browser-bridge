@@ -5,6 +5,8 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   chooseListedModel,
+  clickListedModel,
+  getListedModelNames,
   type ListedChoiceMenu,
   stopOpenReply,
 } from "@/providers/browser-chat.ts";
@@ -24,85 +26,9 @@ const duckStopControl = 'button[aria-label="Stop generating"]';
 const duckModelMenu: ListedChoiceMenu = {
   selectedSelector: '[data-testid="model-picker-button"]',
   openSelectors: ['[data-testid="model-picker-button"]'],
-  getNames: function getDuckModelNames(): string[] {
-    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-    // Keep every helper inline so no nested named function is rewritten during bundling.
-    const names: string[] = [];
-    const choiceNodes = document.querySelectorAll(
-      '[role="menuitem"], [role="menuitemradio"], [role="option"]',
-    );
-    var shownName = "";
-    var wasPreviousSpace = false;
-
-    for (const choiceNode of choiceNodes) {
-      const spacedName = choiceNode.textContent ?? "";
-
-      shownName = "";
-      wasPreviousSpace = false;
-
-      for (const character of spacedName) {
-        const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-        if (isSpace) {
-          wasPreviousSpace = shownName.length > 0;
-          continue;
-        }
-
-        if (wasPreviousSpace) shownName += " ";
-
-        wasPreviousSpace = false;
-        shownName += character;
-      }
-
-      const isShownNameBlank = shownName.length == 0;
-
-      if (isShownNameBlank) continue;
-      if (names.includes(shownName)) continue;
-
-      names.push(shownName);
-    }
-
-    return names;
-  },
-  clickName: function clickDuckModel(choiceName: string): boolean {
-    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-    // Keep every helper inline so no nested named function is rewritten during bundling.
-    const choiceNodes = document.querySelectorAll(
-      '[role="menuitem"], [role="menuitemradio"], [role="option"]',
-    );
-    var shownName = "";
-    var wasPreviousSpace = false;
-
-    for (const choiceNode of choiceNodes) {
-      const spacedName = choiceNode.textContent ?? "";
-
-      shownName = "";
-      wasPreviousSpace = false;
-
-      for (const character of spacedName) {
-        const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-        if (isSpace) {
-          wasPreviousSpace = shownName.length > 0;
-          continue;
-        }
-
-        if (wasPreviousSpace) shownName += " ";
-
-        wasPreviousSpace = false;
-        shownName += character;
-      }
-
-      if (shownName != choiceName) continue;
-      if (choiceNode instanceof HTMLElement == false) continue;
-
-      choiceNode.click();
-
-      return true;
-    }
-
-    return false;
-  },
+  choiceSelector: '[role="menuitem"], [role="menuitemradio"], [role="option"]',
+  getNames: getListedModelNames,
+  clickName: clickListedModel,
 };
 
 export class DuckProvider implements ChatSite {

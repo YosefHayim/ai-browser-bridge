@@ -1443,7 +1443,7 @@ async function listDesignSystems(
   return designSystems;
 }
 
-function foldDesignLabel(label: string): string {
+function plainDesignLabel(label: string): string {
   const decomposed = label.normalize("NFD").toLowerCase();
   // "Résumé" loses its accent and becomes "resume".
   const withoutAccents = decomposed.replace(/\p{Diacritic}/gu, "");
@@ -1457,20 +1457,20 @@ function findDesignLabel(
   query: string,
   labels: readonly string[],
 ): string | null {
-  const wanted = foldDesignLabel(query);
+  const wanted = plainDesignLabel(query);
 
   if (wanted.length == 0) return null;
 
   for (const label of labels) {
-    if (foldDesignLabel(label) == wanted) return label;
+    if (plainDesignLabel(label) == wanted) return label;
   }
 
   for (const label of labels) {
-    if (foldDesignLabel(label).startsWith(wanted)) return label;
+    if (plainDesignLabel(label).startsWith(wanted)) return label;
   }
 
   for (const label of labels) {
-    if (foldDesignLabel(label).includes(wanted)) return label;
+    if (plainDesignLabel(label).includes(wanted)) return label;
   }
 
   return null;
@@ -1580,7 +1580,7 @@ async function pickShownLabel(
   const choosable: string[] = [];
 
   for (const label of labels) {
-    const folded = foldDesignLabel(label);
+    const folded = plainDesignLabel(label);
 
     if (folded == "effort") continue;
     if (folded == "more models") continue;

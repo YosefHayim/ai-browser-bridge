@@ -1,24 +1,39 @@
 import { describe, expect, test } from "vitest";
+import {
+  clickListedModel,
+  getListedModelNames,
+  type ListedModelClick,
+} from "@/providers/browser-chat.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { claude } from "@/providers/claude/claude.ts";
 import { duck } from "@/providers/duck/duck-provider.ts";
 import { gemini } from "@/providers/gemini/gemini.ts";
 
+const claudeChoiceSelector = '[role="menuitem"], [role="menuitemradio"]';
+const duckChoiceSelector =
+  '[role="menuitem"], [role="menuitemradio"], [role="option"]';
+
 describe("chooseModel", () => {
   test("chooses the model name the page shows", async () => {
-    const clicked: string[] = [];
+    const clicked: ListedModelClick[] = [];
+    const listedSelectors: string[] = [];
     const page = idleTab({
       async clickFirst() {
         return true;
       },
       async evaluate(browserFunction, argument) {
-        if (browserFunction.name == "getClaudeModelNames") {
+        if (browserFunction.name == "getListedModelNames") {
+          if (typeof argument == "string") listedSelectors.push(argument);
+
           return ["Opus", "Sonnet"] as never;
         }
 
-        if (browserFunction.name == "clickClaudeModel") {
-          if (typeof argument == "string") clicked.push(argument);
+        if (
+          browserFunction.name == "clickListedModel" &&
+          isListedModelClick(argument)
+        ) {
+          clicked.push(argument);
 
           return true as never;
         }
@@ -33,7 +48,10 @@ describe("chooseModel", () => {
 
     await claude.chooseModel(page, "sonnet");
 
-    expect(clicked).toEqual(["Sonnet"]);
+    expect(clicked).toEqual([
+      { choiceSelector: claudeChoiceSelector, choiceName: "Sonnet" },
+    ]);
+    expect(listedSelectors).toEqual([claudeChoiceSelector]);
   });
 
   test("refuses a model the page does not show", async () => {
@@ -42,7 +60,7 @@ describe("chooseModel", () => {
         return true;
       },
       async evaluate(browserFunction) {
-        if (browserFunction.name == "getClaudeModelNames") {
+        if (browserFunction.name == "getListedModelNames") {
           return ["Opus"] as never;
         }
 
@@ -57,6 +75,8 @@ describe("chooseModel", () => {
 
   test("opens Duck with its model button", async () => {
     const opened: string[][] = [];
+    const listedSelectors: string[] = [];
+    const clicked: ListedModelClick[] = [];
     const page = idleTab({
       async clickFirst(selectors) {
         opened.push([...selectors]);
@@ -64,14 +84,18 @@ describe("chooseModel", () => {
         return true;
       },
       async evaluate(browserFunction, argument) {
-        if (browserFunction.name == "getDuckModelNames") {
+        if (browserFunction.name == "getListedModelNames") {
+          if (typeof argument == "string") listedSelectors.push(argument);
+
           return ["GPT"] as never;
         }
 
         if (
-          browserFunction.name == "clickDuckModel" &&
-          typeof argument == "string"
+          browserFunction.name == "clickListedModel" &&
+          isListedModelClick(argument)
         ) {
+          clicked.push(argument);
+
           return true as never;
         }
 
@@ -86,8 +110,94 @@ describe("chooseModel", () => {
     await duck.chooseModel(page, "gpt");
 
     expect(opened[0]).toEqual(['[data-testid="model-picker-button"]']);
+    expect(listedSelectors).toEqual([duckChoiceSelector]);
+    expect(clicked).toEqual([
+      { choiceSelector: duckChoiceSelector, choiceName: "GPT" },
+    ]);
   });
 });
+
+describe("listed model menu", () => {
+  test("reads the names and clicks the matching choice", () => {
+    const savedDocument = globalThis.document;
+    const hadDocument = Object.hasOwn(globalThis, "document");
+    const savedHtmlElement = globalThis.HTMLElement;
+    const hadHtmlElement = Object.hasOwn(globalThis, "HTMLElement");
+
+    class ChoiceElement {
+      textContent: string;
+      wasClicked = false;
+
+      constructor(shownName: string) {
+        this.textContent = shownName;
+      }
+
+      click(): void {
+        this.wasClicked = true;
+      }
+    }
+
+    const opusElement = new ChoiceElement(" Opus \n");
+    const sonnetElement = new ChoiceElement("Sonnet");
+
+    function queryChoiceElements(): ChoiceElement[] {
+      return [opusElement, sonnetElement];
+    }
+
+    globalThis.HTMLElement = ChoiceElement as unknown as typeof HTMLElement;
+    globalThis.document = {
+      querySelectorAll: queryChoiceElements,
+    } as unknown as Document;
+
+    try {
+      expect(getListedModelNames(claudeChoiceSelector)).toEqual([
+        "Opus",
+        "Sonnet",
+      ]);
+
+      const clickedSonnet = clickListedModel({
+        choiceSelector: claudeChoiceSelector,
+        choiceName: "Sonnet",
+      });
+
+      expect(clickedSonnet).toBe(true);
+      expect(sonnetElement.wasClicked).toBe(true);
+      expect(opusElement.wasClicked).toBe(false);
+
+      const clickedMissing = clickListedModel({
+        choiceSelector: claudeChoiceSelector,
+        choiceName: "Missing",
+      });
+
+      expect(clickedMissing).toBe(false);
+    } finally {
+      if (hadDocument) {
+        globalThis.document = savedDocument;
+      } else {
+        Reflect.deleteProperty(globalThis, "document");
+      }
+
+      if (hadHtmlElement) {
+        globalThis.HTMLElement = savedHtmlElement;
+      } else {
+        Reflect.deleteProperty(globalThis, "HTMLElement");
+      }
+    }
+  });
+});
+
+function isListedModelClick(
+  listedClick: unknown,
+): listedClick is ListedModelClick {
+  if (listedClick == null) return false;
+  if (typeof listedClick != "object") return false;
+  if ("choiceName" in listedClick == false) return false;
+  if ("choiceSelector" in listedClick == false) return false;
+  if (typeof listedClick.choiceName != "string") return false;
+  if (typeof listedClick.choiceSelector != "string") return false;
+
+  return true;
+}
 
 describe("stopReply", () => {
   test("clicks the stop control", async () => {

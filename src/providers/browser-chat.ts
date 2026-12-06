@@ -3,8 +3,9 @@
 // Spawn it with those pieces. A subclass cannot own the page functions:
 // Playwright copies the function source into the page.
 // ChatGPT's plus menu, Duck.ai's radio menu, and Arena's mode stay their
-// own files. The model list uses one flow; each site still writes the
-// page functions. Those steps are not this tool list.
+// own files. The five sites share getListedModelNames and clickListedModel
+// and differ by choiceSelector. Arena still writes its own page functions
+// because it reads the mono span. Those steps are not this tool list.
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
@@ -48,11 +49,17 @@ export interface BrowserChatComposer {
   sendPrompt?: (page: ChromeTab, prompt: string) => Promise<void>;
 }
 
+export interface ListedModelClick {
+  choiceSelector: string;
+  choiceName: string;
+}
+
 export interface ListedChoiceMenu {
   openSelectors: readonly string[];
   selectedSelector?: string;
-  getNames: () => string[];
-  clickName: (choiceName: string) => boolean;
+  choiceSelector: string;
+  getNames: (choiceSelector: string) => string[];
+  clickName: (listedClick: ListedModelClick) => boolean;
 }
 
 export interface BrowserChatSignIn {
@@ -679,6 +686,83 @@ export class BrowserChat implements ChatSite {
 
 const MODEL_LIST_PAUSE_MILLISECONDS = 300;
 
+// Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+// Keep every helper inline so no nested named function is rewritten during bundling.
+export function getListedModelNames(choiceSelector: string): string[] {
+  const names: string[] = [];
+  const choiceNodes = document.querySelectorAll(choiceSelector);
+  var shownName = "";
+  var wasPreviousSpace = false;
+
+  for (const choiceNode of choiceNodes) {
+    const spacedName = choiceNode.textContent ?? "";
+
+    shownName = "";
+    wasPreviousSpace = false;
+
+    for (const character of spacedName) {
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (isSpace) {
+        wasPreviousSpace = shownName.length > 0;
+        continue;
+      }
+
+      if (wasPreviousSpace) shownName += " ";
+
+      wasPreviousSpace = false;
+      shownName += character;
+    }
+
+    const isShownNameBlank = shownName.length == 0;
+
+    if (isShownNameBlank) continue;
+    if (names.includes(shownName)) continue;
+
+    names.push(shownName);
+  }
+
+  return names;
+}
+
+// Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+// Keep every helper inline so no nested named function is rewritten during bundling.
+export function clickListedModel(listedClick: ListedModelClick): boolean {
+  const choiceNodes = document.querySelectorAll(listedClick.choiceSelector);
+  var shownName = "";
+  var wasPreviousSpace = false;
+
+  for (const choiceNode of choiceNodes) {
+    const spacedName = choiceNode.textContent ?? "";
+
+    shownName = "";
+    wasPreviousSpace = false;
+
+    for (const character of spacedName) {
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (isSpace) {
+        wasPreviousSpace = shownName.length > 0;
+        continue;
+      }
+
+      if (wasPreviousSpace) shownName += " ";
+
+      wasPreviousSpace = false;
+      shownName += character;
+    }
+
+    if (shownName != listedClick.choiceName) continue;
+    if (choiceNode instanceof HTMLElement == false) continue;
+
+    choiceNode.click();
+
+    return true;
+  }
+
+  return false;
+}
+
 export async function chooseListedModel(
   page: ChromeTab,
   menu: ListedChoiceMenu,
@@ -694,7 +778,7 @@ export async function chooseListedModel(
   // The menu paints after the click. Reading immediately sees an empty list.
   await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
 
-  const names = await page.evaluate(menu.getNames);
+  const names = await page.evaluate(menu.getNames, menu.choiceSelector);
   const choices = pickMenuNames(names);
   const chosenName = listedMenuName(choices, choiceName);
   const isChoiceListEmpty = choices.length == 0;
@@ -715,7 +799,10 @@ export async function chooseListedModel(
     );
   }
 
-  const clicked = await page.evaluate(menu.clickName, chosenName);
+  const clicked = await page.evaluate(menu.clickName, {
+    choiceSelector: menu.choiceSelector,
+    choiceName: chosenName,
+  });
 
   if (clicked == false) {
     throw new Error(`Could not choose ${chosenName} on this ${label} page.`);

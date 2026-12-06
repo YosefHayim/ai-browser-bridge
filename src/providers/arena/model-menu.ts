@@ -5,16 +5,18 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   chooseListedModel,
   type ListedChoiceMenu,
+  type ListedModelClick,
 } from "@/providers/browser-chat.ts";
 
 export const arenaModelMenu: ListedChoiceMenu = {
   selectedSelector: 'button[aria-label="Model"]',
   openSelectors: ['button[aria-label="Model"]'],
-  getNames: function getArenaModelNames(): string[] {
+  choiceSelector: "[role='option']",
+  getNames: function getArenaModelNames(choiceSelector: string): string[] {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const names: string[] = [];
-    const modelChoices = document.querySelectorAll("[role='option']");
+    const modelChoices = document.querySelectorAll(choiceSelector);
     var modelName = "";
     var wasPreviousSpace = false;
 
@@ -52,10 +54,10 @@ export const arenaModelMenu: ListedChoiceMenu = {
 
     return names;
   },
-  clickName: function clickArenaModel(wantedModelName: string): boolean {
+  clickName: function clickArenaModel(listedClick: ListedModelClick): boolean {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
-    const modelChoices = document.querySelectorAll("[role='option']");
+    const modelChoices = document.querySelectorAll(listedClick.choiceSelector);
     var modelName = "";
     var wasPreviousSpace = false;
 
@@ -83,7 +85,7 @@ export const arenaModelMenu: ListedChoiceMenu = {
         modelName += character;
       }
 
-      if (modelName != wantedModelName) continue;
+      if (modelName != listedClick.choiceName) continue;
       if (option instanceof HTMLElement == false) continue;
 
       option.click();
