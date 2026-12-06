@@ -281,7 +281,7 @@ function pickSiteConversationId(
     if (fromSession != null) return fromSession;
   }
 
-  const marker = conversationMarker(id);
+  const marker = getConversationMarker(id);
 
   if (marker == null) return pageAddress;
 
@@ -292,7 +292,7 @@ function pickSiteConversationId(
   return pageAddress;
 }
 
-function conversationMarker(id: SiteId): string | undefined {
+function getConversationMarker(id: SiteId): string | undefined {
   if (id == "claude") return "/chat/";
   if (id == "gemini") return "/app/";
   if (id == "grok") return "/c/";

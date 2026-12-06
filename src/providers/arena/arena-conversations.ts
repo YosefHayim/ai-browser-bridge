@@ -27,7 +27,7 @@ export async function listConversations(
   const conversations: SidebarConversation[] = [];
 
   for (const link of links) {
-    const conversation = conversationFromArenaLink(link.href, link.title);
+    const conversation = pickArenaConversation(link.href, link.title);
 
     if (conversation == null) continue;
 
@@ -84,7 +84,7 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
   }
 
   // A direct load of /c/ stays on the loading skeleton. The booted app can open the chat.
-  await ensureArenaApp(page);
+  await openArenaApp(page);
 
   const clicked = await clickArenaChat(page, chatId);
 
@@ -110,7 +110,7 @@ async function clickArenaChat(
   return false;
 }
 
-async function ensureArenaApp(page: ChromeTab): Promise<void> {
+async function openArenaApp(page: ChromeTab): Promise<void> {
   const composer = await page.count(ARENA_COMPOSER_SELECTOR);
 
   const hasComposer = composer > 0;
@@ -169,7 +169,7 @@ async function waitForArenaTurn(page: ChromeTab): Promise<void> {
   }
 }
 
-export function conversationFromArenaLink(
+export function pickArenaConversation(
   href: string,
   sidebarTitle: string,
 ): SidebarConversation | undefined {

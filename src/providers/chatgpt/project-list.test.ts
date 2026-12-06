@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 import {
   type ChatFiling,
   describeProjectReport,
@@ -139,7 +139,7 @@ describe("describeProjectReport skips", () => {
 describe("moveChatFilings", () => {
   test("stops on HTTP 429 before the next chat", async () => {
     const calls: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       evaluate: recordMove(calls),
     });
     const plannedFilings: ChatFiling[] = [

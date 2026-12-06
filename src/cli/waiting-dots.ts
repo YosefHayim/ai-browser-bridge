@@ -58,12 +58,12 @@ export class WaitingDots {
     if (this.drawn) moveCursor(this.terminalStream, 0, -2);
 
     cursorTo(this.terminalStream, 0);
-    this.terminalStream.write(dotPicture(this.frameIndex));
+    this.terminalStream.write(getDotPicture(this.frameIndex));
     this.drawn = true;
   }
 }
 
-function dotPicture(step: number): string {
+function getDotPicture(step: number): string {
   const lit = new Set<number>();
   const pathLength = dotPath.length;
   var offset = 0;
@@ -80,9 +80,9 @@ function dotPicture(step: number): string {
   const rows: string[] = [];
 
   while (cell < 9) {
-    const left = dotAt(lit, cell);
-    const center = dotAt(lit, cell + 1);
-    const right = dotAt(lit, cell + 2);
+    const left = getDotCell(lit, cell);
+    const center = getDotCell(lit, cell + 1);
+    const right = getDotCell(lit, cell + 2);
 
     rows.push(`${left} ${center} ${right}`);
     cell += 3;
@@ -91,7 +91,7 @@ function dotPicture(step: number): string {
   return rows.join("\n");
 }
 
-function dotAt(lit: Set<number>, cell: number): string {
+function getDotCell(lit: Set<number>, cell: number): string {
   if (lit.has(cell)) return "●";
 
   return "·";

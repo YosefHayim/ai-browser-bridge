@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { describePageThread, getPageThread } from "./chatgpt-page-thread.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 
 describe("getPageThread", () => {
   test("prints the turns the page returned", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate() {
         const turns = [
           { speaker: "You", text: "paper" },

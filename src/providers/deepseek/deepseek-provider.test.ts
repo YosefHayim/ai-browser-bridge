@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { deepseek } from "./deepseek.ts";
 
 describe("DeepSeekProvider", () => {
@@ -10,7 +10,7 @@ describe("DeepSeekProvider", () => {
   });
 
   test("treats the sign-in page as signed out", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       url() {
         return "https://chat.deepseek.com/sign_in";
       },
@@ -24,7 +24,7 @@ describe("DeepSeekProvider", () => {
   });
 
   test("treats the composer as signed in", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       url() {
         return "https://chat.deepseek.com/";
       },
@@ -42,7 +42,7 @@ describe("DeepSeekProvider", () => {
   test("clicks the send circle when it is on the page", async () => {
     const clicked: string[][] = [];
     let pressedEnter = false;
-    const page = idleTab({
+    const page = createIdleTab({
       async fill() {
         return true;
       },
@@ -65,7 +65,7 @@ describe("DeepSeekProvider", () => {
   test("fills the composer and presses Enter", async () => {
     const filled: string[] = [];
     let pressedEnter = false;
-    const page = idleTab({
+    const page = createIdleTab({
       async fill(_selectors: readonly string[], prompt: string) {
         filled.push(prompt);
 

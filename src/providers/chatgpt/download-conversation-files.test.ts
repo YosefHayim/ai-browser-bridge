@@ -7,7 +7,7 @@ import {
   downloadConversationFiles,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 import { ScriptedPage } from "./scripted-page.ts";
 
 const conversationMessage = JSON.stringify({
@@ -72,7 +72,7 @@ describe("downloadConversationFiles", () => {
 
   test("throws when no conversation is open", async () => {
     await expect(
-      downloadConversationFiles(idleTab(), tmpdir()),
+      downloadConversationFiles(createIdleTab(), tmpdir()),
     ).rejects.toThrow("No ChatGPT conversation is open.");
   });
 });
@@ -85,7 +85,7 @@ describe("waitForGeneratedImages", () => {
   });
 
   test("throws when generated images cannot be read", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate() {
         return "missing" as never;
       },
@@ -101,7 +101,7 @@ function createConversationPage(
   calls: string[],
   conversationReply: string,
 ): ChromeTab {
-  return idleTab({
+  return createIdleTab({
     url() {
       return "https://chatgpt.com/c/kept";
     },

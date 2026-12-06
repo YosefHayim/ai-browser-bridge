@@ -2,12 +2,12 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { attachComposerFile } from "./attach-composer-file.ts";
 
 describe("attachComposerFile", () => {
   test("rejects a file that is not on disk", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
 
     await expect(
       attachComposerFile(page, ["/tmp/missing-bridge-file.txt"], "Claude"),
@@ -19,7 +19,7 @@ describe("attachComposerFile", () => {
 
     await writeFile(filePath, "harbor\n");
 
-    const page = idleTab({
+    const page = createIdleTab({
       async setInputFiles() {
         return false;
       },
@@ -35,7 +35,7 @@ describe("attachComposerFile", () => {
 
     await writeFile(filePath, "harbor\n");
 
-    const page = idleTab({
+    const page = createIdleTab({
       async setInputFiles() {
         return true;
       },
@@ -55,7 +55,7 @@ describe("attachComposerFile", () => {
     await writeFile(filePath, "harbor\n");
 
     var reads = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async setInputFiles() {
         return true;
       },
@@ -78,7 +78,7 @@ describe("attachComposerFile", () => {
 
     await writeFile(filePath, "harbor\n");
 
-    const page = idleTab({
+    const page = createIdleTab({
       async setInputFiles() {
         return true;
       },
@@ -101,7 +101,7 @@ describe("attachComposerFile", () => {
     await writeFile(firstPath, "harbor\n");
     await writeFile(secondPath, "notes\n");
 
-    const page = idleTab({
+    const page = createIdleTab({
       async setInputFiles(_selector, paths) {
         attached.push([...paths]);
 

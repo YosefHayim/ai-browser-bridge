@@ -5,7 +5,7 @@ export interface RememberedConversation {
   conversationId?: string;
 }
 
-export function beginConversationTurn(
+export function pickRememberedConversation(
   active: RememberedConversation,
   requestedId: string | undefined,
   startNew: boolean,

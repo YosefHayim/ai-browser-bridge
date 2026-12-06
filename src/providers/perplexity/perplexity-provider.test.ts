@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { perplexity } from "./perplexity.ts";
 
 describe("PerplexityProvider", () => {
@@ -10,7 +10,7 @@ describe("PerplexityProvider", () => {
   });
 
   test("treats a sign-in button as signed out", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async count(selector: string) {
         if (selector.includes("Sign in")) return 1;
 
@@ -23,7 +23,7 @@ describe("PerplexityProvider", () => {
   });
 
   test("treats the composer as signed in", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async count(selector: string) {
         if (selector.includes("Ask anything")) return 1;
 
@@ -38,7 +38,7 @@ describe("PerplexityProvider", () => {
   test("fills the composer and clicks submit", async () => {
     const filled: string[] = [];
     const clicked: string[][] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async fill(_selectors: readonly string[], prompt: string) {
         filled.push(prompt);
 

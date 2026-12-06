@@ -11,7 +11,10 @@ describe("pickGrokConversationId", () => {
 
 describe("conversationFromGrokLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = grok.conversationFromLink("/c/abc", "Hello\n  there");
+    const conversation = grok.pickConversationFromLink(
+      "/c/abc",
+      "Hello\n  there",
+    );
 
     expect(conversation).toEqual({
       id: "abc",

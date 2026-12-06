@@ -62,7 +62,7 @@ export async function setupClaudeConnector(
     throw new Error("Claude: Connectors was not found.");
   }
 
-  const alreadyListed = await page.evaluate(pageShowsPhrase, connectorName);
+  const alreadyListed = await page.evaluate(isPhraseOnPage, connectorName);
 
   if (alreadyListed == true) return { ready: true };
 
@@ -108,7 +108,7 @@ export async function setupGrokConnector(
   await page.goto(GROK_CONNECTORS_URL);
 
   const connectorHost = pickConnectorHost(connectorUrl);
-  const alreadyListed = await page.evaluate(pageShowsConnector, {
+  const alreadyListed = await page.evaluate(isConnectorOnPage, {
     connectorName,
     connectorHost,
   });
@@ -165,7 +165,7 @@ function pickConnectorHost(connectorUrl: string): string {
   }
 }
 
-function pageShowsPhrase(phrase: string): boolean {
+function isPhraseOnPage(phrase: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const pageCopy = document.body?.textContent ?? "";
@@ -173,7 +173,7 @@ function pageShowsPhrase(phrase: string): boolean {
   return pageCopy.includes(phrase);
 }
 
-function pageShowsConnector(sought: {
+function isConnectorOnPage(sought: {
   connectorName: string;
   connectorHost: string;
 }): boolean {

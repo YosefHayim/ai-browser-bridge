@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
-  conversationFromArenaLink,
   openConversation,
+  pickArenaConversation,
   pickArenaConversationId,
 } from "./arena-conversations.ts";
 
@@ -17,9 +17,9 @@ describe("pickArenaConversationId", () => {
   });
 });
 
-describe("conversationFromArenaLink", () => {
+describe("pickArenaConversation", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = conversationFromArenaLink("/c/abc", "Hello\n  there");
+    const conversation = pickArenaConversation("/c/abc", "Hello\n  there");
 
     expect(conversation).toEqual({
       id: "abc",

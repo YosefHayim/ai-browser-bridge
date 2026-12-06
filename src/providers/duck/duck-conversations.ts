@@ -27,7 +27,7 @@ export async function listConversations(
   const seenTitles = new Set<string>();
 
   for (const sidebarTitle of titles) {
-    const conversation = conversationFromDuckTitle(sidebarTitle);
+    const conversation = pickDuckConversation(sidebarTitle);
 
     if (conversation == null) continue;
     if (seenTitles.has(conversation.id)) continue;
@@ -63,7 +63,7 @@ export async function openConversation(
   const hasConversationId = conversationId != null && conversationId.length > 0;
 
   if (hasConversationId) {
-    const chatAddress = duckChatAddress(conversationId);
+    const chatAddress = getDuckChatAddress(conversationId);
 
     if (chatAddress != null) {
       await openChatAddress(page, chatAddress);
@@ -90,7 +90,7 @@ export async function openConversation(
   await openChatAddress(page, NEW_CHAT_URL);
 }
 
-export function conversationFromDuckTitle(
+export function pickDuckConversation(
   sidebarTitle: string,
 ): SidebarConversation | undefined {
   const title = collapsePageWords(sidebarTitle);
@@ -123,7 +123,7 @@ export function pickDuckConversationId(
   return conversationUrl;
 }
 
-export function duckChatAddress(conversationId: string): string | undefined {
+export function getDuckChatAddress(conversationId: string): string | undefined {
   if (conversationId.includes("duck.ai")) {
     const chatId = pickDuckConversationId(conversationId);
 

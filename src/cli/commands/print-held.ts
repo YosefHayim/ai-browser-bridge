@@ -5,7 +5,7 @@ export function describeHoldAnswer(
   heldMessage: unknown,
   asJson: boolean,
 ): string {
-  if (asJson) return prettyHeld(heldMessage);
+  if (asJson) return getHeldLines(heldMessage);
 
   if (heldMessage == null) return "Done.\n";
 
@@ -25,7 +25,7 @@ export function describeHoldAnswer(
 
   if (typeof heldMessage == "number") return `${String(heldMessage)}\n`;
 
-  return prettyHeld(heldMessage);
+  return getHeldLines(heldMessage);
 }
 
 function describeHoldLine(listed: unknown): string {
@@ -44,6 +44,6 @@ function describeHoldLine(listed: unknown): string {
   return JSON.stringify(listed);
 }
 
-function prettyHeld(heldMessage: unknown): string {
+function getHeldLines(heldMessage: unknown): string {
   return `${JSON.stringify(heldMessage, null, 2)}\n`;
 }

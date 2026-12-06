@@ -1,13 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { turnOnChatConnector } from "./chat-connector.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 
 describe("turnOnChatConnector", () => {
   test("turns the connector on from the plus menu", async () => {
     const clicks: string[][] = [];
     const chosen: string[] = [];
     let reads = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst(selectors) {
         clicks.push([...selectors]);
 
@@ -44,7 +44,7 @@ describe("turnOnChatConnector", () => {
 
   test("leaves the connector alone when it is already on", async () => {
     const clicks: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst() {
         clicks.push("plus");
 
@@ -62,7 +62,7 @@ describe("turnOnChatConnector", () => {
 
   test("throws when the connector is missing from the plus menu", async () => {
     const steps: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst() {
         steps.push("plus");
 

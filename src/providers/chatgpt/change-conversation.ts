@@ -39,7 +39,7 @@ export async function renameConversation(
 
   if (isTitleBlank) throw new Error("Pass the new title.");
 
-  const apiPath = conversationApiPath(id);
+  const apiPath = getConversationApiPath(id);
   const renameHttp = await patchChatGpt(
     page,
     apiPath,
@@ -109,7 +109,7 @@ export async function moveConversation(
   if (isNameBlank) throw new Error("Pass the project name.");
 
   const projectId = await findProjectId(page, trimmedName);
-  const apiPath = conversationApiPath(id);
+  const apiPath = getConversationApiPath(id);
   const currentHttp = await getChatGpt(page, apiPath);
 
   requireConversationHttp(currentHttp, "lookup", id);
@@ -281,7 +281,7 @@ function requireConversationId(conversationId: string): string {
   return trimmed;
 }
 
-function conversationApiPath(conversationId: string): string {
+function getConversationApiPath(conversationId: string): string {
   return `/backend-api/conversation/${encodeURIComponent(conversationId)}`;
 }
 

@@ -223,7 +223,7 @@ export function pickBrowserSocketAddress(
 export function getPublishedBrowserSocket(
   debugPort: number,
 ): string | undefined {
-  const directory = chromeUserDataDirectory(process.platform, process.env);
+  const directory = getChromeUserDataDirectory(process.platform, process.env);
 
   if (directory == null) return undefined;
 
@@ -239,14 +239,15 @@ export function getPublishedBrowserSocket(
   return pickBrowserSocketAddress(fileText, debugPort);
 }
 
-export function chromeUserDataDirectory(
+export function getChromeUserDataDirectory(
   platform: NodeJS.Platform,
   environment: NodeJS.ProcessEnv,
 ): string | undefined {
-  if (platform == "darwin") return macChromeUserDataDirectory(environment);
-  if (platform == "win32") return windowsChromeUserDataDirectory(environment);
+  if (platform == "darwin") return getMacChromeUserDataDirectory(environment);
+  if (platform == "win32")
+    return getWindowsChromeUserDataDirectory(environment);
 
-  return linuxChromeUserDataDirectory(environment);
+  return getLinuxChromeUserDataDirectory(environment);
 }
 
 // A debug port is a decimal integer from 1 to 65535.
@@ -269,7 +270,7 @@ function pickDecimalPort(text: string): number | undefined {
   return port;
 }
 
-function macChromeUserDataDirectory(
+function getMacChromeUserDataDirectory(
   environment: NodeJS.ProcessEnv,
 ): string | undefined {
   const home = environment["HOME"];
@@ -279,7 +280,7 @@ function macChromeUserDataDirectory(
   return join(home, "Library", "Application Support", "Google", "Chrome");
 }
 
-function windowsChromeUserDataDirectory(
+function getWindowsChromeUserDataDirectory(
   environment: NodeJS.ProcessEnv,
 ): string | undefined {
   const localAppData = environment["LOCALAPPDATA"];
@@ -289,7 +290,7 @@ function windowsChromeUserDataDirectory(
   return join(localAppData, "Google", "Chrome", "User Data");
 }
 
-function linuxChromeUserDataDirectory(
+function getLinuxChromeUserDataDirectory(
   environment: NodeJS.ProcessEnv,
 ): string | undefined {
   const configuredDirectory = environment["CHROME_USER_DATA_DIR"];

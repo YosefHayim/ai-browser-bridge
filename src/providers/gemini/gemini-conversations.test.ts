@@ -17,7 +17,7 @@ describe("pickGeminiConversationId", () => {
 
 describe("conversationFromGeminiLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = gemini.conversationFromLink(
+    const conversation = gemini.pickConversationFromLink(
       "/app/abc",
       "Hello\n  there",
     );

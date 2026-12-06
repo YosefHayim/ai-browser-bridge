@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
 import {
-  beginConversationTurn,
+  pickRememberedConversation,
   type RememberedConversation,
   rememberConversation,
 } from "./remembered-conversation.ts";
 
-describe("beginConversationTurn", () => {
+describe("pickRememberedConversation", () => {
   test("continues the remembered Conversation", () => {
     const active: RememberedConversation = { conversationId: "kept" };
 
-    const conversationId = beginConversationTurn(active, undefined, false);
+    const conversationId = pickRememberedConversation(active, undefined, false);
 
     expect(conversationId).toBe("kept");
   });
@@ -17,7 +17,7 @@ describe("beginConversationTurn", () => {
   test("switches to the requested Conversation", () => {
     const active: RememberedConversation = { conversationId: "kept" };
 
-    const conversationId = beginConversationTurn(active, "other", false);
+    const conversationId = pickRememberedConversation(active, "other", false);
 
     expect(conversationId).toBe("other");
     expect(active.conversationId).toBe("other");
@@ -26,7 +26,7 @@ describe("beginConversationTurn", () => {
   test("forgets the remembered Conversation when a new one is requested", () => {
     const active: RememberedConversation = { conversationId: "kept" };
 
-    const conversationId = beginConversationTurn(active, "kept", true);
+    const conversationId = pickRememberedConversation(active, "kept", true);
 
     expect(conversationId).toBeUndefined();
     expect(active.conversationId).toBeUndefined();

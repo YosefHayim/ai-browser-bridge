@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { duck } from "./duck-provider.ts";
 
 describe("DuckProvider", () => {
@@ -10,7 +10,7 @@ describe("DuckProvider", () => {
   });
 
   test("treats the composer as signed in", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async count(selector: string) {
         if (selector.includes("user-prompt")) return 1;
 
@@ -25,7 +25,7 @@ describe("DuckProvider", () => {
   test("clicks Ask when it is on the page", async () => {
     const clicked: string[][] = [];
     var pressedEnter = false;
-    const page = idleTab({
+    const page = createIdleTab({
       async fill() {
         return true;
       },
@@ -51,7 +51,7 @@ describe("DuckProvider", () => {
   test("fills the composer and presses Enter", async () => {
     const filled: string[] = [];
     var pressedEnter = false;
-    const page = idleTab({
+    const page = createIdleTab({
       async fill(_selectors: readonly string[], prompt: string) {
         filled.push(prompt);
 

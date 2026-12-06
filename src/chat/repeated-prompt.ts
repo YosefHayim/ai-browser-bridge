@@ -16,8 +16,8 @@ export async function refuseRepeatedPrompt(
   if (conversationId == null) return;
 
   const exchanges = await getExchanges(repoRoot);
-  const earlierTurns = loggedTurnTexts(exchanges, conversationId);
-  const repeats = promptRepeatsLoggedTurns(prompt, earlierTurns);
+  const earlierTurns = listLoggedTurnTexts(exchanges, conversationId);
+  const repeats = isPromptRepeated(prompt, earlierTurns);
 
   if (repeats == false) return;
 
@@ -26,7 +26,7 @@ export async function refuseRepeatedPrompt(
   );
 }
 
-export function promptRepeatsLoggedTurns(
+export function isPromptRepeated(
   prompt: string,
   earlierTurns: string[],
 ): boolean {
@@ -50,7 +50,7 @@ export function promptRepeatsLoggedTurns(
   return covered * 2 >= promptText.length;
 }
 
-function loggedTurnTexts(
+function listLoggedTurnTexts(
   exchanges: ExchangeLine[],
   conversationId: string,
 ): string[] {

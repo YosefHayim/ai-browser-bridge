@@ -5,29 +5,29 @@ import { describe, expect, test } from "vitest";
 import { appendExchange, type ExchangeLine } from "@/exchange-log.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import {
+  advanceInspectTail,
   describeInspect,
   type InspectTail,
   pickExchanges,
   runInspect,
-  stepTail,
 } from "./inspect.ts";
 
 describe("inspect", () => {
   test("shows the latest conversation, including a prompt saved before it had an id", () => {
     const exchanges = [
-      exchange({
+      createInspectExchange({
         turnId: "older",
         conversationId: "old",
         from: "grok",
         text: "old prompt",
       }),
-      exchange({
+      createInspectExchange({
         at: "2026-12-01T00:00:02.000Z",
         turnId: "kept-turn",
         from: "opencode",
         text: "summarize this branch",
       }),
-      exchange({
+      createInspectExchange({
         at: "2026-12-01T00:00:03.000Z",
         turnId: "kept-turn",
         conversationId: "kept",
@@ -37,7 +37,7 @@ describe("inspect", () => {
       }),
     ];
     const picked = pickExchanges(exchanges, {});
-    const text = describeInspect(picked, tailFor(picked, {}));
+    const text = describeInspect(picked, createFilledInspectTail(picked, {}));
 
     expect(text).toBe(
       [
@@ -60,11 +60,11 @@ describe("inspect", () => {
 
   test("prints the terminal as Agent and hides the glued page label", () => {
     const exchanges = [
-      exchange({
+      createInspectExchange({
         from: "terminal",
         text: "Reply with the single word pong.",
       }),
-      exchange({
+      createInspectExchange({
         at: "2026-12-01T00:00:02.000Z",
         conversationId: "kept",
         from: "chatgpt",
@@ -73,7 +73,7 @@ describe("inspect", () => {
       }),
     ];
     const picked = pickExchanges(exchanges, {});
-    const text = describeInspect(picked, tailFor(picked, {}));
+    const text = describeInspect(picked, createFilledInspectTail(picked, {}));
 
     expect(text).toContain("Agent:\n\nReply with the single word pong.");
     expect(text).toContain("ChatGPT:\n\npong");
@@ -82,13 +82,13 @@ describe("inspect", () => {
 
   test("keeps one local model and one conversation", () => {
     const exchanges = [
-      exchange({
+      createInspectExchange({
         turnId: "kept-turn",
         conversationId: "kept",
         from: "opencode",
         text: "from opencode",
       }),
-      exchange({
+      createInspectExchange({
         at: "2026-12-01T00:00:02.000Z",
         turnId: "kept-turn",
         conversationId: "kept",
@@ -96,14 +96,14 @@ describe("inspect", () => {
         to: "opencode",
         text: "back",
       }),
-      exchange({
+      createInspectExchange({
         at: "2026-12-01T00:00:03.000Z",
         turnId: "other-turn",
         conversationId: "kept",
         from: "grok",
         text: "from grok",
       }),
-      exchange({
+      createInspectExchange({
         at: "2026-12-01T00:00:04.000Z",
         turnId: "fresh-turn",
         conversationId: "fresh",
@@ -128,11 +128,11 @@ describe("inspect", () => {
     try {
       await appendExchange(
         repoRoot,
-        exchange({ text: "summarize this branch" }),
+        createInspectExchange({ text: "summarize this branch" }),
       );
       await appendExchange(
         repoRoot,
-        exchange({
+        createInspectExchange({
           at: "2026-12-01T00:00:02.000Z",
           from: "chatgpt",
           to: "opencode",
@@ -145,7 +145,7 @@ describe("inspect", () => {
         return true;
       };
 
-      await runInspect(inspectFlags(repoRoot), undefined);
+      await runInspect(createInspectFlags(repoRoot), undefined);
       expect(written.join("")).toContain("Opencode:\n\nsummarize this branch");
     } finally {
       process.stdout.write = write;
@@ -160,16 +160,16 @@ describe("inspect", () => {
       turnIds: [],
       held: [],
     };
-    const prompt = exchange({ text: "summarize this branch" });
-    const held = stepTail(tail, prompt);
-    const reply = exchange({
+    const prompt = createInspectExchange({ text: "summarize this branch" });
+    const held = advanceInspectTail(tail, prompt);
+    const reply = createInspectExchange({
       at: "2026-12-01T00:00:02.000Z",
       from: "chatgpt",
       to: "opencode",
       conversationId: "kept",
       text: "ahead",
     });
-    const settled = stepTail(held.tail, reply);
+    const settled = advanceInspectTail(held.tail, reply);
 
     expect(held.ready).toEqual([]);
     expect(settled.ready.map(pickExchangeWords)).toEqual([
@@ -180,16 +180,16 @@ describe("inspect", () => {
 
   test("prints an in-flight prompt immediately when no conversation is pinned", () => {
     const tail: InspectTail = { pinned: false, turnIds: [], held: [] };
-    const prompt = exchange({ text: "summarize this branch" });
-    const shown = stepTail(tail, prompt);
-    const reply = exchange({
+    const prompt = createInspectExchange({ text: "summarize this branch" });
+    const shown = advanceInspectTail(tail, prompt);
+    const reply = createInspectExchange({
       at: "2026-12-01T00:00:02.000Z",
       from: "chatgpt",
       to: "opencode",
       conversationId: "kept",
       text: "ahead",
     });
-    const settled = stepTail(shown.tail, reply);
+    const settled = advanceInspectTail(shown.tail, reply);
 
     expect(shown.ready.map(pickExchangeWords)).toEqual([
       "summarize this branch",
@@ -199,7 +199,7 @@ describe("inspect", () => {
   });
 });
 
-function exchange(overrides: Partial<ExchangeLine>): ExchangeLine {
+function createInspectExchange(overrides: Partial<ExchangeLine>): ExchangeLine {
   return {
     at: "2026-12-01T00:00:01.000Z",
     turnId: "kept-turn",
@@ -210,7 +210,7 @@ function exchange(overrides: Partial<ExchangeLine>): ExchangeLine {
   };
 }
 
-function tailFor(
+function createFilledInspectTail(
   picked: ExchangeLine[],
   filter: { conversationId?: string },
 ): InspectTail {
@@ -230,7 +230,7 @@ function tailFor(
   return tail;
 }
 
-function inspectFlags(repo: string): CliOptionValues {
+function createInspectFlags(repo: string): CliOptionValues {
   return { asJson: false, startNew: false, follow: false, repo };
 }
 

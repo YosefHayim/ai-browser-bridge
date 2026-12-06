@@ -71,8 +71,8 @@ describe("askChatGpt", () => {
     const chat = new ScriptedChat();
 
     chat.conversations = [
-      sidebar("aaa", "Bridge notes"),
-      sidebar("ccc", "Release checklist"),
+      createSidebarConversation("aaa", "Bridge notes"),
+      createSidebarConversation("ccc", "Release checklist"),
     ];
 
     try {
@@ -115,8 +115,8 @@ describe("askChatGpt", () => {
     const chat = new ScriptedChat();
 
     chat.conversations = [
-      sidebar("aaa", "Bridge notes"),
-      sidebar("bbb", "Bridge plan"),
+      createSidebarConversation("aaa", "Bridge notes"),
+      createSidebarConversation("bbb", "Bridge plan"),
     ];
 
     try {
@@ -240,7 +240,10 @@ class ScriptedChat implements ChatGptPage {
   async openPluginsPage(): Promise<void> {}
 }
 
-function sidebar(id: string, title: string): SidebarConversation {
+function createSidebarConversation(
+  id: string,
+  title: string,
+): SidebarConversation {
   return { id, title, href: `https://chatgpt.com/c/${id}` };
 }
 

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { describePageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { grok } from "./grok.ts";
 
 describe("getPageThread", () => {
   test("prints the speaker and the collapsed text", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate() {
         const turns = [
           { speaker: "You", text: "Hello\n  there" },

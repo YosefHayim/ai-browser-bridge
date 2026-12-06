@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { prepareArenaComposer } from "./arena-composer-tools.ts";
 
 const searchTools: AskTools = {
@@ -12,7 +12,7 @@ const searchTools: AskTools = {
 describe("prepareArenaComposer", () => {
   test("leaves Chat and Text alone", async () => {
     var clicks = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "getArenaMode") return "Chat" as never;
         if (browserFunction.name == "getArenaModality") return "Text" as never;
@@ -35,7 +35,7 @@ describe("prepareArenaComposer", () => {
     var opened = 0;
     var chosen = 0;
     var reads = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "getArenaMode") return "Chat" as never;
 
@@ -69,7 +69,7 @@ describe("prepareArenaComposer", () => {
   });
 
   test("refuses search and image together", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
     const both: AskTools = {
       search: true,
       image: true,
@@ -82,7 +82,7 @@ describe("prepareArenaComposer", () => {
   });
 
   test("refuses a file that is not an image", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
     const tools: AskTools = {
       search: false,
       image: false,

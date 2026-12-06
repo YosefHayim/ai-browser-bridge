@@ -5,7 +5,7 @@ import {
   type ListedModelClick,
 } from "@/providers/browser-chat.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { claude } from "@/providers/claude/claude.ts";
 import { duck } from "@/providers/duck/duck-provider.ts";
 import { gemini } from "@/providers/gemini/gemini.ts";
@@ -18,7 +18,7 @@ describe("chooseModel", () => {
   test("chooses the model name the page shows", async () => {
     const clicked: ListedModelClick[] = [];
     const listedSelectors: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst() {
         return true;
       },
@@ -38,7 +38,7 @@ describe("chooseModel", () => {
           return true as never;
         }
 
-        if (browserFunction.name == "readControlLabel") {
+        if (browserFunction.name == "getControlLabel") {
           return "Sonnet" as never;
         }
 
@@ -55,7 +55,7 @@ describe("chooseModel", () => {
   });
 
   test("refuses a model the page does not show", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst() {
         return true;
       },
@@ -77,7 +77,7 @@ describe("chooseModel", () => {
     const opened: string[][] = [];
     const listedSelectors: string[] = [];
     const clicked: ListedModelClick[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst(selectors) {
         opened.push([...selectors]);
 
@@ -99,7 +99,7 @@ describe("chooseModel", () => {
           return true as never;
         }
 
-        if (browserFunction.name == "readControlLabel") {
+        if (browserFunction.name == "getControlLabel") {
           return "GPT" as never;
         }
 
@@ -202,7 +202,7 @@ function isListedModelClick(
 describe("stopReply", () => {
   test("clicks the stop control", async () => {
     const clicked: string[][] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst(selectors) {
         clicked.push([...selectors]);
 
@@ -216,7 +216,7 @@ describe("stopReply", () => {
   });
 
   test("refuses a site with no stop control", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
 
     await expect(gemini.stopReply(page)).rejects.toThrow(
       "Gemini ask does not take --stop.",
@@ -225,7 +225,7 @@ describe("stopReply", () => {
 
   test("clicks the ChatGPT stop control", async () => {
     const clicked: string[][] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst(selectors) {
         clicked.push([...selectors]);
 

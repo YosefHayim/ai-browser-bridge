@@ -56,7 +56,7 @@ export async function chooseComposerOption(
 ): Promise<void> {
   var menus = await getMountedMenus(page);
   var choices = menus[menu];
-  var chosenChoice = listedChoice(choices, choiceName);
+  var chosenChoice = findListedChoice(choices, choiceName);
   var didClick = false;
 
   if (chosenChoice == null) {
@@ -92,7 +92,7 @@ async function confirmComposerModel(
   const wanted = chosenChoice.toLocaleLowerCase();
 
   while (true) {
-    const shown = await page.evaluate(readComposerSwitcherLabel);
+    const shown = await page.evaluate(getComposerSwitcherLabel);
     const showsChosenName =
       typeof shown == "string" && shown.toLocaleLowerCase().includes(wanted);
 
@@ -108,7 +108,7 @@ async function confirmComposerModel(
   }
 }
 
-function readComposerSwitcherLabel(): string {
+function getComposerSwitcherLabel(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const switcher = document.querySelector(
@@ -125,20 +125,20 @@ export function requireComposerChoice(
   requested: string,
   choices: string[],
 ): string {
-  const chosenChoice = listedChoice(choices, requested);
+  const chosenChoice = findListedChoice(choices, requested);
 
   if (chosenChoice != null) return chosenChoice;
 
   if (choices.length == 0) {
     throw new Error(
-      `Could not read the ${menuLabel(menu)} menu on this ChatGPT page.`,
+      `Could not read the ${getComposerMenuLabel(menu)} menu on this ChatGPT page.`,
     );
   }
 
   throw new Error(describeMissingChoice(menu, requested, choices));
 }
 
-function listedChoice(
+function findListedChoice(
   choices: string[],
   requested: string,
 ): string | undefined {
@@ -156,13 +156,13 @@ function describeMissingChoice(
   requested: string,
   choices: string[],
 ): string {
-  const menuName = menuLabel(menu);
+  const menuName = getComposerMenuLabel(menu);
   const available = choices.join(", ");
 
   return `${requested} is not a ${menuName} on this page. Available ${menuName}s: ${available}.`;
 }
 
-function menuLabel(menu: ComposerMenu): string {
+function getComposerMenuLabel(menu: ComposerMenu): string {
   if (menu == "model") return "model";
 
   return "reasoning level";

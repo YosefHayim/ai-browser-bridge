@@ -17,7 +17,7 @@ describe("pickDeepSeekConversationId", () => {
 
 describe("conversationFromDeepSeekLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = deepseek.conversationFromLink(
+    const conversation = deepseek.pickConversationFromLink(
       "/a/chat/s/abc",
       "Hello\n  there",
     );

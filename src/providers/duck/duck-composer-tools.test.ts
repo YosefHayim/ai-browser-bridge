@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { chooseDuckTools } from "./duck-composer-tools.ts";
 
 const searchTools: AskTools = {
@@ -12,7 +12,7 @@ const searchTools: AskTools = {
 describe("chooseDuckTools", () => {
   test("leaves Web Search alone when its chip is already on", async () => {
     var clicks = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDuckTool") clicks += 1;
 
@@ -32,7 +32,7 @@ describe("chooseDuckTools", () => {
 
   test("opens Tools and clicks Web Search", async () => {
     var clicks = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDuckTool") {
           clicks += 1;
@@ -55,7 +55,7 @@ describe("chooseDuckTools", () => {
   });
 
   test("refuses search and image together", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
     const both: AskTools = {
       search: true,
       image: true,

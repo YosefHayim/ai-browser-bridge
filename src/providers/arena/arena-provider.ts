@@ -64,7 +64,7 @@ export class ArenaProvider implements ChatSite {
   }
 
   async openMode(page: ChromeTab, modeName: string): Promise<void> {
-    const address = arenaModeAddress(modeName);
+    const address = getArenaModeAddress(modeName);
 
     if (address == null) {
       throw new Error(`Could not choose ${modeName} on this Arena page.`);
@@ -74,7 +74,7 @@ export class ArenaProvider implements ChatSite {
   }
 }
 
-function arenaModeAddress(modeName: string): string | undefined {
+function getArenaModeAddress(modeName: string): string | undefined {
   const lowered = modeName.trim().toLowerCase();
 
   switch (lowered) {

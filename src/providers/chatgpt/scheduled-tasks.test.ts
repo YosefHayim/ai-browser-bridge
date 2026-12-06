@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
 import { ScriptedPage } from "./scripted-page.ts";
 
@@ -8,7 +8,7 @@ describe("listScheduledTasks", () => {
   test("opens the scheduled page and returns its titles", async () => {
     const scripted = new ScriptedPage([["Morning brief", "Weekly review"]]);
     const opened: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async goto(address: string) {
         opened.push(address);
       },
@@ -27,7 +27,7 @@ describe("listScheduledTasks", () => {
   });
 
   test("throws when the scheduled list is missing", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       url() {
         return "https://chatgpt.com/scheduled";
       },
@@ -84,7 +84,7 @@ function createSendingPage(
   clicked: string[][],
   didFill: boolean,
 ): ChromeTab {
-  return idleTab({
+  return createIdleTab({
     async fill(_selectors, prompt) {
       filled.push(prompt);
 

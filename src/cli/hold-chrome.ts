@@ -6,7 +6,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
 import {
   ChromeHold,
-  chromeHoldSocketPath,
+  getChromeHoldSocketPath,
   openHoldSocket,
   parseHoldCall,
 } from "@/browser/chrome-hold.ts";
@@ -25,7 +25,7 @@ class HoldReplyForwarder extends ReplyListener {
   }
 }
 
-const socketPath = chromeHoldSocketPath();
+const socketPath = getChromeHoldSocketPath();
 const existingHold = await openHoldSocket(socketPath);
 
 if (existingHold != null) {

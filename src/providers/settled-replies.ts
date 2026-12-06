@@ -79,7 +79,11 @@ export async function waitForSettledReply(
       continue;
     }
 
-    announcedReply = await announceReply(listener, announcedReply, newestReply);
+    announcedReply = await sendGrowingReply(
+      listener,
+      announcedReply,
+      newestReply,
+    );
 
     await setTimeout(settleDelayMilliseconds);
 
@@ -97,7 +101,7 @@ export async function waitForSettledReply(
       continue;
     }
 
-    announcedReply = await announceReply(
+    announcedReply = await sendGrowingReply(
       listener,
       announcedReply,
       settledReply,
@@ -168,7 +172,7 @@ function isSameReplyList(
   return true;
 }
 
-async function announceReply(
+async function sendGrowingReply(
   listener: ReplyListener | undefined,
   announcedReply: string,
   replyMessage: string,

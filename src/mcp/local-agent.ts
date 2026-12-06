@@ -49,7 +49,7 @@ export async function startOutboundServe(): Promise<void> {
   const repoPath = await findRepoRoot(process.cwd());
   const active: RememberedConversation = {};
   const handle = serveStdio(() =>
-    createOutboundMcpServer(sharedChrome(), chatgpt, repoPath, active, true),
+    createOutboundMcpServer(getSharedChrome(), chatgpt, repoPath, active, true),
   );
 
   process.once("SIGINT", stopServer);
@@ -61,7 +61,7 @@ export async function startOutboundServe(): Promise<void> {
   }
 }
 
-function sharedChrome(): AttachedChrome {
+function getSharedChrome(): AttachedChrome {
   return {
     findOrOpenPage: refusePrivateChrome,
     findOrOpenMatchingPage: refusePrivateChrome,

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { attachAskFile, clearComposerFiles } from "./attach-file.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 
 describe("attachAskFile", () => {
   test("sets the file on the page input", async () => {
@@ -14,7 +14,7 @@ describe("attachAskFile", () => {
 
     await writeFile(filePath, "paper\n");
     await attachAskFile(
-      idleTab({
+      createIdleTab({
         setInputFiles: recordFiles(attached),
         async evaluate() {
           return "shown" as never;
@@ -34,7 +34,7 @@ describe("attachAskFile", () => {
 
     await writeFile(filePath, "paper\n");
     await attachAskFile(
-      idleTab({
+      createIdleTab({
         async clickFirst() {
           return true;
         },
@@ -65,7 +65,7 @@ describe("attachAskFile", () => {
 
     await expect(
       attachAskFile(
-        idleTab({
+        createIdleTab({
           setInputFiles: recordFiles(attached),
         }),
         [join(tmpdir(), "missing-bridge-file.txt")],
@@ -83,7 +83,7 @@ describe("attachAskFile", () => {
     await writeFile(firstPath, "paper\n");
     await writeFile(secondPath, "notes\n");
     await attachAskFile(
-      idleTab({
+      createIdleTab({
         async setInputFiles(_selector, paths) {
           attached.push([...paths]);
 
@@ -106,7 +106,7 @@ describe("clearComposerFiles", () => {
     const hovered: string[] = [];
     const clicked: string[][] = [];
     const removed = await clearComposerFiles(
-      idleTab({
+      createIdleTab({
         async evaluate(browserFunction) {
           if (browserFunction.name == "countComposerAttachments") {
             return remaining as never;

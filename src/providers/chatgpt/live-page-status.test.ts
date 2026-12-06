@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 
 describe("getLivePageStatus", () => {
   test("reports streaming, images still loading, and the limit notice", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate() {
         return {
           streaming: true,
@@ -23,7 +23,7 @@ describe("getLivePageStatus", () => {
   });
 
   test("reports an idle page when no limit notice is showing", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate() {
         return {
           streaming: false,
@@ -42,7 +42,7 @@ describe("getLivePageStatus", () => {
   });
 
   test("throws when the page cannot be read", async () => {
-    await expect(getLivePageStatus(idleTab())).rejects.toThrow(
+    await expect(getLivePageStatus(createIdleTab())).rejects.toThrow(
       "Could not read this ChatGPT page.",
     );
   });

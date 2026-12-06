@@ -47,7 +47,7 @@ class ScriptedProjectPage implements ChromeTab {
   async clickText(label: string): Promise<boolean> {
     this.asked.push(`click ${label}`);
 
-    return this.nextAnswer();
+    return this.takeNextAnswer();
   }
 
   async hover(): Promise<boolean> {
@@ -68,12 +68,12 @@ class ScriptedProjectPage implements ChromeTab {
       this.asked.push("evaluate confirm delete");
     }
 
-    return this.nextAnswer() as Expected;
+    return this.takeNextAnswer() as Expected;
   }
 
   async close(): Promise<void> {}
 
-  private nextAnswer(): boolean {
+  private takeNextAnswer(): boolean {
     const lastIndex = this.answers.length - 1;
 
     if (lastIndex < 0) return false;

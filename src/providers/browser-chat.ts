@@ -169,7 +169,7 @@ export class BrowserChat implements ChatSite {
     const conversations: SidebarConversation[] = [];
 
     for (const link of links) {
-      const conversation = this.conversationFromLink(link.href, link.title);
+      const conversation = this.pickConversationFromLink(link.href, link.title);
 
       if (conversation == null) continue;
 
@@ -224,7 +224,7 @@ export class BrowserChat implements ChatSite {
     return undefined;
   }
 
-  conversationFromLink(
+  pickConversationFromLink(
     href: string,
     sidebarTitle: string,
   ): SidebarConversation | undefined {
@@ -780,7 +780,7 @@ export async function chooseListedModel(
 
   const names = await page.evaluate(menu.getNames, menu.choiceSelector);
   const choices = pickMenuNames(names);
-  const chosenName = listedMenuName(choices, choiceName);
+  const chosenName = pickListedMenuName(choices, choiceName);
   const isChoiceListEmpty = choices.length == 0;
 
   if (isChoiceListEmpty) {
@@ -828,7 +828,7 @@ async function confirmListedModel(
   const wanted = chosenName.toLocaleLowerCase();
 
   while (true) {
-    const shown = await page.evaluate(readControlLabel, selectedSelector);
+    const shown = await page.evaluate(getControlLabel, selectedSelector);
     const showsChosenName =
       typeof shown == "string" && shown.toLocaleLowerCase().includes(wanted);
 
@@ -842,7 +842,7 @@ async function confirmListedModel(
   }
 }
 
-function readControlLabel(selector: string): string {
+function getControlLabel(selector: string): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const control = document.querySelector(selector);
@@ -852,7 +852,7 @@ function readControlLabel(selector: string): string {
   return control.textContent ?? "";
 }
 
-export function listedMenuName(
+export function pickListedMenuName(
   choices: readonly string[],
   requested: string,
 ): string | undefined {

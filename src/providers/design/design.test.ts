@@ -51,7 +51,9 @@ interface DesignScript {
   pickedPaths: string[];
 }
 
-function designScript(overrides: Partial<DesignScript> = {}): DesignScript {
+function createDesignScript(
+  overrides: Partial<DesignScript> = {},
+): DesignScript {
   const script: DesignScript = {
     url: "https://claude.ai/design",
     present: [],
@@ -105,7 +107,7 @@ function designScript(overrides: Partial<DesignScript> = {}): DesignScript {
   return script;
 }
 
-function scriptedDesignTab(script: DesignScript): ChromeTab {
+function createScriptedDesignTab(script: DesignScript): ChromeTab {
   let currentUrl = script.url;
 
   return {
@@ -179,15 +181,15 @@ async function runPageFunction(
   functionName: string,
   argument: unknown,
 ): Promise<unknown> {
-  if (functionName == "readDesignOrganization") {
+  if (functionName == "getDesignOrganization") {
     if (script.organizationUuid == null) return "";
 
     return script.organizationUuid;
   }
 
-  if (functionName == "readDesignProjectTitle") return script.projectTitle;
-  if (functionName == "readDesignModelLabel") return script.modelLabel;
-  if (functionName == "readDesignMenuLabels") return script.menuLabels;
+  if (functionName == "getDesignProjectTitle") return script.projectTitle;
+  if (functionName == "getDesignModelLabel") return script.modelLabel;
+  if (functionName == "listDesignMenuLabels") return script.menuLabels;
   if (functionName == "clickDesignModelControl") return false;
 
   if (functionName == "clickDesignTemplate") {
@@ -255,7 +257,7 @@ function recordService(script: DesignScript, argument: unknown): DesignFailure {
   };
 }
 
-function serviceCall(
+function getServiceCall(
   script: DesignScript,
   methodName: string,
 ): DesignServiceRecord {
@@ -266,13 +268,13 @@ function serviceCall(
   throw new Error(`Missing ${methodName} call`);
 }
 
-function callField(
+function getCallField(
   script: DesignScript,
   methodName: string,
   key: string,
 ): unknown {
   const parsed: unknown = JSON.parse(
-    serviceCall(script, methodName).callMessage,
+    getServiceCall(script, methodName).callMessage,
   );
 
   if (typeof parsed != "object" || parsed == null) {
@@ -288,7 +290,7 @@ function encodeProjectDocument(projectDocument: unknown): string {
   );
 }
 
-function deckDocument(): unknown {
+function createDeckDocument(): unknown {
   return {
     customFlag: true,
     chats: {
@@ -311,7 +313,7 @@ function deckDocument(): unknown {
   };
 }
 
-function projectListReply(): unknown {
+function createProjectListReply(): unknown {
   return {
     items: [
       {
@@ -343,13 +345,13 @@ async function expectMissingOrganization(
 
 describe("getStatus", function describeGetStatus() {
   test("reads the open project", async function readsTheOpenProject() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [CHAT_COMPOSER, STOP_CONTROL],
       projectTitle: "Deck",
       modelLabel: "Opus 4.5",
     });
-    const status = await design.getStatus(scriptedDesignTab(script));
+    const status = await design.getStatus(createScriptedDesignTab(script));
 
     expect(status.place).toEqual({
       pageKind: "project",
@@ -364,21 +366,21 @@ describe("getStatus", function describeGetStatus() {
   });
 
   test("throws when the composer is missing", async function throwsWhenComposerMissing() {
-    const script = designScript({ url: "https://claude.ai/design" });
+    const script = createDesignScript({ url: "https://claude.ai/design" });
 
-    await expect(design.getStatus(scriptedDesignTab(script))).rejects.toThrow(
-      /no composer/,
-    );
+    await expect(
+      design.getStatus(createScriptedDesignTab(script)),
+    ).rejects.toThrow(/no composer/);
   });
 });
 
 describe("listProjects", function describeListProjects() {
   test("lists projects and skips design systems", async function listsProjects() {
-    const script = designScript({
-      replies: { ListProjects: projectListReply() },
+    const script = createDesignScript({
+      replies: { ListProjects: createProjectListReply() },
     });
     const projects = await design.listProjects(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "deck",
     );
 
@@ -396,15 +398,17 @@ describe("listProjects", function describeListProjects() {
         },
       },
     ]);
-    expect(serviceCall(script, "ListProjects").organizationUuid).toBe("org-1");
-    expect(callField(script, "ListProjects", "q")).toBe("deck");
+    expect(getServiceCall(script, "ListProjects").organizationUuid).toBe(
+      "org-1",
+    );
+    expect(getCallField(script, "ListProjects", "q")).toBe("deck");
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.listProjects(scriptedDesignTab(script)),
+      design.listProjects(createScriptedDesignTab(script)),
     );
     expect(script.serviceCalls).toEqual([]);
   });
@@ -412,7 +416,7 @@ describe("listProjects", function describeListProjects() {
 
 describe("getCatalog", function describeGetCatalog() {
   test("returns templates, models, and design systems", async function returnsCatalog() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetMe: {
           modelPresets: [
@@ -438,7 +442,7 @@ describe("getCatalog", function describeGetCatalog() {
         GetOrgSettings: { defaultDesignSystemProjectUuid: "ds1" },
       },
     });
-    const catalog = await design.getCatalog(scriptedDesignTab(script));
+    const catalog = await design.getCatalog(createScriptedDesignTab(script));
 
     expect(catalog.templates).toContain("Slides");
     expect(catalog.models).toEqual([
@@ -456,23 +460,23 @@ describe("getCatalog", function describeGetCatalog() {
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.getCatalog(scriptedDesignTab(script)),
+      design.getCatalog(createScriptedDesignTab(script)),
     );
   });
 });
 
 describe("chooseModel", function describeChooseModel() {
   test("picks a model and an effort", async function picksModelAndEffort() {
-    const script = designScript({
+    const script = createDesignScript({
       present: [HOME_COMPOSER, MODEL_CONTROL],
       menuLabels: ["Opus 4.5", "Sonnet 4.5", "High"],
       modelLabel: "Opus 4.5 · High",
     });
     const shown = await design.chooseModel(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "Opus",
       "High",
     );
@@ -483,53 +487,56 @@ describe("chooseModel", function describeChooseModel() {
   });
 
   test("throws when the model control is missing", async function throwsWhenModelMissing() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.chooseModel(scriptedDesignTab(script), "Opus"),
+      design.chooseModel(createScriptedDesignTab(script), "Opus"),
     ).rejects.toThrow(/model control/);
   });
 });
 
 describe("openProject", function describeOpenProject() {
   test("opens the project composer", async function opensProjectComposer() {
-    const script = designScript({ present: [CHAT_COMPOSER] });
-    const opened = await design.openProject(scriptedDesignTab(script), "p1");
+    const script = createDesignScript({ present: [CHAT_COMPOSER] });
+    const opened = await design.openProject(
+      createScriptedDesignTab(script),
+      "p1",
+    );
 
     expect(opened).toEqual({ projectId: "p1", url: PROJECT_URL });
     expect(script.urls).toEqual([PROJECT_URL]);
   });
 
   test("throws when the composer is missing", async function throwsWhenComposerMissing() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.openProject(scriptedDesignTab(script), "p1"),
+      design.openProject(createScriptedDesignTab(script), "p1"),
     ).rejects.toThrow(/composer/);
   });
 });
 
 describe("createProject", function describeCreateProject() {
   test("creates a blank project", async function createsBlankProject() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         CreateProject: { projectId: "p1" },
         GetProject: { projectId: "p1", name: "Deck" },
       },
     });
     const project = await design.createProject(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "Deck",
     );
 
     expect(project.id).toBe("p1");
     expect(project.name).toBe("Deck");
     expect(project.url).toBe(PROJECT_URL);
-    expect(callField(script, "CreateProject", "name")).toBe("Deck");
+    expect(getCallField(script, "CreateProject", "name")).toBe("Deck");
   });
 
   test("creates a project from the home composer", async function createsFromPrompt() {
-    const script = designScript({
+    const script = createDesignScript({
       present: [HOME_COMPOSER],
       urlAfterClick: "https://claude.ai/design/p/p9",
       replies: {
@@ -538,7 +545,7 @@ describe("createProject", function describeCreateProject() {
       },
     });
     const project = await design.createProject(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "Deck",
       "Make a deck",
     );
@@ -546,14 +553,18 @@ describe("createProject", function describeCreateProject() {
     expect(project).toMatchObject({ id: "p9", name: "Deck" });
     expect(script.filled).toEqual(["Make a deck"]);
     expect(script.clicked).toEqual([HOME_SEND]);
-    expect(callField(script, "UpdateProject", "name")).toBe("Deck");
+    expect(getCallField(script, "UpdateProject", "name")).toBe("Deck");
   });
 
   test("throws when the home composer is missing", async function throwsWhenHomeComposerMissing() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.createProject(scriptedDesignTab(script), "Deck", "Make a deck"),
+      design.createProject(
+        createScriptedDesignTab(script),
+        "Deck",
+        "Make a deck",
+      ),
     ).rejects.toThrow(/home composer/);
     expect(script.serviceCalls).toEqual([]);
   });
@@ -561,7 +572,7 @@ describe("createProject", function describeCreateProject() {
 
 describe("sendMessage", function describeSendMessage() {
   test("fills the composer and clicks send", async function fillsComposerAndSends() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [CHAT_COMPOSER],
       replies: {
@@ -572,7 +583,7 @@ describe("sendMessage", function describeSendMessage() {
       },
     });
     const sent = await design.sendMessage(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
       "Hello",
     );
@@ -583,25 +594,28 @@ describe("sendMessage", function describeSendMessage() {
   });
 
   test("throws when the composer is missing", async function throwsWhenComposerMissing() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.sendMessage(scriptedDesignTab(script), "p1", "Hello"),
+      design.sendMessage(createScriptedDesignTab(script), "p1", "Hello"),
     ).rejects.toThrow(/composer/);
   });
 });
 
 describe("getConversation", function describeGetConversation() {
   test("reads the active conversation", async function readsActiveConversation() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetProjectData: {
-          data: encodeProjectDocument(deckDocument()),
+          data: encodeProjectDocument(createDeckDocument()),
           version: "v3",
         },
       },
     });
-    const read = await design.getConversation(scriptedDesignTab(script), "p1");
+    const read = await design.getConversation(
+      createScriptedDesignTab(script),
+      "p1",
+    );
 
     expect(read.projectId).toBe("p1");
     expect(read.conversations).toHaveLength(1);
@@ -630,7 +644,7 @@ describe("getConversation", function describeGetConversation() {
   });
 
   test("throws when the project has no conversation", async function throwsWhenConversationMissing() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetProjectData: {
           data: encodeProjectDocument({ chats: {}, closedChats: [] }),
@@ -640,17 +654,17 @@ describe("getConversation", function describeGetConversation() {
     });
 
     await expect(
-      design.getConversation(scriptedDesignTab(script), "p1"),
+      design.getConversation(createScriptedDesignTab(script), "p1"),
     ).rejects.toThrow(/no such conversation/);
   });
 });
 
 describe("renameConversation", function describeRenameConversation() {
   test("renames an open conversation", async function renamesOpenConversation() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetProjectData: {
-          data: encodeProjectDocument(deckDocument()),
+          data: encodeProjectDocument(createDeckDocument()),
           version: "v3",
         },
         UpdateProjectData: {},
@@ -658,18 +672,18 @@ describe("renameConversation", function describeRenameConversation() {
     });
 
     await design.renameConversation(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
       "c1",
       "Renamed",
     );
 
-    const encoded = callField(script, "UpdateProjectData", "data");
+    const encoded = getCallField(script, "UpdateProjectData", "data");
     const decoded: unknown = JSON.parse(
       Buffer.from(String(encoded), "base64").toString("utf8"),
     );
 
-    expect(callField(script, "UpdateProjectData", "expectedVersion")).toBe(
+    expect(getCallField(script, "UpdateProjectData", "expectedVersion")).toBe(
       "v3",
     );
     expect(decoded).toMatchObject({
@@ -681,10 +695,10 @@ describe("renameConversation", function describeRenameConversation() {
   });
 
   test("throws when the conversation is missing", async function throwsWhenConversationMissing() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetProjectData: {
-          data: encodeProjectDocument(deckDocument()),
+          data: encodeProjectDocument(createDeckDocument()),
           version: "v3",
         },
       },
@@ -692,7 +706,7 @@ describe("renameConversation", function describeRenameConversation() {
 
     await expect(
       design.renameConversation(
-        scriptedDesignTab(script),
+        createScriptedDesignTab(script),
         "p1",
         "missing",
         "Renamed",
@@ -703,86 +717,86 @@ describe("renameConversation", function describeRenameConversation() {
 
 describe("renameProject", function describeRenameProject() {
   test("renames the project", async function renamesTheProject() {
-    const script = designScript({ replies: { UpdateProject: {} } });
+    const script = createDesignScript({ replies: { UpdateProject: {} } });
 
-    await design.renameProject(scriptedDesignTab(script), "p1", "Next");
+    await design.renameProject(createScriptedDesignTab(script), "p1", "Next");
 
-    expect(callField(script, "UpdateProject", "name")).toBe("Next");
+    expect(getCallField(script, "UpdateProject", "name")).toBe("Next");
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.renameProject(scriptedDesignTab(script), "p1", "Next"),
+      design.renameProject(createScriptedDesignTab(script), "p1", "Next"),
     );
   });
 });
 
 describe("duplicateProject", function describeDuplicateProject() {
   test("returns the copy id", async function returnsCopyId() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: { DuplicateProject: { projectId: "p2" } },
     });
     const copyId = await design.duplicateProject(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
     );
 
     expect(copyId).toBe("p2");
-    expect(callField(script, "DuplicateProject", "projectId")).toBe("p1");
+    expect(getCallField(script, "DuplicateProject", "projectId")).toBe("p1");
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.duplicateProject(scriptedDesignTab(script), "p1"),
+      design.duplicateProject(createScriptedDesignTab(script), "p1"),
     );
   });
 });
 
 describe("starProject", function describeStarProject() {
   test("stars the project", async function starsTheProject() {
-    const script = designScript({ replies: { SetProjectFavorite: {} } });
+    const script = createDesignScript({ replies: { SetProjectFavorite: {} } });
 
-    await design.starProject(scriptedDesignTab(script), "p1");
+    await design.starProject(createScriptedDesignTab(script), "p1");
 
-    expect(callField(script, "SetProjectFavorite", "favorite")).toBe(true);
+    expect(getCallField(script, "SetProjectFavorite", "favorite")).toBe(true);
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.starProject(scriptedDesignTab(script), "p1"),
+      design.starProject(createScriptedDesignTab(script), "p1"),
     );
   });
 });
 
 describe("deleteProject", function describeDeleteProject() {
   test("deletes the project", async function deletesTheProject() {
-    const script = designScript({ replies: { DeleteProject: {} } });
+    const script = createDesignScript({ replies: { DeleteProject: {} } });
 
-    await design.deleteProject(scriptedDesignTab(script), "p1");
+    await design.deleteProject(createScriptedDesignTab(script), "p1");
 
-    expect(serviceCall(script, "DeleteProject").methodName).toBe(
+    expect(getServiceCall(script, "DeleteProject").methodName).toBe(
       "DeleteProject",
     );
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.deleteProject(scriptedDesignTab(script), "p1"),
+      design.deleteProject(createScriptedDesignTab(script), "p1"),
     );
   });
 });
 
 describe("listFiles", function describeListFiles() {
   test("lists one file", async function listsOneFile() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         ListFiles: {
           entries: [
@@ -798,7 +812,7 @@ describe("listFiles", function describeListFiles() {
         },
       },
     });
-    const files = await design.listFiles(scriptedDesignTab(script), "p1");
+    const files = await design.listFiles(createScriptedDesignTab(script), "p1");
 
     expect(files).toEqual([
       {
@@ -812,10 +826,10 @@ describe("listFiles", function describeListFiles() {
   });
 
   test("throws without an organization", async function throwsWithoutOrganization() {
-    const script = designScript({ organizationUuid: null });
+    const script = createDesignScript({ organizationUuid: null });
 
     await expectMissingOrganization(() =>
-      design.listFiles(scriptedDesignTab(script), "p1"),
+      design.listFiles(createScriptedDesignTab(script), "p1"),
     );
   });
 });
@@ -829,19 +843,21 @@ describe("putFiles", function describePutFiles() {
 
       await writeFile(filePath, "harbor\n");
 
-      const script = designScript({
+      const script = createDesignScript({
         url: PROJECT_URL,
         replies: {
           WriteFiles: { files: [{ path: "note.txt", version: "3" }] },
         },
       });
-      const stored = await design.putFiles(scriptedDesignTab(script), "p1", [
-        filePath,
-      ]);
-      const uploads = callField(script, "WriteFiles", "files");
+      const stored = await design.putFiles(
+        createScriptedDesignTab(script),
+        "p1",
+        [filePath],
+      );
+      const uploads = getCallField(script, "WriteFiles", "files");
 
       expect(stored).toEqual([{ path: "note.txt", version: "3" }]);
-      expect(callField(script, "WriteFiles", "deduplicate")).toBe(false);
+      expect(getCallField(script, "WriteFiles", "deduplicate")).toBe(false);
       expect(uploads).toEqual([
         {
           path: "note.txt",
@@ -856,13 +872,13 @@ describe("putFiles", function describePutFiles() {
   });
 
   test("throws while a turn is running", async function throwsWhileTurnRunning() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [STOP_CONTROL],
     });
 
     await expect(
-      design.putFiles(scriptedDesignTab(script), "p1", ["note.txt"]),
+      design.putFiles(createScriptedDesignTab(script), "p1", ["note.txt"]),
     ).rejects.toThrow(/running a turn/);
     expect(script.serviceCalls).toEqual([]);
   });
@@ -870,25 +886,27 @@ describe("putFiles", function describePutFiles() {
 
 describe("deleteFiles", function describeDeleteFiles() {
   test("deletes a project file", async function deletesProjectFile() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       replies: { DeleteFile: { deleted: 1 } },
     });
-    const removed = await design.deleteFiles(scriptedDesignTab(script), "p1", [
-      "note.txt",
-    ]);
+    const removed = await design.deleteFiles(
+      createScriptedDesignTab(script),
+      "p1",
+      ["note.txt"],
+    );
 
     expect(removed).toEqual([{ path: "note.txt", deleted: 1 }]);
   });
 
   test("throws while a turn is running", async function throwsWhileTurnRunning() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [STOP_CONTROL],
     });
 
     await expect(
-      design.deleteFiles(scriptedDesignTab(script), "p1", ["note.txt"]),
+      design.deleteFiles(createScriptedDesignTab(script), "p1", ["note.txt"]),
     ).rejects.toThrow(/running a turn/);
     expect(script.serviceCalls).toEqual([]);
   });
@@ -899,7 +917,7 @@ describe("downloadFiles", function describeDownloadFiles() {
     const directory = await mkdtemp(join(tmpdir(), "design-download-"));
 
     try {
-      const script = designScript({
+      const script = createDesignScript({
         replies: {
           ListFiles: {
             entries: [{ path: "index.html", type: "file" }],
@@ -909,7 +927,7 @@ describe("downloadFiles", function describeDownloadFiles() {
         },
       });
       const written = await design.downloadFiles(
-        scriptedDesignTab(script),
+        createScriptedDesignTab(script),
         "p1",
         directory,
       );
@@ -926,7 +944,7 @@ describe("downloadFiles", function describeDownloadFiles() {
     const directory = await mkdtemp(join(tmpdir(), "design-download-"));
 
     try {
-      const script = designScript({
+      const script = createDesignScript({
         failures: {
           GetFile: {
             status: 404,
@@ -936,7 +954,7 @@ describe("downloadFiles", function describeDownloadFiles() {
       });
 
       await expect(
-        design.downloadFiles(scriptedDesignTab(script), "p1", directory, [
+        design.downloadFiles(createScriptedDesignTab(script), "p1", directory, [
           "missing.txt",
         ]),
       ).rejects.toThrow(/missing file/);
@@ -949,10 +967,10 @@ describe("downloadFiles", function describeDownloadFiles() {
     const directory = await mkdtemp(join(tmpdir(), "design-download-"));
 
     try {
-      const script = designScript();
+      const script = createDesignScript();
 
       await expect(
-        design.downloadFiles(scriptedDesignTab(script), "p1", directory, [
+        design.downloadFiles(createScriptedDesignTab(script), "p1", directory, [
           "../secret.txt",
         ]),
       ).rejects.toThrow(/escapes the download folder/);
@@ -968,11 +986,11 @@ describe("downloadZip", function describeDownloadZip() {
     const directory = await mkdtemp(join(tmpdir(), "design-zip-"));
 
     try {
-      const script = designScript({
+      const script = createDesignScript({
         zipBase64: Buffer.from("zip-bytes").toString("base64"),
       });
       const archivePath = await design.downloadZip(
-        scriptedDesignTab(script),
+        createScriptedDesignTab(script),
         "p1",
         directory,
       );
@@ -989,10 +1007,10 @@ describe("downloadZip", function describeDownloadZip() {
     const directory = await mkdtemp(join(tmpdir(), "design-zip-"));
 
     try {
-      const script = designScript({ zipStatus: 500 });
+      const script = createDesignScript({ zipStatus: 500 });
 
       await expect(
-        design.downloadZip(scriptedDesignTab(script), "p1", directory),
+        design.downloadZip(createScriptedDesignTab(script), "p1", directory),
       ).rejects.toThrow(/zip download failed \(500\)/);
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -1002,7 +1020,7 @@ describe("downloadZip", function describeDownloadZip() {
 
 describe("shareProject", function describeShareProject() {
   test("shares the project with the workspace", async function sharesWithWorkspace() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         UpdateSharing: {
           sharing: {
@@ -1013,7 +1031,7 @@ describe("shareProject", function describeShareProject() {
       },
     });
     const link = await design.shareProject(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
       "workspace",
       "edit",
@@ -1024,26 +1042,36 @@ describe("shareProject", function describeShareProject() {
       access: "workspace",
       permission: "edit",
     });
-    expect(callField(script, "UpdateSharing", "scope")).toBe("SCOPE_ORG");
-    expect(callField(script, "UpdateSharing", "linkPermission")).toBe(
+    expect(getCallField(script, "UpdateSharing", "scope")).toBe("SCOPE_ORG");
+    expect(getCallField(script, "UpdateSharing", "linkPermission")).toBe(
       "LINK_PERMISSION_EDIT",
     );
   });
 
   test("throws for an unknown access", async function throwsForUnknownAccess() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.shareProject(scriptedDesignTab(script), "p1", "public", "view"),
+      design.shareProject(
+        createScriptedDesignTab(script),
+        "p1",
+        "public",
+        "view",
+      ),
     ).rejects.toThrow(/unknown share access/);
     expect(script.serviceCalls).toEqual([]);
   });
 
   test("throws for an unknown permission", async function throwsForUnknownPermission() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.shareProject(scriptedDesignTab(script), "p1", "private", "owner"),
+      design.shareProject(
+        createScriptedDesignTab(script),
+        "p1",
+        "private",
+        "owner",
+      ),
     ).rejects.toThrow(/unknown share permission/);
     expect(script.serviceCalls).toEqual([]);
   });
@@ -1051,13 +1079,13 @@ describe("shareProject", function describeShareProject() {
 
 describe("startConversation", function describeStartConversation() {
   test("reads the conversation the page saves", async function readsSavedConversation() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [CHAT_COMPOSER],
       nextReplies: {
         GetProjectData: [
           {
-            data: encodeProjectDocument(deckDocument()),
+            data: encodeProjectDocument(createDeckDocument()),
             version: "v1",
           },
           {
@@ -1075,7 +1103,7 @@ describe("startConversation", function describeStartConversation() {
       },
     });
     const conversationId = await design.startConversation(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
     );
 
@@ -1084,36 +1112,36 @@ describe("startConversation", function describeStartConversation() {
   });
 
   test("throws when New chat is missing", async function throwsWhenNewChatMissing() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [CHAT_COMPOSER],
       clickTextOk: false,
       replies: {
         GetProjectData: {
-          data: encodeProjectDocument(deckDocument()),
+          data: encodeProjectDocument(createDeckDocument()),
           version: "v1",
         },
       },
     });
 
     await expect(
-      design.startConversation(scriptedDesignTab(script), "p1"),
+      design.startConversation(createScriptedDesignTab(script), "p1"),
     ).rejects.toThrow(/New chat/);
   });
 });
 
 describe("openConversation", function describeOpenConversation() {
   test("leaves the active conversation in place", async function leavesActiveConversation() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetProjectData: {
-          data: encodeProjectDocument(deckDocument()),
+          data: encodeProjectDocument(createDeckDocument()),
           version: "v3",
         },
       },
     });
 
-    await design.openConversation(scriptedDesignTab(script), "p1", "c1");
+    await design.openConversation(createScriptedDesignTab(script), "p1", "c1");
 
     const methodNames: string[] = [];
 
@@ -1125,7 +1153,7 @@ describe("openConversation", function describeOpenConversation() {
   });
 
   test("moves a closed conversation back into the open list", async function opensClosedConversation() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         GetProjectData: {
           data: encodeProjectDocument({
@@ -1139,9 +1167,9 @@ describe("openConversation", function describeOpenConversation() {
       },
     });
 
-    await design.openConversation(scriptedDesignTab(script), "p1", "c2");
+    await design.openConversation(createScriptedDesignTab(script), "p1", "c2");
 
-    const encoded = callField(script, "UpdateProjectData", "data");
+    const encoded = getCallField(script, "UpdateProjectData", "data");
     const decoded: unknown = JSON.parse(
       Buffer.from(String(encoded), "base64").toString("utf8"),
     );
@@ -1156,7 +1184,7 @@ describe("openConversation", function describeOpenConversation() {
 
 describe("setDesignSystems", function describeSetDesignSystems() {
   test("saves the chosen design systems", async function savesDesignSystems() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: {
         UpdateProjectDesignSystems: {
           designSystems: [{ dsProjectId: "ds1" }],
@@ -1164,47 +1192,47 @@ describe("setDesignSystems", function describeSetDesignSystems() {
       },
     });
     const savedIds = await design.setDesignSystems(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
       ["ds1"],
     );
 
     expect(savedIds).toEqual(["ds1"]);
     expect(
-      callField(script, "UpdateProjectDesignSystems", "designSystems"),
+      getCallField(script, "UpdateProjectDesignSystems", "designSystems"),
     ).toEqual([{ dsProjectId: "ds1" }]);
   });
 
   test("clears design systems when none are passed", async function clearsDesignSystems() {
-    const script = designScript({
+    const script = createDesignScript({
       replies: { UpdateProjectDesignSystems: { designSystems: [] } },
     });
     const savedIds = await design.setDesignSystems(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
       [],
     );
 
     expect(savedIds).toEqual([]);
     expect(
-      callField(script, "UpdateProjectDesignSystems", "designSystems"),
+      getCallField(script, "UpdateProjectDesignSystems", "designSystems"),
     ).toEqual([]);
   });
 });
 
 describe("starProject favorite", function describeUnstar() {
   test("removes the star", async function removesTheStar() {
-    const script = designScript({ replies: { SetProjectFavorite: {} } });
+    const script = createDesignScript({ replies: { SetProjectFavorite: {} } });
 
-    await design.starProject(scriptedDesignTab(script), "p1", false);
+    await design.starProject(createScriptedDesignTab(script), "p1", false);
 
-    expect(callField(script, "SetProjectFavorite", "favorite")).toBe(false);
+    expect(getCallField(script, "SetProjectFavorite", "favorite")).toBe(false);
   });
 });
 
 describe("createProject extras", function describeCreateProjectExtras() {
   test("clicks a home template and attaches a file", async function clicksTemplateAndFile() {
-    const script = designScript({
+    const script = createDesignScript({
       present: [
         '[data-testid="home-composer-input"]',
         '[data-testid="composer-import-button"]',
@@ -1218,7 +1246,7 @@ describe("createProject extras", function describeCreateProjectExtras() {
       },
     });
     const project = await design.createProject(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "Deck",
       "Make a deck",
       { template: "slides", filePaths: ["/tmp/notes.txt"] },
@@ -1231,10 +1259,10 @@ describe("createProject extras", function describeCreateProjectExtras() {
   });
 
   test("throws when a template has no prompt", async function throwsWhenTemplateHasNoPrompt() {
-    const script = designScript();
+    const script = createDesignScript();
 
     await expect(
-      design.createProject(scriptedDesignTab(script), "Deck", undefined, {
+      design.createProject(createScriptedDesignTab(script), "Deck", undefined, {
         template: "Slides",
       }),
     ).rejects.toThrow(/template needs a prompt/);
@@ -1243,13 +1271,13 @@ describe("createProject extras", function describeCreateProjectExtras() {
 
 describe("sendMessage wait", function describeSendMessageWait() {
   test("returns the assistant reply after the turn", async function returnsAssistantReply() {
-    const script = designScript({
+    const script = createDesignScript({
       url: PROJECT_URL,
       present: [CHAT_COMPOSER],
       nextReplies: {
         GetProjectData: [
           {
-            data: encodeProjectDocument(deckDocument()),
+            data: encodeProjectDocument(createDeckDocument()),
             version: "v1",
           },
           {
@@ -1274,7 +1302,7 @@ describe("sendMessage wait", function describeSendMessageWait() {
       },
     });
     const sent = await design.sendMessage(
-      scriptedDesignTab(script),
+      createScriptedDesignTab(script),
       "p1",
       "Hello",
       { waitMilliseconds: 5_000 },

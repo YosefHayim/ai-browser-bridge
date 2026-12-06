@@ -282,11 +282,11 @@ export function createToolReply(
   message: string,
   isError = false,
 ): McpToolReply {
-  const boundedMessage = boundToolMessage(message);
+  const boundedMessage = limitToolMessage(message);
   return { content: [{ type: "text", text: boundedMessage }], isError };
 }
 
-function boundToolMessage(message: string): string {
+function limitToolMessage(message: string): string {
   const sanitizedMessage = sanitizeToolMessage(message);
   const outputLimit = 20_000;
   const isWithinLimit = sanitizedMessage.length <= outputLimit;
@@ -331,7 +331,7 @@ function stripAnsiSequences(message: string): string {
   var index = 0;
 
   while (index < message.length) {
-    const sequenceEnd = ansiSequenceEnd(message, index);
+    const sequenceEnd = findAnsiSequenceEnd(message, index);
 
     if (sequenceEnd == index) {
       const character = message[index];
@@ -350,7 +350,7 @@ function stripAnsiSequences(message: string): string {
 
 // The index just after a complete color code that starts at index.
 // "\u001b[31mhello" ends the code at h. "\u001b[31" has no complete code.
-function ansiSequenceEnd(message: string, index: number): number {
+function findAnsiSequenceEnd(message: string, index: number): number {
   const opensSequence = message[index] == "\u001b" && message[index + 1] == "[";
 
   if (opensSequence == false) return index;
@@ -391,7 +391,7 @@ function redactInlineSecrets(message: string): string {
   var index = 0;
 
   while (index < message.length) {
-    const label = secretLabelAt(message, index);
+    const label = findSecretLabel(message, index);
 
     if (label == null) {
       const character = message[index];
@@ -402,7 +402,7 @@ function redactInlineSecrets(message: string): string {
       continue;
     }
 
-    const separator = secretSeparatorAt(message, index + label.length);
+    const separator = findSecretSeparator(message, index + label.length);
 
     if (separator == null) {
       const character = message[index];
@@ -424,7 +424,7 @@ function redactInlineSecrets(message: string): string {
 
 // A whole word that names a secret: token, secret, password, api_key, api-key, or apikey.
 // "mytoken" and "tokens" do not count, because the word does not start and end there.
-function secretLabelAt(message: string, index: number): string | undefined {
+function findSecretLabel(message: string, index: number): string | undefined {
   const names = ["token", "secret", "password", "api_key", "api-key", "apikey"];
   const rest = message.slice(index).toLowerCase();
 
@@ -445,7 +445,7 @@ function secretLabelAt(message: string, index: number): string | undefined {
 
 // The colon or equals sign, the spaces around it, and an opening quote.
 // In `api_key: "xyz"`, the kept separator is `: ` and the quote is `"`.
-function secretSeparatorAt(
+function findSecretSeparator(
   message: string,
   index: number,
 ): { text: string; quote: string; secretStart: number } | undefined {
@@ -526,7 +526,7 @@ function redactProviderKeys(message: string): string {
   var index = 0;
 
   while (index < message.length) {
-    const keyEnd = providerKeyEnd(message, index);
+    const keyEnd = findProviderKeyEnd(message, index);
 
     if (keyEnd == index) {
       const character = message[index];
@@ -546,7 +546,7 @@ function redactProviderKeys(message: string): string {
 
 // The end of a key: "sk" or "gh" plus p, o, u, s, or r, then - or _, then 8 or more key characters.
 // A hyphen after the key stays visible, so "sk-livekey12-" hides only "sk-livekey12".
-function providerKeyEnd(message: string, index: number): number {
+function findProviderKeyEnd(message: string, index: number): number {
   if (isWordBoundary(message, index) == false) return index;
 
   var cursor = index;
@@ -840,7 +840,7 @@ async function backupPatchedFiles(
   const backupRoot = join(repoRoot, ".bridge", "backups", randomUUID());
   await mkdir(backupRoot, { recursive: true });
 
-  for (const requestedPath of patchedPaths(gitPatch)) {
+  for (const requestedPath of listPatchedPaths(gitPatch)) {
     const safePath = await findSafePath(repoRoot, requestedPath);
 
     try {
@@ -856,7 +856,7 @@ async function backupPatchedFiles(
 
 // The file paths from lines that start with "+++ b/".
 // "+++ b/src/main.ts" gives "src/main.ts". An empty path and "/dev/null" are skipped.
-function patchedPaths(gitPatch: string): string[] {
+function listPatchedPaths(gitPatch: string): string[] {
   const paths = new Set<string>();
 
   for (const line of gitPatch.split("\n")) {

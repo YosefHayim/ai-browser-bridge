@@ -119,9 +119,9 @@ describe("openConversation", () => {
 
   test("continues one matching title and keeps an id", () => {
     const conversations = [
-      sidebar("aaa", "Bridge notes"),
-      sidebar("bbb", "Bridge plan"),
-      sidebar("ccc", "Release checklist"),
+      createSidebarConversation("aaa", "Bridge notes"),
+      createSidebarConversation("bbb", "Bridge plan"),
+      createSidebarConversation("ccc", "Release checklist"),
     ];
 
     expect(findConversationId(conversations, "aaa")).toBe("aaa");
@@ -154,6 +154,9 @@ describe("openConversation", () => {
   });
 });
 
-function sidebar(id: string, title: string): SidebarConversation {
+function createSidebarConversation(
+  id: string,
+  title: string,
+): SidebarConversation {
   return { id, title, href: `https://chatgpt.com/c/${id}` };
 }

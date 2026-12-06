@@ -145,11 +145,11 @@ class ScriptedFlowPage implements ChromeTab {
     if (this.missingRead == functionName) return null as Expected;
 
     switch (functionName) {
-      case "readClipMediaUrls":
+      case "listClipMediaUrls":
         return clipUrls as Expected;
-      case "readProjectLinks":
+      case "listProjectLinks":
         return projectLinks as Expected;
-      case "readIngredientMediaUrls":
+      case "listIngredientMediaUrls":
         if (this.removedIngredient) return [] as Expected;
 
         return ingredientUrls as Expected;
@@ -157,27 +157,27 @@ class ScriptedFlowPage implements ChromeTab {
         return true as Expected;
       case "tagIngredientRemove":
         return true as Expected;
-      case "readConfirmLabel":
+      case "getFlowConfirmLabel":
         return "" as Expected;
       case "pressEscape":
         return true as Expected;
-      case "readFramesReady":
+      case "isFramesComposerShown":
         return true as Expected;
-      case "readPickerOpen":
+      case "isFlowPickerOpen":
         return this.pickerOpen as Expected;
-      case "readStartFrameReady":
+      case "isStartFrameShown":
         return true as Expected;
-      case "readTopClipUrl":
+      case "getTopClipUrl":
         return freshClipUrl as Expected;
-      case "readGenerationStatus":
+      case "getGenerationStatus":
         return {
           generating: false,
           failed: false,
           percent: "",
         } as Expected;
-      case "readFlowModelLabels":
+      case "listFlowModelLabels":
         return ["Veo 3.1", "Settings"] as Expected;
-      case "readClipFile":
+      case "getClipFile":
         return {
           status: this.downloadStatus,
           fileBase64: this.fileBase64,
@@ -199,7 +199,7 @@ describe("GoogleFlow", () => {
     const page = new ScriptedFlowPage();
     const clips = await flow.listClips(page);
 
-    expect(page.evaluated).toEqual(["readClipMediaUrls"]);
+    expect(page.evaluated).toEqual(["listClipMediaUrls"]);
     expect(clips).toEqual([
       {
         id: "clip-one",
@@ -210,7 +210,7 @@ describe("GoogleFlow", () => {
 
     const missing = new ScriptedFlowPage();
 
-    missing.missingRead = "readClipMediaUrls";
+    missing.missingRead = "listClipMediaUrls";
 
     await expect(flow.listClips(missing)).rejects.toThrow(
       "Flow clip list is missing.",
@@ -221,7 +221,7 @@ describe("GoogleFlow", () => {
     const page = new ScriptedFlowPage();
     const projects = await flow.listProjects(page);
 
-    expect(page.evaluated).toEqual(["readProjectLinks"]);
+    expect(page.evaluated).toEqual(["listProjectLinks"]);
     expect(projects).toEqual([
       {
         id: "proj-one",
@@ -232,7 +232,7 @@ describe("GoogleFlow", () => {
 
     const missing = new ScriptedFlowPage();
 
-    missing.missingRead = "readProjectLinks";
+    missing.missingRead = "listProjectLinks";
 
     await expect(flow.listProjects(missing)).rejects.toThrow(
       "Flow project list is missing.",
@@ -413,7 +413,7 @@ describe("GoogleFlow", () => {
     const page = new ScriptedFlowPage();
     const ingredients = await flow.listIngredients(page);
 
-    expect(page.evaluated).toEqual(["readIngredientMediaUrls"]);
+    expect(page.evaluated).toEqual(["listIngredientMediaUrls"]);
     expect(ingredients).toEqual([
       {
         id: "ing-a",
@@ -424,7 +424,7 @@ describe("GoogleFlow", () => {
 
     const missing = new ScriptedFlowPage();
 
-    missing.missingRead = "readIngredientMediaUrls";
+    missing.missingRead = "listIngredientMediaUrls";
 
     await expect(flow.listIngredients(missing)).rejects.toThrow(
       "Flow ingredient list is missing.",

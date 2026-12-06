@@ -59,7 +59,7 @@ class ScriptedChatPage implements ChromeTab {
   async clickText(label: string): Promise<boolean> {
     this.asked.push(`click ${label}`);
 
-    return this.nextMenuAnswer();
+    return this.takeNextMenuAnswer();
   }
 
   async hover(): Promise<boolean> {
@@ -94,13 +94,13 @@ class ScriptedChatPage implements ChromeTab {
       this.asked.push("evaluate archive");
     }
 
-    return this.nextMenuAnswer() as Expected;
+    return this.takeNextMenuAnswer() as Expected;
   }
 
   async close(): Promise<void> {}
 
   // Menu retries reuse the last answer. Each ChatGPT call needs its own reply.
-  private nextMenuAnswer(): boolean {
+  private takeNextMenuAnswer(): boolean {
     const lastIndex = this.menuAnswers.length - 1;
 
     if (lastIndex < 0) return false;
@@ -171,7 +171,7 @@ describe("archiveConversation", () => {
 describe("moveConversation", () => {
   test("patches the conversation into the named project", async () => {
     const page = new ScriptedChatPage([
-      projectSidebar("Bridge", "g-p-bridge"),
+      createProjectSidebarReply("Bridge", "g-p-bridge"),
       { status: 200, bodyText: JSON.stringify({ title: "Notes" }) },
       { status: 200, bodyText: "{}" },
       {
@@ -205,7 +205,7 @@ describe("moveConversation", () => {
 
   test("throws when the conversation is missing", async () => {
     const page = new ScriptedChatPage([
-      projectSidebar("Bridge", "g-p-bridge"),
+      createProjectSidebarReply("Bridge", "g-p-bridge"),
       { status: 404, bodyText: "" },
     ]);
 
@@ -221,7 +221,7 @@ describe("moveConversation", () => {
 describe("listLooseConversations", () => {
   test("reads history and skips project conversations", async () => {
     const page = new ScriptedChatPage([
-      historyHttp([
+      createHistoryReply([
         { id: "loose-1", title: "Harbor notes" },
         { id: "filed-1", title: "Filed notes", templateId: "g-p-bridge" },
         { id: "loose-2", title: "Other gpt", templateId: "g-other" },
@@ -248,8 +248,8 @@ describe("listLooseConversations", () => {
 
   test("asks for the next history page when the first page is full", async () => {
     const page = new ScriptedChatPage([
-      fullHistoryHttp(0),
-      historyHttp([
+      createFullHistoryReply(0),
+      createHistoryReply([
         { id: "tail", title: "Tail notes" },
         { id: "filed-tail", title: "Filed tail", templateId: "g-p-desk" },
       ]),
@@ -272,7 +272,7 @@ describe("listLooseConversations", () => {
 describe("searchConversationHistory", () => {
   test("searches that same history", async () => {
     const page = new ScriptedChatPage([
-      historyHttp([
+      createHistoryReply([
         { id: "loose-1", title: "Harbor notes" },
         { id: "filed-1", title: "Harbor plan", templateId: "g-p-bridge" },
         { id: "loose-2", title: "Daily notes" },
@@ -306,7 +306,10 @@ describe("searchConversationHistory", () => {
   });
 });
 
-function projectSidebar(projectName: string, projectId: string): ChatGptHttp {
+function createProjectSidebarReply(
+  projectName: string,
+  projectId: string,
+): ChatGptHttp {
   return {
     status: 200,
     bodyText: JSON.stringify({
@@ -315,7 +318,7 @@ function projectSidebar(projectName: string, projectId: string): ChatGptHttp {
   };
 }
 
-function historyHttp(
+function createHistoryReply(
   conversations: readonly {
     id: string;
     title: string;
@@ -343,7 +346,7 @@ function historyHttp(
   };
 }
 
-function fullHistoryHttp(start: number): ChatGptHttp {
+function createFullHistoryReply(start: number): ChatGptHttp {
   const conversations: { id: string; title: string }[] = [];
   let index = 0;
 
@@ -354,7 +357,7 @@ function fullHistoryHttp(start: number): ChatGptHttp {
     index += 1;
   }
 
-  return historyHttp(conversations);
+  return createHistoryReply(conversations);
 }
 
 function pickAskedCall(argument: unknown): string | undefined {

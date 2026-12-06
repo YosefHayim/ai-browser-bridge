@@ -15,7 +15,7 @@ describe("pickClaudeConversationId", () => {
 
 describe("conversationFromClaudeLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = claude.conversationFromLink(
+    const conversation = claude.pickConversationFromLink(
       "/chat/abc",
       "Hello\n  there",
     );

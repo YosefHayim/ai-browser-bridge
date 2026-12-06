@@ -1,20 +1,20 @@
 import { describe, expect, test } from "vitest";
 import type { SidebarConversation } from "@/providers/chat-site.ts";
 import {
-  fuzzyScore,
+  getFuzzyScore,
   rankConversations,
 } from "@/providers/rank-conversation-titles.ts";
 
-describe("fuzzyScore", () => {
+describe("getFuzzyScore", () => {
   test("prefers direct matches", () => {
-    const directScore = fuzzyScore("MCP connector setup", "mcp");
-    const scatteredScore = fuzzyScore("model picker", "mcp");
+    const directScore = getFuzzyScore("MCP connector setup", "mcp");
+    const scatteredScore = getFuzzyScore("model picker", "mcp");
 
     expect(directScore).toBeGreaterThan(scatteredScore);
   });
 
   test("returns -1 when characters are missing", () => {
-    expect(fuzzyScore("model picker", "xyz")).toBe(-1);
+    expect(getFuzzyScore("model picker", "xyz")).toBe(-1);
   });
 });
 

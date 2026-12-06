@@ -73,11 +73,11 @@ export function pickExchanges(
 ): ExchangeLine[] {
   const pinned =
     filter.conversationId != null && filter.conversationId.length > 0;
-  var conversationId = latestConversationId(exchanges);
+  var conversationId = getLatestConversationId(exchanges);
 
   if (pinned) conversationId = filter.conversationId;
 
-  const selected = selectConversation(exchanges, conversationId);
+  const selected = listConversationExchanges(exchanges, conversationId);
   var withInFlight = selected;
 
   if (pinned == false) withInFlight = mergeInFlight(exchanges, selected);
@@ -85,7 +85,7 @@ export function pickExchanges(
   return filterSpeaker(withInFlight, filter.from);
 }
 
-export function stepTail(
+export function advanceInspectTail(
   tail: InspectTail,
   exchange: ExchangeLine,
 ): { tail: InspectTail; ready: ExchangeLine[] } {
@@ -162,7 +162,7 @@ function createInspectTail(
 
   if (pinned) tail.held = listOpenPrompts(exchanges, picked);
 
-  let conversationId = latestConversationId(exchanges);
+  let conversationId = getLatestConversationId(exchanges);
 
   if (pinned) conversationId = filter.conversationId;
   if (conversationId != null) tail.conversationId = conversationId;
@@ -187,7 +187,7 @@ async function followMatching(
     const freshExchanges = await exchangeTail.getNew(signal);
 
     for (const exchange of freshExchanges) {
-      const step = stepTail(currentTail, exchange);
+      const step = advanceInspectTail(currentTail, exchange);
 
       currentTail = step.tail;
 
@@ -265,7 +265,7 @@ function pickRequestedSpeaker(
   return speaker;
 }
 
-function selectConversation(
+function listConversationExchanges(
   exchanges: ExchangeLine[],
   conversationId: string | undefined,
 ): ExchangeLine[] {
@@ -323,7 +323,7 @@ function filterSpeaker(
   const speaker = from.toLowerCase();
   const turnIds = new Set<string>();
   for (const exchange of exchanges) {
-    if (localSpeaker(exchange).toLowerCase() == speaker)
+    if (getLocalSpeaker(exchange).toLowerCase() == speaker)
       turnIds.add(exchange.turnId);
   }
 
@@ -332,7 +332,9 @@ function filterSpeaker(
   });
 }
 
-function latestConversationId(exchanges: ExchangeLine[]): string | undefined {
+function getLatestConversationId(
+  exchanges: ExchangeLine[],
+): string | undefined {
   let index = exchanges.length - 1;
 
   while (index >= 0) {
@@ -396,10 +398,10 @@ function isForSpeaker(
 ): boolean {
   if (from == null) return true;
 
-  return localSpeaker(exchange).toLowerCase() == from.toLowerCase();
+  return getLocalSpeaker(exchange).toLowerCase() == from.toLowerCase();
 }
 
-function localSpeaker(exchange: ExchangeLine): string {
+function getLocalSpeaker(exchange: ExchangeLine): string {
   if (isBrowserSide(exchange.from)) return exchange.to;
 
   return exchange.from;
@@ -413,14 +415,14 @@ function describeThreadSize(exchanges: ExchangeLine[]): string {
     threadCharacters += exchange.text.length;
   }
 
-  const latestPrompt = latestLocalPrompt(exchanges);
+  const latestPrompt = getLatestLocalPrompt(exchanges);
 
   if (latestPrompt != null) promptCharacters = latestPrompt.text.length;
 
   return `browser thread ${threadCharacters} characters\nlatest local prompt ${promptCharacters} characters\n`;
 }
 
-function latestLocalPrompt(
+function getLatestLocalPrompt(
   exchanges: ExchangeLine[],
 ): ExchangeLine | undefined {
   let index = exchanges.length - 1;
@@ -438,7 +440,7 @@ function latestLocalPrompt(
 }
 
 function describeExchange(exchange: ExchangeLine): string {
-  const speaker = speakerLabel(exchange.from);
+  const speaker = getSpeakerLabel(exchange.from);
   const shownWords = stripChatGptLabel(exchange.text);
 
   return `\n${speaker}:\n\n${shownWords}\n`;
@@ -457,7 +459,7 @@ function isBrowserSide(sideName: string): boolean {
   return false;
 }
 
-function speakerLabel(sideName: string): string {
+function getSpeakerLabel(sideName: string): string {
   if (sideName == "chatgpt") return "ChatGPT";
   if (sideName == "claude") return "Claude";
   if (sideName == "gemini") return "Gemini";

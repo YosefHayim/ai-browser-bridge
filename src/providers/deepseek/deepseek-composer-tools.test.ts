@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { deepseek } from "./deepseek.ts";
 
 const tools: AskTools = {
@@ -12,7 +12,7 @@ const tools: AskTools = {
 describe("chooseDeepSeekTools", () => {
   test("leaves Search alone when it is already on", async () => {
     var clicks = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDeepSeekToggle") {
           clicks += 1;
@@ -30,7 +30,7 @@ describe("chooseDeepSeekTools", () => {
 
   test("clicks Search and checks that it turned on", async () => {
     var clicks = 0;
-    const page = idleTab({
+    const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDeepSeekToggle") {
           clicks += 1;

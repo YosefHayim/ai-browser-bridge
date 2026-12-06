@@ -153,7 +153,7 @@ function pickUploadStem(imagePath: string): string {
   return stem.slice(0, labelPrefixLength);
 }
 
-function clipTileSelector(clipId: string): string {
+function getClipTileSelector(clipId: string): string {
   return `video[src*="${clipId}"]`;
 }
 
@@ -217,7 +217,7 @@ async function openClipMenu(
   clipId: string,
   tagFlowControl: (menuMark: FlowMenuMark) => boolean,
 ): Promise<void> {
-  const hovered = await page.hover(clipTileSelector(clipId));
+  const hovered = await page.hover(getClipTileSelector(clipId));
 
   if (hovered == false) {
     throw new Error(`Flow clip not found: ${clipId}`);
@@ -272,9 +272,9 @@ async function openProjectMenu(
 
 async function confirmFlowDialog(
   page: ChromeTab,
-  readConfirmLabel: () => string,
+  getFlowConfirmLabel: () => string,
 ): Promise<void> {
-  const confirmLabel = await page.evaluate(readConfirmLabel);
+  const confirmLabel = await page.evaluate(getFlowConfirmLabel);
 
   if (confirmLabel.length == 0) return;
 
@@ -301,20 +301,20 @@ async function submitFlowRename(
 
 async function closeFlowPicker(
   page: ChromeTab,
-  readPickerOpen: () => boolean,
+  isFlowPickerOpen: () => boolean,
   pressEscape: () => boolean,
 ): Promise<void> {
   var attempt = 0;
 
   while (attempt < pickerAttempts) {
-    const open = await page.evaluate(readPickerOpen);
+    const open = await page.evaluate(isFlowPickerOpen);
 
     if (open != true) return;
 
     await page.evaluate(pressEscape);
     await setTimeout(pickerCloseMilliseconds);
 
-    const stillOpen = await page.evaluate(readPickerOpen);
+    const stillOpen = await page.evaluate(isFlowPickerOpen);
 
     if (stillOpen != true) return;
 
@@ -324,11 +324,11 @@ async function closeFlowPicker(
   }
 }
 
-async function ensureFramesMode(
+async function openFramesMode(
   page: ChromeTab,
-  readFramesReady: () => boolean,
+  isFramesComposerShown: () => boolean,
 ): Promise<void> {
-  const framesReady = await page.evaluate(readFramesReady);
+  const framesReady = await page.evaluate(isFramesComposerShown);
 
   if (framesReady == true) return;
 
@@ -342,7 +342,7 @@ async function ensureFramesMode(
 
   const ready = await pollPageFlag(
     page,
-    readFramesReady,
+    isFramesComposerShown,
     true,
     framesWaitMilliseconds,
     pollIntervalMilliseconds,
@@ -357,9 +357,9 @@ async function ensureFramesMode(
 
 async function openStartPicker(
   page: ChromeTab,
-  readPickerOpen: () => boolean,
+  isFlowPickerOpen: () => boolean,
 ): Promise<void> {
-  const alreadyOpen = await page.evaluate(readPickerOpen);
+  const alreadyOpen = await page.evaluate(isFlowPickerOpen);
 
   if (alreadyOpen == true) return;
 
@@ -379,7 +379,7 @@ async function openStartPicker(
 
     const opened = await pollPageFlag(
       page,
-      readPickerOpen,
+      isFlowPickerOpen,
       true,
       pickerOpenMilliseconds,
       pollIntervalMilliseconds,
@@ -397,9 +397,9 @@ async function openStartPicker(
 async function attachStartImage(
   page: ChromeTab,
   startImagePath: string,
-  readPickerOpen: () => boolean,
+  isFlowPickerOpen: () => boolean,
 ): Promise<void> {
-  await openStartPicker(page, readPickerOpen);
+  await openStartPicker(page, isFlowPickerOpen);
 
   const uploaded = await page.setInputFiles(fileInputSelector, [
     startImagePath,
@@ -438,7 +438,7 @@ async function attachStartImage(
 
       const closed = await pollPageFlag(
         page,
-        readPickerOpen,
+        isFlowPickerOpen,
         false,
         3_000,
         500,
@@ -517,8 +517,8 @@ function findFlowModelLabel(
 async function waitForFreshClip(
   page: ChromeTab,
   knownIds: readonly string[],
-  readTopClipUrl: () => string,
-  readGenerationStatus: () => FlowGeneration,
+  getTopClipUrl: () => string,
+  getGenerationStatus: () => FlowGeneration,
 ): Promise<FlowClip> {
   const startedAt = Date.now();
   var failingSince = 0;
@@ -527,7 +527,7 @@ async function waitForFreshClip(
   var isKnown = false;
 
   while (Date.now() - startedAt <= generationTimeoutMilliseconds) {
-    const mediaUrl = await page.evaluate(readTopClipUrl);
+    const mediaUrl = await page.evaluate(getTopClipUrl);
     const topId = pickClipId(mediaUrl);
 
     isKnown = false;
@@ -552,7 +552,7 @@ async function waitForFreshClip(
       candidateId = "";
     }
 
-    const generation = await page.evaluate(readGenerationStatus);
+    const generation = await page.evaluate(getGenerationStatus);
     const isPastSettle = Date.now() - startedAt > clipSettleMilliseconds;
     const isFailedAfterSettle =
       generation.failed == true &&
@@ -595,7 +595,7 @@ export class GoogleFlow {
   }
 
   async listClips(page: ChromeTab): Promise<FlowClip[]> {
-    const mediaUrls = await page.evaluate(this.readClipMediaUrls);
+    const mediaUrls = await page.evaluate(this.listClipMediaUrls);
 
     if (mediaUrls == null) {
       throw new Error("Flow clip list is missing.");
@@ -626,7 +626,7 @@ export class GoogleFlow {
   }
 
   async listProjects(page: ChromeTab): Promise<FlowProject[]> {
-    const projectLinks = await page.evaluate(this.readProjectLinks);
+    const projectLinks = await page.evaluate(this.listProjectLinks);
 
     if (projectLinks == null) {
       throw new Error("Flow project list is missing.");
@@ -672,7 +672,7 @@ export class GoogleFlow {
       throw new Error("Flow: the model menu was not found.");
     }
 
-    const labels = await page.evaluate(this.readFlowModelLabels);
+    const labels = await page.evaluate(this.listFlowModelLabels);
     const choices = pickFlowModelLabels(labels);
     const chosen = findFlowModelLabel(wanted, choices);
 
@@ -705,8 +705,8 @@ export class GoogleFlow {
       throw new Error("Flow generate needs a prompt and a start image.");
     }
 
-    await ensureFramesMode(page, this.readFramesReady);
-    await closeFlowPicker(page, this.readPickerOpen, this.pressEscape);
+    await openFramesMode(page, this.isFramesComposerShown);
+    await closeFlowPicker(page, this.isFlowPickerOpen, this.pressEscape);
 
     const knownClips = await this.listClips(page);
     const knownIds: string[] = [];
@@ -718,14 +718,14 @@ export class GoogleFlow {
 
     while (attempt < attachAttempts && attached == false) {
       try {
-        await attachStartImage(page, startImagePath, this.readPickerOpen);
-        attached = await page.evaluate(this.readStartFrameReady);
+        await attachStartImage(page, startImagePath, this.isFlowPickerOpen);
+        attached = await page.evaluate(this.isStartFrameShown);
       } catch {
         attached = false;
       }
 
       if (attached == false) {
-        await closeFlowPicker(page, this.readPickerOpen, this.pressEscape);
+        await closeFlowPicker(page, this.isFlowPickerOpen, this.pressEscape);
       }
 
       attempt += 1;
@@ -752,8 +752,8 @@ export class GoogleFlow {
     return await waitForFreshClip(
       page,
       knownIds,
-      this.readTopClipUrl,
-      this.readGenerationStatus,
+      this.getTopClipUrl,
+      this.getGenerationStatus,
     );
   }
 
@@ -778,7 +778,7 @@ export class GoogleFlow {
 
     for (const downloadingId of clipIds) {
       const clipUrl = createClipUrl(downloadingId);
-      const clipFile = await page.evaluate(this.readClipFile, clipUrl);
+      const clipFile = await page.evaluate(this.getClipFile, clipUrl);
 
       status = 0;
       fileBase64 = "";
@@ -832,7 +832,7 @@ export class GoogleFlow {
   async deleteClip(page: ChromeTab, clipId: string): Promise<void> {
     await openClipMenu(page, clipId, this.tagFlowControl);
     await clickFlowControl(page, "Move to trash");
-    await confirmFlowDialog(page, this.readConfirmLabel);
+    await confirmFlowDialog(page, this.getFlowConfirmLabel);
   }
 
   // The scene menu adds the clip. Flow does not type the prompt.
@@ -865,11 +865,11 @@ export class GoogleFlow {
   async deleteProject(page: ChromeTab): Promise<void> {
     await openProjectMenu(page, this.tagFlowControl);
     await clickFlowControl(page, "Delete");
-    await confirmFlowDialog(page, this.readConfirmLabel);
+    await confirmFlowDialog(page, this.getFlowConfirmLabel);
   }
 
   async listIngredients(page: ChromeTab): Promise<FlowIngredient[]> {
-    const mediaUrls = await page.evaluate(this.readIngredientMediaUrls);
+    const mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
 
     if (mediaUrls == null) {
       throw new Error("Flow ingredient list is missing.");
@@ -932,7 +932,7 @@ export class GoogleFlow {
     return removed;
   }
 
-  readonly readClipMediaUrls = function readClipMediaUrls(): string[] | null {
+  readonly listClipMediaUrls = function listClipMediaUrls(): string[] | null {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const editor = document.querySelector('[data-slate-editor="true"]');
@@ -959,7 +959,7 @@ export class GoogleFlow {
     return mediaUrls;
   };
 
-  readonly readProjectLinks = function readProjectLinks():
+  readonly listProjectLinks = function listProjectLinks():
     | FlowProjectLink[]
     | null {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
@@ -987,7 +987,7 @@ export class GoogleFlow {
     return projectLinks;
   };
 
-  readonly readIngredientMediaUrls = function readIngredientMediaUrls():
+  readonly listIngredientMediaUrls = function listIngredientMediaUrls():
     | string[]
     | null {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
@@ -1159,7 +1159,7 @@ export class GoogleFlow {
     return false;
   };
 
-  readonly readFlowModelLabels = function readFlowModelLabels(): string[] {
+  readonly listFlowModelLabels = function listFlowModelLabels(): string[] {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const labels: string[] = [];
@@ -1197,7 +1197,7 @@ export class GoogleFlow {
     return labels;
   };
 
-  readonly readConfirmLabel = function readConfirmLabel(): string {
+  readonly getFlowConfirmLabel = function getFlowConfirmLabel(): string {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const dialog = document.querySelector(
@@ -1240,7 +1240,7 @@ export class GoogleFlow {
     return true;
   };
 
-  readonly readFramesReady = function readFramesReady(): boolean {
+  readonly isFramesComposerShown = function isFramesComposerShown(): boolean {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const nodes = document.querySelectorAll("div,button,span");
@@ -1263,7 +1263,7 @@ export class GoogleFlow {
     return false;
   };
 
-  readonly readPickerOpen = function readPickerOpen(): boolean {
+  readonly isFlowPickerOpen = function isFlowPickerOpen(): boolean {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     var pageCopy = "";
@@ -1278,7 +1278,7 @@ export class GoogleFlow {
     return pickerPattern.test(pageCopy);
   };
 
-  readonly readStartFrameReady = function readStartFrameReady(): boolean {
+  readonly isStartFrameShown = function isStartFrameShown(): boolean {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const images = document.querySelectorAll("img");
@@ -1306,7 +1306,7 @@ export class GoogleFlow {
     return false;
   };
 
-  readonly readTopClipUrl = function readTopClipUrl(): string {
+  readonly getTopClipUrl = function getTopClipUrl(): string {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const videos = document.querySelectorAll("video");
@@ -1351,8 +1351,8 @@ export class GoogleFlow {
     return bestUrl;
   };
 
-  readonly readGenerationStatus =
-    function readGenerationStatus(): FlowGeneration {
+  readonly getGenerationStatus =
+    function getGenerationStatus(): FlowGeneration {
       // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
       // Keep every helper inline so no nested named function is rewritten during bundling.
       var pageCopy = "";
@@ -1379,7 +1379,7 @@ export class GoogleFlow {
       };
     };
 
-  readonly readClipFile = async function readClipFile(
+  readonly getClipFile = async function getClipFile(
     clipUrl: string,
   ): Promise<FlowClipFile> {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

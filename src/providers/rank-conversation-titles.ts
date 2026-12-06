@@ -3,7 +3,7 @@
 
 import type { SidebarConversation } from "@/providers/chat-site.ts";
 
-export function fuzzyScore(title: string, query: string): number {
+export function getFuzzyScore(title: string, query: string): number {
   const haystack = title.toLocaleLowerCase();
   const needle = query.trim().toLocaleLowerCase();
   const isQueryEmpty = needle.length == 0;
@@ -66,7 +66,7 @@ export function rankConversations(
   ): SidebarConversation {
     return {
       ...conversation,
-      score: fuzzyScore(conversation.title, searchQuery),
+      score: getFuzzyScore(conversation.title, searchQuery),
     };
   }
 

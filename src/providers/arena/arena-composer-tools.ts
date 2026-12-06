@@ -23,13 +23,13 @@ export async function prepareArenaComposer(
     }
   }
 
-  const modality = arenaModality(tools);
+  const modality = pickArenaModality(tools);
 
-  await ensureArenaChat(page);
+  await chooseArenaChatMode(page);
   await chooseArenaModality(page, modality);
 }
 
-function arenaModality(tools: AskTools | undefined): string {
+function pickArenaModality(tools: AskTools | undefined): string {
   if (tools == null) return "Text";
 
   if (tools.search && tools.image) {
@@ -53,7 +53,7 @@ function requireArenaImageFile(filePath: string): void {
   throw new Error("Arena file control accepts a png, jpg, or webp image.");
 }
 
-async function ensureArenaChat(page: ChromeTab): Promise<void> {
+async function chooseArenaChatMode(page: ChromeTab): Promise<void> {
   const mode = await page.evaluate(getArenaMode);
 
   if (mode == "Chat") return;

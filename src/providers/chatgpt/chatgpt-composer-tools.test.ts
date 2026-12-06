@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { chooseAskTools } from "./chatgpt-composer-tools.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 
 describe("chooseAskTools", () => {
   test("chooses Web search, Create image, and Deep research", async () => {
     const labels: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst() {
         return true;
       },
@@ -35,7 +35,7 @@ describe("chooseAskTools", () => {
   });
 
   test("stops when the plus menu row is missing", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst() {
         return true;
       },

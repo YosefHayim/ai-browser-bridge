@@ -7,8 +7,8 @@ import { Server } from "node:net";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import {
-  chromeUserDataDirectory,
   diagnoseChrome,
+  getChromeUserDataDirectory,
   inspectDebugPort,
   listChromeExecutablePaths,
   pickBrowserSocketAddress,
@@ -139,9 +139,9 @@ describe("pickBrowserSocketAddress", () => {
   });
 });
 
-describe("chromeUserDataDirectory", () => {
+describe("getChromeUserDataDirectory", () => {
   test("uses the macOS directory that holds DevToolsActivePort", () => {
-    const directory = chromeUserDataDirectory("darwin", {
+    const directory = getChromeUserDataDirectory("darwin", {
       HOME: "/Users/ada",
     });
 
@@ -160,13 +160,13 @@ describe("inspectDebugPort", () => {
   });
 
   test("reports a ready CDP endpoint", async () => {
-    await withVersionEndpoint(200, async (port) => {
+    await serveVersionEndpoint(200, async (port) => {
       expect(await inspectDebugPort(port)).toBe("ready");
     });
   });
 
   test("reports an endpoint that is waiting for Chrome approval", async () => {
-    await withVersionEndpoint(404, async (port) => {
+    await serveVersionEndpoint(404, async (port) => {
       expect(await inspectDebugPort(port)).toBe("awaiting-approval");
     });
   });
@@ -186,7 +186,7 @@ async function listenOnEphemeralPort(listener: Server): Promise<number> {
   }
 }
 
-async function withVersionEndpoint(
+async function serveVersionEndpoint(
   status: number,
   check: (port: number) => Promise<void>,
 ): Promise<void> {

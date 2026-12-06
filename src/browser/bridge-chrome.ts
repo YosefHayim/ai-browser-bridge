@@ -29,7 +29,7 @@ export interface BridgeChromeLaunch {
   waitMilliseconds?: number;
 }
 
-export function bridgeChromeProfileRoot(home: string = homedir()): string {
+export function getBridgeChromeProfileRoot(home: string = homedir()): string {
   return join(home, ".ai-browser-bridge", "chrome-profile");
 }
 
@@ -52,7 +52,7 @@ export function listBridgeChromeArguments(
   ];
 }
 
-export function commandForBridgeChrome(
+export function getBridgeChromeCommand(
   platform: NodeJS.Platform,
   chromeArguments: string[],
 ): BridgeChromeCommand {
@@ -83,8 +83,8 @@ export async function getBridgePortStatus(
   return "closed";
 }
 
-export async function ensureBridgeChrome(
-  launch: BridgeChromeLaunch = defaultBridgeChromeLaunch(),
+export async function openBridgeChrome(
+  launch: BridgeChromeLaunch = getDefaultBridgeChromeLaunch(),
 ): Promise<string> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
   const alreadyOpen = await launch.isVersionReady(endpoint);
@@ -115,17 +115,17 @@ export async function ensureBridgeChrome(
   throw new Error("The bridge Chrome did not open its debugging port.");
 }
 
-function defaultBridgeChromeLaunch(): BridgeChromeLaunch {
+function getDefaultBridgeChromeLaunch(): BridgeChromeLaunch {
   return {
     port: BRIDGE_DEBUG_PORT,
-    profileRoot: bridgeChromeProfileRoot(),
+    profileRoot: getBridgeChromeProfileRoot(),
     isVersionReady: isVersionReady,
     launch: startBridgeChromeProcess,
   };
 }
 
 function startBridgeChromeProcess(chromeArguments: string[]): void {
-  const command = commandForBridgeChrome(process.platform, chromeArguments);
+  const command = getBridgeChromeCommand(process.platform, chromeArguments);
   const child = spawn(command.command, command.args, {
     detached: true,
     stdio: "ignore",

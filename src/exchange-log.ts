@@ -74,14 +74,14 @@ export class ExchangeTail {
 
 async function getExchangeLog(repoRoot: string): Promise<string> {
   try {
-    return await readFile(exchangePath(repoRoot), "utf8");
+    return await readFile(getExchangeLogPath(repoRoot), "utf8");
   } catch (error) {
     if (isMissingFile(error)) return "";
     throw error;
   }
 }
 
-function exchangePath(repoRoot: string): string {
+function getExchangeLogPath(repoRoot: string): string {
   return join(repoRoot, ".bridge", "sessions", "exchanges.jsonl");
 }
 

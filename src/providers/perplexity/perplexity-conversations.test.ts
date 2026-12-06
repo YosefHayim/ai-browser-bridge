@@ -18,7 +18,7 @@ describe("pickPerplexityConversationId", () => {
 
 describe("conversationFromPerplexityLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = perplexity.conversationFromLink(
+    const conversation = perplexity.pickConversationFromLink(
       "/search/abc",
       "Hello\n  there",
     );

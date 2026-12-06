@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
-  conversationFromDuckTitle,
   isDuckChromeLabel,
   openConversation,
+  pickDuckConversation,
   pickDuckConversationId,
 } from "./duck-conversations.ts";
 
@@ -19,15 +19,15 @@ describe("pickDuckConversationId", () => {
   });
 });
 
-describe("conversationFromDuckTitle", () => {
+describe("pickDuckConversation", () => {
   test("keeps a chat title and drops the New Chat control", () => {
-    expect(conversationFromDuckTitle("Hello\n  there")).toEqual({
+    expect(pickDuckConversation("Hello\n  there")).toEqual({
       id: "Hello there",
       title: "Hello there",
       href: "https://duck.ai/chat",
     });
     expect(isDuckChromeLabel("New Chat⌘ + ⇧ + O")).toBe(true);
-    expect(conversationFromDuckTitle("New Chat")).toBeUndefined();
+    expect(pickDuckConversation("New Chat")).toBeUndefined();
   });
 });
 

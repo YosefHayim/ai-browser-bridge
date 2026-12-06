@@ -26,7 +26,7 @@ import {
   type AttachedChrome,
   PlaywrightChromeController,
 } from "./attach-chrome.ts";
-import { ensureBridgeChrome } from "./bridge-chrome.ts";
+import { openBridgeChrome } from "./bridge-chrome.ts";
 import type {
   AskLimits,
   HeldAsk,
@@ -87,7 +87,7 @@ export class ChromeHold {
 
 export async function chooseHoldEndpoint(
   address: HoldAddress,
-  startBridge: () => Promise<string> = ensureBridgeChrome,
+  startBridge: () => Promise<string> = openBridgeChrome,
 ): Promise<string> {
   if (address.cdpUrl != null) return address.cdpUrl;
 
@@ -96,7 +96,7 @@ export async function chooseHoldEndpoint(
   return await startBridge();
 }
 
-export function chromeHoldSocketPath(): string {
+export function getChromeHoldSocketPath(): string {
   return join(homedir(), ".ai-browser-bridge", "chrome.sock");
 }
 
@@ -174,7 +174,7 @@ export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
 ): Promise<HoldAnswer> {
-  const socketPath = chromeHoldSocketPath();
+  const socketPath = getChromeHoldSocketPath();
   let socket = await openHoldSocket(socketPath);
   let openedHold = false;
 

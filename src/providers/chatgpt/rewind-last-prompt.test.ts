@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 import { rewindLastPrompt } from "./rewind-last-prompt.ts";
 
 describe("rewindLastPrompt", () => {
@@ -68,7 +68,7 @@ function createRewindPage(
 ) {
   let submitIndex = 0;
 
-  return idleTab({
+  return createIdleTab({
     async hover(selector) {
       steps.push(`hover ${selector}`);
 

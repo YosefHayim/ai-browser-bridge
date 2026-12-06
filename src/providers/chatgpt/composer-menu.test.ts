@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { chooseComposerOption, modelChoiceSelector } from "./composer-menu.ts";
-import { idleTab } from "./idle-tab.ts";
+import { createIdleTab } from "./idle-tab.ts";
 
 describe("chooseComposerOption", () => {
   test("waits until the switcher shows the chosen model", async () => {
     const labels: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickLabel(label) {
         labels.push(label);
 
@@ -23,7 +23,7 @@ describe("chooseComposerOption", () => {
           return [] as never;
         }
 
-        if (browserFunction.name == "readComposerSwitcherLabel") {
+        if (browserFunction.name == "getComposerSwitcherLabel") {
           return "Instant" as never;
         }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { setupClaudeConnector, setupGrokConnector } from "./site-connector.ts";
 
 describe("setupClaudeConnector", () => {
@@ -7,7 +7,7 @@ describe("setupClaudeConnector", () => {
     const clicked: string[] = [];
     const labels: string[] = [];
     const filled: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async clickFirst(selectors) {
         const selector = selectors[0];
 
@@ -39,7 +39,7 @@ describe("setupClaudeConnector", () => {
   });
 
   test("stops when the account menu is missing", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
 
     await expect(
       setupClaudeConnector(page, "Bridge", "https://example.com/mcp"),
@@ -52,7 +52,7 @@ describe("setupGrokConnector", () => {
     const visits: string[] = [];
     const labels: string[] = [];
     const filled: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async goto(url) {
         visits.push(url);
       },

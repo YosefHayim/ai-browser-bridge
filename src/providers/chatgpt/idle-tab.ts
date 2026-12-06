@@ -3,7 +3,9 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
-export function idleTab(replacements: Partial<ChromeTab> = {}): ChromeTab {
+export function createIdleTab(
+  replacements: Partial<ChromeTab> = {},
+): ChromeTab {
   const tab: ChromeTab = {
     url() {
       return "https://chatgpt.com/";

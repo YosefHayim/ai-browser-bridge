@@ -15,11 +15,11 @@ describe("plan", () => {
     try {
       await appendExchange(
         repoRoot,
-        exchange("Plan: keep the old notes", "old-turn"),
+        createPlanExchange("Plan: keep the old notes", "old-turn"),
       );
       await appendExchange(
         repoRoot,
-        exchange(
+        createPlanExchange(
           "Plan: ship the guard",
           "new-turn",
           "2026-12-01T00:00:02.000Z",
@@ -30,7 +30,7 @@ describe("plan", () => {
         return true;
       };
 
-      await runPlan(planFlags(repoRoot), undefined);
+      await runPlan(createPlanFlags(repoRoot), undefined);
 
       const text = written.join("");
 
@@ -53,7 +53,7 @@ describe("plan", () => {
         return true;
       };
 
-      await runPlan(planFlags(repoRoot), undefined);
+      await runPlan(createPlanFlags(repoRoot), undefined);
       expect(written.join("")).toBe("No plan yet.\n");
     } finally {
       process.stdout.write = write;
@@ -62,7 +62,11 @@ describe("plan", () => {
   });
 });
 
-function exchange(text: string, turnId: string, at?: string): ExchangeLine {
+function createPlanExchange(
+  text: string,
+  turnId: string,
+  at?: string,
+): ExchangeLine {
   const line: ExchangeLine = {
     at: "2026-12-01T00:00:01.000Z",
     turnId,
@@ -77,6 +81,6 @@ function exchange(text: string, turnId: string, at?: string): ExchangeLine {
   return line;
 }
 
-function planFlags(repo: string): CliOptionValues {
+function createPlanFlags(repo: string): CliOptionValues {
   return { asJson: false, startNew: false, follow: false, repo };
 }

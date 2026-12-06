@@ -37,7 +37,7 @@ export async function runPlan(
   }
 
   const picked = pickExchanges(exchanges, filter);
-  const plan = latestPlan(picked);
+  const plan = getLatestPlan(picked);
 
   if (plan == null) {
     process.stdout.write("No plan yet.\n");
@@ -52,7 +52,7 @@ export async function runPlan(
   process.stdout.write(describePlan(plan));
 }
 
-export function latestPlan(
+export function getLatestPlan(
   exchanges: ExchangeLine[],
 ): ExchangeLine | undefined {
   let index = exchanges.length - 1;
@@ -77,11 +77,11 @@ function describePlan(plan: ExchangeLine): string {
 
   if (plan.conversationId != null) conversationId = plan.conversationId;
 
-  const text = plan.text.split("\n").map(indentLine).join("\n");
+  const text = plan.text.split("\n").map(getIndentedLine).join("\n");
 
   return `conversation ${conversationId}\n${plan.from} -> ${plan.to}\n${text}\n`;
 }
 
-function indentLine(line: string): string {
+function getIndentedLine(line: string): string {
   return `  ${line}`;
 }

@@ -300,8 +300,8 @@ export class ClaudeDesign {
     let model: string | null = null;
 
     if (isDesignPage) {
-      const titleWords = (await page.evaluate(readDesignProjectTitle)).trim();
-      const modelWords = (await page.evaluate(readDesignModelLabel)).trim();
+      const titleWords = (await page.evaluate(getDesignProjectTitle)).trim();
+      const modelWords = (await page.evaluate(getDesignModelLabel)).trim();
 
       if (titleWords.length > 0) projectTitle = titleWords;
       if (modelWords.length > 0) model = modelWords;
@@ -349,7 +349,7 @@ export class ClaudeDesign {
     modelName: string,
     effort?: string,
   ): Promise<string> {
-    const wanted = await presetLabel(page, modelName);
+    const wanted = await getPresetLabel(page, modelName);
 
     await requireModelMenu(page);
     await requireModelPick(page, wanted);
@@ -357,7 +357,7 @@ export class ClaudeDesign {
 
     if (effort != null && effort.length > 0) await pickEffort(page, effort);
 
-    const shownModel = (await page.evaluate(readDesignModelLabel)).trim();
+    const shownModel = (await page.evaluate(getDesignModelLabel)).trim();
 
     if (shownModel.length == 0) return wanted;
 
@@ -368,7 +368,7 @@ export class ClaudeDesign {
     page: ChromeTab,
     projectId: string,
   ): Promise<DesignOpenedProject> {
-    const projectUrl = designProjectUrl(projectId);
+    const projectUrl = getDesignProjectUrl(projectId);
 
     await page.goto(projectUrl);
 
@@ -590,7 +590,7 @@ export class ClaudeDesign {
       projectId,
       conversations,
       conversation,
-      messages: lastMessages(listMessages(chatFields), MESSAGE_LIMIT),
+      messages: listLastMessages(listMessages(chatFields), MESSAGE_LIMIT),
     };
   }
 
@@ -791,7 +791,7 @@ export class ClaudeDesign {
 
     if (isClaudeHost(pageUrl) == false) await page.goto(DESIGN_HOME_URL);
 
-    const organizationUuid = await page.evaluate(readDesignOrganization);
+    const organizationUuid = await page.evaluate(getDesignOrganization);
 
     if (organizationUuid.length == 0) {
       throw new Error(
@@ -850,7 +850,7 @@ export class ClaudeDesign {
     }
 
     return {
-      url: designProjectUrl(projectId),
+      url: getDesignProjectUrl(projectId),
       access: reportedAccess,
       permission: reportedPermission,
     };
@@ -859,7 +859,7 @@ export class ClaudeDesign {
 
 export const design = new ClaudeDesign();
 
-function readDesignOrganization(): string {
+function getDesignOrganization(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   // document.cookie can see lastActiveOrg only when the page itself can read that cookie.
@@ -938,7 +938,7 @@ async function downloadDesignZip(call: DesignZipCall): Promise<DesignZipReply> {
   return { status: reply.status, fileBase64: btoa(binaryCharacters) };
 }
 
-function readDesignProjectTitle(): string {
+function getDesignProjectTitle(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const titleNode = document.querySelector('[data-testid="project-title"]');
@@ -948,7 +948,7 @@ function readDesignProjectTitle(): string {
   return (titleNode.textContent ?? "").trim();
 }
 
-function readDesignModelLabel(): string {
+function getDesignModelLabel(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   var labelNode = document.querySelector('button[title="Change model"]');
@@ -1040,7 +1040,7 @@ function readDesignModelLabel(): string {
   return modelName.slice(nameStart);
 }
 
-function readDesignMenuLabels(): string[] {
+function listDesignMenuLabels(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const labels: string[] = [];
@@ -1070,7 +1070,7 @@ function readDesignMenuLabels(): string[] {
   return labels;
 }
 
-function designProjectUrl(projectId: string): string {
+function getDesignProjectUrl(projectId: string): string {
   return `https://claude.ai/design/p/${encodeURIComponent(projectId)}`;
 }
 
@@ -1179,7 +1179,7 @@ async function postDesign(
 
   if (isClaudeHost(pageUrl) == false) await page.goto(DESIGN_HOME_URL);
 
-  const organizationUuid = await page.evaluate(readDesignOrganization);
+  const organizationUuid = await page.evaluate(getDesignOrganization);
 
   if (organizationUuid.length == 0) {
     throw new Error(
@@ -1281,7 +1281,7 @@ function pickListedProject(
     id,
     name,
     kind: pickProjectKind(pickStringField(projectFields["type"])),
-    url: designProjectUrl(id),
+    url: getDesignProjectUrl(id),
     marks: {
       viewedAt: pickStringField(projectFields["viewedAt"]),
       favorite: pickBooleanField(projectFields["isFavorite"]) == true,
@@ -1443,7 +1443,7 @@ async function listDesignSystems(
   return designSystems;
 }
 
-function plainDesignLabel(label: string): string {
+function getPlainDesignLabel(label: string): string {
   const decomposed = label.normalize("NFD").toLowerCase();
   // "Résumé" loses its accent and becomes "resume".
   const withoutAccents = decomposed.replace(/\p{Diacritic}/gu, "");
@@ -1457,26 +1457,26 @@ function findDesignLabel(
   query: string,
   labels: readonly string[],
 ): string | null {
-  const wanted = plainDesignLabel(query);
+  const wanted = getPlainDesignLabel(query);
 
   if (wanted.length == 0) return null;
 
   for (const label of labels) {
-    if (plainDesignLabel(label) == wanted) return label;
+    if (getPlainDesignLabel(label) == wanted) return label;
   }
 
   for (const label of labels) {
-    if (plainDesignLabel(label).startsWith(wanted)) return label;
+    if (getPlainDesignLabel(label).startsWith(wanted)) return label;
   }
 
   for (const label of labels) {
-    if (plainDesignLabel(label).includes(wanted)) return label;
+    if (getPlainDesignLabel(label).includes(wanted)) return label;
   }
 
   return null;
 }
 
-async function presetLabel(
+async function getPresetLabel(
   page: ChromeTab,
   modelName: string,
 ): Promise<string> {
@@ -1576,11 +1576,11 @@ async function pickShownLabel(
   page: ChromeTab,
   wanted: string,
 ): Promise<boolean> {
-  const labels = await page.evaluate(readDesignMenuLabels);
+  const labels = await page.evaluate(listDesignMenuLabels);
   const choosable: string[] = [];
 
   for (const label of labels) {
-    const folded = plainDesignLabel(label);
+    const folded = getPlainDesignLabel(label);
 
     if (folded == "effort") continue;
     if (folded == "more models") continue;
@@ -1611,7 +1611,7 @@ async function requireModelPick(
     if (didPickMore) return;
   }
 
-  const labels = await page.evaluate(readDesignMenuLabels);
+  const labels = await page.evaluate(listDesignMenuLabels);
 
   throw new Error(
     `${DESIGN_LABEL}: no model matches "${wanted}". Available: ${labels.join(", ")}`,
@@ -1636,12 +1636,12 @@ async function pickEffort(page: ChromeTab, effort: string): Promise<void> {
   }
 
   if (didOpenEffort == false) {
-    const shownModel = (await page.evaluate(readDesignModelLabel)).trim();
+    const shownModel = (await page.evaluate(getDesignModelLabel)).trim();
 
     throw new Error(`${DESIGN_LABEL}: ${shownModel} has no effort levels.`);
   }
 
-  const labels = await page.evaluate(readDesignMenuLabels);
+  const labels = await page.evaluate(listDesignMenuLabels);
   const picked = findDesignLabel(effort, labels);
 
   if (picked == null) {
@@ -1667,7 +1667,7 @@ async function openProjectPage(
 
   if (openProjectId == projectId) return;
 
-  await page.goto(designProjectUrl(projectId));
+  await page.goto(getDesignProjectUrl(projectId));
 }
 
 async function assertProjectIdle(
@@ -1936,7 +1936,7 @@ function findChat(
   return findClosedChat(documentFields, chatId);
 }
 
-function lastMessages(
+function listLastMessages(
   messages: readonly DesignMessage[],
   limit: number,
 ): DesignMessage[] {
@@ -2118,7 +2118,7 @@ async function waitForDesignReply(
 
     if (hasNewMessage == false) continue;
 
-    return latestAssistantCopy(loaded.documentFields, conversationId);
+    return getLatestAssistantCopy(loaded.documentFields, conversationId);
   }
 
   throw new Error(`${DESIGN_LABEL}: the reply did not finish.`);
@@ -2201,7 +2201,7 @@ function countChatMessages(
   return messages.length;
 }
 
-function latestAssistantCopy(
+function getLatestAssistantCopy(
   documentFields: Record<string, unknown>,
   conversationId: string | null,
 ): string | null {

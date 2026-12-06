@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { idleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { arena } from "./arena-provider.ts";
 
 describe("ArenaProvider", () => {
@@ -10,7 +10,7 @@ describe("ArenaProvider", () => {
   });
 
   test("treats Log in as signed out", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async count() {
         return 0;
       },
@@ -24,7 +24,7 @@ describe("ArenaProvider", () => {
   });
 
   test("treats the Chat composer as signed in", async () => {
-    const page = idleTab({
+    const page = createIdleTab({
       async count(selector: string) {
         if (selector.includes("[contenteditable='true']")) return 1;
 
@@ -40,7 +40,7 @@ describe("ArenaProvider", () => {
     const filled: string[] = [];
     const usedSelectors: string[][] = [];
     const clicked: string[][] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async fill(selectors: readonly string[], prompt: string) {
         usedSelectors.push([...selectors]);
         filled.push(prompt);
@@ -65,7 +65,7 @@ describe("ArenaProvider", () => {
 
   test("opens direct and battle at their addresses", async () => {
     const addresses: string[] = [];
-    const page = idleTab({
+    const page = createIdleTab({
       async goto(address: string) {
         addresses.push(address);
       },
@@ -83,7 +83,7 @@ describe("ArenaProvider", () => {
   });
 
   test("refuses an unknown mode", async () => {
-    const page = idleTab();
+    const page = createIdleTab();
 
     await expect(provider.openMode(page, "code")).rejects.toThrow(
       "Could not choose code on this Arena page.",
