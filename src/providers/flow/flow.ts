@@ -1,0 +1,1264 @@
+// Drives Google Flow, the video studio at labs.google.
+// It reads the open project and clicks the same studio controls Flow shows.
+
+import { mkdir, writeFile } from "node:fs/promises";
+import { basename, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { collapsePageWords } from "@/providers/page-text.ts";
+
+const clipMenuSelector = '[data-bridge-kebab="1"]';
+const projectMenuSelector = '[data-bridge-more="1"]';
+const ingredientRemoveSelector = '[data-bridge-ingredient-remove="1"]';
+const createButtonSelector = 'button:has-text("Create"):not([aria-haspopup])';
+const promptSelectors = [
+  '[data-slate-editor="true"]',
+  '[role="textbox"][contenteditable="true"]',
+];
+const renameFieldSelector = 'input[aria-label="Editable text"]';
+const fileInputSelector = 'input[type="file"]';
+const startImageSelector = 'img[src*="media.getMediaUrlRedirect"]';
+const menuSettleMilliseconds = 400;
+const renameSettleMilliseconds = 1_000;
+const pickerCloseMilliseconds = 600;
+const pickerRetryMilliseconds = 700;
+const frameAssignMilliseconds = 800;
+const ingredientSettleMilliseconds = 300;
+const generationPollMilliseconds = 5_000;
+const generationTimeoutMilliseconds = 600_000;
+const clipSettleMilliseconds = 10_000;
+const clipHoldMilliseconds = 3_000;
+const failureConfirmMilliseconds = 25_000;
+const framesWaitMilliseconds = 6_000;
+const pickerOpenMilliseconds = 4_000;
+const uploadReadyMilliseconds = 90_000;
+const pollIntervalMilliseconds = 400;
+const uploadPollMilliseconds = 1_200;
+const labelPrefixLength = 12;
+const clearIngredientLimit = 20;
+const attachAttempts = 2;
+const pickerAttempts = 3;
+const assignRounds = 2;
+const assignClicks = 5;
+
+export interface FlowClip {
+  id: string;
+  url: string;
+  index: number;
+}
+
+export interface FlowProject {
+  id: string;
+  title: string;
+  url: string;
+}
+
+export interface FlowIngredient {
+  id: string;
+  url: string;
+  index: number;
+}
+
+interface FlowProjectLink {
+  href: string;
+  title: string;
+}
+
+interface FlowMenuMark {
+  clipId: string;
+  label: string;
+}
+
+interface FlowGeneration {
+  generating: boolean;
+  failed: boolean;
+  percent: string;
+}
+
+interface FlowClipFile {
+  status: number;
+  fileBase64: string;
+}
+
+function pickFlowName(address: string): string {
+  const pathNames = new URL(address).pathname.split("/");
+  var flowName = "";
+
+  for (const pathName of pathNames) {
+    if (pathName.length == 0) continue;
+
+    flowName = pathName;
+  }
+
+  if (flowName.length == 0) {
+    throw new Error(`No Flow studio matches ${address}.`);
+  }
+
+  return flowName;
+}
+
+function pickFlowLabel(flowName: string): string {
+  const firstLetter = flowName.slice(0, 1).toUpperCase();
+  const remainingLetters = flowName.slice(1).toLowerCase();
+
+  return `${firstLetter}${remainingLetters}`;
+}
+
+// Reads the media id from a Flow redirect url.
+// Example: "?name=abc-123" -> "abc-123".
+const clipNamePattern = /[?&]name=([^&#]+)/;
+
+function readClipId(mediaUrl: string): string {
+  const nameParts = clipNamePattern.exec(mediaUrl);
+  const clipId = nameParts?.[1];
+
+  if (clipId == null) return "";
+
+  return decodeURIComponent(clipId);
+}
+
+function createClipUrl(clipId: string): string {
+  const encodedId = encodeURIComponent(clipId);
+
+  return `https://labs.google/fx/api/trpc/media.getMediaUrlRedirect?name=${encodedId}`;
+}
+
+// Reads the project id from a Flow project link.
+// Example: "/fx/tools/flow/project/abc/edit/def" -> "abc".
+const projectIdPattern = /\/tools\/flow\/project\/([^/?#]+)/;
+
+function readProjectId(href: string): string {
+  const projectParts = projectIdPattern.exec(href);
+  const projectId = projectParts?.[1];
+
+  if (projectId == null) return "";
+
+  return projectId;
+}
+
+function fileLabelPrefix(imagePath: string): string {
+  const fileName = basename(imagePath);
+  const dot = fileName.lastIndexOf(".");
+  var stem = fileName;
+
+  if (dot > 0) stem = fileName.slice(0, dot);
+
+  return stem.slice(0, labelPrefixLength);
+}
+
+function clipTileSelector(clipId: string): string {
+  return `video[src*="${clipId}"]`;
+}
+
+async function clickFlowControl(page: ChromeTab, label: string): Promise<void> {
+  const clicked = await page.clickText(label);
+
+  if (clicked == false) {
+    throw new Error(`Flow control not found: ${label}`);
+  }
+}
+
+async function pollClick(
+  page: ChromeTab,
+  label: string,
+  timeoutMilliseconds: number,
+  intervalMilliseconds: number,
+): Promise<boolean> {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt <= timeoutMilliseconds) {
+    const clicked = await page.clickText(label);
+
+    if (clicked) return true;
+
+    const timedOut = Date.now() - startedAt > timeoutMilliseconds;
+
+    if (timedOut) return false;
+
+    await setTimeout(intervalMilliseconds);
+  }
+
+  return false;
+}
+
+async function pollPageFlag(
+  page: ChromeTab,
+  readFlag: () => boolean,
+  wanted: boolean,
+  timeoutMilliseconds: number,
+  intervalMilliseconds: number,
+): Promise<boolean> {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt <= timeoutMilliseconds) {
+    const flag = await page.evaluate(readFlag);
+
+    if (flag == wanted) return true;
+
+    const timedOut = Date.now() - startedAt > timeoutMilliseconds;
+
+    if (timedOut) return false;
+
+    await setTimeout(intervalMilliseconds);
+  }
+
+  return false;
+}
+
+async function openClipMenu(
+  page: ChromeTab,
+  clipId: string,
+  tagFlowControl: (menuMark: FlowMenuMark) => boolean,
+): Promise<void> {
+  const hovered = await page.hover(clipTileSelector(clipId));
+
+  if (hovered == false) {
+    throw new Error(`Flow clip not found: ${clipId}`);
+  }
+
+  await setTimeout(menuSettleMilliseconds);
+
+  const tagged = await page.evaluate(tagFlowControl, {
+    clipId,
+    label: "more",
+  });
+
+  if (tagged != true) {
+    throw new Error("Flow control not found: more");
+  }
+
+  const opened = await page.clickFirst([clipMenuSelector]);
+
+  if (opened == false) {
+    throw new Error("Flow control not found: more");
+  }
+}
+
+async function openProjectMenu(
+  page: ChromeTab,
+  tagFlowControl: (menuMark: FlowMenuMark) => boolean,
+): Promise<void> {
+  const tagged = await page.evaluate(tagFlowControl, {
+    clipId: "",
+    label: "more options",
+  });
+
+  if (tagged != true) {
+    throw new Error("Flow control not found: more options");
+  }
+
+  const opened = await page.clickFirst([projectMenuSelector]);
+
+  if (opened == false) {
+    throw new Error("Flow control not found: more options");
+  }
+}
+
+async function confirmFlowDialog(
+  page: ChromeTab,
+  readConfirmLabel: () => string,
+): Promise<void> {
+  const confirmLabel = await page.evaluate(readConfirmLabel);
+
+  if (confirmLabel.length == 0) return;
+
+  await clickFlowControl(page, confirmLabel);
+}
+
+async function submitFlowRename(
+  page: ChromeTab,
+  nextName: string,
+  pressEscape: () => boolean,
+): Promise<void> {
+  await page.evaluate(pressEscape);
+  await setTimeout(menuSettleMilliseconds);
+
+  const filled = await page.fill([renameFieldSelector], nextName);
+
+  if (filled == false) {
+    throw new Error("Flow rename field is missing.");
+  }
+
+  await page.pressEnter();
+  await setTimeout(renameSettleMilliseconds);
+}
+
+async function closeFlowPicker(
+  page: ChromeTab,
+  readPickerOpen: () => boolean,
+  pressEscape: () => boolean,
+): Promise<void> {
+  var attempt = 0;
+
+  while (attempt < pickerAttempts) {
+    const open = await page.evaluate(readPickerOpen);
+
+    if (open != true) return;
+
+    await page.evaluate(pressEscape);
+    await setTimeout(pickerCloseMilliseconds);
+
+    const stillOpen = await page.evaluate(readPickerOpen);
+
+    if (stillOpen != true) return;
+
+    await page.clickText("Go Back");
+    await setTimeout(pickerCloseMilliseconds);
+    attempt += 1;
+  }
+}
+
+async function ensureFramesMode(
+  page: ChromeTab,
+  readFramesReady: () => boolean,
+): Promise<void> {
+  const framesReady = await page.evaluate(readFramesReady);
+
+  if (framesReady == true) return;
+
+  const switched = await page.clickText("Agent");
+
+  if (switched == false) {
+    throw new Error(
+      "Flow: could not switch the composer into Frames (image-to-video) mode; switch it manually and retry.",
+    );
+  }
+
+  const ready = await pollPageFlag(
+    page,
+    readFramesReady,
+    true,
+    framesWaitMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (ready == false) {
+    throw new Error(
+      "Flow: could not switch the composer into Frames (image-to-video) mode; switch it manually and retry.",
+    );
+  }
+}
+
+async function openStartPicker(
+  page: ChromeTab,
+  readPickerOpen: () => boolean,
+): Promise<void> {
+  const alreadyOpen = await page.evaluate(readPickerOpen);
+
+  if (alreadyOpen == true) return;
+
+  var attempt = 0;
+  var openedSlot = false;
+
+  while (attempt < pickerAttempts) {
+    openedSlot = await page.clickText("Start");
+
+    if (openedSlot == false) {
+      openedSlot = await page.clickFirst([startImageSelector]);
+    }
+
+    if (openedSlot == false) {
+      throw new Error("Flow: Start frame slot not found in the composer.");
+    }
+
+    const opened = await pollPageFlag(
+      page,
+      readPickerOpen,
+      true,
+      pickerOpenMilliseconds,
+      pollIntervalMilliseconds,
+    );
+
+    if (opened) return;
+
+    await setTimeout(pickerRetryMilliseconds);
+    attempt += 1;
+  }
+
+  throw new Error("Flow: the Start-frame asset picker did not open.");
+}
+
+async function attachStartImage(
+  page: ChromeTab,
+  startImagePath: string,
+  readPickerOpen: () => boolean,
+): Promise<void> {
+  await openStartPicker(page, readPickerOpen);
+
+  const uploaded = await page.setInputFiles(fileInputSelector, [
+    startImagePath,
+  ]);
+
+  if (uploaded == false) {
+    throw new Error("Flow: no file input in the asset picker.");
+  }
+
+  const labelPrefix = fileLabelPrefix(startImagePath);
+  var round = 0;
+  var clickCount = 0;
+  var assigned = false;
+
+  while (round < assignRounds) {
+    const chosen = await pollClick(
+      page,
+      labelPrefix,
+      uploadReadyMilliseconds,
+      uploadPollMilliseconds,
+    );
+
+    if (chosen == false) {
+      throw new Error(
+        "Flow: the uploaded Start frame never finished processing.",
+      );
+    }
+
+    await setTimeout(pickerRetryMilliseconds);
+
+    clickCount = 0;
+    assigned = false;
+
+    while (clickCount < assignClicks) {
+      await page.clickText("Add to Prompt");
+
+      const closed = await pollPageFlag(
+        page,
+        readPickerOpen,
+        false,
+        3_000,
+        500,
+      );
+
+      if (closed) {
+        assigned = true;
+        break;
+      }
+
+      clickCount += 1;
+    }
+
+    if (assigned) {
+      await setTimeout(frameAssignMilliseconds);
+
+      return;
+    }
+
+    round += 1;
+  }
+
+  throw new Error(
+    "Flow: could not assign the Start frame (picker stayed open).",
+  );
+}
+
+async function waitForFreshClip(
+  page: ChromeTab,
+  knownIds: readonly string[],
+  readTopClipUrl: () => string,
+  readGenerationStatus: () => FlowGeneration,
+): Promise<FlowClip> {
+  const startedAt = Date.now();
+  var failingSince = 0;
+  var candidateId = "";
+  var candidateSince = 0;
+  var isKnown = false;
+
+  while (Date.now() - startedAt <= generationTimeoutMilliseconds) {
+    const mediaUrl = await page.evaluate(readTopClipUrl);
+    const topId = readClipId(mediaUrl);
+
+    isKnown = false;
+
+    for (const knownId of knownIds) {
+      if (knownId == topId) isKnown = true;
+    }
+
+    const isFresh = topId.length > 0 && isKnown == false;
+
+    if (isFresh && topId == candidateId) {
+      const held = Date.now() - candidateSince > clipHoldMilliseconds;
+      const settled = Date.now() - startedAt > clipSettleMilliseconds;
+
+      if (held && settled) {
+        return { id: topId, url: createClipUrl(topId), index: 0 };
+      }
+    } else if (isFresh) {
+      candidateId = topId;
+      candidateSince = Date.now();
+    } else {
+      candidateId = "";
+    }
+
+    const generation = await page.evaluate(readGenerationStatus);
+    const isPastSettle = Date.now() - startedAt > clipSettleMilliseconds;
+    const isFailedAfterSettle =
+      generation.failed == true &&
+      generation.generating == false &&
+      isPastSettle;
+
+    if (isFailedAfterSettle) {
+      if (failingSince == 0) failingSince = Date.now();
+
+      const failedTooLong =
+        Date.now() - failingSince > failureConfirmMilliseconds;
+
+      if (failedTooLong) {
+        throw new Error("Flow reported a failed generation.");
+      }
+    } else {
+      failingSince = 0;
+    }
+
+    const timedOut = Date.now() - startedAt > generationTimeoutMilliseconds;
+
+    if (timedOut) break;
+
+    await setTimeout(generationPollMilliseconds);
+  }
+
+  throw new Error("Flow: timed out waiting for the clip to finish rendering.");
+}
+
+export class GoogleFlow {
+  readonly homeUrl = "https://labs.google/fx/tools/flow";
+  readonly id: string;
+  readonly label: string;
+
+  constructor() {
+    const flowName = pickFlowName(this.homeUrl);
+
+    this.id = flowName;
+    this.label = pickFlowLabel(flowName);
+  }
+
+  async listClips(page: ChromeTab): Promise<FlowClip[]> {
+    const mediaUrls = await page.evaluate(this.readClipMediaUrls);
+
+    if (mediaUrls == null) {
+      throw new Error("Flow clip list is missing.");
+    }
+
+    const clips: FlowClip[] = [];
+    const seenIds = new Set<string>();
+    let mediaIndex = 0;
+
+    for (const mediaUrl of mediaUrls) {
+      const clipId = readClipId(mediaUrl);
+      const isDuplicate = seenIds.has(clipId);
+      const isSkipped = clipId.length == 0 || isDuplicate;
+
+      if (isSkipped == false) {
+        seenIds.add(clipId);
+        clips.push({
+          id: clipId,
+          url: createClipUrl(clipId),
+          index: mediaIndex,
+        });
+      }
+
+      mediaIndex += 1;
+    }
+
+    return clips;
+  }
+
+  async listProjects(page: ChromeTab): Promise<FlowProject[]> {
+    const projectLinks = await page.evaluate(this.readProjectLinks);
+
+    if (projectLinks == null) {
+      throw new Error("Flow project list is missing.");
+    }
+
+    const projects: FlowProject[] = [];
+    const seenIds = new Set<string>();
+
+    for (const projectLink of projectLinks) {
+      const projectId = readProjectId(projectLink.href);
+      const isDuplicate = seenIds.has(projectId);
+      const isSkipped = projectId.length == 0 || isDuplicate;
+
+      if (isSkipped) continue;
+
+      seenIds.add(projectId);
+
+      let title = collapsePageWords(projectLink.title);
+
+      if (title.length == 0) title = projectId;
+
+      projects.push({
+        id: projectId,
+        title,
+        url: `https://labs.google/fx/tools/flow/project/${projectId}`,
+      });
+    }
+
+    return projects;
+  }
+
+  async generateClip(
+    page: ChromeTab,
+    prompt: string,
+    startImagePath: string,
+  ): Promise<FlowClip> {
+    const isPromptBlank = prompt.trim().length == 0;
+    const isStartImageBlank = startImagePath.trim().length == 0;
+
+    if (isPromptBlank || isStartImageBlank) {
+      throw new Error("Flow generate needs a prompt and a start image.");
+    }
+
+    await ensureFramesMode(page, this.readFramesReady);
+    await closeFlowPicker(page, this.readPickerOpen, this.pressEscape);
+
+    const knownClips = await this.listClips(page);
+    const knownIds: string[] = [];
+
+    for (const knownClip of knownClips) knownIds.push(knownClip.id);
+
+    var attached = false;
+    var attempt = 0;
+
+    while (attempt < attachAttempts && attached == false) {
+      try {
+        await attachStartImage(page, startImagePath, this.readPickerOpen);
+        attached = await page.evaluate(this.readStartFrameReady);
+      } catch {
+        attached = false;
+      }
+
+      if (attached == false) {
+        await closeFlowPicker(page, this.readPickerOpen, this.pressEscape);
+      }
+
+      attempt += 1;
+    }
+
+    if (attached == false) {
+      throw new Error(
+        "Flow: the Start frame did not attach after retries; aborting before generation.",
+      );
+    }
+
+    const filled = await page.fill(promptSelectors, prompt);
+
+    if (filled == false) {
+      throw new Error("Flow: prompt input not found.");
+    }
+
+    const created = await page.clickFirst([createButtonSelector]);
+
+    if (created == false) {
+      throw new Error("Flow: could not find the Create button.");
+    }
+
+    return await waitForFreshClip(
+      page,
+      knownIds,
+      this.readTopClipUrl,
+      this.readGenerationStatus,
+    );
+  }
+
+  async downloadClips(
+    page: ChromeTab,
+    directory: string,
+    clipId?: string,
+  ): Promise<string[]> {
+    const clips = await this.listClips(page);
+    const clipIds: string[] = [];
+
+    if (clipId != null && clipId.length > 0) {
+      clipIds.push(clipId);
+    } else {
+      for (const clip of clips) clipIds.push(clip.id);
+    }
+
+    const savedPaths: string[] = [];
+    const failures: string[] = [];
+    var status = 0;
+    var fileBase64 = "";
+
+    for (const downloadingId of clipIds) {
+      const clipUrl = createClipUrl(downloadingId);
+      const clipFile = await page.evaluate(this.readClipFile, clipUrl);
+
+      status = 0;
+      fileBase64 = "";
+
+      if (clipFile != null) {
+        status = clipFile.status;
+        fileBase64 = clipFile.fileBase64;
+      }
+
+      const isStatusFailed = status < 200 || status >= 300;
+      const isFileEmpty = fileBase64.length == 0;
+
+      if (clipFile == null || isStatusFailed || isFileEmpty) {
+        failures.push(
+          `Flow clip download failed (${status}) for ${downloadingId}`,
+        );
+        continue;
+      }
+
+      await mkdir(directory, { recursive: true });
+
+      const savedPath = join(directory, `${downloadingId}.mp4`);
+
+      await writeFile(savedPath, Buffer.from(fileBase64, "base64"));
+      savedPaths.push(savedPath);
+    }
+
+    if (failures.length == 1) {
+      const onlyFailure = failures[0];
+
+      if (onlyFailure != null) throw new Error(onlyFailure);
+    }
+
+    if (failures.length > 1) {
+      throw new Error("Some downloads failed.");
+    }
+
+    return savedPaths;
+  }
+
+  async renameClip(
+    page: ChromeTab,
+    clipId: string,
+    nextName: string,
+  ): Promise<void> {
+    await openClipMenu(page, clipId, this.tagFlowControl);
+    await clickFlowControl(page, "Rename");
+    await submitFlowRename(page, nextName, this.pressEscape);
+  }
+
+  async deleteClip(page: ChromeTab, clipId: string): Promise<void> {
+    await openClipMenu(page, clipId, this.tagFlowControl);
+    await clickFlowControl(page, "Move to trash");
+    await confirmFlowDialog(page, this.readConfirmLabel);
+  }
+
+  // The scene menu adds the clip. Flow does not type the prompt.
+  async extendClip(
+    page: ChromeTab,
+    clipId: string,
+    prompt: string,
+  ): Promise<void> {
+    const isPromptBlank = prompt.trim().length == 0;
+
+    if (isPromptBlank) {
+      throw new Error("Flow extend needs a prompt.");
+    }
+
+    await openClipMenu(page, clipId, this.tagFlowControl);
+    await clickFlowControl(page, "Add to scene");
+  }
+
+  async reuseClip(page: ChromeTab, clipId: string): Promise<void> {
+    await openClipMenu(page, clipId, this.tagFlowControl);
+    await clickFlowControl(page, "Add to prompt");
+  }
+
+  async renameProject(page: ChromeTab, nextName: string): Promise<void> {
+    await openProjectMenu(page, this.tagFlowControl);
+    await clickFlowControl(page, "Rename");
+    await submitFlowRename(page, nextName, this.pressEscape);
+  }
+
+  async deleteProject(page: ChromeTab): Promise<void> {
+    await openProjectMenu(page, this.tagFlowControl);
+    await clickFlowControl(page, "Delete");
+    await confirmFlowDialog(page, this.readConfirmLabel);
+  }
+
+  async listIngredients(page: ChromeTab): Promise<FlowIngredient[]> {
+    const mediaUrls = await page.evaluate(this.readIngredientMediaUrls);
+
+    if (mediaUrls == null) {
+      throw new Error("Flow ingredient list is missing.");
+    }
+
+    const ingredients: FlowIngredient[] = [];
+    const seenIds = new Set<string>();
+    let mediaIndex = 0;
+
+    for (const mediaUrl of mediaUrls) {
+      const ingredientId = readClipId(mediaUrl);
+      const isDuplicate = seenIds.has(ingredientId);
+      const isSkipped = ingredientId.length == 0 || isDuplicate;
+
+      if (isSkipped == false) {
+        seenIds.add(ingredientId);
+        ingredients.push({
+          id: ingredientId,
+          url: createClipUrl(ingredientId),
+          index: mediaIndex,
+        });
+      }
+
+      mediaIndex += 1;
+    }
+
+    return ingredients;
+  }
+
+  async removeIngredient(page: ChromeTab, ingredientId: string): Promise<void> {
+    const tagged = await page.evaluate(this.tagIngredientRemove, ingredientId);
+
+    if (tagged != true) {
+      throw new Error(`Flow ingredient not found: ${ingredientId}`);
+    }
+
+    const clicked = await page.clickFirst([ingredientRemoveSelector]);
+
+    if (clicked == false) {
+      throw new Error(`Flow ingredient not found: ${ingredientId}`);
+    }
+  }
+
+  async clearIngredients(page: ChromeTab): Promise<number> {
+    var removed = 0;
+    var guard = 0;
+
+    while (guard < clearIngredientLimit) {
+      const ingredients = await this.listIngredients(page);
+      const firstIngredient = ingredients[0];
+
+      if (firstIngredient == null) break;
+
+      await this.removeIngredient(page, firstIngredient.id);
+      removed += 1;
+      guard += 1;
+      await setTimeout(ingredientSettleMilliseconds);
+    }
+
+    return removed;
+  }
+
+  readonly readClipMediaUrls = function readClipMediaUrls(): string[] | null {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const editor = document.querySelector('[data-slate-editor="true"]');
+    const videos = document.querySelectorAll("video");
+    const isStudioMissing = editor == null && videos.length == 0;
+
+    if (isStudioMissing) return null;
+
+    const mediaUrls: string[] = [];
+    var videoUrl = "";
+
+    for (const video of videos) {
+      videoUrl = video.getAttribute("src") ?? "";
+
+      if (videoUrl.length == 0) {
+        const mediaFile = video.querySelector("source");
+
+        if (mediaFile != null) videoUrl = mediaFile.getAttribute("src") ?? "";
+      }
+
+      mediaUrls.push(videoUrl);
+    }
+
+    return mediaUrls;
+  };
+
+  readonly readProjectLinks = function readProjectLinks():
+    | FlowProjectLink[]
+    | null {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const links = document.querySelectorAll('a[href*="/tools/flow/project"]');
+    const editor = document.querySelector('[data-slate-editor="true"]');
+    const onFlow = location.pathname.includes("/fx/tools/flow");
+    const isStudioMissing =
+      links.length == 0 && editor == null && onFlow == false;
+
+    if (isStudioMissing) return null;
+
+    const projectLinks: FlowProjectLink[] = [];
+    var href = "";
+    var title = "";
+
+    for (const link of links) {
+      href = link.getAttribute("href") ?? "";
+      title = link.textContent ?? "";
+      projectLinks.push({ href, title });
+    }
+
+    return projectLinks;
+  };
+
+  readonly readIngredientMediaUrls = function readIngredientMediaUrls():
+    | string[]
+    | null {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    var root = document.querySelector('[data-slate-editor="true"]');
+
+    if (root == null) return null;
+
+    var climbed = 0;
+    var parent = root.parentElement;
+
+    // Six parents up from the Slate editor is the ingredient strip.
+    while (climbed < 6 && parent != null) {
+      root = parent;
+      parent = root.parentElement;
+      climbed += 1;
+    }
+
+    const images = root.querySelectorAll("img");
+    const mediaUrls: string[] = [];
+    var alt = "";
+    var imageUrl = "";
+
+    for (const image of images) {
+      alt = image.getAttribute("alt") ?? "";
+
+      if (alt.toLowerCase().includes("in your collection") == false) {
+        continue;
+      }
+
+      imageUrl = image.getAttribute("src") ?? "";
+      mediaUrls.push(imageUrl);
+    }
+
+    return mediaUrls;
+  };
+
+  readonly tagFlowControl = function tagFlowControl(
+    menuMark: FlowMenuMark,
+  ): boolean {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const wanted = menuMark.label.toLowerCase();
+    const hasClipId = menuMark.clipId.length > 0;
+    var root: ParentNode = document;
+    var tile: Element | null = null;
+    var videoUrl = "";
+    var climbed = 0;
+    var buttonLabel = "";
+
+    if (hasClipId) {
+      const videos = document.querySelectorAll("video");
+
+      for (const video of videos) {
+        videoUrl = video.getAttribute("src") ?? "";
+
+        if (videoUrl.includes(menuMark.clipId) == false) continue;
+
+        tile = video;
+        break;
+      }
+
+      if (tile == null) return false;
+
+      climbed = 0;
+
+      while (climbed < 6 && tile.parentElement != null) {
+        tile = tile.parentElement;
+        climbed += 1;
+      }
+
+      root = tile;
+    }
+
+    const oldMarks = document.querySelectorAll(
+      "[data-bridge-kebab],[data-bridge-more]",
+    );
+
+    for (const oldMark of oldMarks) {
+      oldMark.removeAttribute("data-bridge-kebab");
+      oldMark.removeAttribute("data-bridge-more");
+    }
+
+    const buttons = root.querySelectorAll('button, [role="button"]');
+
+    for (const button of buttons) {
+      buttonLabel = button.getAttribute("aria-label") ?? "";
+
+      if (buttonLabel.length == 0) buttonLabel = button.textContent ?? "";
+
+      if (buttonLabel.toLowerCase().includes(wanted) == false) continue;
+
+      if (hasClipId) {
+        button.setAttribute("data-bridge-kebab", "1");
+      } else {
+        button.setAttribute("data-bridge-more", "1");
+      }
+
+      return true;
+    }
+
+    return false;
+  };
+
+  readonly tagIngredientRemove = function tagIngredientRemove(
+    ingredientId: string,
+  ): boolean {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    var root = document.querySelector('[data-slate-editor="true"]');
+
+    if (root == null) return false;
+
+    var climbed = 0;
+    var parent = root.parentElement;
+
+    // Six parents up from the Slate editor is the ingredient strip.
+    while (climbed < 6 && parent != null) {
+      root = parent;
+      parent = root.parentElement;
+      climbed += 1;
+    }
+
+    const images = root.querySelectorAll("img");
+    var image: Element | null = null;
+    var alt = "";
+    var imageUrl = "";
+
+    for (const candidate of images) {
+      alt = candidate.getAttribute("alt") ?? "";
+      imageUrl = candidate.getAttribute("src") ?? "";
+
+      if (alt.toLowerCase().includes("in your collection") == false) continue;
+      if (imageUrl.includes(ingredientId) == false) continue;
+
+      image = candidate;
+      break;
+    }
+
+    if (image == null) return false;
+
+    var tile: Element | null = image;
+    var tileClimbed = 0;
+
+    while (tileClimbed < 4 && tile.parentElement != null) {
+      tile = tile.parentElement;
+      tileClimbed += 1;
+    }
+
+    const oldMarks = root.querySelectorAll("[data-bridge-ingredient-remove]");
+
+    for (const oldMark of oldMarks) {
+      oldMark.removeAttribute("data-bridge-ingredient-remove");
+    }
+
+    const buttons = tile.querySelectorAll('button, [role="button"]');
+    var buttonLabel = "";
+
+    for (const button of buttons) {
+      buttonLabel = button.textContent ?? "";
+
+      if (buttonLabel.toLowerCase().includes("cancel") == false) continue;
+
+      button.setAttribute("data-bridge-ingredient-remove", "1");
+
+      return true;
+    }
+
+    return false;
+  };
+
+  readonly readConfirmLabel = function readConfirmLabel(): string {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const dialog = document.querySelector(
+      '[role="alertdialog"], [role="dialog"]',
+    );
+
+    if (dialog == null) return "";
+
+    const confirmNames = [
+      "Move to trash",
+      "Delete",
+      "Remove",
+      "Confirm",
+      "Done",
+    ];
+    const buttons = dialog.querySelectorAll("button");
+    var buttonLabel = "";
+
+    for (const button of buttons) {
+      buttonLabel = (button.textContent ?? "").trim();
+
+      for (const confirmName of confirmNames) {
+        if (buttonLabel.endsWith(confirmName) == false) continue;
+
+        return confirmName;
+      }
+    }
+
+    return "";
+  };
+
+  readonly pressEscape = function pressEscape(): boolean {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+    );
+
+    return true;
+  };
+
+  readonly readFramesReady = function readFramesReady(): boolean {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const nodes = document.querySelectorAll("div,button,span");
+    var ownWords = "";
+
+    for (const node of nodes) {
+      ownWords = "";
+
+      for (const child of node.childNodes) {
+        if (child.nodeType != Node.TEXT_NODE) continue;
+
+        ownWords += child.textContent ?? "";
+      }
+
+      ownWords = ownWords.trim();
+
+      if (ownWords == "End" || ownWords == "Start") return true;
+    }
+
+    return false;
+  };
+
+  readonly readPickerOpen = function readPickerOpen(): boolean {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    var pageCopy = "";
+
+    // Only the words on screen show that the asset picker is open.
+    // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as the picker
+    if (document.body != null) pageCopy = document.body.innerText;
+
+    // Visible copy that the asset picker is open. Example: "Upload media".
+    const pickerPattern = /Upload media/i;
+
+    return pickerPattern.test(pageCopy);
+  };
+
+  readonly readStartFrameReady = function readStartFrameReady(): boolean {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const images = document.querySelectorAll("img");
+    var imageUrl = "";
+    var width = 0;
+    var height = 0;
+    var top = 0;
+
+    for (const image of images) {
+      const rect = image.getBoundingClientRect();
+
+      imageUrl = image.getAttribute("src") ?? "";
+      width = rect.width;
+      height = rect.height;
+      top = rect.top;
+
+      if (imageUrl.includes("media.getMediaUrlRedirect") == false) continue;
+      if (width < 20 || width > 96) continue;
+      if (height > 96) continue;
+      if (top <= window.innerHeight * 0.4) continue;
+
+      return true;
+    }
+
+    return false;
+  };
+
+  readonly readTopClipUrl = function readTopClipUrl(): string {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const videos = document.querySelectorAll("video");
+    var bestUrl = "";
+    var bestTop = 0;
+    var bestLeft = 0;
+    var found = false;
+    var videoUrl = "";
+    var top = 0;
+    var left = 0;
+    var width = 0;
+
+    for (const video of videos) {
+      const rect = video.getBoundingClientRect();
+
+      width = rect.width;
+
+      if (width <= 100) continue;
+
+      videoUrl = video.getAttribute("src") ?? "";
+
+      if (videoUrl.length == 0) {
+        const mediaFile = video.querySelector("source");
+
+        if (mediaFile != null) videoUrl = mediaFile.getAttribute("src") ?? "";
+      }
+
+      top = rect.top;
+      left = rect.left;
+
+      const isHigher = found == false || top < bestTop;
+      const isFurtherLeft = top == bestTop && left < bestLeft;
+
+      if (isHigher == false && isFurtherLeft == false) continue;
+
+      found = true;
+      bestTop = top;
+      bestLeft = left;
+      bestUrl = videoUrl;
+    }
+
+    return bestUrl;
+  };
+
+  readonly readGenerationStatus =
+    function readGenerationStatus(): FlowGeneration {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      var pageCopy = "";
+
+      // Only the words on screen show that a render is busy or failed.
+      // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as progress
+      if (document.body != null) pageCopy = document.body.innerText;
+
+      // A progress percent on the page. Example: "Rendering 12%" -> "12%".
+      const percentPattern = /\b(\d{1,2}%)/;
+      const percentParts = pageCopy.match(percentPattern);
+      const percent = percentParts?.[1] ?? "";
+      // Busy copy while Veo is rendering. Example: "Generating" or "12%".
+      const generatingPattern =
+        /Generating|Rendering|Dreaming|in progress|\b\d{1,2}%/i;
+      // A real failure banner, not a lone Failed label. Example: "generation failed".
+      const failedPattern =
+        /generation failed|failed to generate|couldn.?t generate|something went wrong|an error occurred/i;
+
+      return {
+        generating: generatingPattern.test(pageCopy),
+        failed: failedPattern.test(pageCopy),
+        percent,
+      };
+    };
+
+  readonly readClipFile = async function readClipFile(
+    clipUrl: string,
+  ): Promise<FlowClipFile> {
+    // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+    // Keep every helper inline so no nested named function is rewritten during bundling.
+    const clipReply = await fetch(clipUrl);
+    const status = clipReply.status;
+
+    if (clipReply.ok == false) return { status, fileBase64: "" };
+
+    const clipBuffer = await clipReply.arrayBuffer();
+    const clipBytes = new Uint8Array(clipBuffer);
+    var binary = "";
+
+    for (const byte of clipBytes) {
+      binary += String.fromCharCode(byte);
+    }
+
+    return { status, fileBase64: btoa(binary) };
+  };
+}
+
+export const flow = new GoogleFlow();
