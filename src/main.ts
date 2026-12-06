@@ -6,6 +6,7 @@ import { startOutboundServe } from "@/mcp/local-agent.ts";
 import { runAsk } from "./cli/commands/ask.ts";
 import { runConnect } from "./cli/commands/connect.ts";
 import { runDoctor } from "./cli/commands/doctor.ts";
+import { runFanOut } from "./cli/commands/fan-out.ts";
 import { runInspect } from "./cli/commands/inspect.ts";
 import { runConversations } from "./cli/commands/list-conversations-command.ts";
 import { pickPlanConversation, runPlan } from "./cli/commands/plan.ts";
@@ -41,6 +42,9 @@ async function main(): Promise<void> {
         pickPromptInvocation(invocation),
         getReadline(),
       );
+      return;
+    case "fan-out":
+      await runFanOut(invocation.flags, invocation.positionals);
       return;
     case "conversations":
       await runConversations(invocation.flags, pickQueryInvocation(invocation));

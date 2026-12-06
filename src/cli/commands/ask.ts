@@ -194,7 +194,7 @@ async function runInteractiveAsk(
   }
 }
 
-function createHeldAsk(
+export function createHeldAsk(
   settings: ResolvedSettings,
   prompt: string,
   timeoutMs: number | undefined,
@@ -334,7 +334,7 @@ function pickProvidedPrompt(candidate: string | undefined): string | undefined {
   return candidate;
 }
 
-function pickTimeout(candidate: string | undefined): number | undefined {
+export function pickTimeout(candidate: string | undefined): number | undefined {
   if (candidate == null) return undefined;
 
   const timeoutMs = Number(candidate);
