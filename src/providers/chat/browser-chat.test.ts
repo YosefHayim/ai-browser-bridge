@@ -215,11 +215,30 @@ describe("stopReply", () => {
     expect(clicked).toEqual([['button[aria-label="Stop response"]']]);
   });
 
-  test("refuses a site with no stop control", async () => {
-    const page = createIdleTab();
+  test("clicks the Gemini stop control", async () => {
+    const clicked: string[][] = [];
+    const page = createIdleTab({
+      async clickFirst(selectors) {
+        clicked.push([...selectors]);
+
+        return true;
+      },
+    });
+
+    await gemini.stopReply(page);
+
+    expect(clicked).toEqual([['button[aria-label="Stop response"]']]);
+  });
+
+  test("says so when the stop control is gone", async () => {
+    const page = createIdleTab({
+      async clickFirst() {
+        return false;
+      },
+    });
 
     await expect(gemini.stopReply(page)).rejects.toThrow(
-      "Gemini ask does not take --stop.",
+      "Could not stop this Gemini reply.",
     );
   });
 
@@ -239,3 +258,76 @@ describe("stopReply", () => {
     expect(clicked[0]?.[0]).toContain('button[data-testid="stop-button"]');
   });
 });
+
+describe("listConversations with the site search", () => {
+  test("returns Claude's own matches in its order and closes the search", async () => {
+    const typedQueries: string[] = [];
+    let escapeCount = 0;
+    const page = createIdleTab({
+      async clickFirst() {
+        return true;
+      },
+      async fill(_selectors, query) {
+        typedQueries.push(query);
+
+        return true;
+      },
+      async pressEscape() {
+        escapeCount += 1;
+      },
+      async evaluate(browserFunction) {
+        if (browserFunction.name == "getClaudeFoundLinks") {
+          return [
+            { href: "https://claude.ai/chat/second-id", title: "Budget notes" },
+            { href: "https://claude.ai/chat/first-id", title: "Trip plan" },
+          ] as never;
+        }
+
+        return [] as never;
+      },
+    });
+
+    const conversations = await claude.listConversations(page, "plan");
+
+    expect(conversations.map(pickConversationId)).toEqual([
+      "second-id",
+      "first-id",
+    ]);
+    expect(typedQueries).toEqual(["plan"]);
+    expect(escapeCount).toBe(1);
+  });
+
+  test("says so when the search button is missing", async () => {
+    const page = createIdleTab({
+      async clickFirst() {
+        return false;
+      },
+    });
+
+    await expect(claude.listConversations(page, "plan")).rejects.toThrow(
+      "Could not open Claude search.",
+    );
+  });
+
+  test("reads the sidebar when there is no query", async () => {
+    const page = createIdleTab({
+      async evaluate(browserFunction) {
+        if (browserFunction.name == "getSidebarLinks") {
+          return [
+            { href: "https://claude.ai/chat/only-id", title: "Trip plan" },
+          ] as never;
+        }
+
+        return [] as never;
+      },
+    });
+
+    const conversations = await claude.listConversations(page);
+
+    expect(conversations.map(pickConversationId)).toEqual(["only-id"]);
+  });
+});
+
+function pickConversationId(conversation: { id: string }): string {
+  return conversation.id;
+}

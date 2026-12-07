@@ -36,6 +36,21 @@ describe("ArenaProvider", () => {
     expect(signedIn).toBe(true);
   });
 
+  test("clicks Arena's stop control", async () => {
+    const clicked: string[][] = [];
+    const page = createIdleTab({
+      async clickFirst(selectors: readonly string[]) {
+        clicked.push([...selectors]);
+
+        return true;
+      },
+    });
+
+    await provider.stopReply(page);
+
+    expect(clicked).toEqual([['button[aria-label="Stop generation"]']]);
+  });
+
   test("fills the composer and clicks send", async () => {
     const filled: string[] = [];
     const usedSelectors: string[][] = [];

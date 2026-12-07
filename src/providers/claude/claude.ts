@@ -5,6 +5,7 @@ import {
   BrowserChat,
   clickListedModel,
   getListedModelNames,
+  type SidebarLink,
 } from "@/providers/chat/browser-chat.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 
@@ -103,5 +104,35 @@ export const claude = new BrowserChat({
     choiceSelector: '[role="menuitem"], [role="menuitemradio"]',
     getNames: getListedModelNames,
     clickName: clickListedModel,
+  },
+  search: {
+    openSelector: 'nav button[data-action="search"]',
+    queryInputSelector: "#command-palette-input",
+    getFoundLinks: function getClaudeFoundLinks(): SidebarLink[] {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      // Each found chat is an option whose id ends with the conversation id.
+      const foundLinks: SidebarLink[] = [];
+      const optionIdPrefix = "command-palette-item-";
+      const foundOptions = document.querySelectorAll(
+        '#command-palette-results [role="option"][data-item-type="conversation"]',
+      );
+
+      for (const foundOption of foundOptions) {
+        const hasConversationId = foundOption.id.startsWith(optionIdPrefix);
+
+        if (hasConversationId == false) continue;
+
+        const conversationId = foundOption.id.slice(optionIdPrefix.length);
+        const titleNode = foundOption.querySelector(".truncate");
+
+        foundLinks.push({
+          href: `${location.origin}/chat/${conversationId}`,
+          title: titleNode?.textContent ?? "",
+        });
+      }
+
+      return foundLinks;
+    },
   },
 });

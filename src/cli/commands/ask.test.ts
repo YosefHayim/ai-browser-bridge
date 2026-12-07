@@ -53,7 +53,10 @@ describe("pickAskConversation", () => {
     ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(createAskFlags({ provider: "gemini", stop: true })),
-    ).toThrow("Gemini ask does not take --stop.");
+    ).not.toThrow();
+    expect(() =>
+      refuseExtraAskFlags(createAskFlags({ provider: "arena", stop: true })),
+    ).not.toThrow();
     expect(() =>
       refuseExtraAskFlags(createAskFlags({ provider: "claude", stop: true })),
     ).not.toThrow();

@@ -1,5 +1,6 @@
 // Says which ask flags each site actually has.
-// ChatGPT keeps every tool. --model, --stop, and --mode follow the page.
+// ChatGPT keeps every tool. Every site shows a stop button while it answers.
+// --model and --mode follow the page.
 
 import type { SiteId } from "@/providers/sites/chat-site.ts";
 
@@ -16,12 +17,7 @@ export function canSiteUseAskFlag(id: SiteId, flag: SiteAskFlag): boolean {
   if (flag == "model") return id != "deepseek";
   if (flag == "reasoning") return id == "chatgpt";
 
-  if (flag == "stop") {
-    if (id == "gemini") return false;
-    if (id == "arena") return false;
-
-    return true;
-  }
+  if (flag == "stop") return true;
 
   if (flag == "mode") return id == "arena";
 

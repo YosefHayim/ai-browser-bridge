@@ -45,7 +45,7 @@ export interface BrowserChatAddress {
 export interface BrowserChatComposer {
   fillSelectors?: readonly string[];
   sendSelectors?: readonly string[];
-  stopSelectors?: readonly string[];
+  stopSelectors: readonly string[];
   sendPrompt?: (page: ChromeTab, prompt: string) => Promise<void>;
 }
 
@@ -120,6 +120,13 @@ export interface BrowserChatTools {
   fileSelector?: string;
 }
 
+// The site's own conversation search. It finds chats the sidebar has not loaded.
+export interface BrowserChatSearch {
+  openSelector: string;
+  queryInputSelector: string;
+  getFoundLinks: () => SidebarLink[];
+}
+
 export interface BrowserChatDescription {
   homeUrl: string;
   address: BrowserChatAddress;
@@ -128,12 +135,19 @@ export interface BrowserChatDescription {
   reading: BrowserChatReading;
   tools?: BrowserChatTools;
   modelMenu?: ListedChoiceMenu;
+  search?: BrowserChatSearch;
 }
 
-interface SidebarLink {
+export interface SidebarLink {
   href: string;
   title: string;
 }
+
+// The site search answers as you type. Its list settles within this wait.
+const SEARCH_BOX_WAIT_MILLISECONDS = 3_000;
+const SEARCH_FIRST_WAIT_MILLISECONDS = 1_200;
+const SEARCH_SETTLE_WAIT_MILLISECONDS = 5_000;
+const SEARCH_SETTLE_PAUSE_MILLISECONDS = 400;
 
 export class BrowserChat implements ChatSite {
   readonly homeUrl: string;
@@ -145,6 +159,7 @@ export class BrowserChat implements ChatSite {
   private readonly reading: BrowserChatReading;
   private readonly tools: BrowserChatTools | undefined;
   private readonly modelMenu: ListedChoiceMenu | undefined;
+  private readonly search: BrowserChatSearch | undefined;
 
   constructor(browserChat: BrowserChatDescription) {
     this.homeUrl = browserChat.homeUrl;
@@ -156,16 +171,34 @@ export class BrowserChat implements ChatSite {
     this.reading = browserChat.reading;
     this.tools = browserChat.tools;
     this.modelMenu = browserChat.modelMenu;
+    this.search = browserChat.search;
   }
 
   async listConversations(
     page: ChromeTab,
     query?: string,
   ): Promise<SidebarConversation[]> {
+    const hasQuery = query != null && query.trim().length > 0;
+
+    if (hasQuery && this.search != null) {
+      // The site ranks its own matches, so keep its order.
+      const foundLinks = await this.searchSite(page, this.search, query);
+
+      return this.pickConversationsFromLinks(foundLinks);
+    }
+
     const links = await page.evaluate(
       getSidebarLinks,
       this.address.sidebarSelector,
     );
+    const conversations = this.pickConversationsFromLinks(links);
+
+    return rankConversations(conversations, query);
+  }
+
+  private pickConversationsFromLinks(
+    links: readonly SidebarLink[],
+  ): SidebarConversation[] {
     const conversations: SidebarConversation[] = [];
 
     for (const link of links) {
@@ -176,7 +209,35 @@ export class BrowserChat implements ChatSite {
       conversations.push(conversation);
     }
 
-    return rankConversations(conversations, query);
+    return conversations;
+  }
+
+  private async searchSite(
+    page: ChromeTab,
+    siteSearch: BrowserChatSearch,
+    query: string,
+  ): Promise<SidebarLink[]> {
+    const opened = await page.clickFirst([siteSearch.openSelector]);
+
+    if (opened == false) {
+      throw new Error(`Could not open ${this.label} search.`);
+    }
+
+    try {
+      await waitForSearchBox(page, siteSearch.queryInputSelector);
+
+      const typed = await page.fill([siteSearch.queryInputSelector], query);
+
+      if (typed == false) {
+        throw new Error(`Could not type in ${this.label} search.`);
+      }
+
+      await setTimeout(SEARCH_FIRST_WAIT_MILLISECONDS);
+
+      return await waitForSettledLinks(page, siteSearch.getFoundLinks);
+    } finally {
+      await page.pressEscape();
+    }
   }
 
   async openConversation(
@@ -1043,15 +1104,59 @@ export function pickListedMenuName(
   return undefined;
 }
 
-export async function stopOpenReply(
+async function waitForSearchBox(
   page: ChromeTab,
-  stopSelectors: readonly string[] | undefined,
-  label: string,
+  queryInputSelector: string,
 ): Promise<void> {
-  if (stopSelectors == null) {
-    throw new Error(`${label} ask does not take --stop.`);
+  // The search box opens a moment after the click.
+  const deadline = Date.now() + SEARCH_BOX_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    const searchBoxCount = await page.count(queryInputSelector);
+    const isSearchBoxShown = searchBoxCount > 0;
+
+    if (isSearchBoxShown) return;
+
+    await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
+  }
+}
+
+async function waitForSettledLinks(
+  page: ChromeTab,
+  getFoundLinks: () => SidebarLink[],
+): Promise<SidebarLink[]> {
+  const deadline = Date.now() + SEARCH_SETTLE_WAIT_MILLISECONDS;
+  let foundLinks = await page.evaluate(getFoundLinks);
+
+  while (Date.now() < deadline) {
+    await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
+
+    const nextLinks = await page.evaluate(getFoundLinks);
+    const previousAddresses = foundLinks
+      .map(function pickLinkAddress(link) {
+        return link.href;
+      })
+      .join(" ");
+    const nextAddresses = nextLinks
+      .map(function pickLinkAddress(link) {
+        return link.href;
+      })
+      .join(" ");
+    const isSettled = previousAddresses == nextAddresses;
+
+    foundLinks = nextLinks;
+
+    if (isSettled) break;
   }
 
+  return foundLinks;
+}
+
+export async function stopOpenReply(
+  page: ChromeTab,
+  stopSelectors: readonly string[],
+  label: string,
+): Promise<void> {
   const stopped = await page.clickFirst(stopSelectors);
 
   if (stopped == false) {

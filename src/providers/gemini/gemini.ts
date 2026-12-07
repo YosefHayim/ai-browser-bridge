@@ -25,6 +25,7 @@ export const gemini = new BrowserChat({
       'button[aria-label="Send message"]',
       'button[aria-label*="Send" i]',
     ],
+    stopSelectors: ['button[aria-label="Stop response"]'],
   },
   signIn: {
     readySelector: '[aria-label="Enter a prompt for Gemini"]',
