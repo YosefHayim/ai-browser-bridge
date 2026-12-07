@@ -6,6 +6,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
 import {
   downloadConversationFiles,
+  pickFileExtension,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
 
@@ -28,6 +29,22 @@ const conversationMessage = JSON.stringify({
   },
 });
 
+const webpBytes = Buffer.from("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ", "latin1");
+
+describe("pickFileExtension", () => {
+  test("names the image type from its first bytes", () => {
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
+    const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    const gifBytes = Buffer.from("GIF89a", "latin1");
+
+    expect(pickFileExtension(pngBytes)).toBe(".png");
+    expect(pickFileExtension(jpegBytes)).toBe(".jpg");
+    expect(pickFileExtension(webpBytes)).toBe(".webp");
+    expect(pickFileExtension(gifBytes)).toBe(".gif");
+    expect(pickFileExtension(Buffer.from([1, 2, 3]))).toBe(".bin");
+  });
+});
+
 describe("downloadConversationFiles", () => {
   test("requests the conversation file and saves the bytes", async () => {
     const calls: string[] = [];
@@ -46,10 +63,10 @@ describe("downloadConversationFiles", () => {
         "https://files.example/file-abc.png",
       ]);
       expect(saved).toEqual([
-        { id: "image-1", filePath: join(directory, "image-1.png") },
+        { id: "image-1", filePath: join(directory, "image-1.webp") },
       ]);
-      await expect(readFile(join(directory, "image-1.png"))).resolves.toEqual(
-        Buffer.from([1, 2, 3]),
+      await expect(readFile(join(directory, "image-1.webp"))).resolves.toEqual(
+        webpBytes,
       );
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -123,7 +140,7 @@ function createConversationPage(
       if (browserFunction.name == "fetchConversationFile") {
         calls.push(String(argument));
 
-        return [1, 2, 3] as never;
+        return [...webpBytes] as never;
       }
 
       return undefined as never;

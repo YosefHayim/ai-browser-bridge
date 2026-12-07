@@ -3,10 +3,10 @@
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { collapseSpaces } from "@/common/text-characters.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import { getPageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import {
   countLargeImages,
@@ -94,7 +94,7 @@ export async function askChatGpt(
   await askServices.provider.openConversation(page, conversationId, startNew);
   await chooseComposer(askServices.provider, page, target);
 
-  if (startNew) await requireBlankChat(page);
+  if (startNew) await requireBlankChat(askServices.provider, page);
 
   const pageConversationId = pickConversationIdFromUrl(page.url());
 
@@ -115,7 +115,7 @@ export async function askChatGpt(
     await attachAskFile(page, filePaths);
   }
 
-  if (startNew) await requireBlankChat(page);
+  if (startNew) await requireBlankChat(askServices.provider, page);
 
   // Stop the reply already on the open page. --stop does not send a prompt by itself.
   if (target?.stop == true) {
@@ -154,7 +154,9 @@ export async function askChatGpt(
 
   const conversationUrl = page.url();
 
-  if (startNew) await requirePromptOnPage(page, askRequest.prompt);
+  if (startNew) {
+    await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
+  }
 
   return {
     provider: "chatgpt",
@@ -179,7 +181,10 @@ export function createChatAsk(
   return ask;
 }
 
-async function requireBlankChat(page: ChromeTab): Promise<void> {
+async function requireBlankChat(
+  provider: ChatGptPage,
+  page: ChromeTab,
+): Promise<void> {
   const conversationId = pickConversationIdFromUrl(page.url());
 
   if (conversationId != null) {
@@ -188,7 +193,7 @@ async function requireBlankChat(page: ChromeTab): Promise<void> {
     );
   }
 
-  const turns = await getPageThread(page);
+  const turns = await provider.getThread(page);
 
   for (const turn of turns) {
     if (turn.speaker != "You") continue;
@@ -200,14 +205,20 @@ async function requireBlankChat(page: ChromeTab): Promise<void> {
 }
 
 async function requirePromptOnPage(
+  provider: ChatGptPage,
   page: ChromeTab,
   prompt: string,
 ): Promise<void> {
-  const turns = await getPageThread(page);
+  // The page shows a line break in the prompt as a space.
+  const sentPrompt = collapseSpaces(prompt);
+  const turns = await provider.getThread(page);
 
   for (const turn of turns) {
     if (turn.speaker != "You") continue;
-    if (turn.text.includes(prompt) == false) continue;
+
+    const shownPrompt = collapseSpaces(turn.text);
+
+    if (shownPrompt.includes(sentPrompt) == false) continue;
 
     return;
   }

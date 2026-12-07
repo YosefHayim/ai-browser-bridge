@@ -3,6 +3,7 @@
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { collapseSpaces } from "@/common/text-characters.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
@@ -255,11 +256,16 @@ async function requirePromptOnPage(
   page: ChromeTab,
   prompt: string,
 ): Promise<void> {
+  // The page shows a line break in the prompt as a space.
+  const sentPrompt = collapseSpaces(prompt);
   const turns = await provider.getThread(page);
 
   for (const turn of turns) {
     if (turn.speaker != "You") continue;
-    if (turn.text.includes(prompt) == false) continue;
+
+    const shownPrompt = collapseSpaces(turn.text);
+
+    if (shownPrompt.includes(sentPrompt) == false) continue;
 
     return;
   }

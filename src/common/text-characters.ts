@@ -65,3 +65,26 @@ export function isWordBoundary(characters: string, index: number): boolean {
 
   return previousIsWord != currentIsWord;
 }
+
+// Turns any run of spaces into one space, and drops spaces at the ends.
+// "The  branch\nis ahead" becomes "The branch is ahead".
+export function collapseSpaces(spacedWords: string): string {
+  const words: string[] = [];
+  let word = "";
+
+  for (const character of spacedWords) {
+    if (isWhitespaceCharacter(character)) {
+      if (word.length == 0) continue;
+
+      words.push(word);
+      word = "";
+      continue;
+    }
+
+    word += character;
+  }
+
+  if (word.length > 0) words.push(word);
+
+  return words.join(" ");
+}
