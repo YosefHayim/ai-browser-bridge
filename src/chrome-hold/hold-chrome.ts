@@ -3,16 +3,15 @@
 
 import { chmod, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
-import { dirname } from "node:path";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   ChromeHold,
-  getChromeHoldSocketPath,
-  openHoldSocket,
+  openCheckedHoldSocket,
   parseHoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
-import { getRequestLine, sendHoldAnswer } from "@/chrome-hold/hold-request.ts";
-import { createPrivateFolder } from "@/common/private-folder.ts";
+import { getHoldLine, sendHoldAnswer } from "@/chrome-hold/hold-line.ts";
+import { getChromeHoldLocation } from "@/chrome-hold/hold-location.ts";
+import { sendHoldProof } from "@/chrome-hold/hold-proof.ts";
 
 // An ask with its prompt and file paths fits well inside this.
 const largestRequestCharacters = 4 * 1024 * 1024;
@@ -33,17 +32,21 @@ class HoldReplyForwarder extends ReplyListener {
   }
 }
 
-const socketPath = getChromeHoldSocketPath();
-const existingHold = await openHoldSocket(socketPath);
+const holdLocation = await getChromeHoldLocation();
+const socketPath = holdLocation.socketPath;
+const isNamedPipe = process.platform == "win32";
+// Throws when a listener at this address cannot prove it holds the key, so
+// this hold stops with that error instead of quietly leaving it in place.
+const existingHold = await openCheckedHoldSocket(holdLocation);
 
 if (existingHold != null) {
   existingHold.end();
   process.exit(0);
 }
 
-// The private folder is what keeps other users out; the socket mode backs it up.
-await createPrivateFolder(dirname(socketPath));
-await rm(socketPath, { force: true });
+// A socket file left by a hold that crashed blocks listen. Windows removes a
+// named pipe when its process ends, so there is nothing to clean up there.
+if (!isNamedPipe) await rm(socketPath, { force: true });
 
 const hold = new ChromeHold();
 const server = createServer(acceptHeldAsk);
@@ -59,7 +62,10 @@ try {
   throw error;
 }
 
-await chmod(socketPath, ownerOnlySocketMode);
+// The private folder is what keeps other users out; the socket mode backs it
+// up. A Windows named pipe has no file mode. Its default access lets only this
+// user, administrators, and the system connect to it to send requests.
+if (!isNamedPipe) await chmod(socketPath, ownerOnlySocketMode);
 
 function acceptHeldAsk(socket: Socket): void {
   void answerHeldAsk(socket);
@@ -79,9 +85,12 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
   let answer: unknown;
 
   try {
-    const requestLine = await getRequestLine(socket, {
-      largestRequestCharacters,
-      requestWaitMilliseconds,
+    await sendHoldProof(socket, holdLocation.holdKey);
+
+    const requestLine = await getHoldLine(socket, {
+      lineName: "request",
+      largestLineCharacters: largestRequestCharacters,
+      lineWaitMilliseconds: requestWaitMilliseconds,
     });
     const request = parseHoldCall(requestLine);
     const forwarder = new HoldReplyForwarder(socket);

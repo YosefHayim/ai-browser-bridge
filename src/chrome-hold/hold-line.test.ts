@@ -3,11 +3,12 @@ import { connect, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
-import { getRequestLine, sendHoldAnswer } from "./hold-request.ts";
+import { getHoldLine, sendHoldAnswer } from "./hold-line.ts";
 
 const smallLimits = {
-  largestRequestCharacters: 16,
-  requestWaitMilliseconds: 50,
+  lineName: "request",
+  largestLineCharacters: 16,
+  lineWaitMilliseconds: 50,
 };
 
 let testFolder: string | null = null;
@@ -59,13 +60,13 @@ function waitForClose(socket: Socket): Promise<void> {
   });
 }
 
-describe("getRequestLine", () => {
+describe("getHoldLine", () => {
   test("reads the first line a command sends", async () => {
     const { heldSocket, openCaller } = await openHeldSocketPair();
 
     openCaller.write('{"kind":"ping"}\n');
 
-    await expect(getRequestLine(heldSocket, smallLimits)).resolves.toBe(
+    await expect(getHoldLine(heldSocket, smallLimits)).resolves.toBe(
       '{"kind":"ping"}',
     );
   });
@@ -75,16 +76,26 @@ describe("getRequestLine", () => {
 
     openCaller.write("x".repeat(40));
 
-    await expect(getRequestLine(heldSocket, smallLimits)).rejects.toThrow(
-      "request that is too long",
+    await expect(getHoldLine(heldSocket, smallLimits)).rejects.toThrow(
+      "The Chrome hold request is too long.",
+    );
+  });
+
+  test("refuses a socket that closes before its line ends", async () => {
+    const { heldSocket, openCaller } = await openHeldSocketPair();
+
+    openCaller.end("half a line");
+
+    await expect(getHoldLine(heldSocket, smallLimits)).rejects.toThrow(
+      "The Chrome hold socket closed before the request arrived.",
     );
   });
 
   test("gives up on a command that sends nothing", async () => {
     const { heldSocket } = await openHeldSocketPair();
 
-    await expect(getRequestLine(heldSocket, smallLimits)).rejects.toThrow(
-      "waited too long for a request",
+    await expect(getHoldLine(heldSocket, smallLimits)).rejects.toThrow(
+      "Waited too long for the Chrome hold request.",
     );
   });
 });
@@ -105,14 +116,14 @@ describe("sendHoldAnswer", () => {
     });
 
     sendHoldAnswer(heldSocket, {
-      error: "Chrome hold received a request that is too long.",
+      error: "The Chrome hold request is too long.",
     });
     await heldSocketClosing;
     await answerArriving;
 
     expect(heldSocket.destroyed).toBe(true);
     expect(receivedChunks.join("")).toBe(
-      '{"error":"Chrome hold received a request that is too long."}\n',
+      '{"error":"The Chrome hold request is too long."}\n',
     );
   });
 
@@ -120,7 +131,7 @@ describe("sendHoldAnswer", () => {
     const { heldSocket } = await openHeldSocketPair();
     const heldSocketClosing = waitForClose(heldSocket);
 
-    await getRequestLine(heldSocket, smallLimits).catch((error: unknown) => {
+    await getHoldLine(heldSocket, smallLimits).catch((error: unknown) => {
       sendHoldAnswer(heldSocket, { error: String(error) });
     });
     await heldSocketClosing;

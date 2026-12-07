@@ -4,8 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { createConnection, type Socket } from "node:net";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,7 +15,6 @@ import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import { createPrivateFolder } from "@/common/private-folder.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
@@ -37,6 +35,11 @@ import type {
   HoldAnswer,
   HoldCall,
 } from "./hold-call.ts";
+import {
+  type ChromeHoldLocation,
+  getChromeHoldLocation,
+} from "./hold-location.ts";
+import { checkHoldProof } from "./hold-proof.ts";
 import { runHoldWork } from "./hold-work.ts";
 
 export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
@@ -123,8 +126,8 @@ export function pickSiteLane(call: HoldCall): string {
 // Several commands may start at once. Opening the hold first stops each one
 // from starting a hold of its own.
 export async function startChromeHoldIfClosed(): Promise<void> {
-  const socketPath = getChromeHoldSocketPath();
-  const openSocket = await openHoldSocket(socketPath);
+  const holdLocation = await getChromeHoldLocation();
+  const openSocket = await openCheckedHoldSocket(holdLocation);
 
   if (openSocket != null) {
     openSocket.destroy();
@@ -133,7 +136,7 @@ export async function startChromeHoldIfClosed(): Promise<void> {
 
   startDetachedChromeHold();
 
-  const startedSocket = await waitForHoldSocket(socketPath);
+  const startedSocket = await waitForHoldSocket(holdLocation);
 
   startedSocket.destroy();
 }
@@ -147,10 +150,6 @@ export async function chooseHoldEndpoint(
   if (address.debugPort != null) return `http://127.0.0.1:${address.debugPort}`;
 
   return await startBridge();
-}
-
-export function getChromeHoldSocketPath(): string {
-  return join(homedir(), ".ai-browser-bridge", "chrome.sock");
 }
 
 export function parseHeldAsk(askLine: string): HeldAsk {
@@ -225,14 +224,14 @@ export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
 ): Promise<HoldAnswer> {
-  const socketPath = getChromeHoldSocketPath();
-  let socket = await openHoldSocket(socketPath);
+  const holdLocation = await getChromeHoldLocation();
+  let socket = await openCheckedHoldSocket(holdLocation);
   let openedHold = false;
 
   if (socket == null) {
     startDetachedChromeHold();
     openedHold = true;
-    socket = await waitForHoldSocket(socketPath);
+    socket = await waitForHoldSocket(holdLocation);
   }
 
   const holdReply = await sendHoldCall(socket, call, listener);
@@ -285,8 +284,6 @@ export function startDetachedChromeHold(): void {
 export async function openHoldSocket(
   socketPath: string,
 ): Promise<Socket | undefined> {
-  await createPrivateFolder(dirname(socketPath));
-
   return await new Promise((resolve) => {
     const socket = createConnection(socketPath);
 
@@ -305,13 +302,29 @@ export async function openHoldSocket(
   });
 }
 
-async function waitForHoldSocket(socketPath: string): Promise<Socket> {
+// Opens the hold socket and checks the hold's proof before anything is sent.
+// Undefined means no hold is listening yet.
+export async function openCheckedHoldSocket(
+  holdLocation: ChromeHoldLocation,
+): Promise<Socket | undefined> {
+  const socket = await openHoldSocket(holdLocation.socketPath);
+
+  if (socket == null) return undefined;
+
+  await checkHoldProof(socket, holdLocation.holdKey);
+
+  return socket;
+}
+
+async function waitForHoldSocket(
+  holdLocation: ChromeHoldLocation,
+): Promise<Socket> {
   const deadline = Date.now() + allowWaitMilliseconds;
-  var socket = await openHoldSocket(socketPath);
+  var socket = await openCheckedHoldSocket(holdLocation);
 
   while (socket == null && Date.now() < deadline) {
     await setTimeout(200);
-    socket = await openHoldSocket(socketPath);
+    socket = await openCheckedHoldSocket(holdLocation);
   }
 
   if (socket == null) {
