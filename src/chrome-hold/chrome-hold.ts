@@ -200,18 +200,35 @@ export async function sendHoldCall(
 }
 
 export function startDetachedChromeHold(): void {
-  const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
-  const tsxCli = join(packageRoot, "node_modules", "tsx", "dist", "cli.mjs");
-  const holdScript = fileURLToPath(
-    new URL("./hold-chrome.ts", import.meta.url),
+  // From source the hold script is TypeScript and runs through tsx.
+  // The npm package runs the built hold-chrome.mjs that sits beside this file.
+  const isRunningFromSource = import.meta.url.endsWith(".ts");
+
+  if (isRunningFromSource) {
+    const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
+    const tsxCli = join(packageRoot, "node_modules", "tsx", "dist", "cli.mjs");
+    const holdScript = fileURLToPath(
+      new URL("./hold-chrome.ts", import.meta.url),
+    );
+    const sourceHold = spawn(process.execPath, [tsxCli, holdScript], {
+      detached: true,
+      stdio: "ignore",
+      cwd: packageRoot,
+    });
+
+    sourceHold.unref();
+    return;
+  }
+
+  const builtHoldScript = fileURLToPath(
+    new URL("./hold-chrome.mjs", import.meta.url),
   );
-  const child = spawn(process.execPath, [tsxCli, holdScript], {
+  const builtHold = spawn(process.execPath, [builtHoldScript], {
     detached: true,
     stdio: "ignore",
-    cwd: packageRoot,
   });
 
-  child.unref();
+  builtHold.unref();
 }
 
 export async function openHoldSocket(

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Starts the bridge command the terminal asked for.
 // It parses the arguments, runs that command, and prints a short error if the command fails.
 

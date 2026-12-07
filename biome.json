@@ -46,7 +46,7 @@
   },
   "overrides": [
     {
-      "includes": ["vitest.config.ts"],
+      "includes": ["vitest.config.ts", "tsdown.config.ts"],
       "linter": {
         "rules": {
           "style": {

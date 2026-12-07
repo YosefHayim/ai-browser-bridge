@@ -7,10 +7,19 @@
   "engines": {
     "node": ">=24.11.0"
   },
+  "bin": {
+    "bridge": "./dist/main.mjs"
+  },
+  "files": [
+    "dist",
+    "SKILL.md"
+  ],
   "scripts": {
     "bridge": "tsx src/cli/main.ts",
     "dev": "tsx watch src/cli/main.ts",
     "prod": "tsx src/cli/main.ts",
+    "build": "tsdown",
+    "prepack": "pnpm build",
     "prepare": "husky",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -36,6 +45,7 @@
     "@modelcontextprotocol/client": "2.4.0",
     "@types/node": "26.6.11",
     "husky": "9.1.7",
+    "tsdown": "0.23.7",
     "tsx": "4.23.15",
     "typescript": "5.9.3",
     "vitest": "5.1.0"
