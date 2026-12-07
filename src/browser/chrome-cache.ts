@@ -1,129 +1,69 @@
-import { readdir, rm, stat } from "node:fs/promises";
+// Measures and deletes the cache folders of the bridge Chrome profile.
+// It keeps cookies and site storage, so the signed-in sites stay signed in.
+
+import { lstat, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { readBridgeChromeProfileRoot } from "@/browser/browser-profile.ts";
-import type {
-  CacheInventory,
-  ChromeCacheFolder,
-  PruneCacheDetails,
-  PruneCacheReport,
-} from "@/browser/browser-schemas.ts";
 
-const CHROME_DEFAULT_PROFILE_FOLDER = "Default";
-
-type CacheTarget = {
-  readonly label: string;
-  readonly relativePath: string;
-};
-
-// Generated-cache targets only — identity state (cookies, storage) is never listed.
-const GENERATED_CACHE_TARGETS: readonly CacheTarget[] = [
-  { label: "Optimization Guide on-device model", relativePath: "OptGuideOnDeviceModel" },
-  {
-    label: "Optimization Guide classifier model",
-    relativePath: "OptGuideOnDeviceClassifierModel",
-  },
-  { label: "Optimization Guide model store", relativePath: "optimization_guide_model_store" },
-  { label: "Component CRX cache", relativePath: "component_crx_cache" },
-  { label: "Extension CRX cache", relativePath: "extensions_crx_cache" },
-  { label: "Default HTTP cache", relativePath: join(CHROME_DEFAULT_PROFILE_FOLDER, "Cache") },
-  { label: "Default code cache", relativePath: join(CHROME_DEFAULT_PROFILE_FOLDER, "Code Cache") },
-  {
-    label: "Default service worker cache",
-    relativePath: join(CHROME_DEFAULT_PROFILE_FOLDER, "Service Worker", "CacheStorage"),
-  },
+// Chrome downloads these again when it needs them.
+const cacheFolderPaths = [
+  "OptGuideOnDeviceModel",
+  "OptGuideOnDeviceClassifierModel",
+  "optimization_guide_model_store",
+  "component_crx_cache",
+  "extensions_crx_cache",
+  join("Default", "Cache"),
+  join("Default", "Code Cache"),
+  join("Default", "Service Worker", "CacheStorage"),
 ];
 
-export function listChromeCacheTargets(profileRoot: string): ChromeCacheFolder[] {
-  return GENERATED_CACHE_TARGETS.map((target) => ({
-    label: target.label,
-    relativePath: target.relativePath,
-    path: join(profileRoot, target.relativePath),
-    exists: false,
-    bytes: 0,
-    safeToPrune: true,
-  }));
+export interface CacheFolderSize {
+  folder: string;
+  bytes: number;
 }
 
-export async function measureChromeCache(
-  details: { readonly profileRoot?: string } = {},
-): Promise<CacheInventory> {
-  let profileRoot = readBridgeChromeProfileRoot();
+export async function listCacheFolderSizes(
+  profileRoot: string,
+): Promise<CacheFolderSize[]> {
+  const folderSizes: CacheFolderSize[] = [];
 
-  const hasProfileRoot = details.profileRoot != null;
-  if (hasProfileRoot) {
-    profileRoot = details.profileRoot;
+  for (const folder of cacheFolderPaths) {
+    const bytes = await measureFolderBytes(join(profileRoot, folder));
+    const hasCachedFiles = bytes > 0;
+
+    if (hasCachedFiles) folderSizes.push({ folder, bytes });
   }
 
-  const lines = await Promise.all(
-    listChromeCacheTargets(profileRoot).map(async (target) => {
-      const cacheStatus = await readCacheStatus(target.path);
-      return { ...target, ...cacheStatus };
-    }),
-  );
-  return {
-    profileRoot,
-    entries: lines,
-    reclaimableBytes: lines.reduce((sum, line) => sum + line.bytes, 0),
-  };
+  return folderSizes;
 }
 
-export async function pruneChromeCache(details: PruneCacheDetails): Promise<PruneCacheReport> {
-  const inventory = await measureChromeCache({ profileRoot: details.profileRoot });
-
-  const isDryRunUnlessConfirmed = details.confirm !== true;
-  const dryRun = details.dryRun ?? isDryRunUnlessConfirmed;
-
-  let deletedBytes = 0;
-
-  const isConfirmedRealRun = !dryRun && details.confirm;
-  if (isConfirmedRealRun) {
-    for (const line of inventory.entries) {
-      const isCacheFolderKept = !line.exists || !line.safeToPrune;
-      if (isCacheFolderKept) continue;
-
-      await rm(line.path, { recursive: true, force: true });
-      deletedBytes += line.bytes;
-    }
+export async function deleteCacheFolders(
+  profileRoot: string,
+  folderSizes: readonly CacheFolderSize[],
+): Promise<void> {
+  for (const folderSize of folderSizes) {
+    await rm(join(profileRoot, folderSize.folder), {
+      recursive: true,
+      force: true,
+    });
   }
-
-  return {
-    profileRoot: inventory.profileRoot,
-    dryRun,
-    deletedBytes,
-    entries: inventory.entries,
-  };
 }
 
-async function readCacheStatus(path: string): Promise<Pick<ChromeCacheFolder, "exists" | "bytes">> {
+async function measureFolderBytes(folderPath: string): Promise<number> {
+  let fileNames: string[] = [];
+
   try {
-    const pathStats = await stat(path);
-
-    const isFolder = pathStats.isDirectory();
-    if (isFolder) {
-      const directoryBytes = await readDirectorySize(path);
-      return { exists: true, bytes: directoryBytes };
-    }
-
-    return { exists: true, bytes: pathStats.size };
+    fileNames = await readdir(folderPath, { recursive: true });
   } catch {
-    return { exists: false, bytes: 0 };
+    return 0;
   }
-}
 
-async function readDirectorySize(path: string): Promise<number> {
-  const lines = await readdir(path, { withFileTypes: true });
-  let size = 0;
-  for (const line of lines) {
-    const child = join(path, line.name);
+  let bytes = 0;
 
-    const isSubfolder = line.isDirectory();
-    if (isSubfolder) {
-      size += await readDirectorySize(child);
-      continue;
-    }
+  for (const fileName of fileNames) {
+    const fileStats = await lstat(join(folderPath, fileName));
 
-    const details = await stat(child);
-    size += details.size;
+    if (fileStats.isFile()) bytes += fileStats.size;
   }
-  return size;
+
+  return bytes;
 }

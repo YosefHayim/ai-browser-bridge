@@ -3,7 +3,6 @@ node_modules/
 
 # build
 dist/
-.turbo/
 
 # env
 .env
@@ -11,7 +10,7 @@ dist/
 # logs
 *.log
 
-# bridge state (written by the CLI when run from this repo)
+# bridge state
 .bridge/
 
 # editor and OS

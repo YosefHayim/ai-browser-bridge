@@ -1,0 +1,230 @@
+// Reads the assistant replies on the ChatGPT page.
+// It waits until a new reply stops growing, and ignores turns already on the page.
+
+import { setTimeout } from "node:timers/promises";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { ReplyListener } from "@/chat/reply-listener.ts";
+
+export async function getReplies(page: ChromeTab): Promise<string[]> {
+  const replies = await page.evaluate(getAssistantReplies);
+  const uniqueReplies = new Set(replies);
+
+  return [...uniqueReplies];
+}
+
+export async function getSettledReplies(page: ChromeTab): Promise<string[]> {
+  // Older turns can finish drawing after the page opens.
+  // Wait until the same list appears twice, so those turns are not a new reply.
+  const settleDelayMilliseconds = 250;
+  const settleTimeoutMilliseconds = 2_000;
+  const deadline = Date.now() + settleTimeoutMilliseconds;
+  let previousReplies = await getReplySnapshot(page);
+
+  while (Date.now() < deadline) {
+    await setTimeout(settleDelayMilliseconds);
+
+    const currentReplies = await getReplySnapshot(page);
+
+    if (currentReplies == null) continue;
+
+    if (previousReplies == null) {
+      previousReplies = currentReplies;
+      continue;
+    }
+
+    const sameTurns = isSameReplyList(previousReplies, currentReplies);
+
+    if (sameTurns) return currentReplies;
+
+    previousReplies = currentReplies;
+  }
+
+  if (previousReplies == null) return [];
+
+  return previousReplies;
+}
+
+export async function waitForReply(
+  page: ChromeTab,
+  previousReplies: readonly string[],
+  timeoutMs: number,
+  listener?: ReplyListener,
+): Promise<string> {
+  // Let streaming text finish before comparing replies; poll more often while waiting.
+  const settleDelayMilliseconds = 300;
+  const pollDelayMilliseconds = 250;
+  const deadline = Date.now() + timeoutMs;
+  let announcedReply = "";
+
+  while (Date.now() < deadline) {
+    const replies = await getReplySnapshot(page);
+
+    if (replies == null) {
+      await setTimeout(pollDelayMilliseconds);
+      continue;
+    }
+
+    const newestReply = pickExtendedReply(replies, previousReplies);
+
+    if (newestReply == null) {
+      await setTimeout(pollDelayMilliseconds);
+      continue;
+    }
+
+    announcedReply = await sendGrowingReply(
+      listener,
+      announcedReply,
+      newestReply,
+    );
+
+    await setTimeout(settleDelayMilliseconds);
+
+    const settledReplies = await getReplySnapshot(page);
+
+    if (settledReplies == null) {
+      await setTimeout(pollDelayMilliseconds);
+      continue;
+    }
+
+    const settledReply = pickExtendedReply(settledReplies, previousReplies);
+
+    if (settledReply == null) {
+      await setTimeout(pollDelayMilliseconds);
+      continue;
+    }
+
+    announcedReply = await sendGrowingReply(
+      listener,
+      announcedReply,
+      settledReply,
+    );
+
+    const isSettled = settledReply == newestReply;
+
+    if (isSettled) return settledReply;
+
+    await setTimeout(pollDelayMilliseconds);
+  }
+
+  throw new Error(
+    `Timed out waiting for a new ChatGPT reply after ${timeoutMs}ms`,
+  );
+}
+
+async function getReplySnapshot(
+  page: ChromeTab,
+): Promise<string[] | undefined> {
+  try {
+    return await getReplies(page);
+  } catch (error) {
+    if (error instanceof Error == false) throw error;
+
+    const pageNavigated = error.message.includes(
+      "Execution context was destroyed",
+    );
+
+    if (pageNavigated == false) throw error;
+
+    return undefined;
+  }
+}
+
+function pickExtendedReply(
+  replies: readonly string[],
+  previousReplies: readonly string[],
+): string | undefined {
+  const hasNewTurn = replies.length > previousReplies.length;
+
+  if (hasNewTurn == false) return undefined;
+
+  for (let index = 0; index < previousReplies.length; index += 1) {
+    const sameTurn = replies[index] == previousReplies[index];
+
+    if (sameTurn == false) return undefined;
+  }
+
+  return replies.at(-1);
+}
+
+function isSameReplyList(
+  earlierReplies: readonly string[],
+  laterReplies: readonly string[],
+): boolean {
+  const sameLength = earlierReplies.length == laterReplies.length;
+
+  if (sameLength == false) return false;
+
+  for (let index = 0; index < earlierReplies.length; index += 1) {
+    const sameTurn = earlierReplies[index] == laterReplies[index];
+
+    if (sameTurn == false) return false;
+  }
+
+  return true;
+}
+
+async function sendGrowingReply(
+  listener: ReplyListener | undefined,
+  announcedReply: string,
+  reply: string,
+): Promise<string> {
+  if (listener == null) return reply;
+
+  const isUnchanged = reply == announcedReply;
+
+  if (isUnchanged) return announcedReply;
+
+  await listener.receive(reply);
+
+  return reply;
+}
+
+function getAssistantReplies(): string[] {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const replies: string[] = [];
+  // The turn wrapper includes the screen-reader label. Its text is "ChatGPT said: pong".
+  // The message node is only the reply, for example "pong".
+  let answerNodes = Array.from(
+    document.querySelectorAll('[data-markdown-text-style="assistant-message"]'),
+  );
+
+  const hasNoAnswerNode = answerNodes.length == 0;
+
+  if (hasNoAnswerNode) {
+    answerNodes = Array.from(
+      document.querySelectorAll(
+        '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
+      ),
+    );
+  }
+
+  for (const answerNode of answerNodes) {
+    // Collapsed DOM whitespace makes duplicate replies compare reliably.
+    // "The\n  branch" becomes "The branch".
+    const spacedReply = answerNode.textContent ?? "";
+    let reply = "";
+    let wasPreviousSpace = false;
+
+    for (const character of spacedReply) {
+      const space = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (space) {
+        wasPreviousSpace = reply.length > 0;
+        continue;
+      }
+
+      if (wasPreviousSpace) reply += " ";
+
+      wasPreviousSpace = false;
+      reply += character;
+    }
+    const isReplyEmpty = reply.length == 0;
+
+    if (isReplyEmpty) continue;
+
+    replies.push(reply);
+  }
+
+  return replies;
+}

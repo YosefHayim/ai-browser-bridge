@@ -1,72 +1,51 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import {
-  listChromeCacheTargets,
-  measureChromeCache,
-  pruneChromeCache,
-} from "@/browser/chrome-cache.ts";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { deleteCacheFolders, listCacheFolderSizes } from "./chrome-cache.ts";
 
-let scratchDirectory: string | null = null;
+describe("bridge Chrome cache", () => {
+  let profileRoot = "";
 
-async function createScratchProfileRoot(): Promise<string> {
-  scratchDirectory = await mkdtemp(join(tmpdir(), "bridge-chrome-cache-"));
-  return scratchDirectory;
-}
+  beforeEach(async () => {
+    profileRoot = await mkdtemp(join(tmpdir(), "bridge-cache-"));
 
-afterEach(async () => {
-  if (scratchDirectory) await rm(scratchDirectory, { recursive: true, force: true });
-
-  scratchDirectory = null;
-});
-
-describe("chrome cache", () => {
-  it("targets generated Chrome cache paths but not identity state", () => {
-    const relativePaths = listChromeCacheTargets("/tmp/chromeProfile").map(
-      (target) => target.relativePath,
+    await mkdir(join(profileRoot, "Default", "Cache", "Cache_Data"), {
+      recursive: true,
+    });
+    await mkdir(join(profileRoot, "OptGuideOnDeviceModel"), {
+      recursive: true,
+    });
+    await writeFile(
+      join(profileRoot, "Default", "Cache", "Cache_Data", "f_000001"),
+      "abcd",
     );
-
-    expect(relativePaths).toContain("OptGuideOnDeviceModel");
-    expect(relativePaths).toContain(join("Default", "Cache"));
-    expect(relativePaths).not.toContain("Default/Cookies");
-    expect(relativePaths).not.toContain(join("Default", "Local Storage"));
-    expect(relativePaths).not.toContain(join("Default", "IndexedDB"));
+    await writeFile(
+      join(profileRoot, "OptGuideOnDeviceModel", "weights"),
+      "ab",
+    );
+    await writeFile(join(profileRoot, "Default", "Cookies"), "signed in");
   });
 
-  it("reports reclaimable generated cache bytes", async () => {
-    const profileRoot = await createScratchProfileRoot();
-    await writeFile(join(profileRoot, "OptGuideOnDeviceModel"), "12345");
-
-    const inventory = await measureChromeCache({ profileRoot });
-
-    expect(inventory.profileRoot).toBe(profileRoot);
-    expect(inventory.reclaimableBytes).toBe(5);
-    expect(inventory.entries.some((line) => line.exists && line.bytes === 5)).toBe(true);
+  afterEach(async () => {
+    await rm(profileRoot, { recursive: true, force: true });
   });
 
-  it("dry-run prune leaves generated cache files in place", async () => {
-    const profileRoot = await createScratchProfileRoot();
-    const cachePath = join(profileRoot, "component_crx_cache");
-    await writeFile(cachePath, "cache");
+  test("measures the cache folders and skips cookies", async () => {
+    const folderSizes = await listCacheFolderSizes(profileRoot);
 
-    const pruneReport = await pruneChromeCache({ profileRoot, dryRun: true });
-
-    expect(pruneReport.deletedBytes).toBe(0);
-    expect(await readFile(cachePath, "utf8")).toBe("cache");
+    expect(folderSizes).toEqual([
+      { folder: "OptGuideOnDeviceModel", bytes: 2 },
+      { folder: join("Default", "Cache"), bytes: 4 },
+    ]);
   });
 
-  it("confirmed prune removes only generated cache files", async () => {
-    const profileRoot = await createScratchProfileRoot();
-    const cachePath = join(profileRoot, "extensions_crx_cache");
-    const cookiePath = join(profileRoot, "Cookies");
-    await writeFile(cachePath, "cache");
-    await writeFile(cookiePath, "secret");
+  test("deletes the cache folders and keeps cookies", async () => {
+    const folderSizes = await listCacheFolderSizes(profileRoot);
 
-    const pruneReport = await pruneChromeCache({ profileRoot, confirm: true });
+    await deleteCacheFolders(profileRoot, folderSizes);
 
-    expect(pruneReport.deletedBytes).toBe(5);
-    await expect(readFile(cachePath, "utf8")).rejects.toThrow();
-    expect(await readFile(cookiePath, "utf8")).toBe("secret");
+    expect(await listCacheFolderSizes(profileRoot)).toEqual([]);
+    expect(await readdir(join(profileRoot, "Default"))).toEqual(["Cookies"]);
   });
 });

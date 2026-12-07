@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// Starts the bridge command the terminal asked for.
+// It parses the arguments, runs that command, and prints a short error if the command fails.
+
+import { createInterface, type Interface } from "node:readline/promises";
+import {
+  runConnector,
+  runDownload,
+  runLivePage,
+  runRewind,
+  runTasks,
+} from "@/cli/commands/chat-desk.ts";
+import { runDesignCommand } from "@/cli/commands/design.ts";
+import { runFlowCommand } from "@/cli/commands/flow.ts";
+import { runConversations } from "@/cli/commands/list-conversations.ts";
+import { runAsk } from "./commands/ask.ts";
+import { runAskMany } from "./commands/ask-many.ts";
+import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
+import { runDoctor } from "./commands/doctor.ts";
+import { runProjects } from "./commands/projects.ts";
+import { runSkill } from "./commands/skill.ts";
+import { runStatus } from "./commands/status.ts";
+import { runThread } from "./commands/thread.ts";
+import { parseCli, pickPromptInvocation } from "./parse-args.ts";
+
+let readlineInterface: Interface | undefined;
+
+await main().catch(reportFailure);
+readlineInterface?.close();
+
+async function main(): Promise<void> {
+  // Node argv starts with the executable and script path.
+  const invocation = parseCli(process.argv.slice(2));
+
+  switch (invocation.command) {
+    case "doctor":
+      await runDoctor();
+      return;
+    case "status": {
+      const isPageStatus = invocation.positionals[0] == "page";
+
+      if (isPageStatus) {
+        await runLivePage(invocation.flags, invocation.positionals.slice(1));
+        return;
+      }
+
+      await runStatus();
+      return;
+    }
+    case "ask":
+      await runAsk(
+        invocation.flags,
+        pickPromptInvocation(invocation),
+        getReadline(),
+      );
+      return;
+    case "ask-many":
+      await runAskMany(invocation.flags, invocation.positionals);
+      return;
+    case "conversations":
+      await runConversations(invocation.flags, invocation.positionals);
+      return;
+    case "thread":
+      await runThread(invocation.flags, invocation.positionals);
+      return;
+    case "projects":
+      await runProjects(invocation.flags, invocation.positionals);
+      return;
+    case "tasks":
+      await runTasks(invocation.flags, invocation.positionals);
+      return;
+    case "download":
+      await runDownload(invocation.flags, invocation.positionals);
+      return;
+    case "rewind":
+      await runRewind(invocation.flags, invocation.positionals);
+      return;
+    case "connector":
+      await runConnector(invocation.flags, invocation.positionals);
+      return;
+    case "flow":
+      await runFlowCommand(invocation.flags, invocation.positionals);
+      return;
+    case "design":
+      await runDesignCommand(invocation.flags, invocation.positionals);
+      return;
+    case "skill":
+      await runSkill(invocation.flags, invocation.positionals);
+      return;
+    case "chrome":
+      await runChromeCommand(invocation.positionals);
+      return;
+    case "cache":
+      await runCacheCommand(invocation.flags, invocation.positionals);
+      return;
+  }
+}
+
+function getReadline(): Interface {
+  if (readlineInterface == null) {
+    readlineInterface = createInterface({
+      input: process.stdin,
+      output: process.stderr,
+    });
+  }
+
+  return readlineInterface;
+}
+
+function reportFailure(error: unknown): void {
+  let message = String(error);
+
+  if (error instanceof Error) message = error.message;
+
+  console.error(message);
+  process.exitCode = 1;
+}

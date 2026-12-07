@@ -1,55 +1,84 @@
 # ai-browser-bridge
 
-**Every chat app, driven from one command.** ai-browser-bridge is a CLI and MCP server that drives ChatGPT, Claude, Gemini and more in your own logged-in Chrome, so a terminal or an agent gets the reply text back instead of the page. It needs no API keys.
+Drive the chat sites you are already signed in to, from the terminal. `bridge` runs ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek, Duck.ai, Arena, Google Flow, and Claude Design in a Chrome profile it owns, and returns each reply as plain text or JSON.
 
-Site and docs: https://yosefhayim.github.io/ai-browser-bridge/
+## Requirements
 
-[![ai-browser-bridge: one command, three chat apps, the pages stay in Chrome](https://raw.githubusercontent.com/YosefHayim/ai-browser-bridge/main/assets/site-hero.png)](https://yosefhayim.github.io/ai-browser-bridge/)
+- Node.js 24.11+
+- Google Chrome 144+ (Firefox and Safari are not supported)
+
+## Install
+
+```bash
+npm install -g ai-browser-bridge
+bridge doctor
+```
+
+The first command starts Chrome with the profile at `~/.ai-browser-bridge/chrome-profile`. Sign in to each site there once. Later commands reuse that Chrome.
 
 ## Quick start
 
-Runs on macOS, Windows and Linux. Needs Node.js 24.11 or newer, pnpm and Google Chrome. Details are in the [usage guide](https://yosefhayim.github.io/ai-browser-bridge/docs/usage/).
-
 ```bash
-git clone https://github.com/YosefHayim/ai-browser-bridge.git
-cd ai-browser-bridge
-pnpm install
-pnpm build
+bridge ask "summarize this diff"                       # ChatGPT, open conversation
+bridge ask --new --provider claude "review this plan"  # new Claude chat
+bridge ask --conversation "bridge notes" "continue"    # by id or title
+bridge ask --file ./notes.txt "read this file"
+bridge conversations --fuzzy "bridge"
+bridge thread "bridge notes"
 ```
 
-Start Chrome, then run (ChatGPT is the default):
+## Commands
 
-```bash
-node dist/bridge.js chrome start
-node dist/bridge.js --repo /path/to/your/project
-node dist/bridge.js ask "summarize @src/core/engine.ts" --repo /path/to/project
-```
+| Command                                    | What it does                                                                                                                                                                      |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor`, `status`                         | Check Chrome and its debugging port. `status page` says whether the open ChatGPT page is still replying.                                                                          |
+| `ask`                                      | Send a prompt and print the newest reply.                                                                                                                                         |
+| `ask-many <list.json>`                     | Ask a list of `{ prompt, provider, conversation }` tasks, up to four sites at once. Prints `{ provider, ok, reply or error }` in list order.                                      |
+| `conversations`                            | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                                                                |
+| `thread [id or title]`                     | Print the turns of a conversation.                                                                                                                                                |
+| `projects`                                 | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. Ctrl+C pauses filing after the current chat. |
+| `tasks`, `download`, `rewind`, `connector` | ChatGPT scheduled tasks, generated files, rewinding a turn, and connectors.                                                                                                       |
+| `flow ...`                                 | Google Flow: projects, clips, generate, extend, download.                                                                                                                         |
+| `design ...`                               | Claude Design: projects, conversations, files, share.                                                                                                                             |
+| `skill install`, `skill remove`            | Add or remove the bridge skill for a coding agent.                                                                                                                                |
+| `chrome stop`                              | Close the bridge Chrome. Your everyday Chrome stays open.                                                                                                                         |
+| `cache prune [--confirm]`                  | Show the bridge Chrome cache size; `--confirm` deletes it while sign-ins stay. Stop the bridge Chrome first.                                                                      |
 
-Or install the published CLI with `npm install -g ai-browser-bridge`, then use `bridge chrome start` and `bridge ask "..."`. Pick another chat app with `--provider`, or fan out with `--provider claude,deepseek,grok`.
+Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` for machine-readable output.
 
 ## Providers
 
-| Provider      | Host              | Page                                                                               |
-| ------------- | ----------------- | ---------------------------------------------------------------------------------- |
-| ChatGPT       | chatgpt.com       | [chatgpt](https://yosefhayim.github.io/ai-browser-bridge/providers/chatgpt/)       |
-| Claude        | claude.ai         | [claude](https://yosefhayim.github.io/ai-browser-bridge/providers/claude/)         |
-| Gemini        | gemini.google.com | [gemini](https://yosefhayim.github.io/ai-browser-bridge/providers/gemini/)         |
-| DeepSeek      | chat.deepseek.com | [deepseek](https://yosefhayim.github.io/ai-browser-bridge/providers/deepseek/)     |
-| Grok          | grok.com          | [grok](https://yosefhayim.github.io/ai-browser-bridge/providers/grok/)             |
-| Perplexity    | perplexity.ai     | [perplexity](https://yosefhayim.github.io/ai-browser-bridge/providers/perplexity/) |
-| Duck.ai       | duck.ai           | [duck](https://yosefhayim.github.io/ai-browser-bridge/providers/duck/)             |
-| Arena         | arena.ai          | [arena](https://yosefhayim.github.io/ai-browser-bridge/providers/arena/)           |
-| Google Flow   | labs.google       | [flow](https://yosefhayim.github.io/ai-browser-bridge/providers/flow/)             |
-| Claude Design | claude.ai/design  | [design](https://yosefhayim.github.io/ai-browser-bridge/providers/design/)         |
+| Provider          | `--provider` | Ask flags                                                               |
+| ----------------- | ------------ | ----------------------------------------------------------------------- |
+| ChatGPT (default) | `chatgpt`    | `--model`, `--reasoning`, `--file`, `--search`, `--image`, `--research` |
+| Claude            | `claude`     | `--file`                                                                |
+| Gemini            | `gemini`     | `--file`, `--search`, `--image`                                         |
+| Grok              | `grok`       | `--file`, `--image`                                                     |
+| Perplexity        | `perplexity` | `--file`, `--search`, `--research`                                      |
+| DeepSeek          | `deepseek`   | `--file`, `--search`, `--research` (DeepThink)                          |
+| Duck.ai           | `duck`       | `--file` (image or PDF), `--search` or `--image`                        |
+| Arena (Chat)      | `arena`      | `--model`, `--file` (png, jpg, webp), `--search` or `--image`           |
 
-## Links
+`--model` and `--reasoning` take a name shown on the page. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
 
-- [Site](https://yosefhayim.github.io/ai-browser-bridge/)
-- Docs: [overview](https://yosefhayim.github.io/ai-browser-bridge/docs/), [usage](https://yosefhayim.github.io/ai-browser-bridge/docs/usage/), [agents and fan-out](https://yosefhayim.github.io/ai-browser-bridge/docs/agents/), [where state lives](https://yosefhayim.github.io/ai-browser-bridge/docs/state/), [permissions and checkpoints](https://yosefhayim.github.io/ai-browser-bridge/docs/permissions/), [limitations](https://yosefhayim.github.io/ai-browser-bridge/docs/limitations/)
-- [MCP tools](https://yosefhayim.github.io/ai-browser-bridge/#mcp)
-- [CONTEXT.md](CONTEXT.md): how the code is laid out
-- [AGENTS.md](AGENTS.md): commands, tests and release steps for contributors and agents
+## Use from a coding agent
+
+Install the skill so the agent knows the commands:
+
+```bash
+bridge skill install --claude             # ~/.claude/skills
+bridge skill install --codex --project    # <repo>/.agents/skills
+bridge skill install --path ./skills      # any skills folder
+```
+## Development
+
+```bash
+pnpm install
+pnpm bridge doctor   # run from source
+pnpm check           # typecheck, lint, and tests
+pnpm build           # bundle dist/ for npm
+```
 
 ## License
 
-[MIT](LICENSE) © YosefHayim
+MIT

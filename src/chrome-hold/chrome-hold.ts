@@ -1,0 +1,786 @@
+// Keeps one connection to the bridge Chrome open for later commands.
+// That Chrome is a separate profile, so a new command does not ask for permission.
+// Calls for different sites run at the same time; calls for one site wait their turn.
+
+import { spawn } from "node:child_process";
+import { mkdir } from "node:fs/promises";
+import { createConnection, type Socket } from "node:net";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+import {
+  type AttachedChrome,
+  PlaywrightChromeController,
+} from "@/browser/attach-chrome.ts";
+import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
+import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
+import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
+import {
+  DEFAULT_CHAT_SCROLLS,
+  type FileChats,
+  type ProjectAction,
+  type ProjectEdit,
+} from "@/providers/chatgpt/project-list.ts";
+import {
+  type DesignActionExtras,
+  pickDesignAction,
+} from "@/providers/design/design-action.ts";
+import { pickFlowAction } from "@/providers/flow/flow-action.ts";
+import { openNamedSite } from "@/providers/sites/open-site.ts";
+import type {
+  AskLimits,
+  HeldAsk,
+  HoldAddress,
+  HoldAnswer,
+  HoldCall,
+} from "./hold-call.ts";
+import { runHoldWork } from "./hold-work.ts";
+
+export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
+
+export interface HeldAskAnswer {
+  reply: ChatReply;
+  openedHold: boolean;
+}
+
+const allowWaitMilliseconds = 120_000;
+
+export class ChromeHold {
+  private connectingBrowser: Promise<AttachedChrome> | undefined;
+  // Each site has its own line of calls. The newest call in a line is stored here.
+  private readonly siteLanes = new Map<string, Promise<void>>();
+
+  async runHoldCall(
+    call: HoldCall,
+    listener?: ReplyListener,
+    pauseSignal?: AbortSignal,
+  ): Promise<unknown> {
+    const laneName = pickSiteLane(call);
+    const previous = this.siteLanes.get(laneName) ?? Promise.resolve();
+    let releaseLane = markLaneFinished;
+    const lane = new Promise<void>((resolve) => {
+      releaseLane = resolve;
+    });
+
+    this.siteLanes.set(laneName, lane);
+
+    await previous;
+
+    try {
+      const browser = await this.openBrowser(call.address);
+
+      return await runHoldWork(browser, call, listener, pauseSignal);
+    } finally {
+      releaseLane();
+
+      const isLastInLane = this.siteLanes.get(laneName) == lane;
+
+      if (isLastInLane) this.siteLanes.delete(laneName);
+    }
+  }
+
+  // Calls that arrive together share one connect, so Chrome opens once.
+  private async openBrowser(address: HoldAddress): Promise<AttachedChrome> {
+    if (this.connectingBrowser == null) {
+      this.connectingBrowser = this.connectBrowser(address);
+    }
+
+    try {
+      return await this.connectingBrowser;
+    } catch (error) {
+      this.connectingBrowser = undefined;
+      throw error;
+    }
+  }
+
+  private async connectBrowser(address: HoldAddress): Promise<AttachedChrome> {
+    const endpoint = await chooseHoldEndpoint(address);
+    const browser = await PlaywrightChromeController.connect({
+      cdpUrl: endpoint,
+      connectTimeoutMs: allowWaitMilliseconds,
+    });
+
+    // A closed Chrome leaves a dead handle. The next call connects again.
+    browser.onDisconnected(() => {
+      this.connectingBrowser = undefined;
+    });
+
+    return browser;
+  }
+}
+
+// Flow and Design have their own tabs. Every chat call uses its site's tab.
+export function pickSiteLane(call: HoldCall): string {
+  if (call.kind == "flow") return "flow";
+  if (call.kind == "design") return "design";
+
+  return openNamedSite(call.address.provider).id;
+}
+
+// Several commands may start at once. Opening the hold first stops each one
+// from starting a hold of its own.
+export async function startChromeHoldIfClosed(): Promise<void> {
+  const socketPath = getChromeHoldSocketPath();
+  const openSocket = await openHoldSocket(socketPath);
+
+  if (openSocket != null) {
+    openSocket.destroy();
+    return;
+  }
+
+  startDetachedChromeHold();
+
+  const startedSocket = await waitForHoldSocket(socketPath);
+
+  startedSocket.destroy();
+}
+
+export async function chooseHoldEndpoint(
+  address: HoldAddress,
+  startBridge: () => Promise<string> = openBridgeChrome,
+): Promise<string> {
+  if (address.cdpUrl != null) return address.cdpUrl;
+
+  if (address.debugPort != null) return `http://127.0.0.1:${address.debugPort}`;
+
+  return await startBridge();
+}
+
+export function getChromeHoldSocketPath(): string {
+  return join(homedir(), ".ai-browser-bridge", "chrome.sock");
+}
+
+export function parseHeldAsk(askLine: string): HeldAsk {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(askLine);
+  } catch {
+    throw new Error("Chrome hold received an ask it could not read.");
+  }
+
+  const askFields = pickFields(parsed, "Chrome hold received an empty ask.");
+  const limits = pickFields(
+    askFields["limits"],
+    "Chrome hold received an ask without its limits.",
+  );
+  const target = pickFields(
+    askFields["target"],
+    "Chrome hold received an ask without its target.",
+  );
+  const startNew = limits["startNew"];
+
+  if (typeof startNew != "boolean") {
+    throw new Error("Chrome hold received an ask without startNew.");
+  }
+
+  const heldAsk: HeldAsk = {
+    prompt: pickRequiredString(askFields, "prompt"),
+    target: pickAskTarget(target),
+    limits: { startNew },
+  };
+  const timeoutMs = pickOptionalPort(limits, "timeoutMs");
+  const conversationId = pickOptionalString(limits, "conversationId");
+  const cdpUrl = pickOptionalString(limits, "cdpUrl");
+  const debugPort = pickOptionalPort(limits, "debugPort");
+
+  if (timeoutMs != null) heldAsk.limits.timeoutMs = timeoutMs;
+  if (conversationId != null) heldAsk.limits.conversationId = conversationId;
+  if (cdpUrl != null) heldAsk.limits.cdpUrl = cdpUrl;
+  if (debugPort != null) heldAsk.limits.debugPort = debugPort;
+
+  return heldAsk;
+}
+
+export async function askThroughChromeHold(
+  request: HeldAsk,
+  listener?: ReplyListener,
+  provider?: string,
+): Promise<HeldAskAnswer> {
+  const address: HoldAddress = {};
+
+  if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
+  if (request.limits.debugPort != null) {
+    address.debugPort = request.limits.debugPort;
+  }
+  const isProviderNamed = provider != null && provider.length > 0;
+
+  if (isProviderNamed) address.provider = provider;
+
+  const holdAnswer = await callThroughChromeHold(
+    { kind: "ask", address, ask: request },
+    listener,
+  );
+
+  return {
+    reply: pickChatReply(pickReplyFields(holdAnswer.heldMessage)),
+    openedHold: holdAnswer.openedHold,
+  };
+}
+
+export async function callThroughChromeHold(
+  call: HoldCall,
+  listener?: ReplyListener,
+): Promise<HoldAnswer> {
+  const socketPath = getChromeHoldSocketPath();
+  let socket = await openHoldSocket(socketPath);
+  let openedHold = false;
+
+  if (socket == null) {
+    startDetachedChromeHold();
+    openedHold = true;
+    socket = await waitForHoldSocket(socketPath);
+  }
+
+  const holdReply = await sendHoldCall(socket, call, listener);
+
+  return { openedHold, heldMessage: holdReply };
+}
+
+export async function sendHoldCall(
+  socket: Socket,
+  call: unknown,
+  listener?: ReplyListener,
+): Promise<unknown> {
+  socket.write(`${JSON.stringify(call)}\n`);
+
+  return await getHeldReply(socket, listener);
+}
+
+export function startDetachedChromeHold(): void {
+  // From source the hold script is TypeScript and runs through tsx.
+  // The npm package runs the built hold-chrome.mjs that sits beside this file.
+  const isRunningFromTypeScript = import.meta.url.endsWith(".ts");
+
+  if (isRunningFromTypeScript) {
+    const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
+    const tsxCli = join(packageRoot, "node_modules", "tsx", "dist", "cli.mjs");
+    const holdScript = fileURLToPath(
+      new URL("./hold-chrome.ts", import.meta.url),
+    );
+    const typeScriptHold = spawn(process.execPath, [tsxCli, holdScript], {
+      detached: true,
+      stdio: "ignore",
+      cwd: packageRoot,
+    });
+
+    typeScriptHold.unref();
+    return;
+  }
+
+  const builtHoldScript = fileURLToPath(
+    new URL("./hold-chrome.mjs", import.meta.url),
+  );
+  const builtHold = spawn(process.execPath, [builtHoldScript], {
+    detached: true,
+    stdio: "ignore",
+  });
+
+  builtHold.unref();
+}
+
+export async function openHoldSocket(
+  socketPath: string,
+): Promise<Socket | undefined> {
+  const parentDirectory = dirname(socketPath);
+
+  await mkdir(parentDirectory, { recursive: true });
+
+  return await new Promise((resolve) => {
+    const socket = createConnection(socketPath);
+
+    socket.once("connect", reportOpen);
+    socket.once("error", reportClosed);
+
+    function reportOpen(): void {
+      socket.off("error", reportClosed);
+      resolve(socket);
+    }
+
+    function reportClosed(): void {
+      socket.destroy();
+      resolve(undefined);
+    }
+  });
+}
+
+async function waitForHoldSocket(socketPath: string): Promise<Socket> {
+  const deadline = Date.now() + allowWaitMilliseconds;
+  var socket = await openHoldSocket(socketPath);
+
+  while (socket == null && Date.now() < deadline) {
+    await setTimeout(200);
+    socket = await openHoldSocket(socketPath);
+  }
+
+  if (socket == null) {
+    throw new Error("The shared Chrome connection did not open.");
+  }
+
+  return socket;
+}
+
+async function getHeldReply(
+  socket: Socket,
+  listener: ReplyListener | undefined,
+): Promise<unknown> {
+  var buffer = "";
+  var reply: unknown;
+  var sawReply = false;
+  var newline = -1;
+
+  socket.setEncoding("utf8");
+
+  for await (const socketChunk of socket) {
+    buffer += String(socketChunk);
+    newline = buffer.indexOf("\n");
+
+    while (newline >= 0) {
+      const holdLine = buffer.slice(0, newline);
+
+      buffer = buffer.slice(newline + 1);
+      const hasHoldLine = holdLine.length > 0;
+
+      if (hasHoldLine) {
+        const nextReply = applyHoldLine(holdLine, listener);
+
+        if (nextReply !== undefined) {
+          reply = nextReply;
+          sawReply = true;
+        }
+      }
+
+      newline = buffer.indexOf("\n");
+    }
+  }
+
+  if (sawReply == false) {
+    throw new Error("Chrome hold closed before a reply.");
+  }
+
+  return reply;
+}
+
+function applyHoldLine(
+  holdLine: string,
+  listener: ReplyListener | undefined,
+): unknown {
+  const message = pickFields(
+    JSON.parse(holdLine),
+    "Chrome hold sent an empty line.",
+  );
+  const error = message["error"];
+  const progress = message["progress"];
+
+  if (typeof error == "string") throw new Error(error);
+
+  if (typeof progress == "string") {
+    if (listener != null) void listener.receive(progress);
+
+    return undefined;
+  }
+
+  if ("result" in message) return message["result"];
+
+  return message;
+}
+
+function pickReplyFields(unparsedReply: unknown): Record<string, unknown> {
+  return pickFields(
+    unparsedReply,
+    "Chrome hold sent a reply it could not read.",
+  );
+}
+
+function pickChatReply(message: Record<string, unknown>): ChatReply {
+  const providerName = message["provider"];
+
+  if (typeof providerName != "string") {
+    throw new Error("Chrome hold sent a reply from an unknown provider.");
+  }
+
+  if (
+    providerName == "chatgpt" ||
+    providerName == "claude" ||
+    providerName == "gemini" ||
+    providerName == "grok" ||
+    providerName == "perplexity" ||
+    providerName == "deepseek" ||
+    providerName == "duck" ||
+    providerName == "arena"
+  ) {
+    return {
+      provider: providerName,
+      reply: pickRequiredString(message, "reply"),
+      conversationUrl: pickRequiredString(message, "conversationUrl"),
+    };
+  }
+
+  throw new Error("Chrome hold sent a reply from an unknown provider.");
+}
+
+function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
+  const target: AskTarget = {};
+  const query = pickOptionalString(askTargetFields, "query");
+  const model = pickOptionalString(askTargetFields, "model");
+  const reasoning = pickOptionalString(askTargetFields, "reasoning");
+  const mode = pickOptionalString(askTargetFields, "mode");
+  const stop = askTargetFields["stop"] == true;
+
+  if (query != null) target.query = query;
+  if (model != null) target.model = model;
+  if (reasoning != null) target.reasoning = reasoning;
+  if (mode != null && mode.length > 0) target.mode = mode;
+  if (stop) target.stop = true;
+
+  const tools = pickAskTools(askTargetFields["tools"]);
+
+  if (tools != null) target.tools = tools;
+
+  return target;
+}
+
+export function parseHoldCall(callLine: string): HoldCall {
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(callLine);
+  } catch {
+    throw new Error("Chrome hold received a request it could not read.");
+  }
+
+  const callFields = pickFields(
+    parsed,
+    "Chrome hold received an empty request.",
+  );
+  const callKind = callFields["kind"];
+  const address = pickHoldAddress(callFields["address"]);
+
+  if (callKind == null || callKind == "ask") {
+    let askMessage: unknown = callFields;
+
+    if (callKind == "ask") askMessage = callFields["ask"];
+
+    return {
+      kind: "ask",
+      address,
+      ask: parseHeldAsk(JSON.stringify(askMessage)),
+    };
+  }
+
+  if (callKind == "conversations") {
+    return pickQueryCall("conversations", address, callFields);
+  }
+
+  if (callKind == "thread") {
+    return pickQueryCall("thread", address, callFields);
+  }
+
+  if (callKind == "projects") {
+    return {
+      kind: "projects",
+      address,
+      action: pickProjectAction(callFields["action"]),
+    };
+  }
+
+  if (callKind == "desk") {
+    const deskCall: HoldCall = {
+      kind: "desk",
+      address,
+      desk: pickChatDeskAction(pickWordList(callFields, "deskWords")),
+    };
+    const connectorUrl = pickOptionalString(callFields, "connectorUrl");
+
+    if (connectorUrl != null) deskCall.connectorUrl = connectorUrl;
+
+    return deskCall;
+  }
+
+  if (callKind == "flow") {
+    return {
+      kind: "flow",
+      address,
+      studio: pickFlowAction(
+        pickWordList(callFields, "flowWords"),
+        pickFilePaths(callFields),
+        pickOptionalString(callFields, "flowDirectory"),
+      ),
+    };
+  }
+
+  if (callKind == "design") {
+    return {
+      kind: "design",
+      address,
+      designAction: pickDesignAction(
+        pickWordList(callFields, "designWords"),
+        pickDesignExtras(callFields),
+      ),
+    };
+  }
+
+  throw new Error("Chrome hold received an unknown request.");
+}
+
+function pickWordList(fields: Record<string, unknown>, key: string): string[] {
+  const listedWords = fields[key];
+
+  if (Array.isArray(listedWords) == false) {
+    throw new Error("Chrome hold received a request it could not read.");
+  }
+
+  const words: string[] = [];
+
+  for (const word of listedWords) {
+    if (typeof word != "string") {
+      throw new Error("Chrome hold received a request it could not read.");
+    }
+
+    words.push(word);
+  }
+
+  return words;
+}
+
+function pickDesignExtras(fields: Record<string, unknown>): DesignActionExtras {
+  const extras: DesignActionExtras = {};
+  const designPrompt = pickOptionalString(fields, "designPrompt");
+  const designEffort = pickOptionalString(fields, "designEffort");
+  const filePaths = pickFilePaths(fields);
+
+  const designTemplate = pickOptionalString(fields, "designTemplate");
+  const designConversation = pickOptionalString(fields, "designConversation");
+  const designWaitMilliseconds = pickOptionalNumber(
+    fields,
+    "designWaitMilliseconds",
+  );
+
+  if (designPrompt != null) extras.prompt = designPrompt;
+  if (designEffort != null) extras.effort = designEffort;
+  if (filePaths != null) extras.filePaths = filePaths;
+  if (designTemplate != null && designTemplate.length > 0) {
+    extras.template = designTemplate;
+  }
+  if (designConversation != null && designConversation.length > 0) {
+    extras.conversationId = designConversation;
+  }
+  if (designWaitMilliseconds != null) {
+    extras.waitMilliseconds = designWaitMilliseconds;
+  }
+
+  return extras;
+}
+
+function pickQueryCall(
+  callKind: "conversations" | "thread",
+  address: HoldAddress,
+  callFields: Record<string, unknown>,
+): HoldCall {
+  const call: HoldCall = { kind: callKind, address };
+  const query = pickOptionalString(callFields, "query");
+
+  if (query != null) call.query = query;
+
+  return call;
+}
+
+function pickHoldAddress(unparsedAddress: unknown): HoldAddress {
+  if (unparsedAddress == null) return {};
+
+  const addressFields = pickFields(
+    unparsedAddress,
+    "Chrome hold received an empty address.",
+  );
+  const address: HoldAddress = {};
+  const cdpUrl = pickOptionalString(addressFields, "cdpUrl");
+  const debugPort = pickOptionalPort(addressFields, "debugPort");
+  const provider = pickOptionalString(addressFields, "provider");
+
+  if (cdpUrl != null) address.cdpUrl = cdpUrl;
+  if (debugPort != null) address.debugPort = debugPort;
+  if (provider != null) address.provider = provider;
+
+  return address;
+}
+
+function pickProjectAction(unparsedAction: unknown): ProjectAction {
+  const actionFields = pickFields(
+    unparsedAction,
+    "Chrome hold received a project action it could not read.",
+  );
+  const actionName = pickProjectName(actionFields["name"]);
+  const dryRun = actionFields["dryRun"] == true;
+
+  if (actionName == "file") {
+    const filing: FileChats = {
+      name: actionName,
+      dryRun,
+      scrolls: pickScrolls(actionFields["scrolls"]),
+    };
+    const title = pickOptionalString(actionFields, "title");
+
+    if (title != null) filing.title = title;
+
+    return filing;
+  }
+
+  const action: ProjectEdit = { name: actionName, dryRun };
+  const project = pickOptionalString(actionFields, "project");
+  const nextName = pickOptionalString(actionFields, "nextName");
+
+  if (project != null) action.project = project;
+  if (nextName != null) action.nextName = nextName;
+
+  return action;
+}
+
+function pickScrolls(unparsedScrolls: unknown): number {
+  if (typeof unparsedScrolls != "number") return DEFAULT_CHAT_SCROLLS;
+  if (Number.isInteger(unparsedScrolls) == false) return DEFAULT_CHAT_SCROLLS;
+  const isScrollTooSmall = unparsedScrolls < 1;
+
+  if (isScrollTooSmall) return DEFAULT_CHAT_SCROLLS;
+
+  return unparsedScrolls;
+}
+
+function pickProjectName(unparsedName: unknown): ProjectAction["name"] {
+  if (unparsedName == "list") return "list";
+  if (unparsedName == "create") return "create";
+  if (unparsedName == "rename") return "rename";
+  if (unparsedName == "file") return "file";
+
+  throw new Error("Chrome hold received an unknown project action.");
+}
+
+function pickAskTools(unparsedTools: unknown): AskTools | undefined {
+  if (unparsedTools == null) return undefined;
+
+  const toolFields = pickFields(
+    unparsedTools,
+    "Chrome hold received ask tools it could not read.",
+  );
+  const tools: AskTools = {
+    search: toolFields["search"] == true,
+    image: toolFields["image"] == true,
+    research: toolFields["research"] == true,
+  };
+  const filePaths = pickFilePaths(toolFields);
+
+  if (filePaths != null) tools.filePaths = filePaths;
+
+  return tools;
+}
+
+function pickFields(
+  unparsedFields: unknown,
+  failure: string,
+): Record<string, unknown> {
+  if (
+    unparsedFields == null ||
+    typeof unparsedFields != "object" ||
+    Array.isArray(unparsedFields)
+  ) {
+    throw new Error(failure);
+  }
+
+  const copiedFields: Record<string, unknown> = {};
+
+  for (const [key, field] of Object.entries(unparsedFields)) {
+    copiedFields[key] = field;
+  }
+
+  return copiedFields;
+}
+
+function pickRequiredString(
+  fields: Record<string, unknown>,
+  key: string,
+): string {
+  const field = fields[key];
+  const isFieldMissing = typeof field != "string" || field.length == 0;
+
+  if (isFieldMissing) {
+    throw new Error(`Chrome hold is missing ${key}.`);
+  }
+
+  return field;
+}
+
+function pickFilePaths(
+  fields: Record<string, unknown>,
+): readonly string[] | undefined {
+  const listedPaths = fields["filePaths"];
+
+  if (listedPaths == null) return undefined;
+
+  if (Array.isArray(listedPaths) == false) {
+    throw new Error("Chrome hold received filePaths as the wrong type.");
+  }
+
+  const filePaths: string[] = [];
+
+  for (const filePath of listedPaths) {
+    if (typeof filePath != "string") {
+      throw new Error("Chrome hold received filePaths as the wrong type.");
+    }
+
+    filePaths.push(filePath);
+  }
+
+  if (filePaths.length == 0) return undefined;
+
+  return filePaths;
+}
+
+function pickOptionalNumber(
+  fields: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const field = fields[key];
+
+  if (field == null) return undefined;
+
+  if (typeof field != "number" || Number.isFinite(field) == false) {
+    throw new Error(`Chrome hold received ${key} as the wrong type.`);
+  }
+
+  return field;
+}
+
+function pickOptionalString(
+  fields: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const field = fields[key];
+
+  if (field == null) return undefined;
+  if (typeof field != "string") {
+    throw new Error(`Chrome hold received ${key} as the wrong type.`);
+  }
+
+  return field;
+}
+
+function pickOptionalPort(
+  fields: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const field = fields[key];
+
+  if (field == null) return undefined;
+
+  const isWholeNumber = typeof field == "number" && Number.isInteger(field);
+  const isPort = isWholeNumber && field > 0;
+
+  if (isPort == false) {
+    throw new Error(`Chrome hold received ${key} as the wrong type.`);
+  }
+
+  return field;
+}
+
+function markLaneFinished(): void {}

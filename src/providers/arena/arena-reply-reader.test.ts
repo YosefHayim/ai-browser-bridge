@@ -1,0 +1,77 @@
+import { describe, expect, test } from "vitest";
+import { createIdleTab } from "@/browser/idle-tab.ts";
+import { waitForReply } from "./arena-reply-reader.ts";
+
+interface ArenaPagePlayback {
+  replyFrames: string[][];
+  failureFrames: (string | null)[];
+}
+
+function createArenaTab(playback: ArenaPagePlayback) {
+  let replyIndex = 0;
+  let failureIndex = 0;
+
+  return createIdleTab({
+    async evaluate(browserFunction: (...pageArguments: never) => unknown) {
+      const isFailureQuestion = browserFunction.name == "getArenaFailure";
+
+      if (isFailureQuestion) {
+        const lastFailureIndex = playback.failureFrames.length - 1;
+        const failure =
+          playback.failureFrames[Math.min(failureIndex, lastFailureIndex)];
+
+        failureIndex += 1;
+
+        return (failure ?? null) as never;
+      }
+
+      const lastReplyIndex = playback.replyFrames.length - 1;
+      const replies =
+        playback.replyFrames[Math.min(replyIndex, lastReplyIndex)];
+
+      replyIndex += 1;
+
+      return (replies ?? []) as never;
+    },
+  });
+}
+
+describe("waitForReply", () => {
+  test("returns the reply after it stops growing", async () => {
+    const page = createArenaTab({
+      replyFrames: [["older"], ["older", "ready"], ["older", "ready"]],
+      failureFrames: [null],
+    });
+    const reply = await waitForReply(page, ["older"], 2_000);
+
+    expect(reply).toBe("ready");
+  });
+
+  test("stops with Arena's message when the answer fails", async () => {
+    const failure = "Something went wrong while generating the response.";
+    const page = createArenaTab({
+      replyFrames: [["older"]],
+      failureFrames: [null, failure],
+    });
+
+    await expect(waitForReply(page, ["older"], 2_000)).rejects.toThrow(
+      `Arena failed: ${failure}`,
+    );
+  });
+
+  test("ignores a failure that was on the page before the ask", async () => {
+    const failure = "Something went wrong while generating the response.";
+    const page = createArenaTab({
+      replyFrames: [
+        ["older"],
+        ["older"],
+        ["older", "ready"],
+        ["older", "ready"],
+      ],
+      failureFrames: [failure],
+    });
+    const reply = await waitForReply(page, ["older"], 2_000);
+
+    expect(reply).toBe("ready");
+  });
+});

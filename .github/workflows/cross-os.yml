@@ -4,7 +4,6 @@ name: Cross OS
     branches:
       - main
     paths:
-      - "src/operating-system/**"
       - "src/browser/**"
       - ".github/workflows/cross-os.yml"
   workflow_dispatch: null
@@ -31,5 +30,5 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup workspace
         uses: ./.github/actions/setup
-      - name: Run operating system and browser tests
-        run: pnpm exec vitest run src/operating-system src/browser
+      - name: Run browser tests
+        run: pnpm exec vitest run src/browser
