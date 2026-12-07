@@ -5,6 +5,14 @@ inputs:
     description: Registry used when publishing a package.
     required: false
     default: ""
+  cache:
+    description: Restore and save the shared pnpm store cache. The publish job turns it off.
+    required: false
+    default: "true"
+  ignore-scripts:
+    description: Skip dependency install scripts. The publish job turns them off.
+    required: false
+    default: "false"
 runs:
   using: composite
   steps:
@@ -17,10 +25,12 @@ runs:
     - name: Set up pnpm
       uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
     - name: Locate dependency cache
+      if: inputs.cache == 'true'
       id: store
       shell: bash
       run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
     - name: Cache dependencies
+      if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.store.outputs.path }}
@@ -28,4 +38,11 @@ runs:
         restore-keys: pnpm-store-${{ runner.os }}-${{ runner.arch }}-node24-
     - name: Install dependencies
       shell: bash
-      run: pnpm install --frozen-lockfile
+      env:
+        IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
+      run: |
+        if [ "$IGNORE_SCRIPTS" = "true" ]; then
+          pnpm install --frozen-lockfile --ignore-scripts
+        else
+          pnpm install --frozen-lockfile
+        fi

@@ -1,7 +1,7 @@
 // Holds the bridge Chrome connection after the first command.
 // Later commands talk to this process over a local socket.
 
-import { mkdir, rm } from "node:fs/promises";
+import { chmod, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
 import { ReplyListener } from "@/chat/reply-listener.ts";
@@ -11,6 +11,14 @@ import {
   openHoldSocket,
   parseHoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
+import { getRequestLine, sendHoldAnswer } from "@/chrome-hold/hold-request.ts";
+import { createPrivateFolder } from "@/common/private-folder.ts";
+
+// An ask with its prompt and file paths fits well inside this.
+const largestRequestCharacters = 4 * 1024 * 1024;
+// A command writes its request as soon as it connects.
+const requestWaitMilliseconds = 30_000;
+const ownerOnlySocketMode = 0o600;
 
 class HoldReplyForwarder extends ReplyListener {
   private readonly socket: Socket;
@@ -33,7 +41,8 @@ if (existingHold != null) {
   process.exit(0);
 }
 
-await mkdir(dirname(socketPath), { recursive: true });
+// The private folder is what keeps other users out; the socket mode backs it up.
+await createPrivateFolder(dirname(socketPath));
 await rm(socketPath, { force: true });
 
 const hold = new ChromeHold();
@@ -50,6 +59,8 @@ try {
   throw error;
 }
 
+await chmod(socketPath, ownerOnlySocketMode);
+
 function acceptHeldAsk(socket: Socket): void {
   void answerHeldAsk(socket);
 }
@@ -65,56 +76,32 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
     pause.abort();
   }
 
+  let answer: unknown;
+
   try {
-    const request = parseHoldCall(await getRequestLine(socket));
+    const requestLine = await getRequestLine(socket, {
+      largestRequestCharacters,
+      requestWaitMilliseconds,
+    });
+    const request = parseHoldCall(requestLine);
     const forwarder = new HoldReplyForwarder(socket);
     const reply = await hold.runHoldCall(request, forwarder, pause.signal);
     let storedReply = reply;
 
     if (reply == null) storedReply = null;
 
-    let message: unknown = { result: storedReply };
+    answer = { result: storedReply };
 
-    if (request.kind == "ask") message = reply;
-
-    socket.write(`${JSON.stringify(message)}\n`);
+    if (request.kind == "ask") answer = reply;
   } catch (error) {
     let message = String(error);
 
     if (error instanceof Error) message = error.message;
 
-    socket.write(`${JSON.stringify({ error: message })}\n`);
-  } finally {
-    socket.end();
+    answer = { error: message };
   }
-}
 
-function getRequestLine(socket: Socket): Promise<string> {
-  let received = "";
-
-  socket.setEncoding("utf8");
-
-  return new Promise((resolve, reject) => {
-    socket.on("data", receiveRequestChunk);
-    socket.once("end", reportClosed);
-    socket.once("error", reject);
-
-    function receiveRequestChunk(chunk: string): void {
-      received += chunk;
-
-      const newline = received.indexOf("\n");
-
-      if (newline < 0) return;
-
-      socket.off("data", receiveRequestChunk);
-      socket.off("end", reportClosed);
-      resolve(received.slice(0, newline));
-    }
-
-    function reportClosed(): void {
-      reject(new Error("Chrome hold received a closed ask."));
-    }
-  });
+  sendHoldAnswer(socket, answer);
 }
 
 function listen(server: Server, path: string): Promise<void> {

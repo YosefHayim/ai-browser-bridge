@@ -3,10 +3,10 @@
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { createPrivateFolder } from "@/common/private-folder.ts";
 import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 
 // The everyday Chrome already listens on 9222 in inspect mode, and that mode
@@ -39,7 +39,6 @@ export function listBridgeChromeArguments(
 ): string[] {
   return [
     `--remote-debugging-port=${port}`,
-    "--remote-allow-origins=*",
     `--user-data-dir=${profileRoot}`,
     "--no-first-run",
     "--no-default-browser-check",
@@ -87,11 +86,12 @@ export async function openBridgeChrome(
   launch: BridgeChromeLaunch = getDefaultBridgeChromeLaunch(),
 ): Promise<string> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
+  // A profile from an older version may be open to other users, even while Chrome runs.
+  await createPrivateFolder(launch.profileRoot);
+
   const alreadyOpen = await launch.isVersionReady(endpoint);
 
   if (alreadyOpen) return endpoint;
-
-  await mkdir(launch.profileRoot, { recursive: true });
 
   const chromeArguments = listBridgeChromeArguments(
     launch.profileRoot,

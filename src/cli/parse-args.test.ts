@@ -193,3 +193,12 @@ describe("ask tools and project filing", () => {
     expect(ask.flags.file).toEqual(["a.txt", "b.txt"]);
   });
 });
+
+describe("parseCli secret files", () => {
+  test("refuses secret files unless --allow-secret-file is passed", () => {
+    expect(parseCli(["ask", "hi"]).flags.allowSecretFile).toBe(false);
+    expect(
+      parseCli(["ask", "hi", "--allow-secret-file"]).flags.allowSecretFile,
+    ).toBe(true);
+  });
+});

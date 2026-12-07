@@ -1,5 +1,8 @@
 // Prints the answer a Chrome hold returned.
 // JSON is for scripts. A list prints one line each, and an empty answer prints Done.
+// Page text can hold terminal control codes, so the human form drops them.
+
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
 
 export function describeHoldAnswer(
   heldMessage: unknown,
@@ -7,6 +10,10 @@ export function describeHoldAnswer(
 ): string {
   if (isForScripts) return getHeldLines(heldMessage);
 
+  return removeTerminalControls(describeHeldMessage(heldMessage));
+}
+
+function describeHeldMessage(heldMessage: unknown): string {
   if (heldMessage == null) return "Done.\n";
 
   if (Array.isArray(heldMessage)) {

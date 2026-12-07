@@ -208,3 +208,45 @@ describe("sendHoldCall", () => {
     }
   });
 });
+
+describe("hold addresses", () => {
+  function createAskLine(limits: object): string {
+    return JSON.stringify({
+      prompt: "hello",
+      target: {},
+      limits: { startNew: true, ...limits },
+    });
+  }
+
+  test("refuses a port outside 1 to 65535", () => {
+    expect(() => parseHeldAsk(createAskLine({ debugPort: 70_000 }))).toThrow(
+      "outside 1 to 65535",
+    );
+    expect(() => parseHeldAsk(createAskLine({ debugPort: 0 }))).toThrow(
+      "outside 1 to 65535",
+    );
+  });
+
+  test("refuses a CDP URL on another computer", () => {
+    expect(() =>
+      parseHeldAsk(createAskLine({ cdpUrl: "http://203.0.113.9:9222" })),
+    ).toThrow();
+    expect(() =>
+      parseHoldCall(
+        JSON.stringify({
+          kind: "ask",
+          address: { cdpUrl: "ws://203.0.113.9:9222" },
+          ask: { prompt: "hello", target: {}, limits: { startNew: true } },
+        }),
+      ),
+    ).toThrow();
+  });
+
+  test("keeps a local CDP URL", () => {
+    const heldAsk = parseHeldAsk(
+      createAskLine({ cdpUrl: "http://127.0.0.1:9333" }),
+    );
+
+    expect(heldAsk.limits.cdpUrl).toBe("http://127.0.0.1:9333");
+  });
+});

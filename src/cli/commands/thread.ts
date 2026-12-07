@@ -7,6 +7,7 @@ import {
 } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import {
   describePageThread,
   type PageTurn,
@@ -34,7 +35,7 @@ export async function runThread(
     return;
   }
 
-  process.stdout.write(describePageThread(turns));
+  process.stdout.write(removeTerminalControls(describePageThread(turns)));
 }
 
 function pickPageTurns(heldTurns: unknown): PageTurn[] {

@@ -3,7 +3,6 @@
 // Calls for different sites run at the same time; calls for one site wait their turn.
 
 import { spawn } from "node:child_process";
-import { mkdir } from "node:fs/promises";
 import { createConnection, type Socket } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -14,8 +13,10 @@ import {
   PlaywrightChromeController,
 } from "@/browser/attach-chrome.ts";
 import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
+import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { createPrivateFolder } from "@/common/private-folder.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
@@ -181,9 +182,9 @@ export function parseHeldAsk(askLine: string): HeldAsk {
     target: pickAskTarget(target),
     limits: { startNew },
   };
-  const timeoutMs = pickOptionalPort(limits, "timeoutMs");
+  const timeoutMs = pickOptionalWholeNumber(limits, "timeoutMs");
   const conversationId = pickOptionalString(limits, "conversationId");
-  const cdpUrl = pickOptionalString(limits, "cdpUrl");
+  const cdpUrl = pickOptionalCdpUrl(limits);
   const debugPort = pickOptionalPort(limits, "debugPort");
 
   if (timeoutMs != null) heldAsk.limits.timeoutMs = timeoutMs;
@@ -284,9 +285,7 @@ export function startDetachedChromeHold(): void {
 export async function openHoldSocket(
   socketPath: string,
 ): Promise<Socket | undefined> {
-  const parentDirectory = dirname(socketPath);
-
-  await mkdir(parentDirectory, { recursive: true });
+  await createPrivateFolder(dirname(socketPath));
 
   return await new Promise((resolve) => {
     const socket = createConnection(socketPath);
@@ -322,6 +321,9 @@ async function waitForHoldSocket(socketPath: string): Promise<Socket> {
   return socket;
 }
 
+// A reply with generated pages or many files can be large, but never this large.
+const largestHoldReplyCharacters = 16 * 1024 * 1024;
+
 async function getHeldReply(
   socket: Socket,
   listener: ReplyListener | undefined,
@@ -336,6 +338,13 @@ async function getHeldReply(
   for await (const socketChunk of socket) {
     buffer += String(socketChunk);
     newline = buffer.indexOf("\n");
+    const isUnfinishedLineTooLong =
+      newline < 0 && buffer.length > largestHoldReplyCharacters;
+
+    if (isUnfinishedLineTooLong) {
+      socket.destroy();
+      throw new Error("Chrome hold sent a reply line that is too long.");
+    }
 
     while (newline >= 0) {
       const holdLine = buffer.slice(0, newline);
@@ -595,7 +604,7 @@ function pickHoldAddress(unparsedAddress: unknown): HoldAddress {
     "Chrome hold received an empty address.",
   );
   const address: HoldAddress = {};
-  const cdpUrl = pickOptionalString(addressFields, "cdpUrl");
+  const cdpUrl = pickOptionalCdpUrl(addressFields);
   const debugPort = pickOptionalPort(addressFields, "debugPort");
   const provider = pickOptionalString(addressFields, "provider");
 
@@ -765,6 +774,24 @@ function pickOptionalString(
   return field;
 }
 
+function pickOptionalWholeNumber(
+  fields: Record<string, unknown>,
+  key: string,
+): number | undefined {
+  const field = fields[key];
+
+  if (field == null) return undefined;
+
+  const isPositiveWholeNumber =
+    typeof field == "number" && Number.isInteger(field) && field > 0;
+
+  if (isPositiveWholeNumber == false) {
+    throw new Error(`Chrome hold received ${key} as the wrong type.`);
+  }
+
+  return field;
+}
+
 function pickOptionalPort(
   fields: Record<string, unknown>,
   key: string,
@@ -773,14 +800,32 @@ function pickOptionalPort(
 
   if (field == null) return undefined;
 
-  const isWholeNumber = typeof field == "number" && Number.isInteger(field);
-  const isPort = isWholeNumber && field > 0;
+  const isPort = typeof field == "number" && isPortNumber(field);
 
   if (isPort == false) {
-    throw new Error(`Chrome hold received ${key} as the wrong type.`);
+    throw new Error(`Chrome hold received ${key} outside 1 to 65535.`);
   }
 
   return field;
+}
+
+// The hold socket is private, but the hold still refuses a remote Chrome on its own.
+function pickOptionalCdpUrl(
+  fields: Record<string, unknown>,
+): string | undefined {
+  const cdpUrl = pickOptionalString(fields, "cdpUrl");
+
+  if (cdpUrl == null) return undefined;
+
+  const isCdpUrlLocal = isLoopbackCdpUrl(cdpUrl);
+
+  if (isCdpUrlLocal == false) {
+    throw new Error(
+      "Chrome hold received a cdpUrl that is not on this computer.",
+    );
+  }
+
+  return cdpUrl;
 }
 
 function markLaneFinished(): void {}

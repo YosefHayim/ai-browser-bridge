@@ -16,3 +16,14 @@ describe("describeHoldAnswer", () => {
     );
   });
 });
+
+describe("describeHoldAnswer with page text", () => {
+  test("drops terminal escape codes from text a page sent", () => {
+    expect(describeHoldAnswer("title\u001b]0;owned\u0007", false)).toBe(
+      "title]0;owned\n",
+    );
+    expect(
+      describeHoldAnswer([{ id: "chat-1", title: "a\u001b[2Jb" }], false),
+    ).toBe("chat-1\ta[2Jb\n");
+  });
+});

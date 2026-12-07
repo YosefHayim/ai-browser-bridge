@@ -11,6 +11,9 @@ import {
 } from "./bridge-chrome.ts";
 
 const runCommand = promisify(execFile);
+// A process listing answers in well under a second; a stuck one must not hang the command.
+const processListingTimeoutMilliseconds = 10_000;
+const largestProcessListingBytes = 16 * 1024 * 1024;
 const stopWaitMilliseconds = 10_000;
 const stopPollMilliseconds = 250;
 
@@ -91,17 +94,25 @@ async function listRunningProcesses(): Promise<string> {
   const isWindows = process.platform == "win32";
 
   if (isWindows) {
-    const listing = await runCommand("powershell", [
-      "-NoProfile",
-      "-Command",
-      'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }',
-    ]);
+    const listing = await runCommand(
+      "powershell",
+      [
+        "-NoProfile",
+        "-Command",
+        'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }',
+      ],
+      {
+        timeout: processListingTimeoutMilliseconds,
+        maxBuffer: largestProcessListingBytes,
+      },
+    );
 
     return listing.stdout;
   }
 
   const listing = await runCommand("ps", ["ax", "-o", "pid=,command="], {
-    maxBuffer: 16 * 1024 * 1024,
+    timeout: processListingTimeoutMilliseconds,
+    maxBuffer: largestProcessListingBytes,
   });
 
   return listing.stdout;

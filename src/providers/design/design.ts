@@ -2,9 +2,10 @@
 // Projects, files, and sharing go through Design's own service. The composer and model menu use the page controls.
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { findPathInsideFolder } from "@/common/folder-path.ts";
 
 const DESIGN_LABEL = "Design";
 const DESIGN_HOME_URL = "https://claude.ai/design";
@@ -2468,11 +2469,9 @@ function pickStoredFiles(reply: Record<string, unknown>): DesignStoredFile[] {
 }
 
 function joinDownloadPath(directory: string, projectPath: string): string {
-  const root = resolve(directory);
-  const target = resolve(root, projectPath);
-  const isInsideRoot = target.startsWith(`${root}${sep}`);
+  const target = findPathInsideFolder(directory, projectPath);
 
-  if (isInsideRoot) return target;
+  if (target != null) return target;
 
   throw new Error(
     `${DESIGN_LABEL} file path escapes the download folder: ${projectPath}`,

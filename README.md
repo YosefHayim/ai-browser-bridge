@@ -71,6 +71,14 @@ bridge skill install --claude             # ~/.claude/skills
 bridge skill install --codex --project    # <repo>/.agents/skills
 bridge skill install --path ./skills      # any skills folder
 ```
+## Security
+
+- The bridge Chrome listens for DevTools on `127.0.0.1:9333`. Any program running as your user on this computer can drive it and the sites you signed in to there, so only run the bridge on a computer you trust.
+- `--cdp-url` takes only a local address (`127.0.0.1`, `localhost`, or `[::1]`).
+- `~/.ai-browser-bridge` (the Chrome profile and the hold socket) is created readable by your user only.
+- `--file` refuses paths that look like keys or credentials, such as `~/.ssh`, `~/.aws`, `.env`, and `*.pem`. Pass `--allow-secret-file` to send one anyway. The same check runs on file paths in `ask-many` and `ask-series` lists. It matches names and folders, so treat it as a guardrail against mistakes, not a wall: a copied or renamed secret still gets through.
+- `ask-series` saves replies under `.bridge/` in the repository and writes a `.gitignore` there so Git skips them.
+
 ## Development
 
 ```bash

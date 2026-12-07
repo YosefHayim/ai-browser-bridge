@@ -1,3 +1,4 @@
+import { chmod, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -23,7 +24,7 @@ describe("listBridgeChromeArguments", () => {
     expect(chromeArguments).toContain(
       `--remote-debugging-port=${BRIDGE_DEBUG_PORT}`,
     );
-    expect(chromeArguments).toContain("--remote-allow-origins=*");
+    expect(chromeArguments).not.toContain("--remote-allow-origins=*");
     expect(chromeArguments).toContain(`--user-data-dir=${profileRoot}`);
     expect(chromeArguments.join(" ")).not.toContain("Application Support");
   });
@@ -120,3 +121,27 @@ function createRecordingLaunch(
     started.push(chromeArguments);
   }
 }
+
+describe("openBridgeChrome profile folder", () => {
+  test.skipIf(process.platform == "win32")(
+    "closes an older profile folder even when Chrome is already open",
+    async () => {
+      const profileRoot = await mkdtemp(join(tmpdir(), "bridge-profile-"));
+      const launch = createRecordingLaunch(async () => true);
+
+      launch.profileRoot = profileRoot;
+      await chmod(profileRoot, 0o755);
+
+      try {
+        await openBridgeChrome(launch);
+
+        const folderStats = await stat(profileRoot);
+
+        expect(folderStats.mode & 0o777).toBe(0o700);
+        expect(launch.started).toEqual([]);
+      } finally {
+        await rm(profileRoot, { recursive: true, force: true });
+      }
+    },
+  );
+});

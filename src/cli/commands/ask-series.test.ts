@@ -1,9 +1,10 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import {
   askSeriesInOrder,
+  createBridgeFolderIgnore,
   isSafeFileLabel,
   listImageFileNames,
   listRemainingPrompts,
@@ -300,5 +301,31 @@ describe("askSeriesInOrder", () => {
     );
 
     expect(sentPrompts).toEqual(["draw b"]);
+  });
+});
+
+describe("createBridgeFolderIgnore", () => {
+  test("keeps saved replies out of Git", async () => {
+    const bridgeFolder = await mkdtemp(join(tmpdir(), "bridge-folder-"));
+
+    createdFolders.push(bridgeFolder);
+
+    await createBridgeFolderIgnore(bridgeFolder);
+
+    expect(await readFile(join(bridgeFolder, ".gitignore"), "utf8")).toBe(
+      "*\n",
+    );
+  });
+
+  test("leaves an ignore file the user already wrote", async () => {
+    const bridgeFolder = await mkdtemp(join(tmpdir(), "bridge-folder-"));
+    const ignorePath = join(bridgeFolder, ".gitignore");
+
+    createdFolders.push(bridgeFolder);
+    await writeFile(ignorePath, "ask-series/\n");
+
+    await createBridgeFolderIgnore(bridgeFolder);
+
+    expect(await readFile(ignorePath, "utf8")).toBe("ask-series/\n");
   });
 });

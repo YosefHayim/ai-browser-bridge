@@ -2,9 +2,10 @@
 // It reads the open project and clicks the same studio controls Flow shows.
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { findPathInsideFolder } from "@/common/folder-path.ts";
 import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
 
 const clipMenuSelector = '[data-bridge-kebab="1"]';
@@ -1326,10 +1327,15 @@ export class GoogleFlow {
         continue;
       }
 
+      // The clip id comes from a page address, so it must not name a path outside the folder.
+      const savedPath = findPathInsideFolder(directory, `${downloadingId}.mp4`);
+
+      if (savedPath == null) {
+        failures.push(`Flow clip id is not a safe file name: ${downloadingId}`);
+        continue;
+      }
+
       await mkdir(directory, { recursive: true });
-
-      const savedPath = join(directory, `${downloadingId}.mp4`);
-
       await writeFile(savedPath, Buffer.from(fileBase64, "base64"));
       savedPaths.push(savedPath);
     }

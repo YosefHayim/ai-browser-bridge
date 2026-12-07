@@ -3,6 +3,7 @@
 
 import { getReplyDelta } from "@/chat/growing-reply.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import type { WaitingDots } from "../waiting-dots.ts";
 
 export class TerminalReplyPrinter extends ReplyListener {
@@ -29,7 +30,7 @@ export class TerminalReplyPrinter extends ReplyListener {
     if (isReplacement && isFirstReplyChunk == false)
       this.terminalStream.write("\n");
 
-    this.terminalStream.write(delta);
+    this.terminalStream.write(removeTerminalControls(delta));
     this.shownReply = reply;
   }
 }

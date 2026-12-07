@@ -4,6 +4,10 @@
 import { execFileSync } from "node:child_process";
 import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
+import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
+
+// git answers at once; a stuck repo hook or network folder should not hang the command.
+const gitRootTimeoutMilliseconds = 5000;
 
 export interface ResolvedSettings {
   repoPath: string;
@@ -27,6 +31,7 @@ export async function findRepoRoot(directory: string): Promise<string> {
       {
         encoding: "utf8",
         stdio: ["ignore", "pipe", "ignore"],
+        timeout: gitRootTimeoutMilliseconds,
       },
     ).trim();
 
@@ -53,15 +58,17 @@ export async function getSettings(
     settings.debugPort = debugPort;
   }
 
-  if (flags.cdpUrl != null) settings.cdpUrl = flags.cdpUrl;
+  if (flags.cdpUrl != null) {
+    const isCdpUrlLocal = isLoopbackCdpUrl(flags.cdpUrl);
+
+    if (isCdpUrlLocal == false) {
+      throw new Error(
+        `Invalid CDP URL. Use an http, https, ws, or wss address on 127.0.0.1, localhost, or [::1].`,
+      );
+    }
+
+    settings.cdpUrl = flags.cdpUrl;
+  }
 
   return settings;
-}
-
-function isPortNumber(candidate: number): boolean {
-  const isInteger = Number.isInteger(candidate);
-
-  if (isInteger == false) return false;
-
-  return candidate > 0;
 }

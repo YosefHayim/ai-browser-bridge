@@ -3,10 +3,10 @@
 // A separate wait counts generated images on the page until the requested number is showing.
 
 import { mkdir, writeFile } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { findPathInsideFolder } from "@/common/folder-path.ts";
 import { getChatGpt, pickHttpKind } from "./chatgpt-api.ts";
 import { parseMessageFields, pickStringField } from "./message-fields.ts";
 
@@ -218,17 +218,13 @@ function pickFileDownloadPath(conversationId: string, fileId: string): string {
 }
 
 function pickConversationFilePath(folder: string, fileName: string): string {
-  const absoluteFolder = resolve(folder);
-  const absoluteFile = resolve(absoluteFolder, fileName);
-  const relativePath = relative(absoluteFolder, absoluteFile);
-  const escapesFolder =
-    relativePath.startsWith("..") || isAbsolute(relativePath);
+  const filePath = findPathInsideFolder(folder, fileName);
 
-  if (escapesFolder) {
+  if (filePath == null) {
     throw new Error(`Invalid conversation file name: ${fileName}`);
   }
 
-  return absoluteFile;
+  return filePath;
 }
 
 async function getChatFields(
