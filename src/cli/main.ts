@@ -13,6 +13,7 @@ import {
 import { runDesignCommand } from "@/cli/commands/design.ts";
 import { runFlowCommand } from "@/cli/commands/flow.ts";
 import { runConversations } from "@/cli/commands/list-conversations.ts";
+import { getBridgeHelp, getCommandHelp } from "./command-help.ts";
 import { runAsk } from "./commands/ask.ts";
 import { runAskMany } from "./commands/ask-many.ts";
 import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
@@ -21,7 +22,7 @@ import { runProjects } from "./commands/projects.ts";
 import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
 import { runThread } from "./commands/thread.ts";
-import { parseCli, pickPromptInvocation } from "./parse-args.ts";
+import { parseCli, pickHelpTopic, pickPromptInvocation } from "./parse-args.ts";
 
 let readlineInterface: Interface | undefined;
 
@@ -33,6 +34,17 @@ async function main(): Promise<void> {
   const invocation = parseCli(process.argv.slice(2));
 
   switch (invocation.command) {
+    case "help": {
+      const topic = pickHelpTopic(invocation.positionals);
+
+      if (topic == null) {
+        process.stdout.write(getBridgeHelp());
+        return;
+      }
+
+      process.stdout.write(getCommandHelp(topic));
+      return;
+    }
     case "doctor":
       await runDoctor();
       return;

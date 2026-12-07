@@ -1,0 +1,157 @@
+// Holds the usage text that bridge --help and bridge <command> --help print.
+// Each command has a one-line summary for the list and its own usage lines.
+
+import type { CliCommandName } from "@/cli/parse-args.ts";
+
+interface CommandHelp {
+  summary: string;
+  usageLines: string[];
+}
+
+const commandHelp: Record<CliCommandName, CommandHelp> = {
+  help: {
+    summary: "Show this help, or the help of one command.",
+    usageLines: ["bridge help [command]", "bridge <command> --help"],
+  },
+  doctor: {
+    summary: "Check that Chrome is installed.",
+    usageLines: ["bridge doctor"],
+  },
+  status: {
+    summary:
+      "Check the bridge Chrome and whether the ChatGPT page is replying.",
+    usageLines: ["bridge status", "bridge status page"],
+  },
+  ask: {
+    summary: "Send a prompt and print the newest reply.",
+    usageLines: [
+      "bridge ask [--provider <name>] [--new | --conversation <id or title>] <prompt>",
+      "  --file <path>         attach a file (repeat for more)",
+      "  --model <name>        pick a model shown on the page (ChatGPT, Arena)",
+      "  --reasoning <name>    pick a reasoning level shown on the page (ChatGPT)",
+      "  --search, --image, --research   turn on a site tool",
+      "  --timeout <seconds>   how long to wait for the reply",
+      "  --json                print JSON",
+      "With no prompt, ask opens an interactive chat.",
+    ],
+  },
+  "ask-many": {
+    summary: "Ask a list of prompts, up to four sites at once.",
+    usageLines: [
+      "bridge ask-many <list.json or inline JSON>",
+      'Each task is { "prompt", "provider", "conversation", "filePaths" }.',
+    ],
+  },
+  conversations: {
+    summary: "List, search, or change conversations.",
+    usageLines: [
+      "bridge conversations [--provider <name>] [--fuzzy <words>]",
+      "bridge conversations rename <id> <new title>",
+      "bridge conversations archive <id>",
+      "bridge conversations move <id> <project name>",
+      "bridge conversations loose",
+      "bridge conversations history <words>",
+    ],
+  },
+  thread: {
+    summary: "Print the turns of a conversation.",
+    usageLines: ["bridge thread [--provider <name>] [id or title]"],
+  },
+  projects: {
+    summary: "List, create, rename, and file ChatGPT projects.",
+    usageLines: [
+      "bridge projects [list]",
+      "bridge projects create <name>",
+      "bridge projects rename <name> <new name>",
+      "bridge projects file [title] [--dry-run] [--scrolls <count>]",
+    ],
+  },
+  tasks: {
+    summary: "List or create ChatGPT scheduled tasks.",
+    usageLines: ["bridge tasks [list]", "bridge tasks create <words>"],
+  },
+  download: {
+    summary: "Save the images of the open ChatGPT conversation.",
+    usageLines: [
+      "bridge download <folder> [image ids...]",
+      "bridge download wait <count>",
+      "bridge download clear",
+    ],
+  },
+  rewind: {
+    summary:
+      "Undo the last turn of the open ChatGPT chat, or send new words in its place.",
+    usageLines: ["bridge rewind [new prompt]"],
+  },
+  connector: {
+    summary: "Turn on a connector for the next ask.",
+    usageLines: ["bridge connector [--provider <name>] <connector name>"],
+  },
+  flow: {
+    summary: "Drive Google Flow: projects, clips, generate, extend, download.",
+    usageLines: [
+      "bridge flow <action> [words] [--file <path>] [--out <folder>]",
+    ],
+  },
+  design: {
+    summary: "Drive Claude Design: projects, conversations, files, share.",
+    usageLines: [
+      "bridge design <action> [words] [--file <path>] [--out <folder>]",
+    ],
+  },
+  skill: {
+    summary: "Add or remove the bridge skill for a coding agent.",
+    usageLines: [
+      "bridge skill install --claude | --codex | --grok [--project]",
+      "bridge skill install --path <skills folder>",
+      "bridge skill remove --claude | --codex | --grok [--project]",
+    ],
+  },
+  chrome: {
+    summary: "Close the bridge Chrome. Your everyday Chrome stays open.",
+    usageLines: ["bridge chrome stop"],
+  },
+  cache: {
+    summary: "Show the bridge Chrome cache size, or delete it.",
+    usageLines: ["bridge cache prune [--confirm]"],
+  },
+};
+
+const sharedFlagLines = [
+  "Flags most commands take:",
+  "  --provider, -p <name>   chatgpt (default), claude, gemini, grok, perplexity, deepseek, duck, arena",
+  "  --json                  print JSON",
+  "  --repo, -r <path>       the repo whose bridge state to use",
+  "  --help, -h              show help",
+];
+
+export function getBridgeHelp(): string {
+  const lines = ["Usage: bridge <command> [flags]", "", "Commands:"];
+  let longestName = 0;
+
+  for (const commandName of Object.keys(commandHelp)) {
+    if (commandName.length > longestName) longestName = commandName.length;
+  }
+
+  for (const [commandName, help] of Object.entries(commandHelp)) {
+    lines.push(`  ${commandName.padEnd(longestName)}  ${help.summary}`);
+  }
+
+  lines.push(
+    "",
+    ...sharedFlagLines,
+    "",
+    "Run bridge <command> --help for one command.",
+  );
+
+  return `${lines.join("\n")}\n`;
+}
+
+export function getCommandHelp(commandName: CliCommandName): string {
+  const help = commandHelp[commandName];
+  const lines = [help.summary, "", "Usage:"];
+
+  for (const usageLine of help.usageLines) lines.push(`  ${usageLine}`);
+
+  return `${lines.join("\n")}\n`;
+}

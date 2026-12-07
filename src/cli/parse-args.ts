@@ -19,7 +19,8 @@ export type CliCommandName =
   | "design"
   | "skill"
   | "chrome"
-  | "cache";
+  | "cache"
+  | "help";
 
 export interface CliOptionValues {
   repo?: string;
@@ -76,10 +77,65 @@ const commandNames: CliCommandName[] = [
   "skill",
   "chrome",
   "cache",
+  "help",
 ];
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
-  const parsed = parseArgs({
+  const parsed = parseBridgeArgs(argv);
+  const flags = pickFlags(parsed.values);
+
+  // Index 0 is the command; the rest belong to that command.
+  const command = parsed.positionals[0];
+  const isCommandMissing = command == null;
+
+  if (isCommandMissing) return { command: "help", flags, positionals: [] };
+
+  const isKnownCommand = commandNames.includes(command as CliCommandName);
+
+  if (isKnownCommand == false) throw createUsageFailure();
+
+  // Drop the command so each command receives only its own arguments.
+  const commandWords = parsed.positionals.slice(1);
+  const isHelpAsked = parsed.values.help == true && command != "help";
+
+  if (isHelpAsked) return { command: "help", flags, positionals: [command] };
+
+  return {
+    command: command as CliCommandName,
+    flags,
+    positionals: commandWords,
+  };
+}
+
+export function pickHelpTopic(
+  positionals: readonly string[],
+): CliCommandName | null {
+  const topic = positionals[0];
+
+  if (topic == null) return null;
+
+  const isKnownTopic = commandNames.includes(topic as CliCommandName);
+
+  if (isKnownTopic == false) throw createUsageFailure();
+
+  return topic as CliCommandName;
+}
+
+// Adds the help hint to the error parseArgs throws for an unknown or misused flag.
+function parseBridgeArgs(argv: string[]) {
+  try {
+    return parseBridgeFlags(argv);
+  } catch (error: unknown) {
+    let message = String(error);
+
+    if (error instanceof Error) message = error.message;
+
+    throw new Error(`${message} Run bridge --help.`);
+  }
+}
+
+function parseBridgeFlags(argv: string[]) {
+  return parseArgs({
     args: argv,
     allowPositionals: true,
     options: {
@@ -112,26 +168,9 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       project: { type: "boolean" },
       path: { type: "string" },
       confirm: { type: "boolean" },
+      help: { type: "boolean", short: "h" },
     },
   });
-
-  // Index 0 is the command; the rest belong to that command.
-  const command = parsed.positionals[0];
-  const isCommandMissing = command == null;
-
-  if (isCommandMissing) throw createUsageFailure();
-
-  const isKnownCommand = commandNames.includes(command as CliCommandName);
-
-  if (isKnownCommand == false) throw createUsageFailure();
-
-  return {
-    command: command as CliCommandName,
-    flags: pickFlags(parsed.values),
-
-    // Drop the command so each command receives only its own arguments.
-    positionals: parsed.positionals.slice(1),
-  };
 }
 
 export function pickPromptInvocation(
@@ -260,6 +299,6 @@ function setStringFlag(
 
 function createUsageFailure(): Error {
   return new Error(
-    `Unknown or missing command. Expected one of: ${commandNames.join(", ")}`,
+    `Unknown command. Expected one of: ${commandNames.join(", ")}. Run bridge --help.`,
   );
 }
