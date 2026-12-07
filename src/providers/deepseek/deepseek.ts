@@ -173,9 +173,23 @@ export const deepseek = new BrowserChat({
 
           for (const toggle of toggles) {
             // Collapse a line break in the label to one space.
-            const toggleLabel = (toggle.textContent ?? "")
-              .replace(/\s+/g, " ")
-              .trim();
+            let toggleLabel = "";
+            let wasPreviousSpace = false;
+
+            for (const character of toggle.textContent ?? "") {
+              const isSpace = character.trim().length == 0;
+
+              if (isSpace) {
+                wasPreviousSpace = true;
+                continue;
+              }
+
+              if (wasPreviousSpace && toggleLabel.length > 0)
+                toggleLabel += " ";
+
+              wasPreviousSpace = false;
+              toggleLabel += character;
+            }
 
             if (toggleLabel != toggleName) continue;
 
@@ -195,9 +209,23 @@ export const deepseek = new BrowserChat({
 
           for (const toggle of toggles) {
             // Collapse a line break in the label to one space.
-            const toggleLabel = (toggle.textContent ?? "")
-              .replace(/\s+/g, " ")
-              .trim();
+            let toggleLabel = "";
+            let wasPreviousSpace = false;
+
+            for (const character of toggle.textContent ?? "") {
+              const isSpace = character.trim().length == 0;
+
+              if (isSpace) {
+                wasPreviousSpace = true;
+                continue;
+              }
+
+              if (wasPreviousSpace && toggleLabel.length > 0)
+                toggleLabel += " ";
+
+              wasPreviousSpace = false;
+              toggleLabel += character;
+            }
 
             if (toggleLabel != toggleName) continue;
             if (toggle instanceof HTMLElement == false) continue;
@@ -220,9 +248,23 @@ export const deepseek = new BrowserChat({
 
           for (const toggle of toggles) {
             // Collapse a line break in the label to one space.
-            const toggleLabel = (toggle.textContent ?? "")
-              .replace(/\s+/g, " ")
-              .trim();
+            let toggleLabel = "";
+            let wasPreviousSpace = false;
+
+            for (const character of toggle.textContent ?? "") {
+              const isSpace = character.trim().length == 0;
+
+              if (isSpace) {
+                wasPreviousSpace = true;
+                continue;
+              }
+
+              if (wasPreviousSpace && toggleLabel.length > 0)
+                toggleLabel += " ";
+
+              wasPreviousSpace = false;
+              toggleLabel += character;
+            }
 
             if (toggleLabel != toggleName) continue;
 
@@ -242,9 +284,23 @@ export const deepseek = new BrowserChat({
 
           for (const toggle of toggles) {
             // Collapse a line break in the label to one space.
-            const toggleLabel = (toggle.textContent ?? "")
-              .replace(/\s+/g, " ")
-              .trim();
+            let toggleLabel = "";
+            let wasPreviousSpace = false;
+
+            for (const character of toggle.textContent ?? "") {
+              const isSpace = character.trim().length == 0;
+
+              if (isSpace) {
+                wasPreviousSpace = true;
+                continue;
+              }
+
+              if (wasPreviousSpace && toggleLabel.length > 0)
+                toggleLabel += " ";
+
+              wasPreviousSpace = false;
+              toggleLabel += character;
+            }
 
             if (toggleLabel != toggleName) continue;
             if (toggle instanceof HTMLElement == false) continue;

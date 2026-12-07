@@ -1088,13 +1088,13 @@ function pickProjectId(pageUrl: string): string | null {
   if (parsedUrl.hostname != "claude.ai") return null;
 
   // A project URL looks like https://claude.ai/design/p/abc-123.
-  const found = /^\/design\/p\/(?<projectId>[\w-]+)(?:\/|$)/u.exec(
-    parsedUrl.pathname,
-  );
+  const projectPrefix = "/design/p/";
+  const isProjectPath = parsedUrl.pathname.startsWith(projectPrefix);
 
-  if (found == null || found.groups == null) return null;
+  if (isProjectPath == false) return null;
 
-  const projectId = found.groups["projectId"];
+  const pathAfterPrefix = parsedUrl.pathname.slice(projectPrefix.length);
+  const projectId = pathAfterPrefix.split("/")[0];
 
   if (projectId == null || projectId.length == 0) return null;
 
@@ -1444,13 +1444,34 @@ async function listDesignSystems(
 }
 
 function getPlainDesignLabel(label: string): string {
+  // "NFD" splits "é" into "e" plus a separate accent mark.
   const decomposed = label.normalize("NFD").toLowerCase();
-  // "Résumé" loses its accent and becomes "resume".
-  const withoutAccents = decomposed.replace(/\p{Diacritic}/gu, "");
-  // "Haiku 4.5" stays "haiku 4.5". Other punctuation becomes a space.
-  const spaced = withoutAccents.replace(/[^a-z0-9.+]+/gu, " ");
+  let plainLabel = "";
+  let wasPreviousGap = false;
 
-  return spaced.trim();
+  for (const character of decomposed) {
+    // "Résumé" loses its accent and becomes "resume".
+    const isAccentMark = character >= "\u0300" && character <= "\u036f";
+
+    if (isAccentMark) continue;
+
+    // "Haiku 4.5" stays "haiku 4.5". Other punctuation becomes a space.
+    const isLetter = character >= "a" && character <= "z";
+    const isDigit = character >= "0" && character <= "9";
+    const isKept = isLetter || isDigit || character == "." || character == "+";
+
+    if (isKept == false) {
+      wasPreviousGap = true;
+      continue;
+    }
+
+    if (wasPreviousGap && plainLabel.length > 0) plainLabel += " ";
+
+    wasPreviousGap = false;
+    plainLabel += character;
+  }
+
+  return plainLabel;
 }
 
 function findDesignLabel(
@@ -1481,7 +1502,7 @@ async function getPresetLabel(
   modelName: string,
 ): Promise<string> {
   // A preset id looks like "claude-opus-4-5". The menu shows "Opus 4.5".
-  const isPresetId = /^claude-/iu.test(modelName);
+  const isPresetId = modelName.toLowerCase().startsWith("claude-");
 
   if (isPresetId == false) return modelName;
 

@@ -178,9 +178,22 @@ export const gemini = new BrowserChat({
 
         for (const menuChoice of menuChoices) {
           // Collapse a line break in the checkbox label to one space.
-          const choiceLabel = (menuChoice.textContent ?? "")
-            .replace(/\s+/g, " ")
-            .trim();
+          let choiceLabel = "";
+          let wasPreviousSpace = false;
+
+          for (const character of menuChoice.textContent ?? "") {
+            const isSpace = character.trim().length == 0;
+
+            if (isSpace) {
+              wasPreviousSpace = true;
+              continue;
+            }
+
+            if (wasPreviousSpace && choiceLabel.length > 0) choiceLabel += " ";
+
+            wasPreviousSpace = false;
+            choiceLabel += character;
+          }
 
           if (choiceLabel.toLowerCase() != expected) continue;
 

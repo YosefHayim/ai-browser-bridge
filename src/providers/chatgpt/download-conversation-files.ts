@@ -375,19 +375,18 @@ function pickImageFileId(partFields: unknown): string | undefined {
 
 function pickFileId(assetPointer: string): string {
   // file-service://file-abc and sediment://file-abc both give file-abc.
-  const schemeHit = /^(?:file-service|sediment):\/\/(.+)$/.exec(assetPointer);
+  const knownSchemes = ["file-service://", "sediment://"];
 
-  if (schemeHit == null) {
-    throw new Error("ChatGPT image pointer has an unknown scheme.");
+  for (const scheme of knownSchemes) {
+    if (assetPointer.startsWith(scheme) == false) continue;
+
+    const fileId = assetPointer.slice(scheme.length);
+    const hasFileId = fileId.length > 0;
+
+    if (hasFileId) return fileId;
   }
 
-  const fileId = schemeHit[1];
-
-  if (fileId == null || fileId.length == 0) {
-    throw new Error("ChatGPT image pointer has an unknown scheme.");
-  }
-
-  return fileId;
+  throw new Error("ChatGPT image pointer has an unknown scheme.");
 }
 
 async function fetchConversationFile(downloadUrl: string): Promise<number[]> {

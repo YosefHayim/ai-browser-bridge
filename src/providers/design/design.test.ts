@@ -344,7 +344,7 @@ function createProjectListReply(): unknown {
 async function expectMissingOrganization(
   run: () => Promise<unknown>,
 ): Promise<void> {
-  await expect(run()).rejects.toThrow(/no active organization/);
+  await expect(run()).rejects.toThrow("no active organization");
 }
 
 describe("getStatus", function describeGetStatus() {
@@ -374,7 +374,7 @@ describe("getStatus", function describeGetStatus() {
 
     await expect(
       design.getStatus(createScriptedDesignTab(script)),
-    ).rejects.toThrow(/no composer/);
+    ).rejects.toThrow("no composer");
   });
 });
 
@@ -495,7 +495,7 @@ describe("chooseModel", function describeChooseModel() {
 
     await expect(
       design.chooseModel(createScriptedDesignTab(script), "Opus"),
-    ).rejects.toThrow(/model control/);
+    ).rejects.toThrow("model control");
   });
 });
 
@@ -516,7 +516,7 @@ describe("openProject", function describeOpenProject() {
 
     await expect(
       design.openProject(createScriptedDesignTab(script), "p1"),
-    ).rejects.toThrow(/composer/);
+    ).rejects.toThrow("composer");
   });
 });
 
@@ -569,7 +569,7 @@ describe("createProject", function describeCreateProject() {
         "Deck",
         "Make a deck",
       ),
-    ).rejects.toThrow(/home composer/);
+    ).rejects.toThrow("home composer");
     expect(script.serviceCalls).toEqual([]);
   });
 });
@@ -602,7 +602,7 @@ describe("sendMessage", function describeSendMessage() {
 
     await expect(
       design.sendMessage(createScriptedDesignTab(script), "p1", "Hello"),
-    ).rejects.toThrow(/composer/);
+    ).rejects.toThrow("composer");
   });
 });
 
@@ -659,7 +659,7 @@ describe("getConversation", function describeGetConversation() {
 
     await expect(
       design.getConversation(createScriptedDesignTab(script), "p1"),
-    ).rejects.toThrow(/no such conversation/);
+    ).rejects.toThrow("no such conversation");
   });
 });
 
@@ -715,7 +715,7 @@ describe("renameConversation", function describeRenameConversation() {
         "missing",
         "Renamed",
       ),
-    ).rejects.toThrow(/no conversation missing/);
+    ).rejects.toThrow("no conversation missing");
   });
 });
 
@@ -883,7 +883,7 @@ describe("putFiles", function describePutFiles() {
 
     await expect(
       design.putFiles(createScriptedDesignTab(script), "p1", ["note.txt"]),
-    ).rejects.toThrow(/running a turn/);
+    ).rejects.toThrow("running a turn");
     expect(script.serviceCalls).toEqual([]);
   });
 });
@@ -911,7 +911,7 @@ describe("deleteFiles", function describeDeleteFiles() {
 
     await expect(
       design.deleteFiles(createScriptedDesignTab(script), "p1", ["note.txt"]),
-    ).rejects.toThrow(/running a turn/);
+    ).rejects.toThrow("running a turn");
     expect(script.serviceCalls).toEqual([]);
   });
 });
@@ -961,7 +961,7 @@ describe("downloadFiles", function describeDownloadFiles() {
         design.downloadFiles(createScriptedDesignTab(script), "p1", directory, [
           "missing.txt",
         ]),
-      ).rejects.toThrow(/missing file/);
+      ).rejects.toThrow("missing file");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -977,7 +977,7 @@ describe("downloadFiles", function describeDownloadFiles() {
         design.downloadFiles(createScriptedDesignTab(script), "p1", directory, [
           "../secret.txt",
         ]),
-      ).rejects.toThrow(/escapes the download folder/);
+      ).rejects.toThrow("escapes the download folder");
       expect(script.serviceCalls).toEqual([]);
     } finally {
       await rm(directory, { recursive: true, force: true });
@@ -1015,7 +1015,7 @@ describe("downloadZip", function describeDownloadZip() {
 
       await expect(
         design.downloadZip(createScriptedDesignTab(script), "p1", directory),
-      ).rejects.toThrow(/zip download failed \(500\)/);
+      ).rejects.toThrow("zip download failed (500)");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
@@ -1062,7 +1062,7 @@ describe("shareProject", function describeShareProject() {
         "public",
         "view",
       ),
-    ).rejects.toThrow(/unknown share access/);
+    ).rejects.toThrow("unknown share access");
     expect(script.serviceCalls).toEqual([]);
   });
 
@@ -1076,7 +1076,7 @@ describe("shareProject", function describeShareProject() {
         "private",
         "owner",
       ),
-    ).rejects.toThrow(/unknown share permission/);
+    ).rejects.toThrow("unknown share permission");
     expect(script.serviceCalls).toEqual([]);
   });
 });
@@ -1130,7 +1130,7 @@ describe("startConversation", function describeStartConversation() {
 
     await expect(
       design.startConversation(createScriptedDesignTab(script), "p1"),
-    ).rejects.toThrow(/New chat/);
+    ).rejects.toThrow("New chat");
   });
 });
 
@@ -1269,7 +1269,7 @@ describe("createProject extras", function describeCreateProjectExtras() {
       design.createProject(createScriptedDesignTab(script), "Deck", undefined, {
         template: "Slides",
       }),
-    ).rejects.toThrow(/template needs a prompt/);
+    ).rejects.toThrow("template needs a prompt");
   });
 });
 

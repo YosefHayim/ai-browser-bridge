@@ -140,7 +140,12 @@ function getLastUserTurnSelector(): string {
   while (turn != null) {
     const testId = turn.getAttribute("data-testid") ?? "";
     // conversation-turn-4 is a turn test id. Anything else is left alone.
-    const isTurnTestId = /^conversation-turn-[A-Za-z0-9_-]+$/.test(testId);
+    const turnPrefix = "conversation-turn-";
+    const isTurnTestId =
+      testId.startsWith(turnPrefix) &&
+      testId.length > turnPrefix.length &&
+      testId.includes('"') == false &&
+      testId.includes("]") == false;
 
     if (isTurnTestId) return `[data-testid="${testId}"]`;
 

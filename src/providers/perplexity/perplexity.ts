@@ -171,9 +171,22 @@ export const perplexity = new BrowserChat({
           if (chipNode.closest("[role='alertdialog']") != null) continue;
 
           // Collapse a line break in the chip label to one space.
-          const chipLabel = (chipNode.textContent ?? "")
-            .replace(/\s+/g, " ")
-            .trim();
+          let chipLabel = "";
+          let wasPreviousSpace = false;
+
+          for (const character of chipNode.textContent ?? "") {
+            const isSpace = character.trim().length == 0;
+
+            if (isSpace) {
+              wasPreviousSpace = true;
+              continue;
+            }
+
+            if (wasPreviousSpace && chipLabel.length > 0) chipLabel += " ";
+
+            wasPreviousSpace = false;
+            chipLabel += character;
+          }
           const isChipLabelOutOfRange =
             chipLabel.length == 0 || chipLabel.length > 40;
 

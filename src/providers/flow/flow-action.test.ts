@@ -139,14 +139,12 @@ describe("pickFlowAction", () => {
     expect(() =>
       pickFlowAction(["rename-clip", "clip-9", "River", ""]),
     ).toThrow("Pass the clip id and the new name.");
-    expect(() => pickFlowAction(["delete-clip"])).toThrow(
-      /^Pass the clip id\.$/,
-    );
+    expect(() => pickFlowAction(["delete-clip"])).toThrow("Pass the clip id.");
     expect(() => pickFlowAction(["delete-clip", "clip-9", "other"])).toThrow(
-      /^Pass the clip id\.$/,
+      "Pass the clip id.",
     );
     expect(() => pickFlowAction(["delete-clip", " "])).toThrow(
-      /^Pass the clip id\.$/,
+      "Pass the clip id.",
     );
     expect(() => pickFlowAction(["extend"])).toThrow(
       "Pass the clip id and the prompt.",
@@ -160,9 +158,9 @@ describe("pickFlowAction", () => {
     expect(() => pickFlowAction(["extend", "clip-9", "keep", ""])).toThrow(
       "Pass the clip id and the prompt.",
     );
-    expect(() => pickFlowAction(["reuse"])).toThrow(/^Pass the clip id\.$/);
+    expect(() => pickFlowAction(["reuse"])).toThrow("Pass the clip id.");
     expect(() => pickFlowAction(["reuse", "clip-9", "other"])).toThrow(
-      /^Pass the clip id\.$/,
+      "Pass the clip id.",
     );
     expect(() => pickFlowAction(["rename-project"])).toThrow(
       "Pass the project name.",

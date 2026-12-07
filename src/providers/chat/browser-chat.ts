@@ -810,12 +810,21 @@ export function getListedModelNames(choiceSelector: string): string[] {
     }
 
     // "Fable 5.2For your toughest challenges" keeps the name and drops the description.
-    const gluedDescription = /^(.*?[a-z0-9])(?:[A-Z][a-z].{8,})$/.exec(
-      shownName,
-    );
+    // The description starts where a capital and a small letter follow a small letter or digit with no space between.
+    // It must be at least 10 characters long.
+    for (let index = 1; index <= shownName.length - 10; index += 1) {
+      const before = shownName[index - 1] ?? "";
+      const capital = shownName[index] ?? "";
+      const after = shownName[index + 1] ?? "";
+      const isNameEnd =
+        (before >= "a" && before <= "z") || (before >= "0" && before <= "9");
+      const isDescriptionStart =
+        capital >= "A" && capital <= "Z" && after >= "a" && after <= "z";
 
-    if (gluedDescription != null && gluedDescription[1] != null) {
-      shownName = gluedDescription[1];
+      if (isNameEnd && isDescriptionStart) {
+        shownName = shownName.slice(0, index);
+        break;
+      }
     }
 
     const isShownNameBlank = shownName.length == 0;
@@ -873,12 +882,21 @@ export function clickListedModel(listedClick: ListedModelClick): boolean {
     }
 
     // "GPT-6 LunaBest for everyday use" keeps the name and drops the description.
-    const gluedDescription = /^(.*?[a-z0-9])(?:[A-Z][a-z].{8,})$/.exec(
-      shownName,
-    );
+    // The description starts where a capital and a small letter follow a small letter or digit with no space between.
+    // It must be at least 10 characters long.
+    for (let index = 1; index <= shownName.length - 10; index += 1) {
+      const before = shownName[index - 1] ?? "";
+      const capital = shownName[index] ?? "";
+      const after = shownName[index + 1] ?? "";
+      const isNameEnd =
+        (before >= "a" && before <= "z") || (before >= "0" && before <= "9");
+      const isDescriptionStart =
+        capital >= "A" && capital <= "Z" && after >= "a" && after <= "z";
 
-    if (gluedDescription != null && gluedDescription[1] != null) {
-      shownName = gluedDescription[1];
+      if (isNameEnd && isDescriptionStart) {
+        shownName = shownName.slice(0, index);
+        break;
+      }
     }
 
     if (shownName != listedClick.choiceName) continue;
@@ -1069,12 +1087,21 @@ export function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
     }
 
     // "GPT-5.6Leaving on December 23" keeps the name and drops the description.
-    const gluedDescription = /^(.*?[a-z0-9])(?:[A-Z][a-z].{8,})$/.exec(
-      shownName,
-    );
+    // The description starts where a capital and a small letter follow a small letter or digit with no space between.
+    // It must be at least 10 characters long.
+    for (let index = 1; index <= shownName.length - 10; index += 1) {
+      const before = shownName[index - 1] ?? "";
+      const capital = shownName[index] ?? "";
+      const after = shownName[index + 1] ?? "";
+      const isNameEnd =
+        (before >= "a" && before <= "z") || (before >= "0" && before <= "9");
+      const isDescriptionStart =
+        capital >= "A" && capital <= "Z" && after >= "a" && after <= "z";
 
-    if (gluedDescription != null && gluedDescription[1] != null) {
-      shownName = gluedDescription[1];
+      if (isNameEnd && isDescriptionStart) {
+        shownName = shownName.slice(0, index);
+        break;
+      }
     }
 
     if (shownName != listedClick.choiceName) continue;

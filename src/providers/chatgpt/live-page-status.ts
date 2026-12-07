@@ -74,20 +74,46 @@ function pickLivePageSnapshot(snapshot: unknown): LivePageSnapshot {
 }
 
 function pickLimitNotice(lines: readonly string[]): string | null {
+  // Words ChatGPT shows when a limit stops the ask.
+  const limitPhrases = [
+    "image generation limit",
+    "image generation cap",
+    "image limit",
+    "image cap",
+    "reached your",
+    "rate limit",
+    "try again later",
+    "try again in",
+    "come back",
+    "upgrade to",
+    "you've hit",
+    "youve hit",
+    "too many requests",
+    "unavailable right now",
+    "can't create images",
+    "cant create images",
+  ];
+
   for (const line of lines) {
-    const limitHit =
-      // "You've hit the image generation limit" gives "You've hit".
-      /image (?:generation )?(?:limit|cap)|reached your|rate limit|try again (?:later|in)|come back|upgrade to|you'?ve hit|too many requests|unavailable right now|can'?t create images/i.exec(
-        line,
-      );
+    const lowerLine = line.toLowerCase();
+    // "You've hit the image generation limit" gives "You've hit": the phrase that starts first wins.
+    let noticeStart = -1;
+    let noticeLength = 0;
 
-    if (limitHit == null) continue;
+    for (const phrase of limitPhrases) {
+      const phraseStart = lowerLine.indexOf(phrase);
+      const isFound = phraseStart >= 0;
+      const isEarlier = noticeStart < 0 || phraseStart < noticeStart;
 
-    const notice = limitHit[0];
+      if (isFound && isEarlier) {
+        noticeStart = phraseStart;
+        noticeLength = phrase.length;
+      }
+    }
 
-    if (notice == null || notice.length == 0) continue;
+    const hasNotice = noticeStart >= 0;
 
-    return notice;
+    if (hasNotice) return line.slice(noticeStart, noticeStart + noticeLength);
   }
 
   return null;
@@ -144,9 +170,24 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
 
   if (lastAssistant != null) {
     const spacedAssistant = lastAssistant.textContent ?? "";
+    let wasPreviousSpace = false;
 
     // "You've hit\n  the limit" becomes "You've hit the limit".
-    assistantLine = spacedAssistant.replace(/\s+/g, " ").trim().slice(0, 600);
+    for (const character of spacedAssistant) {
+      const isSpace = character.trim().length == 0;
+
+      if (isSpace) {
+        wasPreviousSpace = true;
+        continue;
+      }
+
+      if (wasPreviousSpace && assistantLine.length > 0) assistantLine += " ";
+
+      wasPreviousSpace = false;
+      assistantLine += character;
+    }
+
+    assistantLine = assistantLine.slice(0, 600);
   }
 
   const pageLines = (pageElement.textContent ?? "").split("\n");

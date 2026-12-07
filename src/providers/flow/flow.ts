@@ -111,21 +111,21 @@ function pickFlowLabel(flowName: string): string {
   return `${firstLetter}${remainingLetters}`;
 }
 
-// Reads the media id from a Flow redirect url.
-// Example: "?name=abc-123" -> "abc-123".
-const clipNamePattern = /[?&]name=([^&#]+)/;
-
-// Library stills use this path. Example: "/asb/abc" -> "abc".
-const libraryClipPattern = /\/asb\/([^/?#]+)/;
-
 function pickClipId(mediaUrl: string): string {
-  const nameParts = clipNamePattern.exec(mediaUrl);
-  const clipId = nameParts?.[1];
+  const parsedMediaUrl = new URL(mediaUrl, "https://flow.google.com/");
+  // A redirect url names the media. Example: "?name=abc-123" -> "abc-123".
+  const clipName = parsedMediaUrl.searchParams.get("name");
+  const hasClipName = clipName != null && clipName.length > 0;
 
-  if (clipId != null) return decodeURIComponent(clipId);
+  if (hasClipName) return clipName;
 
-  const libraryParts = libraryClipPattern.exec(mediaUrl);
-  const libraryId = libraryParts?.[1];
+  // Library stills use this path. Example: "/asb/abc" -> "abc".
+  const pathParts = parsedMediaUrl.pathname.split("/");
+  const libraryIndex = pathParts.indexOf("asb");
+
+  if (libraryIndex < 0) return "";
+
+  const libraryId = pathParts[libraryIndex + 1];
 
   if (libraryId == null) return "";
 
@@ -148,11 +148,14 @@ function createClipUrl(clipId: string): string {
 
 // Reads the project id from a Flow project link.
 // Example: "/project/abc/edit/def" -> "abc".
-const projectIdPattern = /\/project\/([^/?#]+)/;
-
 function pickProjectId(href: string): string {
-  const projectParts = projectIdPattern.exec(href);
-  const projectId = projectParts?.[1];
+  const projectPath = new URL(href, "https://labs.google/").pathname;
+  const pathParts = projectPath.split("/");
+  const projectIndex = pathParts.indexOf("project");
+
+  if (projectIndex < 0) return "";
+
+  const projectId = pathParts[projectIndex + 1];
 
   if (projectId == null) return "";
 
@@ -1874,9 +1877,7 @@ export class GoogleFlow {
     if (document.body != null) pageCopy = document.body.innerText;
 
     // Visible copy that the asset picker is open. Example: "Upload media".
-    const pickerPattern = /Upload media/i;
-
-    return pickerPattern.test(pageCopy);
+    return pageCopy.toLowerCase().includes("upload media");
   };
 
   readonly isStartFrameShown = function isStartFrameShown(): boolean {
@@ -1989,20 +1990,71 @@ export class GoogleFlow {
       // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as progress
       if (document.body != null) pageCopy = document.body.innerText;
 
-      // A progress percent on the page. Example: "Rendering 12%" -> "12%".
-      const percentPattern = /\b(\d{1,2}%)/;
-      const percentParts = pageCopy.match(percentPattern);
-      const percent = percentParts?.[1] ?? "";
+      // A progress percent on the page: one or two digits before "%", as a word of its own.
+      // Example: "Rendering 12%" -> "12%". "123%" does not count.
+      var percent = "";
+      var percentSign = pageCopy.indexOf("%");
+
+      while (percentSign >= 0 && percent.length == 0) {
+        let digitStart = percentSign;
+
+        while (digitStart > 0 && percentSign - digitStart < 3) {
+          const digit = pageCopy[digitStart - 1] ?? "";
+          const isDigit = digit >= "0" && digit <= "9";
+
+          if (isDigit == false) break;
+
+          digitStart -= 1;
+        }
+
+        const digitCount = percentSign - digitStart;
+        const before = pageCopy[digitStart - 1] ?? " ";
+        const lowerBefore = before.toLowerCase();
+        const isWordBefore =
+          (lowerBefore >= "a" && lowerBefore <= "z") ||
+          (before >= "0" && before <= "9") ||
+          before == "_";
+        const isPercent =
+          digitCount >= 1 && digitCount <= 2 && isWordBefore == false;
+
+        if (isPercent) percent = pageCopy.slice(digitStart, percentSign + 1);
+
+        percentSign = pageCopy.indexOf("%", percentSign + 1);
+      }
+
+      const lowerCopy = pageCopy.toLowerCase();
       // Busy copy while Veo is rendering. Example: "Generating" or "12%".
-      const generatingPattern =
-        /Generating|Rendering|Dreaming|in progress|\b\d{1,2}%/i;
+      const busyPhrases = [
+        "generating",
+        "rendering",
+        "dreaming",
+        "in progress",
+      ];
+      var generating = percent.length > 0;
+
+      for (const phrase of busyPhrases) {
+        if (lowerCopy.includes(phrase)) generating = true;
+      }
+
       // A real failure banner, not a lone Failed label. Example: "generation failed".
-      const failedPattern =
-        /generation failed|failed to generate|couldn.?t generate|something went wrong|an error occurred/i;
+      const failurePhrases = [
+        "generation failed",
+        "failed to generate",
+        "couldn't generate",
+        "couldn’t generate",
+        "couldnt generate",
+        "something went wrong",
+        "an error occurred",
+      ];
+      var failed = false;
+
+      for (const phrase of failurePhrases) {
+        if (lowerCopy.includes(phrase)) failed = true;
+      }
 
       return {
-        generating: generatingPattern.test(pageCopy),
-        failed: failedPattern.test(pageCopy),
+        generating,
+        failed,
         percent,
       };
     };
