@@ -1,0 +1,22 @@
+import { describe, expect, test } from "vitest";
+import { getBridgeHelp, getCommandHelp } from "./command-help.ts";
+
+describe("getBridgeHelp", () => {
+  test("lists every command with its summary", () => {
+    const help = getBridgeHelp();
+
+    expect(help).toContain("Usage: bridge <command> [flags]");
+    expect(help).toContain("ask-many");
+    expect(help).toContain("Send a prompt and print the newest reply.");
+    expect(help).toContain("--help, -h");
+  });
+});
+
+describe("getCommandHelp", () => {
+  test("prints the usage lines of one command", () => {
+    const help = getCommandHelp("projects");
+
+    expect(help).toContain("List, create, rename, and file ChatGPT projects.");
+    expect(help).toContain("  bridge projects create <name>");
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseCli, pickPromptInvocation } from "./parse-args.ts";
+import { parseCli, pickHelpTopic, pickPromptInvocation } from "./parse-args.ts";
 
 describe("parseCli", () => {
   test("reads a command with flags", () => {
@@ -9,8 +9,39 @@ describe("parseCli", () => {
     expect(invocation.flags.asJson).toBe(true);
   });
 
-  test("fails loudly for an unknown command", () => {
-    expect(() => parseCli(["nope"])).toThrow("Unknown or missing command");
+  test("fails loudly for an unknown command and points to help", () => {
+    expect(() => parseCli(["nope"])).toThrow("Unknown command");
+    expect(() => parseCli(["nope"])).toThrow("Run bridge --help.");
+  });
+
+  test("points to help for an unknown flag", () => {
+    expect(() => parseCli(["ask", "--nope"])).toThrow("Run bridge --help.");
+  });
+
+  test("asks for the full help with no command, --help, -h, or help", () => {
+    for (const argv of [[], ["--help"], ["-h"], ["help"]]) {
+      const invocation = parseCli(argv);
+
+      expect(invocation.command).toBe("help");
+      expect(pickHelpTopic(invocation.positionals)).toBeNull();
+    }
+  });
+
+  test("asks for one command's help with --help or help <command>", () => {
+    const flagHelp = parseCli(["ask", "--help", "hello"]);
+    const wordHelp = parseCli(["help", "projects"]);
+
+    expect(flagHelp.command).toBe("help");
+    expect(pickHelpTopic(flagHelp.positionals)).toBe("ask");
+    expect(pickHelpTopic(wordHelp.positionals)).toBe("projects");
+  });
+
+  test("refuses help for an unknown command", () => {
+    const invocation = parseCli(["help", "nope"]);
+
+    expect(() => pickHelpTopic(invocation.positionals)).toThrow(
+      "Unknown command",
+    );
   });
 
   test("reads a model, a reasoning level, and an ask-many list", () => {

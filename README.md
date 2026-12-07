@@ -44,7 +44,7 @@ bridge thread "bridge notes"
 | `chrome stop`                              | Close the bridge Chrome. Your everyday Chrome stays open.                                                                                                                         |
 | `cache prune [--confirm]`                  | Show the bridge Chrome cache size; `--confirm` deletes it while sign-ins stay. Stop the bridge Chrome first.                                                                      |
 
-Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` for machine-readable output.
+Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` for machine-readable output. Run `bridge --help` for every command, or `bridge <command> --help` for one.
 
 ## Providers
 

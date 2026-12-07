@@ -46,6 +46,8 @@ Each command takes `--provider` except `projects`.
 
 ## More commands
 
+Run `bridge --help` for every command, or `bridge <command> --help` for one.
+
 - `bridge ask-many <list.json>`: send several prompts, up to four sites at once. Each answer has `ok`; a failed one has `error` and the exit code is 1.
 - `bridge projects file`: Ctrl+C pauses after the chat being moved; run it again to continue.
 - `bridge chrome stop`: close the bridge Chrome.
