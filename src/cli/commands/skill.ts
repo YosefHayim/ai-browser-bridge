@@ -173,9 +173,9 @@ function pickSkillAgents(placement: SkillPlacement): SkillAgentName[] {
 
 // The source runs from src/cli/commands, and the npm build runs from dist.
 function getPackagedSkillPath(): string {
-  const isRunningFromSource = import.meta.url.endsWith(".ts");
+  const isRunningFromTypeScript = import.meta.url.endsWith(".ts");
 
-  if (isRunningFromSource) {
+  if (isRunningFromTypeScript) {
     return fileURLToPath(new URL("../../../SKILL.md", import.meta.url));
   }
 

@@ -175,7 +175,7 @@ async function followMatching(
   repoRoot: string,
   seenLineCount: number,
   tail: InspectTail,
-  asJson: boolean,
+  isForScripts: boolean,
   shownHeader: string | undefined,
   signal: AbortSignal,
 ): Promise<void> {
@@ -194,7 +194,7 @@ async function followMatching(
       const nextHeader = currentTail.conversationId ?? header ?? "new";
 
       for (const ready of step.ready) {
-        printReadyExchange(ready, nextHeader, asJson, header);
+        printReadyExchange(ready, nextHeader, isForScripts, header);
         header = nextHeader;
       }
     }
@@ -204,10 +204,10 @@ async function followMatching(
 function printReadyExchange(
   exchange: ExchangeLine,
   header: string,
-  asJson: boolean,
+  isForScripts: boolean,
   shownHeader: string | undefined,
 ): void {
-  if (asJson) {
+  if (isForScripts) {
     console.log(JSON.stringify(exchange));
     return;
   }
@@ -221,14 +221,14 @@ function describeInspectSnapshot(
   exchanges: ExchangeLine[],
   picked: ExchangeLine[],
   tail: InspectTail,
-  asJson: boolean,
+  isForScripts: boolean,
 ): string {
   if (picked.length == 0) {
     if (exchanges.length == 0) return "No conversation yet.\n";
     return "No matching turns.\n";
   }
 
-  if (asJson) return serializeExchanges(picked);
+  if (isForScripts) return serializeExchanges(picked);
 
   return describeInspect(picked, tail);
 }

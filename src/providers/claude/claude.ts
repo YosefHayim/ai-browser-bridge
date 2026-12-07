@@ -114,11 +114,11 @@ export const claude = new BrowserChat({
       // Each found chat is an option whose id ends with the conversation id.
       const foundLinks: SidebarLink[] = [];
       const optionIdPrefix = "command-palette-item-";
-      const foundOptions = document.querySelectorAll(
+      const foundChatNodes = document.querySelectorAll(
         '#command-palette-results [role="option"][data-item-type="conversation"]',
       );
 
-      for (const foundOption of foundOptions) {
+      for (const foundOption of foundChatNodes) {
         const hasConversationId = foundOption.id.startsWith(optionIdPrefix);
 
         if (hasConversationId == false) continue;

@@ -16,7 +16,7 @@ const promptSelectors = [
   '[role="textbox"][contenteditable="true"]',
 ];
 const renameFieldSelector = 'input[aria-label="Editable text"]';
-const fileInputSelector = 'input[type="file"]';
+const filePickerSelector = 'input[type="file"]';
 const startImageSelector = 'img[src*="media.getMediaUrlRedirect"]';
 const menuSettleMilliseconds = 400;
 const renameSettleMilliseconds = 1_000;
@@ -443,7 +443,7 @@ async function attachStartImage(
 ): Promise<void> {
   await openStartPicker(page, isFlowPickerOpen);
 
-  const uploaded = await page.setInputFiles(fileInputSelector, [
+  const uploaded = await page.setInputFiles(filePickerSelector, [
     startImagePath,
   ]);
 

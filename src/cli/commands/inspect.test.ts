@@ -37,9 +37,12 @@ describe("inspect", () => {
       }),
     ];
     const picked = pickExchanges(exchanges, {});
-    const text = describeInspect(picked, createFilledInspectTail(picked, {}));
+    const printedInspect = describeInspect(
+      picked,
+      createFilledInspectTail(picked, {}),
+    );
 
-    expect(text).toBe(
+    expect(printedInspect).toBe(
       [
         "conversation kept",
         "",
@@ -73,11 +76,16 @@ describe("inspect", () => {
       }),
     ];
     const picked = pickExchanges(exchanges, {});
-    const text = describeInspect(picked, createFilledInspectTail(picked, {}));
+    const printedInspect = describeInspect(
+      picked,
+      createFilledInspectTail(picked, {}),
+    );
 
-    expect(text).toContain("Agent:\n\nReply with the single word pong.");
-    expect(text).toContain("ChatGPT:\n\npong");
-    expect(text).not.toContain("ChatGPT said:");
+    expect(printedInspect).toContain(
+      "Agent:\n\nReply with the single word pong.",
+    );
+    expect(printedInspect).toContain("ChatGPT:\n\npong");
+    expect(printedInspect).not.toContain("ChatGPT said:");
   });
 
   test("keeps one local model and one conversation", () => {

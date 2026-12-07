@@ -73,10 +73,16 @@ function listWindowsChromeExecutablePaths(
     );
   }
 
-  const localAppData = environment["LOCALAPPDATA"];
-  if (localAppData != null) {
+  const windowsLocalAppFolder = environment["LOCALAPPDATA"];
+  if (windowsLocalAppFolder != null) {
     executablePaths.push(
-      join(localAppData, "Google", "Chrome", "Application", "chrome.exe"),
+      join(
+        windowsLocalAppFolder,
+        "Google",
+        "Chrome",
+        "Application",
+        "chrome.exe",
+      ),
     );
   }
 

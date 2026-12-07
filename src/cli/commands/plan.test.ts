@@ -32,10 +32,10 @@ describe("plan", () => {
 
       await runPlan(createPlanFlags(repoRoot), undefined);
 
-      const text = written.join("");
+      const printedPlan = written.join("");
 
-      expect(text).toContain("Plan: ship the guard");
-      expect(text).not.toContain("old notes");
+      expect(printedPlan).toContain("Plan: ship the guard");
+      expect(printedPlan).not.toContain("old notes");
     } finally {
       process.stdout.write = write;
       await rm(repoRoot, { recursive: true, force: true });
@@ -63,7 +63,7 @@ describe("plan", () => {
 });
 
 function createPlanExchange(
-  text: string,
+  message: string,
   turnId: string,
   at?: string,
 ): ExchangeLine {
@@ -73,7 +73,7 @@ function createPlanExchange(
     conversationId: "kept",
     from: "opencode",
     to: "chatgpt",
-    text,
+    text: message,
   };
 
   if (at != null) line.at = at;

@@ -302,12 +302,12 @@ function pickAskTools(flags: CliOptionValues): AskTools | undefined {
 
 function isHeadlessWithoutPrompt(
   prompt: string | undefined,
-  asJson: boolean,
+  isForScripts: boolean,
 ): boolean {
   const hasPrompt = prompt != null;
 
   if (hasPrompt) return false;
-  if (asJson) return true;
+  if (isForScripts) return true;
 
   return process.stdin.isTTY == false;
 }

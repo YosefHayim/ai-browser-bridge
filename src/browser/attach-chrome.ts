@@ -25,13 +25,13 @@ export interface ChromeDebugAddress {
 
 export class PlaywrightChromeController implements AttachedChrome {
   private readonly browser: Browser;
-  private readonly browserContext: BrowserContext;
+  private readonly signedInProfile: BrowserContext;
   private lastPage: Page | undefined;
   private bridgePage: Page | undefined;
 
-  private constructor(browser: Browser, browserContext: BrowserContext) {
+  private constructor(browser: Browser, signedInProfile: BrowserContext) {
     this.browser = browser;
-    this.browserContext = browserContext;
+    this.signedInProfile = signedInProfile;
   }
 
   static async connect(
@@ -45,15 +45,15 @@ export class PlaywrightChromeController implements AttachedChrome {
       timeout: connectTimeoutMs,
     });
     // Chrome's first CDP context is the signed-in default profile context.
-    const browserContext = browser.contexts()[0];
-    const isContextMissing = browserContext == null;
+    const signedInProfile = browser.contexts()[0];
+    const isSignedInProfileMissing = signedInProfile == null;
 
-    if (isContextMissing) {
+    if (isSignedInProfileMissing) {
       await browser.close();
       throw new Error("Chrome exposed no default browser context");
     }
 
-    return new PlaywrightChromeController(browser, browserContext);
+    return new PlaywrightChromeController(browser, signedInProfile);
   }
 
   async findOrOpenPage(urlPrefix: string): Promise<ChromeTab> {
@@ -68,7 +68,7 @@ export class PlaywrightChromeController implements AttachedChrome {
     // The home tab is the composer. An older conversation tab stays as the user left it.
     var home: Page | undefined;
 
-    for (const page of this.browserContext.pages()) {
+    for (const page of this.signedInProfile.pages()) {
       const url = page.url();
       const isHome = url == urlPrefix || url.startsWith(`${urlPrefix}?`);
 
@@ -91,7 +91,7 @@ export class PlaywrightChromeController implements AttachedChrome {
       }
     }
 
-    for (const page of this.browserContext.pages()) {
+    for (const page of this.signedInProfile.pages()) {
       const isMatchingPage = page.url().startsWith(urlPrefix);
 
       if (isMatchingPage == false) continue;
@@ -111,7 +111,7 @@ export class PlaywrightChromeController implements AttachedChrome {
       await previous.close();
     }
 
-    const page = await this.browserContext.newPage();
+    const page = await this.signedInProfile.newPage();
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
     // The next command reads the tab this bridge opened, not an older chat.

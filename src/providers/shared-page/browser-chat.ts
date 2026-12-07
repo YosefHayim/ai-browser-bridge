@@ -1133,13 +1133,13 @@ export function pickListedMenuName(
 
 async function waitForSearchBox(
   page: ChromeTab,
-  queryInputSelector: string,
+  searchBoxSelector: string,
 ): Promise<void> {
   // The search box opens a moment after the click.
   const deadline = Date.now() + SEARCH_BOX_WAIT_MILLISECONDS;
 
   while (Date.now() < deadline) {
-    const searchBoxCount = await page.count(queryInputSelector);
+    const searchBoxCount = await page.count(searchBoxSelector);
     const isSearchBoxShown = searchBoxCount > 0;
 
     if (isSearchBoxShown) return;

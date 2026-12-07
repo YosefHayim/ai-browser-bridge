@@ -5,15 +5,15 @@ import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 
 export function describeToolArguments<CheckedArguments>(
   argumentSchema: Record<string, unknown>,
-  check: (value: unknown) => CheckedArguments,
+  check: (sentArguments: unknown) => CheckedArguments,
 ): StandardSchemaWithJSON<CheckedArguments> {
   const schema = {
     "~standard": {
       version: 1 as const,
       vendor: "ai-browser-bridge",
-      validate(value: unknown) {
+      validate(sentArguments: unknown) {
         try {
-          return { value: check(value) };
+          return { value: check(sentArguments) };
         } catch (error) {
           let message = String(error);
 

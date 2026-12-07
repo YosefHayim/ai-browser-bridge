@@ -3,9 +3,9 @@
 
 export function describeHoldAnswer(
   heldMessage: unknown,
-  asJson: boolean,
+  isForScripts: boolean,
 ): string {
-  if (asJson) return getHeldLines(heldMessage);
+  if (isForScripts) return getHeldLines(heldMessage);
 
   if (heldMessage == null) return "Done.\n";
 

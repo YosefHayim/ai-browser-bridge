@@ -103,19 +103,19 @@ function parseExchangeLine(line: string): ExchangeLine | undefined {
   const turnId = pickString(parsed, "turnId");
   const from = pickString(parsed, "from");
   const to = pickString(parsed, "to");
-  const text = pickString(parsed, "text");
+  const message = pickString(parsed, "text");
 
   if (
     at == null ||
     turnId == null ||
     from == null ||
     to == null ||
-    text == null
+    message == null
   ) {
     return undefined;
   }
 
-  const exchange: ExchangeLine = { at, turnId, from, to, text };
+  const exchange: ExchangeLine = { at, turnId, from, to, text: message };
   const conversationId = pickString(parsed, "conversationId");
 
   if (conversationId != null && conversationId.length > 0) {
