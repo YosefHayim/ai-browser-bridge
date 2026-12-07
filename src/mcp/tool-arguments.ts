@@ -3,10 +3,10 @@
 
 import type { StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 
-export function describeToolInput<Output>(
-  jsonSchema: Record<string, unknown>,
-  check: (value: unknown) => Output,
-): StandardSchemaWithJSON<Output> {
+export function describeToolArguments<CheckedArguments>(
+  argumentSchema: Record<string, unknown>,
+  check: (value: unknown) => CheckedArguments,
+): StandardSchemaWithJSON<CheckedArguments> {
   const schema = {
     "~standard": {
       version: 1 as const,
@@ -24,10 +24,10 @@ export function describeToolInput<Output>(
       },
       jsonSchema: {
         input() {
-          return jsonSchema;
+          return argumentSchema;
         },
         output() {
-          return jsonSchema;
+          return argumentSchema;
         },
       },
     },

@@ -2,7 +2,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import { attachComposerFile } from "./attach-composer-file.ts";
 
 describe("attachComposerFile", () => {

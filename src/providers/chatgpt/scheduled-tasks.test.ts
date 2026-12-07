@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { createIdleTab } from "./idle-tab.ts";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
 
 describe("listScheduledTasks", () => {

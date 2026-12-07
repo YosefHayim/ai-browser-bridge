@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createIdleTab } from "./idle-tab.ts";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 
 describe("getLivePageStatus", () => {

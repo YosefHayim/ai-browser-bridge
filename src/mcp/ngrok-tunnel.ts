@@ -27,7 +27,7 @@ export async function startNgrokTunnel(
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
-  const outputStream = requireStream(child.stdout, "stdout");
+  const logStream = requireStream(child.stdout, "stdout");
   const errorStream = requireStream(child.stderr, "stderr");
 
   return await new Promise<NgrokTunnelHandle>(publishTunnel);
@@ -41,9 +41,9 @@ export async function startNgrokTunnel(
     var isSettled = false;
     const timeout = setTimeout(reportTimeout, tunnelTimeoutMilliseconds);
 
-    outputStream.setEncoding("utf8");
+    logStream.setEncoding("utf8");
     errorStream.setEncoding("utf8");
-    outputStream.on("data", receivePublishedAddress);
+    logStream.on("data", receivePublishedAddress);
     errorStream.on("data", collectProcessError);
     child.on("error", reportChildError);
     child.on("close", reportEarlyExit);

@@ -64,9 +64,9 @@ export function getLatestPlan(
 
     if (exchange == null) continue;
 
-    const text = exchange.text.trim();
+    const trimmedMessage = exchange.text.trim();
 
-    if (text.startsWith("Plan:")) return exchange;
+    if (trimmedMessage.startsWith("Plan:")) return exchange;
   }
 
   return undefined;
@@ -77,9 +77,9 @@ function describePlan(plan: ExchangeLine): string {
 
   if (plan.conversationId != null) conversationId = plan.conversationId;
 
-  const text = plan.text.split("\n").map(getIndentedLine).join("\n");
+  const indentedPlan = plan.text.split("\n").map(getIndentedLine).join("\n");
 
-  return `conversation ${conversationId}\n${plan.from} -> ${plan.to}\n${text}\n`;
+  return `conversation ${conversationId}\n${plan.from} -> ${plan.to}\n${indentedPlan}\n`;
 }
 
 function getIndentedLine(line: string): string {

@@ -23,10 +23,11 @@ export class TerminalReplyPrinter extends ReplyListener {
 
     const delta = getReplyDelta(this.shownReply, reply);
     const isReplacement = reply.startsWith(this.shownReply) == false;
-    const isFirstText = this.shownReply.length == 0;
+    const isFirstReplyChunk = this.shownReply.length == 0;
 
-    if (isFirstText) this.terminalStream.write("\n");
-    if (isReplacement && isFirstText == false) this.terminalStream.write("\n");
+    if (isFirstReplyChunk) this.terminalStream.write("\n");
+    if (isReplacement && isFirstReplyChunk == false)
+      this.terminalStream.write("\n");
 
     this.terminalStream.write(delta);
     this.shownReply = reply;

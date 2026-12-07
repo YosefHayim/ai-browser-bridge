@@ -3,11 +3,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
 import {
   downloadConversationFiles,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
-import { createIdleTab, createPageFramesTab } from "./idle-tab.ts";
 
 const conversationMessage = JSON.stringify({
   mapping: {

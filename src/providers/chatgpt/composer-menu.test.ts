@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { chooseComposerOption, modelChoiceSelector } from "./composer-menu.ts";
-import { createIdleTab } from "./idle-tab.ts";
 
 describe("chooseComposerOption", () => {
   test("waits until the switcher shows the chosen model", async () => {

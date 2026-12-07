@@ -16,7 +16,7 @@ export async function refuseRepeatedPrompt(
   if (conversationId == null) return;
 
   const exchanges = await getExchanges(repoRoot);
-  const earlierTurns = listLoggedTurnTexts(exchanges, conversationId);
+  const earlierTurns = listConversationMessages(exchanges, conversationId);
   const repeats = isPromptRepeated(prompt, earlierTurns);
 
   if (repeats == false) return;
@@ -30,27 +30,27 @@ export function isPromptRepeated(
   prompt: string,
   earlierTurns: string[],
 ): boolean {
-  const promptText = collapseSpaces(prompt);
+  const collapsedPrompt = collapseSpaces(prompt);
 
-  if (promptText.length <= shortQuoteLength) return false;
+  if (collapsedPrompt.length <= shortQuoteLength) return false;
 
   let covered = 0;
 
   for (const turn of earlierTurns) {
-    const turnText = collapseSpaces(turn);
+    const collapsedTurn = collapseSpaces(turn);
 
-    if (turnText.length < minimumRepeatedTurn) continue;
-    if (promptText.includes(turnText) == false) continue;
+    if (collapsedTurn.length < minimumRepeatedTurn) continue;
+    if (collapsedPrompt.includes(collapsedTurn) == false) continue;
 
-    covered += turnText.length;
+    covered += collapsedTurn.length;
   }
 
-  if (covered > promptText.length) covered = promptText.length;
+  if (covered > collapsedPrompt.length) covered = collapsedPrompt.length;
 
-  return covered * 2 >= promptText.length;
+  return covered * 2 >= collapsedPrompt.length;
 }
 
-function listLoggedTurnTexts(
+function listConversationMessages(
   exchanges: ExchangeLine[],
   conversationId: string,
 ): string[] {
@@ -60,30 +60,30 @@ function listLoggedTurnTexts(
     if (exchange.conversationId == conversationId) turnIds.add(exchange.turnId);
   }
 
-  const texts: string[] = [];
+  const messages: string[] = [];
 
   for (const exchange of exchanges) {
     if (exchange.conversationId == conversationId) {
-      texts.push(exchange.text);
+      messages.push(exchange.text);
       continue;
     }
 
     if (exchange.conversationId != null) continue;
     if (turnIds.has(exchange.turnId) == false) continue;
 
-    texts.push(exchange.text);
+    messages.push(exchange.text);
   }
 
-  return texts;
+  return messages;
 }
 
 // Turns any run of spaces into one space, and drops spaces at the ends.
 // "The  branch\nis ahead" becomes "The branch is ahead".
-function collapseSpaces(text: string): string {
+function collapseSpaces(spacedWords: string): string {
   const words: string[] = [];
   let word = "";
 
-  for (const character of text) {
+  for (const character of spacedWords) {
     if (isWhitespaceCharacter(character)) {
       if (word.length == 0) continue;
 

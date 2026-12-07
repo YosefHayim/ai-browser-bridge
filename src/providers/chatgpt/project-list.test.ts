@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { createIdleTab } from "./idle-tab.ts";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import {
   type ChatFiling,
   describeProjectReport,
@@ -140,7 +140,7 @@ describe("moveChatFilings", () => {
   test("stops on HTTP 429 before the next chat", async () => {
     const calls: string[] = [];
     const page = createIdleTab({
-      evaluate: recordMove(calls),
+      evaluate: createRateLimitedMove(calls),
     });
     const plannedFilings: ChatFiling[] = [
       {
@@ -166,7 +166,7 @@ describe("moveChatFilings", () => {
   });
 });
 
-function recordMove(calls: string[]): ChromeTab["evaluate"] {
+function createRateLimitedMove(calls: string[]): ChromeTab["evaluate"] {
   return async (_browserFunction, argument) => {
     calls.push(pickApiPath(argument));
 

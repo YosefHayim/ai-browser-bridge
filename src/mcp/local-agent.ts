@@ -43,7 +43,7 @@ import {
   pickRequiredString,
 } from "./check-arguments.ts";
 import { McpReplyProgress } from "./reply-progress.ts";
-import { describeToolInput } from "./tool-input.ts";
+import { describeToolArguments } from "./tool-arguments.ts";
 
 export async function startOutboundServe(): Promise<void> {
   const repoPath = await findRepoRoot(process.cwd());
@@ -94,7 +94,7 @@ export function createOutboundMcpServer(
       title: "Ask ChatGPT",
       description:
         "Send a prompt to the signed-in ChatGPT account and keep that conversation open. conversationId may be an id or a title. An id is used as given. A title continues only when one conversation matches. Set fresh to start a new one. model and reasoning must be choices on the open page; omit them to leave the page as it is. Send only the new instruction. A prompt that mostly repeats this conversation is refused. When a decision is made, start that turn with Plan:. When the client sends a progress token, each progress message is the full reply so far; show the latest message instead of joining them.",
-      inputSchema: describeToolInput(
+      inputSchema: describeToolArguments(
         {
           type: "object",
           properties: {
@@ -168,7 +168,7 @@ export function createOutboundMcpServer(
       title: "Search ChatGPT conversations",
       description:
         "List or fuzzy-search ChatGPT sidebar conversations by title and return IDs, titles and URLs.",
-      inputSchema: describeToolInput(
+      inputSchema: describeToolArguments(
         {
           type: "object",
           properties: {
@@ -296,7 +296,7 @@ async function runAskTool(
   );
   rememberConversation(services.active, chatReply.conversationUrl);
 
-  return createMcpTextReply(chatReply);
+  return createMcpReply(chatReply);
 }
 
 async function askThroughHold(
@@ -328,7 +328,7 @@ async function askThroughHold(
 
   rememberConversation(services.active, askAnswer.reply.conversationUrl);
 
-  return createMcpTextReply(askAnswer.reply);
+  return createMcpReply(askAnswer.reply);
 }
 
 async function searchChatGptConversations(
@@ -342,7 +342,7 @@ async function searchChatGptConversations(
 
     const holdAnswer = await callThroughChromeHold(call);
 
-    return createMcpTextReply(holdAnswer.heldMessage);
+    return createMcpReply(holdAnswer.heldMessage);
   }
 
   const search: ConversationSearchRequest = {};
@@ -351,23 +351,23 @@ async function searchChatGptConversations(
 
   const conversations = await searchConversations(services, search);
 
-  return createMcpTextReply(conversations);
+  return createMcpReply(conversations);
 }
 
-function createMcpTextReply(reply: unknown): CallToolResult {
+function createMcpReply(reply: unknown): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(reply, null, 2) }] };
 }
 
 function pickLocalClientName(envelope: unknown): string {
   if (typeof envelope != "object" || envelope == null) return "local";
 
-  const clientInfo = pickEnvelopeField(envelope, CLIENT_INFO_META_KEY);
+  const clientDetails = pickEnvelopeField(envelope, CLIENT_INFO_META_KEY);
 
-  if (typeof clientInfo != "object" || clientInfo == null) return "local";
-  if ("name" in clientInfo == false) return "local";
-  if (typeof clientInfo.name != "string") return "local";
+  if (typeof clientDetails != "object" || clientDetails == null) return "local";
+  if ("name" in clientDetails == false) return "local";
+  if (typeof clientDetails.name != "string") return "local";
 
-  const name = clientInfo.name.trim();
+  const name = clientDetails.name.trim();
 
   if (name.length == 0) return "local";
 

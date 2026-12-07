@@ -95,8 +95,8 @@ function pickToolReply(reply: {
   return reply.content.map(pickBlockWords).join("\n");
 }
 
-function pickBlockWords(content: { text?: string }): string {
-  return content.text ?? "";
+function pickBlockWords(replyBlock: { text?: string }): string {
+  return replyBlock.text ?? "";
 }
 
 function describeExchange(exchange: {

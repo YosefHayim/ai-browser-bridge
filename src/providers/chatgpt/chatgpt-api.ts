@@ -24,9 +24,13 @@ export function getChatGpt(
 export function patchChatGpt(
   page: ChromeTab,
   apiPath: string,
-  bodyText: string,
+  serializedPatch: string,
 ): Promise<ChatGptHttp> {
-  return sendChatGpt(page, { method: "PATCH", apiPath, bodyText });
+  return sendChatGpt(page, {
+    method: "PATCH",
+    apiPath,
+    bodyText: serializedPatch,
+  });
 }
 
 function sendChatGpt(page: ChromeTab, call: ChatGptCall): Promise<ChatGptHttp> {

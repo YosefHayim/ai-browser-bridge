@@ -1,8 +1,8 @@
 // Checks conversation changes and history against scripted ChatGPT replies.
 
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import {
   archiveConversation,
   listLooseConversations,

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
-import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { deepseek } from "./deepseek.ts";
 
 const tools: AskTools = {

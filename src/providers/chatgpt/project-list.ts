@@ -34,7 +34,7 @@ export interface FilePlan {
   skipped: FileSkip[];
 }
 
-export interface FileQueueResult {
+export interface FileQueueReport {
   moved: ChatFiling[];
   stopped?: string;
 }
@@ -163,7 +163,7 @@ export async function moveChatFilings(
   page: ChromeTab,
   plannedFilings: readonly ChatFiling[],
   gapMilliseconds = fileGapMilliseconds,
-): Promise<FileQueueResult> {
+): Promise<FileQueueReport> {
   const moved: ChatFiling[] = [];
   var index = 0;
 
@@ -567,12 +567,12 @@ function commitProjectName(projectName: string): boolean {
 
   const prototype = Object.getPrototypeOf(field);
   const descriptor = Object.getOwnPropertyDescriptor(prototype, "value");
-  const assignValue = descriptor == null ? null : descriptor.set;
+  const setNativeField = descriptor == null ? null : descriptor.set;
 
-  if (assignValue == null) {
+  if (setNativeField == null) {
     field.value = projectName;
   } else {
-    assignValue.call(field, projectName);
+    setNativeField.call(field, projectName);
   }
 
   field.dispatchEvent(

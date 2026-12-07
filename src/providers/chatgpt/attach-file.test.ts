@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { attachAskFile, clearComposerFiles } from "./attach-file.ts";
-import { createIdleTab } from "./idle-tab.ts";
 
 describe("attachAskFile", () => {
   test("sets the file on the page input", async () => {
@@ -15,7 +15,7 @@ describe("attachAskFile", () => {
     await writeFile(filePath, "paper\n");
     await attachAskFile(
       createIdleTab({
-        setInputFiles: recordFiles(attached),
+        setInputFiles: collectAttachedFiles(attached),
         async evaluate() {
           return "shown" as never;
         },
@@ -66,7 +66,7 @@ describe("attachAskFile", () => {
     await expect(
       attachAskFile(
         createIdleTab({
-          setInputFiles: recordFiles(attached),
+          setInputFiles: collectAttachedFiles(attached),
         }),
         [join(tmpdir(), "missing-bridge-file.txt")],
       ),
@@ -134,7 +134,7 @@ describe("clearComposerFiles", () => {
   });
 });
 
-function recordFiles(attached: string[]): ChromeTab["setInputFiles"] {
+function collectAttachedFiles(attached: string[]): ChromeTab["setInputFiles"] {
   return async (_selector, paths) => {
     const filePath = paths[0];
 

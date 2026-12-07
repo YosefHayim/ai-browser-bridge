@@ -11,37 +11,37 @@ export function getFuzzyScore(title: string, query: string): number {
   if (isQueryEmpty) return 0;
 
   // Exact matches rank highest, then early direct matches; -1 means no match.
-  const isExactMatch = haystack == needle;
+  const isTitleSameAsQuery = haystack == needle;
 
-  if (isExactMatch) return 2_000;
+  if (isTitleSameAsQuery) return 2_000;
 
   const directIndex = haystack.indexOf(needle);
-  const hasDirectMatch = directIndex >= 0;
+  const hasQueryInsideTitle = directIndex >= 0;
 
-  if (hasDirectMatch) return 1_000 - directIndex;
+  if (hasQueryInsideTitle) return 1_000 - directIndex;
 
   var score = 0;
   var needleIndex = 0;
-  var lastMatch = -1;
+  var previousHitIndex = -1;
   var haystackIndex = 0;
 
   while (haystackIndex < haystack.length) {
     // Advance the query cursor only when this title character matches it.
-    const isCharacterMatch = haystack[haystackIndex] == needle[needleIndex];
+    const isSameCharacter = haystack[haystackIndex] == needle[needleIndex];
 
-    if (isCharacterMatch) {
-      const isAdjacentMatch = lastMatch == haystackIndex - 1;
+    if (isSameCharacter) {
+      const isNextToPreviousHit = previousHitIndex == haystackIndex - 1;
 
       // Adjacent letters score higher than scattered ones.
-      if (isAdjacentMatch) score += 10;
-      if (isAdjacentMatch == false) score += 1;
+      if (isNextToPreviousHit) score += 10;
+      if (isNextToPreviousHit == false) score += 1;
 
-      lastMatch = haystackIndex;
+      previousHitIndex = haystackIndex;
       needleIndex += 1;
 
-      const isCompleteMatch = needleIndex == needle.length;
+      const isWholeQueryFound = needleIndex == needle.length;
 
-      if (isCompleteMatch) return score;
+      if (isWholeQueryFound) return score;
     }
 
     haystackIndex += 1;

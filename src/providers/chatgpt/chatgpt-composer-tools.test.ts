@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { chooseAskTools } from "./chatgpt-composer-tools.ts";
-import { createIdleTab } from "./idle-tab.ts";
 
 describe("chooseAskTools", () => {
   test("chooses Web search, Create image, and Deep research", async () => {

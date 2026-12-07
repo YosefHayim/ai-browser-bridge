@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import { describePageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { getPageThread } from "./duck-page-thread.ts";
 
 describe("getPageThread", () => {

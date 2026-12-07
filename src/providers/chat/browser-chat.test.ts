@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import {
   clickListedModel,
   getListedModelNames,
   type ListedModelClick,
 } from "@/providers/chat/browser-chat.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
-import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import { claude } from "@/providers/claude/claude.ts";
 import { duck } from "@/providers/duck/duck-provider.ts";
 import { gemini } from "@/providers/gemini/gemini.ts";

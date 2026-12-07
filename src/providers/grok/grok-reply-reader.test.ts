@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createPageFramesTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createPageFramesTab } from "@/browser/idle-tab.ts";
 import { grok } from "./grok.ts";
 
 describe("getReplies", () => {

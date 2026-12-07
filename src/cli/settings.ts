@@ -12,7 +12,7 @@ export interface ResolvedSettings {
   cdpUrl?: string;
 }
 
-export interface RawCliSettings {
+export interface UnparsedCliSettings {
   repo?: string;
   port?: string;
   debugPort?: string;
@@ -39,7 +39,7 @@ export async function findRepoRoot(directory: string): Promise<string> {
 }
 
 export async function getSettings(
-  flags: RawCliSettings,
+  flags: UnparsedCliSettings,
 ): Promise<ResolvedSettings> {
   const defaultMcpPort = 8_765;
   const repoPath = await findRepoRoot(flags.repo ?? process.cwd());

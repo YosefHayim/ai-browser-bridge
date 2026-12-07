@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { describePageThread, getPageThread } from "./chatgpt-page-thread.ts";
-import { createIdleTab } from "./idle-tab.ts";
 
 describe("getPageThread", () => {
   test("prints the turns the page returned", async () => {

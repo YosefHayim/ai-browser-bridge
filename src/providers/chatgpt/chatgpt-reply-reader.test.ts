@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
+import { createPageFramesTab } from "../../browser/idle-tab.ts";
 import {
   getReplies,
   getSettledReplies,
   waitForReply,
 } from "./chatgpt-reply-reader.ts";
-import { createPageFramesTab } from "./idle-tab.ts";
 
 class HeardReplies extends ReplyListener {
   readonly replies: string[] = [];

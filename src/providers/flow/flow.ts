@@ -761,9 +761,9 @@ function isFlowUploadReady(fileName: string): boolean {
 
   if (isAddMenuMissing) return false;
 
-  const addMenuText = addMenu.textContent ?? "";
-  const isFileListed = addMenuText.includes(fileName);
-  const isUploading = addMenuText.includes("Uploading");
+  const addMenuWords = addMenu.textContent ?? "";
+  const isFileListed = addMenuWords.includes(fileName);
+  const isUploading = addMenuWords.includes("Uploading");
 
   return isFileListed && isUploading == false;
 }

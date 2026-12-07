@@ -96,7 +96,7 @@ function listCompleteLines(exchangeLog: string): string[] {
 }
 
 function parseExchangeLine(line: string): ExchangeLine | undefined {
-  const parsed = parseJsonObject(line);
+  const parsed = parseLoggedLine(line);
   if (parsed == null) return undefined;
 
   const at = pickString(parsed, "at");
@@ -125,7 +125,7 @@ function parseExchangeLine(line: string): ExchangeLine | undefined {
   return exchange;
 }
 
-function parseJsonObject(line: string): object | undefined {
+function parseLoggedLine(line: string): object | undefined {
   try {
     const parsed: unknown = JSON.parse(line);
 
@@ -140,11 +140,11 @@ function parseJsonObject(line: string): object | undefined {
 function pickString(parsed: object, key: string): string | undefined {
   if (key in parsed == false) return undefined;
 
-  const value: unknown = parsed[key as keyof typeof parsed];
+  const pickedField: unknown = parsed[key as keyof typeof parsed];
 
-  if (typeof value != "string") return undefined;
+  if (typeof pickedField != "string") return undefined;
 
-  return value;
+  return pickedField;
 }
 
 function waitForPoll(signal: AbortSignal): Promise<void> {

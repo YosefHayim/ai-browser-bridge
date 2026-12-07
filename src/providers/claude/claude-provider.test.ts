@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from "vitest";
-import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import { claude } from "./claude.ts";
 
 describe("ClaudeProvider", () => {

@@ -18,7 +18,7 @@ interface DesignFailure {
   serviceMessage: string;
 }
 
-interface DesignServiceRecord {
+interface DesignServiceCall {
   methodName: string;
   callMessage: string;
   organizationUuid: string;
@@ -41,7 +41,7 @@ interface DesignScript {
   filled: string[];
   clicked: string[];
   clickedLabels: string[];
-  serviceCalls: DesignServiceRecord[];
+  serviceCalls: DesignServiceCall[];
   urls: string[];
   nextReplies: Record<string, unknown[]>;
   templateReady: boolean;
@@ -200,7 +200,7 @@ async function runPageFunction(
   }
 
   if (functionName == "postDesignService")
-    return recordService(script, argument);
+    return answerServiceCall(script, argument);
 
   if (functionName == "downloadDesignZip") {
     return { status: script.zipStatus, fileBase64: script.zipBase64 };
@@ -209,7 +209,10 @@ async function runPageFunction(
   throw new Error(`Unexpected page function ${functionName}`);
 }
 
-function recordService(script: DesignScript, argument: unknown): DesignFailure {
+function answerServiceCall(
+  script: DesignScript,
+  argument: unknown,
+): DesignFailure {
   if (typeof argument != "object" || argument == null) {
     throw new Error("Design service call was not an object.");
   }
@@ -261,7 +264,7 @@ function recordService(script: DesignScript, argument: unknown): DesignFailure {
 function getServiceCall(
   script: DesignScript,
   methodName: string,
-): DesignServiceRecord {
+): DesignServiceCall {
   for (const call of script.serviceCalls) {
     if (call.methodName == methodName) return call;
   }

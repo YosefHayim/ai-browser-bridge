@@ -19,7 +19,7 @@ import {
   pickRequiredString,
   pickRequiredStrings,
 } from "../check-arguments.ts";
-import { describeToolInput } from "../tool-input.ts";
+import { describeToolArguments } from "../tool-arguments.ts";
 import type { ToolApprovalGate } from "./approvals.ts";
 import { findSafePath } from "./sandbox.ts";
 
@@ -33,7 +33,7 @@ export const toolDefinitions = {
     title: "Read repository file",
     description:
       "Read a UTF-8 text file from the target repository. Paths are checked against the repo root and symlinks.",
-    inputSchema: describeToolInput(
+    inputSchema: describeToolArguments(
       {
         type: "object",
         properties: {
@@ -57,7 +57,7 @@ export const toolDefinitions = {
     title: "Search repository code",
     description:
       "Search repository text with ripgrep. The query and optional path stay inside the target repository.",
-    inputSchema: describeToolInput(
+    inputSchema: describeToolArguments(
       {
         type: "object",
         properties: {
@@ -82,7 +82,7 @@ export const toolDefinitions = {
     title: "Read repository diff",
     description:
       "Read the current uncommitted Git diff and diff stat for the target repository.",
-    inputSchema: describeToolInput(
+    inputSchema: describeToolArguments(
       { type: "object", properties: {} },
       pickEmptyArguments,
     ),
@@ -97,7 +97,7 @@ export const toolDefinitions = {
     title: "Apply repository patch",
     description:
       "Apply a Git patch to the target repository after explicit user approval. Patched files are backed up first.",
-    inputSchema: describeToolInput(
+    inputSchema: describeToolArguments(
       {
         type: "object",
         properties: {
@@ -118,7 +118,7 @@ export const toolDefinitions = {
     title: "Install packages",
     description:
       "Install packages into the target repository after explicit user approval. Supported managers are npm, pnpm, yarn, pip and cargo.",
-    inputSchema: describeToolInput(
+    inputSchema: describeToolArguments(
       {
         type: "object",
         properties: {
@@ -206,7 +206,7 @@ export interface ToolRateLimiter {
   canAcceptToolCall(toolName: string): boolean;
 }
 
-export interface RepoToolContext {
+export interface RepoToolSetup {
   repoRoot: string;
   approvals: ToolApprovalGate;
   rateLimiter?: ToolRateLimiter;
@@ -247,10 +247,10 @@ export interface McpToolReply {
 export async function runTool(
   toolName: string,
   toolArguments: Record<string, unknown>,
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
 ): Promise<McpToolReply> {
   const isRateLimited =
-    toolContext.rateLimiter?.canAcceptToolCall(toolName) == false;
+    toolSetup.rateLimiter?.canAcceptToolCall(toolName) == false;
   if (isRateLimited) {
     return createToolReply(
       `Tool ${toolName} is rate limited. Try again shortly.`,
@@ -261,15 +261,15 @@ export async function runTool(
   try {
     switch (toolName) {
       case "read_file":
-        return await getFileTool(toolArguments, toolContext);
+        return await getFileTool(toolArguments, toolSetup);
       case "grep_code":
-        return await grepCodeTool(toolArguments, toolContext);
+        return await grepCodeTool(toolArguments, toolSetup);
       case "git_diff":
-        return await gitDiffTool(toolContext);
+        return await gitDiffTool(toolSetup);
       case "apply_patch":
-        return await applyPatchTool(toolArguments, toolContext);
+        return await applyPatchTool(toolArguments, toolSetup);
       case "install":
-        return await installTool(toolArguments, toolContext);
+        return await installTool(toolArguments, toolSetup);
       default:
         return createToolReply(`Unknown Tool: ${toolName}`, true);
     }
@@ -360,23 +360,23 @@ function findAnsiSequenceEnd(message: string, index: number): number {
 
   while (cursor < message.length) {
     const code = message.charCodeAt(cursor);
-    const parameter = code >= 48 && code <= 63;
-    const intermediate = code >= 32 && code <= 47;
-    const finalByte = code >= 64 && code <= 126;
+    const isParameterByte = code >= 48 && code <= 63;
+    const isIntermediateByte = code >= 32 && code <= 47;
+    const isTerminatingByte = code >= 64 && code <= 126;
 
-    if (readingParameters && parameter) {
+    if (readingParameters && isParameterByte) {
       cursor += 1;
       continue;
     }
 
     readingParameters = false;
 
-    if (intermediate) {
+    if (isIntermediateByte) {
       cursor += 1;
       continue;
     }
 
-    if (finalByte) return cursor + 1;
+    if (isTerminatingByte) return cursor + 1;
 
     return index;
   }
@@ -608,10 +608,10 @@ function isKeyCharacter(character: string): boolean {
 
 async function getFileTool(
   toolArguments: Record<string, unknown>,
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
 ): Promise<McpToolReply> {
   const requestedPath = requireString(toolArguments["path"], "path");
-  const safePath = await findSafePath(toolContext.repoRoot, requestedPath);
+  const safePath = await findSafePath(toolSetup.repoRoot, requestedPath);
   const fileContents = await readFile(safePath, "utf8");
 
   return createToolReply(fileContents);
@@ -619,7 +619,7 @@ async function getFileTool(
 
 async function grepCodeTool(
   toolArguments: Record<string, unknown>,
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
 ): Promise<McpToolReply> {
   const query = requireString(toolArguments["query"], "query");
   let searchPath = ".";
@@ -627,7 +627,7 @@ async function grepCodeTool(
   if (toolArguments["path"] != null) {
     searchPath = requireString(toolArguments["path"], "path");
   }
-  const target = await findSafePath(toolContext.repoRoot, searchPath);
+  const target = await findSafePath(toolSetup.repoRoot, searchPath);
   const { stdout } = await execFileAsync(
     "rg",
     [
@@ -640,20 +640,18 @@ async function grepCodeTool(
       query,
       target,
     ],
-    { cwd: toolContext.repoRoot },
+    { cwd: toolSetup.repoRoot },
   );
 
   return createToolReply(stdout);
 }
 
-async function gitDiffTool(
-  toolContext: RepoToolContext,
-): Promise<McpToolReply> {
+async function gitDiffTool(toolSetup: RepoToolSetup): Promise<McpToolReply> {
   const statReply = await execFileAsync("git", ["diff", "HEAD", "--stat"], {
-    cwd: toolContext.repoRoot,
+    cwd: toolSetup.repoRoot,
   });
   const diffReply = await execFileAsync("git", ["diff", "HEAD"], {
-    cwd: toolContext.repoRoot,
+    cwd: toolSetup.repoRoot,
   });
 
   return createToolReply(`${statReply.stdout}\n${diffReply.stdout}`);
@@ -661,13 +659,13 @@ async function gitDiffTool(
 
 async function applyPatchTool(
   toolArguments: Record<string, unknown>,
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
 ): Promise<McpToolReply> {
   const gitPatch = requireString(toolArguments["patch"], "patch");
 
   // Show only the first 14 patch lines in the approval prompt.
   const patchPreview = gitPatch.split("\n").slice(0, 14).join("\n");
-  const isAllowed = await toolContext.approvals.authorize({
+  const isAllowed = await toolSetup.approvals.authorize({
     kind: "patch",
     toolName: "apply_patch",
     preview: patchPreview,
@@ -675,22 +673,22 @@ async function applyPatchTool(
 
   if (isAllowed == false) return createToolReply("apply_patch denied", true);
 
-  await backupPatchedFiles(toolContext.repoRoot, gitPatch);
+  await backupPatchedFiles(toolSetup.repoRoot, gitPatch);
 
   await runWithStdin(
     "git",
     ["apply", "--check", "-"],
-    toolContext.repoRoot,
+    toolSetup.repoRoot,
     gitPatch,
   );
-  await runWithStdin("git", ["apply", "-"], toolContext.repoRoot, gitPatch);
+  await runWithStdin("git", ["apply", "-"], toolSetup.repoRoot, gitPatch);
 
   return createToolReply("Patch applied.");
 }
 
 async function installTool(
   toolArguments: Record<string, unknown>,
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
 ): Promise<McpToolReply> {
   const manager = requireString(
     toolArguments["manager"],
@@ -708,17 +706,17 @@ async function installTool(
   if (isPackageList == false) throw new Error("packages must be an array");
 
   const packages = packageList.map(requirePackageName);
-  let installDirectory = toolContext.repoRoot;
+  let installDirectory = toolSetup.repoRoot;
 
   if (toolArguments["path"] != null) {
     installDirectory = await findSafePath(
-      toolContext.repoRoot,
+      toolSetup.repoRoot,
       requireString(toolArguments["path"], "path"),
     );
   }
   const verb = pickInstallVerb(manager);
   const commandLine = `${manager} ${verb} ${packages.join(" ")}`;
-  const isAllowed = await toolContext.approvals.authorize({
+  const isAllowed = await toolSetup.approvals.authorize({
     kind: "install",
     toolName: "install",
     preview: commandLine,
@@ -807,14 +805,14 @@ async function runWithStdin(
       cwd: workingDirectory,
       stdio: ["pipe", "pipe", "pipe"],
     });
-    let errorOutput = "";
+    let errorLog = "";
     child.stderr.setEncoding("utf8");
-    child.stderr.on("data", collectErrorOutput);
+    child.stderr.on("data", collectErrorLog);
     child.on("error", reject);
     child.on("close", closePatch);
 
-    function collectErrorOutput(chunk: string): void {
-      errorOutput += chunk;
+    function collectErrorLog(chunk: string): void {
+      errorLog += chunk;
     }
 
     function closePatch(code: number | null): void {
@@ -823,9 +821,7 @@ async function runWithStdin(
         return;
       }
       reject(
-        new Error(
-          `${command} exited ${code ?? "unknown"}: ${errorOutput.trim()}`,
-        ),
+        new Error(`${command} exited ${code ?? "unknown"}: ${errorLog.trim()}`),
       );
     }
 

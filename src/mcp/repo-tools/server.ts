@@ -18,7 +18,7 @@ import { isWhitespaceCharacter } from "@/parse/text-characters.ts";
 import {
   createToolRateLimiter,
   type McpToolReply,
-  type RepoToolContext,
+  type RepoToolSetup,
   runTool,
   toolDefinitions,
 } from "./tools.ts";
@@ -31,17 +31,17 @@ export interface InboundMcpServerHandle {
 }
 
 export async function startInboundMcpServer(
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
   requestedPort: number,
 ): Promise<InboundMcpServerHandle> {
   // 24 bytes is high entropy for the loopback-only MCP endpoint token.
   const serverToken = randomBytes(24).toString("base64url");
-  const rateLimitedContext = {
-    ...toolContext,
+  const rateLimitedSetup = {
+    ...toolSetup,
     rateLimiter: createToolRateLimiter(),
   };
   const mcpHandler = createMcpHandler(
-    () => createProtocolServer(rateLimitedContext),
+    () => createProtocolServer(rateLimitedSetup),
     {
       responseMode: "json",
     },
@@ -107,7 +107,7 @@ export async function startInboundMcpServer(
     const requestUrl = new URL(request.url ?? "/", "http://127.0.0.1");
     const isWrongPath = requestUrl.pathname != "/mcp";
     if (isWrongPath) {
-      sendJson(reply, 404, { error: "Not found" });
+      sendHttpReply(reply, 404, { error: "Not found" });
       return;
     }
 
@@ -121,7 +121,7 @@ export async function startInboundMcpServer(
       requestUrl.searchParams.get("token");
     const isTokenInvalid = suppliedToken != serverToken;
     if (isTokenInvalid) {
-      sendJson(reply, 401, { error: "Invalid bridge token" });
+      sendHttpReply(reply, 401, { error: "Invalid bridge token" });
       return;
     }
 
@@ -131,7 +131,7 @@ export async function startInboundMcpServer(
       allowedOrigins,
     );
     if (isOriginDenied) {
-      sendJson(reply, 403, { error: "Origin not allowed" });
+      sendHttpReply(reply, 403, { error: "Origin not allowed" });
       return;
     }
 
@@ -147,7 +147,9 @@ export async function startInboundMcpServer(
     const isWrongMediaType = mediaType.startsWith("application/json") == false;
 
     if (isWrongMediaType) {
-      sendJson(reply, 415, { error: "Content-Type must be application/json" });
+      sendHttpReply(reply, 415, {
+        error: "Content-Type must be application/json",
+      });
       return;
     }
 
@@ -155,7 +157,7 @@ export async function startInboundMcpServer(
   }
 }
 
-function createProtocolServer(toolContext: RepoToolContext): McpServer {
+function createProtocolServer(toolSetup: RepoToolSetup): McpServer {
   const server = new McpServer({
     name: "ai-browser-bridge",
     version: "0.7.15",
@@ -164,27 +166,27 @@ function createProtocolServer(toolContext: RepoToolContext): McpServer {
   server.registerTool(
     "read_file",
     toolDefinitions.read_file,
-    createToolRunner("read_file", toolContext),
+    createToolRunner("read_file", toolSetup),
   );
   server.registerTool(
     "grep_code",
     toolDefinitions.grep_code,
-    createToolRunner("grep_code", toolContext),
+    createToolRunner("grep_code", toolSetup),
   );
   server.registerTool(
     "git_diff",
     toolDefinitions.git_diff,
-    createToolRunner("git_diff", toolContext),
+    createToolRunner("git_diff", toolSetup),
   );
   server.registerTool(
     "apply_patch",
     toolDefinitions.apply_patch,
-    createToolRunner("apply_patch", toolContext),
+    createToolRunner("apply_patch", toolSetup),
   );
   server.registerTool(
     "install",
     toolDefinitions.install,
-    createToolRunner("install", toolContext),
+    createToolRunner("install", toolSetup),
   );
 
   return server;
@@ -192,12 +194,12 @@ function createProtocolServer(toolContext: RepoToolContext): McpServer {
 
 function createToolRunner(
   toolName: string,
-  toolContext: RepoToolContext,
+  toolSetup: RepoToolSetup,
 ): (toolArguments: Record<string, unknown>) => Promise<McpToolReply> {
   return async function runRegisteredTool(
     toolArguments: Record<string, unknown>,
   ): Promise<McpToolReply> {
-    return await runTool(toolName, toolArguments, toolContext);
+    return await runTool(toolName, toolArguments, toolSetup);
   };
 }
 
@@ -312,7 +314,7 @@ function pickBoundPort(server: Server, fallback: number): number {
   return address.port;
 }
 
-function sendJson(
+function sendHttpReply(
   reply: ServerResponse,
   httpStatus: number,
   replyDocument: unknown,

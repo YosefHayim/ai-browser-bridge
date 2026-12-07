@@ -1,8 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  createIdleTab,
-  createPageFramesTab,
-} from "@/providers/chatgpt/idle-tab.ts";
+import { createIdleTab, createPageFramesTab } from "@/browser/idle-tab.ts";
 import { getReplies, waitForReply } from "./arena-reply-reader.ts";
 
 interface ArenaPagePlayback {

@@ -203,29 +203,29 @@ function pickFlags(parsedValues: {
     dryRun: parsedValues["dry-run"] ?? false,
     stop: parsedValues.stop ?? false,
   };
-  setTextFlag(flags, "repo", parsedValues.repo);
-  setTextFlag(flags, "port", parsedValues.port);
-  setTextFlag(flags, "provider", parsedValues.provider);
-  setTextFlag(flags, "debugPort", parsedValues["debug-port"]);
-  setTextFlag(flags, "cdpUrl", parsedValues["cdp-url"]);
-  setTextFlag(flags, "fuzzy", parsedValues.fuzzy);
-  setTextFlag(flags, "conversation", parsedValues.conversation);
-  setTextFlag(flags, "timeout", parsedValues.timeout);
-  setTextFlag(flags, "prompt", parsedValues.prompt);
-  setTextFlag(flags, "from", parsedValues.from);
-  setTextFlag(flags, "model", parsedValues.model);
-  setTextFlag(flags, "reasoning", parsedValues.reasoning);
-  setTextFlag(flags, "mode", parsedValues.mode);
+  setStringFlag(flags, "repo", parsedValues.repo);
+  setStringFlag(flags, "port", parsedValues.port);
+  setStringFlag(flags, "provider", parsedValues.provider);
+  setStringFlag(flags, "debugPort", parsedValues["debug-port"]);
+  setStringFlag(flags, "cdpUrl", parsedValues["cdp-url"]);
+  setStringFlag(flags, "fuzzy", parsedValues.fuzzy);
+  setStringFlag(flags, "conversation", parsedValues.conversation);
+  setStringFlag(flags, "timeout", parsedValues.timeout);
+  setStringFlag(flags, "prompt", parsedValues.prompt);
+  setStringFlag(flags, "from", parsedValues.from);
+  setStringFlag(flags, "model", parsedValues.model);
+  setStringFlag(flags, "reasoning", parsedValues.reasoning);
+  setStringFlag(flags, "mode", parsedValues.mode);
   setFileFlag(flags, parsedValues.file);
-  setTextFlag(flags, "scrolls", parsedValues.scrolls);
-  setTextFlag(flags, "effort", parsedValues.effort);
-  setTextFlag(flags, "template", parsedValues.template);
-  setTextFlag(flags, "out", parsedValues.out);
+  setStringFlag(flags, "scrolls", parsedValues.scrolls);
+  setStringFlag(flags, "effort", parsedValues.effort);
+  setStringFlag(flags, "template", parsedValues.template);
+  setStringFlag(flags, "out", parsedValues.out);
 
   return flags;
 }
 
-type TextFlagName =
+type StringFlagName =
   | "repo"
   | "port"
   | "provider"
@@ -263,14 +263,14 @@ function setFileFlag(
   flags.file = filePaths;
 }
 
-function setTextFlag(
+function setStringFlag(
   flags: CliOptionValues,
-  name: TextFlagName,
-  value: string | undefined,
+  name: StringFlagName,
+  flagSetting: string | undefined,
 ): void {
-  if (value == null) return;
+  if (flagSetting == null) return;
 
-  flags[name] = value;
+  flags[name] = flagSetting;
 }
 
 function createUsageFailure(): Error {

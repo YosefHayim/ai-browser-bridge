@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "../../browser/idle-tab.ts";
 import { turnOnChatConnector } from "./chat-connector.ts";
-import { createIdleTab } from "./idle-tab.ts";
 
 describe("turnOnChatConnector", () => {
   test("turns the connector on from the plus menu", async () => {

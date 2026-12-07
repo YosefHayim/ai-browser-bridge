@@ -228,7 +228,7 @@ function describeInspectSnapshot(
     return "No matching turns.\n";
   }
 
-  if (asJson) return describeInspectJson(picked);
+  if (asJson) return serializeExchanges(picked);
 
   return describeInspect(picked, tail);
 }
@@ -494,6 +494,6 @@ function stripChatGptLabel(turnWords: string): string {
   return turnWords.trim();
 }
 
-function describeInspectJson(exchanges: ExchangeLine[]): string {
+function serializeExchanges(exchanges: ExchangeLine[]): string {
   return `${JSON.stringify(exchanges, null, 2)}\n`;
 }

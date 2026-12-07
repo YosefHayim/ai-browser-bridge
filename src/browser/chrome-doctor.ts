@@ -190,19 +190,19 @@ function createMissingReport(): ChromeDiagnosticReport {
 // "9222\n/devtools/browser/abc" for port 9222 becomes
 // "ws://127.0.0.1:9222/devtools/browser/abc". A different port gives nothing.
 export function pickBrowserSocketAddress(
-  fileText: string,
+  activePortFile: string,
   debugPort: number,
 ): string | undefined {
-  var portText = "";
+  var publishedPortDigits = "";
   var socketPath = "";
 
-  for (const line of fileText.split("\n")) {
+  for (const line of activePortFile.split("\n")) {
     const trimmed = line.trim();
 
     if (trimmed.length == 0) continue;
 
-    if (portText.length == 0) {
-      portText = trimmed;
+    if (publishedPortDigits.length == 0) {
+      publishedPortDigits = trimmed;
       continue;
     }
 
@@ -210,7 +210,7 @@ export function pickBrowserSocketAddress(
     break;
   }
 
-  const publishedPort = pickDecimalPort(portText);
+  const publishedPort = pickDecimalPort(publishedPortDigits);
   const isSamePort = publishedPort == debugPort;
   const isBrowserPath = socketPath.startsWith("/");
 
@@ -228,15 +228,15 @@ export function getPublishedBrowserSocket(
   if (directory == null) return undefined;
 
   const filePath = join(directory, "DevToolsActivePort");
-  let fileText = "";
+  let activePortFile = "";
 
   try {
-    fileText = readFileSync(filePath, "utf8");
+    activePortFile = readFileSync(filePath, "utf8");
   } catch {
     return undefined;
   }
 
-  return pickBrowserSocketAddress(fileText, debugPort);
+  return pickBrowserSocketAddress(activePortFile, debugPort);
 }
 
 export function getChromeUserDataDirectory(
@@ -253,16 +253,16 @@ export function getChromeUserDataDirectory(
 // A debug port is a decimal integer from 1 to 65535.
 // "9222" is a port. "9222abc" and "0x10" are not, because Number() would
 // accept the hex form.
-function pickDecimalPort(text: string): number | undefined {
-  if (text.length == 0) return undefined;
+function pickDecimalPort(portDigits: string): number | undefined {
+  if (portDigits.length == 0) return undefined;
 
-  for (const character of text) {
+  for (const character of portDigits) {
     const isDigit = character >= "0" && character <= "9";
 
     if (isDigit == false) return undefined;
   }
 
-  const port = Number(text);
+  const port = Number(portDigits);
 
   if (port < 1) return undefined;
   if (port > 65_535) return undefined;
@@ -300,19 +300,19 @@ function getLinuxChromeUserDataDirectory(
   const chromeConfigHome = environment["CHROME_CONFIG_HOME"];
   const xdgConfigHome = environment["XDG_CONFIG_HOME"];
   const home = environment["HOME"];
-  let configHome = "";
+  let settingsHome = "";
 
   if (chromeConfigHome != null) {
-    configHome = chromeConfigHome;
+    settingsHome = chromeConfigHome;
   } else if (xdgConfigHome != null) {
-    configHome = xdgConfigHome;
+    settingsHome = xdgConfigHome;
   } else if (home != null) {
-    configHome = join(home, ".config");
+    settingsHome = join(home, ".config");
   }
 
-  if (configHome.length == 0) return undefined;
+  if (settingsHome.length == 0) return undefined;
 
-  return join(configHome, "google-chrome");
+  return join(settingsHome, "google-chrome");
 }
 
 function getChromeVersion(executablePath: string): string | null {

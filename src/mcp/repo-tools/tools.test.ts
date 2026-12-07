@@ -48,10 +48,10 @@ describe("createToolRateLimiter", () => {
 
   test("runTool returns an error after the Tool window is exhausted", async () => {
     const rateLimiter = createToolRateLimiter(60_000, 1);
-    const toolContext = { repoRoot: ".", approvals: allowAll, rateLimiter };
+    const toolSetup = { repoRoot: ".", approvals: allowAll, rateLimiter };
 
-    await runTool("unknown_tool", {}, toolContext);
-    const limitedReply = await runTool("unknown_tool", {}, toolContext);
+    await runTool("unknown_tool", {}, toolSetup);
+    const limitedReply = await runTool("unknown_tool", {}, toolSetup);
 
     expect(limitedReply.isError).toBe(true);
     expect(pickToolReply(limitedReply)).toContain("rate limited");
@@ -59,8 +59,8 @@ describe("createToolRateLimiter", () => {
 });
 
 function pickToolReply(reply: { content: Array<{ text: string }> }): string {
-  const [content] = reply.content;
-  if (content == null) throw new Error("Tool reply has no content");
+  const [firstBlock] = reply.content;
+  if (firstBlock == null) throw new Error("Tool reply has no content");
 
-  return content.text;
+  return firstBlock.text;
 }
