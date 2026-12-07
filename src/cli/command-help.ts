@@ -27,6 +27,7 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     usageLines: [
       "bridge ask [--provider <name>] [--new | --conversation <id or title>] <prompt>",
       "  --file <path>         attach a file (repeat for more)",
+      "  --allow-secret-file   send a file that looks like a key or credentials file",
       "  --model <name>        pick a model shown on the page (ChatGPT, Arena)",
       "  --reasoning <name>    pick a reasoning level shown on the page (ChatGPT)",
       "  --search, --image, --research   turn on a site tool",

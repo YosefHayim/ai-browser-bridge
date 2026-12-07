@@ -8,6 +8,7 @@ import {
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import { pickConversationDeskWords, runDesk } from "./chat-desk.ts";
 
@@ -40,7 +41,9 @@ export async function runConversations(
   }
 
   for (const conversation of conversations) {
-    console.log(`${conversation.id}\t${conversation.title}`);
+    console.log(
+      removeTerminalControls(`${conversation.id}\t${conversation.title}`),
+    );
   }
 }
 

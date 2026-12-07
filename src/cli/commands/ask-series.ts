@@ -15,6 +15,7 @@ import {
 } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
+import { refuseSecretFiles } from "@/common/secret-file.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";
@@ -64,6 +65,16 @@ export async function runAskSeries(
 
   const listPath = pickSeriesListPath(positionals);
   const series = await loadPromptSeries(listPath);
+
+  for (const seriesPrompt of series.prompts) {
+    if (seriesPrompt.filePaths == null) continue;
+
+    await refuseSecretFiles(
+      seriesPrompt.filePaths,
+      flags.allowSecretFile ?? false,
+    );
+  }
+
   const settings = await getSettings(flags);
   const timeoutMs = pickTimeout(flags.timeout);
   const progressPath = pickProgressPath(settings.repoPath, listPath);
@@ -518,7 +529,25 @@ async function saveSeriesProgress(
   progress: SeriesProgress,
 ): Promise<void> {
   await mkdir(dirname(progressPath), { recursive: true });
+  await createBridgeFolderIgnore(dirname(dirname(progressPath)));
   await writeFile(progressPath, `${JSON.stringify(progress, null, 2)}\n`);
+}
+
+// Saved replies can hold private text, so the .bridge folder keeps itself out of Git
+// even in a repository whose own .gitignore does not list it.
+export async function createBridgeFolderIgnore(
+  bridgeFolder: string,
+): Promise<void> {
+  try {
+    await writeFile(join(bridgeFolder, ".gitignore"), "*\n", { flag: "wx" });
+  } catch (error) {
+    const isAlreadyWritten =
+      error instanceof Error && Reflect.get(error, "code") == "EEXIST";
+
+    if (isAlreadyWritten) return;
+
+    throw error;
+  }
 }
 
 export async function loadPromptSeries(

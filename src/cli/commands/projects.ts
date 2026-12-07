@@ -5,6 +5,7 @@
 import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import {
   type ChatFiling,
   type ChatProject,
@@ -51,7 +52,9 @@ export async function runProjects(
     return;
   }
 
-  process.stdout.write(describeProjectReport(projectReport));
+  process.stdout.write(
+    removeTerminalControls(describeProjectReport(projectReport)),
+  );
 }
 
 // Quitting closes the hold socket, and the hold stops before the next move.

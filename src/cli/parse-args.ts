@@ -53,6 +53,7 @@ export interface CliOptionValues {
   project?: boolean;
   path?: string;
   confirm?: boolean;
+  allowSecretFile?: boolean;
 }
 
 export interface ParsedCliInvocation {
@@ -170,6 +171,7 @@ function parseBridgeFlags(argv: string[]) {
       project: { type: "boolean" },
       path: { type: "string" },
       confirm: { type: "boolean" },
+      "allow-secret-file": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -216,6 +218,7 @@ function pickFlags(parsedValues: {
   project?: boolean;
   path?: string;
   confirm?: boolean;
+  "allow-secret-file"?: boolean;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -230,6 +233,7 @@ function pickFlags(parsedValues: {
     grok: parsedValues.grok ?? false,
     project: parsedValues.project ?? false,
     confirm: parsedValues.confirm ?? false,
+    allowSecretFile: parsedValues["allow-secret-file"] ?? false,
   };
   setStringFlag(flags, "repo", parsedValues.repo);
   setStringFlag(flags, "provider", parsedValues.provider);

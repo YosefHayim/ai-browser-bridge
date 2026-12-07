@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 // Starts the bridge command the terminal asked for.
 // It parses the arguments, runs that command, and prints a short error if the command fails.
 
@@ -13,6 +14,8 @@ import {
 import { runDesignCommand } from "@/cli/commands/design.ts";
 import { runFlowCommand } from "@/cli/commands/flow.ts";
 import { runConversations } from "@/cli/commands/list-conversations.ts";
+import { refuseSecretFiles } from "@/common/secret-file.ts";
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import { getBridgeHelp, getCommandHelp } from "./command-help.ts";
 import { runAsk } from "./commands/ask.ts";
 import { runAskMany } from "./commands/ask-many.ts";
@@ -33,6 +36,14 @@ readlineInterface?.close();
 async function main(): Promise<void> {
   // Node argv starts with the executable and script path.
   const invocation = parseCli(process.argv.slice(2));
+  const attachedFilePaths = invocation.flags.file;
+
+  if (attachedFilePaths != null) {
+    await refuseSecretFiles(
+      attachedFilePaths,
+      invocation.flags.allowSecretFile ?? false,
+    );
+  }
 
   switch (invocation.command) {
     case "help": {
@@ -128,6 +139,6 @@ function reportFailure(error: unknown): void {
 
   if (error instanceof Error) message = error.message;
 
-  console.error(message);
+  console.error(removeTerminalControls(message));
   process.exitCode = 1;
 }

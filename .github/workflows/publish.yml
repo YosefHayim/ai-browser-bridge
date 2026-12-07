@@ -6,7 +6,7 @@ name: Publish Package
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to publish (e.g. v0.2.0). Defaults to main HEAD.
+        description: Existing tag to publish (e.g. v0.2.0). It must match the package.json version. Defaults to main HEAD, which must carry that tag.
         required: false
         default: ""
 permissions:
@@ -38,10 +38,21 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.ref }}
           fetch-depth: 0
+      # Runs before any install, so a wrong commit never gets its packages installed.
+      - name: Check the commit carries the package version tag
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if ! git tag --points-at HEAD | grep -Fqx "v$version"; then
+            echo "::error::HEAD is not tagged v$version, so it is not the release for package.json version $version"
+            exit 1
+          fi
       - name: Setup workspace
         uses: ./.github/actions/setup
         with:
           registry-url: https://registry.npmjs.org
+          # The job can mint a publish token, so it skips the shared cache and dependency install scripts.
+          cache: "false"
+          ignore-scripts: "true"
       - name: Verify npm supports OIDC Trusted Publishing
         run: |
           test "$(printf '%s\n' "11.5.1" "$(npm -v)" | sort -V | head -1)" = "11.5.1" || {

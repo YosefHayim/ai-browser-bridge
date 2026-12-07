@@ -9,6 +9,7 @@ import {
   startChromeHoldIfClosed,
 } from "@/chrome-hold/chrome-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { refuseSecretFiles } from "@/common/secret-file.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";
 
@@ -34,6 +35,13 @@ export async function runAskMany(
   positionals: readonly string[],
 ): Promise<void> {
   const tasks = await loadAskManyTasks(positionals);
+
+  for (const task of tasks) {
+    if (task.filePaths == null) continue;
+
+    await refuseSecretFiles(task.filePaths, flags.allowSecretFile ?? false);
+  }
+
   const settings = await getSettings(flags);
   const timeoutMs = pickTimeout(flags.timeout);
 

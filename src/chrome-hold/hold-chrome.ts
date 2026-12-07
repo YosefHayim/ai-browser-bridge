@@ -1,7 +1,7 @@
 // Holds the bridge Chrome connection after the first command.
 // Later commands talk to this process over a local socket.
 
-import { mkdir, rm } from "node:fs/promises";
+import { chmod, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
 import { ReplyListener } from "@/chat/reply-listener.ts";
@@ -11,6 +11,13 @@ import {
   openHoldSocket,
   parseHoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
+import { createPrivateFolder } from "@/common/private-folder.ts";
+
+// An ask with its prompt and file paths fits well inside this.
+const largestRequestCharacters = 4 * 1024 * 1024;
+// A command writes its request as soon as it connects.
+const requestWaitMilliseconds = 30_000;
+const ownerOnlySocketMode = 0o600;
 
 class HoldReplyForwarder extends ReplyListener {
   private readonly socket: Socket;
@@ -33,7 +40,8 @@ if (existingHold != null) {
   process.exit(0);
 }
 
-await mkdir(dirname(socketPath), { recursive: true });
+// The private folder is what keeps other users out; the socket mode backs it up.
+await createPrivateFolder(dirname(socketPath));
 await rm(socketPath, { force: true });
 
 const hold = new ChromeHold();
@@ -49,6 +57,8 @@ try {
 
   throw error;
 }
+
+await chmod(socketPath, ownerOnlySocketMode);
 
 function acceptHeldAsk(socket: Socket): void {
   void answerHeldAsk(socket);
@@ -85,7 +95,9 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
 
     socket.write(`${JSON.stringify({ error: message })}\n`);
   } finally {
-    socket.end();
+    // end() closes only our side, so a caller that never closes would keep the
+    // socket open. destroySoon() closes it fully once the answer is written.
+    socket.destroySoon();
   }
 }
 
@@ -93,10 +105,12 @@ function getRequestLine(socket: Socket): Promise<string> {
   let received = "";
 
   socket.setEncoding("utf8");
+  socket.setTimeout(requestWaitMilliseconds);
 
   return new Promise((resolve, reject) => {
     socket.on("data", receiveRequestChunk);
     socket.once("end", reportClosed);
+    socket.once("timeout", reportSilent);
     socket.once("error", reject);
 
     function receiveRequestChunk(chunk: string): void {
@@ -104,15 +118,36 @@ function getRequestLine(socket: Socket): Promise<string> {
 
       const newline = received.indexOf("\n");
 
-      if (newline < 0) return;
+      if (newline < 0) {
+        const isRequestTooLong = received.length > largestRequestCharacters;
 
+        if (isRequestTooLong) {
+          stopReading();
+          reject(new Error("Chrome hold received a request that is too long."));
+        }
+
+        return;
+      }
+
+      stopReading();
+      resolve(received.slice(0, newline));
+    }
+
+    function stopReading(): void {
       socket.off("data", receiveRequestChunk);
       socket.off("end", reportClosed);
-      resolve(received.slice(0, newline));
+      socket.off("timeout", reportSilent);
+      // A held ask can run for many minutes after its request arrives.
+      socket.setTimeout(0);
     }
 
     function reportClosed(): void {
       reject(new Error("Chrome hold received a closed ask."));
+    }
+
+    function reportSilent(): void {
+      stopReading();
+      reject(new Error("Chrome hold waited too long for a request."));
     }
   });
 }
