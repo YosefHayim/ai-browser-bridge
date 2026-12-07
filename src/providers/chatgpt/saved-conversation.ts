@@ -46,7 +46,7 @@ export function pickLastAnswer(turns: readonly PageTurn[]): PageTurn {
 
 // ChatGPT saves one answer as several messages: tool calls, hidden thinking,
 // and sometimes a long answer split in two. Those messages become one turn.
-// A hidden message is skipped whoever wrote it: a long answer can end with a
+// A hidden message adds no words whoever wrote it: a long answer can end with a
 // hidden copy of its own second half, which the page never shows.
 export function pickSavedTurns(
   conversationFields: Record<string, unknown>,
@@ -56,9 +56,10 @@ export function pickSavedTurns(
 
   for (const message of listBranchMessages(conversationFields)) {
     const role = pickRole(message);
+    const isHidden = isHiddenMessage(message);
 
     if (role == "system") continue;
-    if (isHiddenMessage(message)) continue;
+    if (role == "user" && isHidden) continue;
 
     if (role == "user") {
       // A newer prompt means the answer before it is over, whatever it ended on.
@@ -81,6 +82,8 @@ export function pickSavedTurns(
     // older tool call that ChatGPT left marked in progress.
     openAnswer.isReplying = isAnswerStillComing(message);
 
+    // A hidden message still says whether ChatGPT is working, but its words stay out.
+    if (isHidden) continue;
     if (role != "assistant") continue;
     if (isShownAnswerPart(message) == false) continue;
 

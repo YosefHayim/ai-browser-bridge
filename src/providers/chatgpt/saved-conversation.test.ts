@@ -69,6 +69,41 @@ describe("pickSavedTurns", () => {
     ]);
   });
 
+  test("lets a hidden message still being written keep the answer replying", () => {
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Write the report"] },
+      { role: "assistant", parts: ["# Report"], endTurn: true },
+      {
+        role: "assistant",
+        parts: ["thinking more"],
+        status: "in_progress",
+        hidden: true,
+      },
+    ]);
+
+    expect(pickSavedTurns(savedChat)).toEqual([
+      { speaker: "You", text: "Write the report" },
+      { speaker: "ChatGPT", text: "# Report", status: "replying" },
+    ]);
+  });
+
+  test("shows a reply that so far has only a hidden step as replying", () => {
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Research this"] },
+      {
+        role: "assistant",
+        parts: ["planning"],
+        status: "in_progress",
+        hidden: true,
+      },
+    ]);
+
+    expect(pickSavedTurns(savedChat)).toEqual([
+      { speaker: "You", text: "Research this" },
+      { speaker: "ChatGPT", text: "", status: "replying" },
+    ]);
+  });
+
   test("leaves out tool calls, tool output, thinking, and commentary", () => {
     const savedChat = createSavedChat([
       { role: "user", parts: ["Search the web"] },
