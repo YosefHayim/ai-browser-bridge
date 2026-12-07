@@ -1,0 +1,299 @@
+// Reads a ChatGPT conversation from ChatGPT's saved copy instead of the page.
+// The saved copy keeps the markdown, so headings and lists survive, and one request reads it all.
+
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import {
+  findConversationId,
+  listConversations,
+} from "./chatgpt-conversations.ts";
+import type { PageTurn } from "./chatgpt-page-thread.ts";
+import { getConversationFields } from "./conversation-http.ts";
+import { pickStringField } from "./message-fields.ts";
+
+interface GatheredAnswer {
+  parts: string[];
+  isReplying: boolean;
+}
+
+// A real chat stays far below this, so a longer chain means a broken copy.
+const longestMessageChain = 100_000;
+
+export async function getSavedThread(
+  page: ChromeTab,
+  query?: string,
+): Promise<PageTurn[]> {
+  const conversationId = await findSavedConversationId(page, query);
+  const conversationFields = await getConversationFields(
+    page,
+    conversationId,
+    "thread",
+  );
+
+  return pickSavedTurns(conversationFields);
+}
+
+export function pickLastAnswer(turns: readonly PageTurn[]): PageTurn {
+  const lastTurn = turns.at(-1);
+  const isAnswerMissing = lastTurn == null || lastTurn.speaker != "ChatGPT";
+
+  if (isAnswerMissing) {
+    throw new Error("ChatGPT has not answered the last prompt yet.");
+  }
+
+  return lastTurn;
+}
+
+// ChatGPT saves one answer as several messages: tool calls, hidden thinking,
+// and sometimes a long answer split in two. Those messages become one turn.
+// A hidden message adds no words whoever wrote it: a long answer can end with a
+// hidden copy of its own second half, which the page never shows.
+export function pickSavedTurns(
+  conversationFields: Record<string, unknown>,
+): PageTurn[] {
+  const turns: PageTurn[] = [];
+  let openAnswer: GatheredAnswer | undefined;
+
+  for (const message of listBranchMessages(conversationFields)) {
+    const role = pickRole(message);
+    const isHidden = isHiddenMessage(message);
+
+    if (role == "system") continue;
+    if (role == "user" && isHidden) continue;
+
+    if (role == "user") {
+      // A newer prompt means the answer before it is over, whatever it ended on.
+      if (openAnswer != null) openAnswer.isReplying = false;
+
+      addAnswerTurn(turns, openAnswer);
+      openAnswer = undefined;
+
+      const prompt = pickMessageWording(message);
+      const hasPrompt = prompt.length > 0;
+
+      if (hasPrompt) turns.push({ speaker: "You", text: prompt });
+
+      continue;
+    }
+
+    if (openAnswer == null) openAnswer = { parts: [], isReplying: false };
+
+    // Only the newest message counts: a finished answer can still hold an
+    // older tool call that ChatGPT left marked in progress.
+    openAnswer.isReplying = isAnswerStillComing(message);
+
+    // A hidden message still says whether ChatGPT is working, but its words stay out.
+    if (isHidden) continue;
+    if (role != "assistant") continue;
+    if (isShownAnswerPart(message) == false) continue;
+
+    const answerPart = pickMessageWording(message);
+    const hasAnswerPart = answerPart.length > 0;
+
+    if (hasAnswerPart) openAnswer.parts.push(answerPart);
+  }
+
+  addAnswerTurn(turns, openAnswer);
+
+  return turns;
+}
+
+async function findSavedConversationId(
+  page: ChromeTab,
+  query: string | undefined,
+): Promise<string> {
+  const isQueryGiven = query != null && query.trim().length > 0;
+
+  if (isQueryGiven) {
+    return findConversationId(await listConversations(page), query);
+  }
+
+  const openConversationId = pickConversationIdFromUrl(page.url());
+
+  if (openConversationId == null) {
+    throw new Error("Open a conversation or pass its id.");
+  }
+
+  return openConversationId;
+}
+
+// The saved copy keeps every branch of every edit. The shown branch runs
+// from current_node back through each parent, so it is read newest first.
+function listBranchMessages(
+  conversationFields: Record<string, unknown>,
+): object[] {
+  const messageTree = conversationFields["mapping"];
+  const currentNodeId = conversationFields["current_node"];
+  const isTreeObject =
+    typeof messageTree == "object" &&
+    messageTree != null &&
+    Array.isArray(messageTree) == false;
+
+  if (isTreeObject == false || typeof currentNodeId != "string") {
+    throw new Error("ChatGPT chat did not include messages.");
+  }
+
+  const seenNodeIds = new Set<string>();
+  const newestFirst: object[] = [];
+  let nodeId: string | undefined = currentNodeId;
+
+  while (nodeId != null) {
+    const isLoop = seenNodeIds.has(nodeId);
+
+    if (isLoop) throw new Error("ChatGPT chat messages loop back.");
+
+    const isChainTooLong = seenNodeIds.size >= longestMessageChain;
+
+    if (isChainTooLong) throw new Error("ChatGPT chat has too many messages.");
+
+    seenNodeIds.add(nodeId);
+
+    const hasNode = Object.hasOwn(messageTree, nodeId);
+
+    if (hasNode == false) {
+      throw new Error("ChatGPT chat points to a missing message.");
+    }
+
+    const node: unknown = Reflect.get(messageTree, nodeId);
+
+    if (typeof node != "object" || node == null) {
+      throw new Error("ChatGPT chat has a message it could not read.");
+    }
+
+    const message: unknown = Reflect.get(node, "message");
+    const hasMessage = typeof message == "object" && message != null;
+
+    if (hasMessage) newestFirst.push(message);
+
+    nodeId = pickStringField(Reflect.get(node, "parent"));
+  }
+
+  return newestFirst.reverse();
+}
+
+function addAnswerTurn(
+  turns: PageTurn[],
+  openAnswer: GatheredAnswer | undefined,
+): void {
+  if (openAnswer == null) return;
+
+  const isAnswerEmpty = openAnswer.parts.length == 0;
+
+  // A finished answer with no words was only tool work, so nothing shows.
+  if (isAnswerEmpty && openAnswer.isReplying == false) return;
+
+  const answerTurn: PageTurn = {
+    speaker: "ChatGPT",
+    text: openAnswer.parts.join("\n\n"),
+    status: "done",
+  };
+
+  if (openAnswer.isReplying) answerTurn.status = "replying";
+
+  turns.push(answerTurn);
+}
+
+function pickRole(message: object): string | undefined {
+  const author: unknown = Reflect.get(message, "author");
+
+  if (typeof author != "object" || author == null) return undefined;
+
+  return pickStringField(Reflect.get(author, "role"));
+}
+
+function isHiddenMessage(message: object): boolean {
+  const metadata: unknown = Reflect.get(message, "metadata");
+
+  if (typeof metadata != "object" || metadata == null) return false;
+
+  // Strict, so only a real true hides a message, not "1" or 1.
+  return Reflect.get(metadata, "is_visually_hidden_from_conversation") === true;
+}
+
+// Reads whether ChatGPT is still working on the answer from its newest message.
+// end_turn is ChatGPT's own word on it; older chats and stopped replies leave it
+// out, so then the kind of message decides.
+function isAnswerStillComing(newestMessage: object): boolean {
+  const messageStatus = pickStringField(Reflect.get(newestMessage, "status"));
+  const isBeingWritten = messageStatus == "in_progress";
+
+  if (isBeingWritten) return true;
+
+  const endTurn: unknown = Reflect.get(newestMessage, "end_turn");
+  // Strict, so only a real boolean counts, not "true" or 1.
+  const hasEndedTurn = endTurn === true;
+
+  if (hasEndedTurn) return false;
+
+  const hasPromisedMore = endTurn === false;
+
+  if (hasPromisedMore) return true;
+
+  return isStepBeforeAnswer(newestMessage);
+}
+
+// Tool calls, tool output, thinking, and commentary always come before the
+// words ChatGPT shows, so an answer that ends on one of them is not over.
+function isStepBeforeAnswer(message: object): boolean {
+  const isToolOutput = pickRole(message) == "tool";
+  const recipient = pickStringField(Reflect.get(message, "recipient"));
+  const isSentToTool = recipient != null && recipient != "all";
+  const isCommentary =
+    pickStringField(Reflect.get(message, "channel")) == "commentary";
+  const wordingKind = pickWordingKind(message);
+  const isThinking =
+    wordingKind == "thoughts" || wordingKind == "reasoning_recap";
+
+  return isToolOutput || isSentToTool || isCommentary || isThinking;
+}
+
+// The answer is what ChatGPT says to the person. Messages sent to a tool,
+// commentary between tool calls, and thinking are not part of it.
+function isShownAnswerPart(message: object): boolean {
+  const recipient = pickStringField(Reflect.get(message, "recipient"));
+  const isSentToPerson = recipient == null || recipient == "all";
+  const channel = pickStringField(Reflect.get(message, "channel"));
+  const isCommentary = channel == "commentary";
+
+  return isSentToPerson && isCommentary == false;
+}
+
+function pickWordingKind(message: object): string | undefined {
+  const messageWording: unknown = Reflect.get(message, "content");
+
+  if (typeof messageWording != "object" || messageWording == null) {
+    return undefined;
+  }
+
+  return pickStringField(Reflect.get(messageWording, "content_type"));
+}
+
+function pickMessageWording(message: object): string {
+  const messageWording: unknown = Reflect.get(message, "content");
+
+  if (typeof messageWording != "object" || messageWording == null) return "";
+
+  const wordingKind = pickWordingKind(message);
+  const isWrittenWording =
+    wordingKind == "text" || wordingKind == "multimodal_text";
+
+  if (isWrittenWording == false) return "";
+
+  const parts: unknown = Reflect.get(messageWording, "parts");
+
+  if (Array.isArray(parts) == false) return "";
+
+  const writtenParts: string[] = [];
+
+  for (const part of parts) {
+    if (typeof part != "string") continue;
+
+    const isPartBlank = part.trim().length == 0;
+
+    if (isPartBlank) continue;
+
+    writtenParts.push(part);
+  }
+
+  return writtenParts.join("\n\n");
+}

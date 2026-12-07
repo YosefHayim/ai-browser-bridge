@@ -25,6 +25,7 @@ bridge ask --conversation "bridge notes" "continue"    # by id or title
 bridge ask --file ./notes.txt "read this file"
 bridge conversations --fuzzy "bridge"
 bridge thread "bridge notes"
+bridge thread "bridge notes" --last --out answer.md   # newest answer, as markdown
 ```
 
 ## Commands
@@ -36,7 +37,7 @@ bridge thread "bridge notes"
 | `ask-many <list.json>`                     | Ask a list of `{ prompt, provider, conversation }` tasks, up to four sites at once. Prints `{ provider, ok, reply or error }` in list order.                                      |
 | `ask-series <list.json>`                   | Ask a list of `{ label, prompt }` ChatGPT prompts in order, in one conversation. A rerun continues after the last finished prompt; `--out` saves images as `<label>.png`.         |
 | `conversations`                            | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                                                                |
-| `thread [id or title]`                     | Print the turns of a conversation.                                                                                                                                                |
+| `thread [id or title]`                     | Print the turns of a conversation. `--last` prints only the newest ChatGPT answer as markdown; `--out <file>` saves it.                                                           |
 | `projects`                                 | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. Ctrl+C pauses filing after the current chat. |
 | `tasks`, `download`, `rewind`, `connector` | ChatGPT scheduled tasks, generated files, rewinding a turn, and connectors.                                                                                                       |
 | `flow ...`                                 | Google Flow: projects, clips, generate, extend, download.                                                                                                                         |
@@ -78,6 +79,7 @@ bridge skill install --path ./skills      # any skills folder
 - `~/.ai-browser-bridge` (the Chrome profile, the hold socket, and the hold key) is created readable by your user only.
 - Later commands talk to the shared Chrome connection (the hold) over a local socket, or a named pipe on Windows. Before sending anything, a command checks that the hold can prove it has the key in `hold-key`. On Windows, file modes do not limit other users, so this relies on your user profile folder being closed to other users, as it is by default.
 - `--file` refuses paths that look like keys or credentials, such as `~/.ssh`, `~/.aws`, `.env`, and `*.pem`. Pass `--allow-secret-file` to send one anyway. The same check runs on file paths in `ask-many` and `ask-series` lists. It matches names and folders, so treat it as a guardrail against mistakes, not a wall: a copied or renamed secret still gets through.
+- `thread --out` saves the file readable by your user only. On Windows, the file takes the folder's permissions instead.
 - `ask-series` saves replies under `.bridge/` in the repository and writes a `.gitignore` there so Git skips them.
 
 ## Development

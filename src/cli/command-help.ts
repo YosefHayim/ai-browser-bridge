@@ -65,7 +65,13 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
   },
   thread: {
     summary: "Print the turns of a conversation.",
-    usageLines: ["bridge thread [--provider <name>] [id or title]"],
+    usageLines: [
+      "bridge thread [--provider <name>] [id or title]",
+      "bridge thread [id or title] --last [--out <file>] [--json]",
+      "  --last                print only the newest ChatGPT answer, as markdown",
+      "  --markdown            read the saved markdown instead of the page",
+      "  --out <file>          save the output to a file instead of printing it",
+    ],
   },
   projects: {
     summary: "List, create, rename, and file ChatGPT projects.",

@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { removeTerminalControls } from "./terminal-controls.ts";
+import {
+  removeControlCharacters,
+  removeTerminalControls,
+} from "./terminal-controls.ts";
 
 describe("removeTerminalControls", () => {
   test("keeps ordinary text, new lines, and tabs", () => {
@@ -30,5 +33,19 @@ describe("removeTerminalControls", () => {
 describe("removeTerminalControls direction marks", () => {
   test("drops the left-to-right, right-to-left, and Arabic letter marks", () => {
     expect(removeTerminalControls("a\u200eb\u200fc\u061cd")).toBe("abcd");
+  });
+});
+
+describe("removeControlCharacters", () => {
+  test("drops escape codes, delete, and the C1 controls", () => {
+    expect(removeControlCharacters("a\u001b[2Jb\u007fc\u009bd\re")).toBe(
+      "a[2Jbcde",
+    );
+  });
+
+  test("keeps new lines, tabs, and the marks that order Hebrew and Arabic text", () => {
+    expect(removeControlCharacters("# שלום\n\t- a\u200fb\u202ec")).toBe(
+      "# שלום\n\t- a\u200fb\u202ec",
+    );
   });
 });

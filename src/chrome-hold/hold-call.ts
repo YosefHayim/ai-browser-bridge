@@ -39,6 +39,8 @@ export interface HoldCall {
   address: HoldAddress;
   ask?: HeldAsk;
   query?: string;
+  // Thread only: read ChatGPT's saved markdown copy instead of the page.
+  readsSavedCopy?: boolean;
   action?: ProjectAction;
   deskWords?: readonly string[];
   flowWords?: readonly string[];

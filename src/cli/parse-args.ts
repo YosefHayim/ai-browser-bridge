@@ -38,6 +38,8 @@ export interface CliOptionValues {
   reasoning?: string;
   file?: string[];
   stop?: boolean;
+  last?: boolean;
+  markdown?: boolean;
   mode?: string;
   search?: boolean;
   image?: boolean;
@@ -156,6 +158,8 @@ function parseBridgeFlags(argv: string[]) {
       reasoning: { type: "string" },
       file: { type: "string", multiple: true },
       stop: { type: "boolean" },
+      last: { type: "boolean" },
+      markdown: { type: "boolean" },
       mode: { type: "string" },
       search: { type: "boolean" },
       image: { type: "boolean" },
@@ -203,6 +207,8 @@ function pickFlags(parsedValues: {
   reasoning?: string;
   file?: string[];
   stop?: boolean;
+  last?: boolean;
+  markdown?: boolean;
   mode?: string;
   search?: boolean;
   image?: boolean;
@@ -228,6 +234,8 @@ function pickFlags(parsedValues: {
     research: parsedValues.research ?? false,
     dryRun: parsedValues["dry-run"] ?? false,
     stop: parsedValues.stop ?? false,
+    last: parsedValues.last ?? false,
+    markdown: parsedValues.markdown ?? false,
     claude: parsedValues.claude ?? false,
     codex: parsedValues.codex ?? false,
     grok: parsedValues.grok ?? false,

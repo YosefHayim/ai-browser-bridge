@@ -38,6 +38,7 @@ bridge ask --json "reply as JSON lines"
 ```bash
 bridge conversations --fuzzy "bridge"        # list or search
 bridge thread "<id or title>"                # print the turns
+bridge thread "<id>" --last --out answer.md  # save the newest answer as markdown
 bridge projects                              # ChatGPT projects
 bridge projects file --dry-run               # preview moving loose chats
 ```
