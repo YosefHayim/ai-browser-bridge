@@ -57,12 +57,15 @@ export async function waitForSettledReply(
   timeoutMs: number,
   listener: ReplyListener | undefined,
   siteLabel: string,
+  getFailureInPage?: () => string | null,
 ): Promise<string> {
   // Let streaming text finish before comparing replies; poll more often while waiting.
   const settleDelayMilliseconds = 300;
   const pollDelayMilliseconds = 250;
   const deadline = Date.now() + timeoutMs;
   let announcedReply = "";
+  // A failure message already on the page belongs to an older ask.
+  const earlierFailure = await getPageFailure(page, getFailureInPage);
 
   while (Date.now() < deadline) {
     const replies = await getReplySnapshot(page, getInPage);
@@ -75,6 +78,11 @@ export async function waitForSettledReply(
     const newestReply = pickExtendedReply(replies, previousReplies);
 
     if (newestReply == null) {
+      const failure = await getPageFailure(page, getFailureInPage);
+      const hasNewFailure = failure != null && failure != earlierFailure;
+
+      if (hasNewFailure) throw new Error(`${siteLabel} failed: ${failure}`);
+
       await setTimeout(pollDelayMilliseconds);
       continue;
     }
@@ -117,6 +125,27 @@ export async function waitForSettledReply(
   throw new Error(
     `Timed out waiting for a new ${siteLabel} reply after ${timeoutMs}ms`,
   );
+}
+
+async function getPageFailure(
+  page: ChromeTab,
+  getFailureInPage: (() => string | null) | undefined,
+): Promise<string | null> {
+  if (getFailureInPage == null) return null;
+
+  try {
+    return await page.evaluate(getFailureInPage);
+  } catch (error) {
+    if (error instanceof Error == false) throw error;
+
+    const pageNavigated = error.message.includes(
+      "Execution context was destroyed",
+    );
+
+    if (pageNavigated == false) throw error;
+
+    return null;
+  }
 }
 
 async function getReplySnapshot(

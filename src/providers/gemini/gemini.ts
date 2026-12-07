@@ -29,6 +29,7 @@ export const gemini = new BrowserChat({
   signIn: {
     readySelector: '[aria-label="Enter a prompt for Gemini"]',
     signedOutSelector: 'button:has-text("Sign in")',
+    waitMilliseconds: 4_000,
   },
   reading: {
     replies: function getGeminiReplies(): string[] {
@@ -206,6 +207,7 @@ export const gemini = new BrowserChat({
   modelMenu: {
     selectedSelector: 'button[aria-label*="model" i]',
     openSelectors: [
+      'button[aria-label^="Open mode picker"]',
       'button[aria-label*="model" i]',
       'button[aria-label*="Model" i]',
       '[data-test-id="model-selector"]',

@@ -5,7 +5,7 @@ import {
   getSettledReplies,
   waitForReply,
 } from "./chatgpt-reply-reader.ts";
-import { ScriptedPage } from "./scripted-page.ts";
+import { createPageFramesTab } from "./idle-tab.ts";
 
 class HeardReplies extends ReplyListener {
   readonly replies: string[] = [];
@@ -17,7 +17,7 @@ class HeardReplies extends ReplyListener {
 
 describe("getReplies", () => {
   test("removes duplicate nested nodes", async () => {
-    const page = new ScriptedPage([
+    const page = createPageFramesTab([
       ["first reply", "first reply", "second reply"],
     ]);
 
@@ -29,7 +29,7 @@ describe("getReplies", () => {
 
 describe("waitForReply", () => {
   test("reports the reply as it grows and returns the settled text", async () => {
-    const page = new ScriptedPage([
+    const page = createPageFramesTab([
       ["older"],
       ["older", "Hi"],
       ["older", "Hi there"],
@@ -45,7 +45,7 @@ describe("waitForReply", () => {
   });
 
   test("returns a reply added after the known turns", async () => {
-    const page = new ScriptedPage([
+    const page = createPageFramesTab([
       ["pong", "quiet harbor"],
       ["pong", "quiet harbor", "open sky"],
       ["pong", "quiet harbor", "open sky"],
@@ -58,7 +58,7 @@ describe("waitForReply", () => {
 
   test("ignores replies already on the page", async () => {
     const knownReplies = ["pong", "morning light", "quiet harbor"];
-    const page = new ScriptedPage([
+    const page = createPageFramesTab([
       ["quiet harbor"],
       knownReplies,
       ["morning light", "quiet harbor"],
@@ -70,7 +70,7 @@ describe("waitForReply", () => {
   });
 
   test("keeps waiting when the page navigates", async () => {
-    const page = new ScriptedPage(
+    const page = createPageFramesTab(
       [
         ["pong", "quiet harbor", "open sky"],
         ["pong", "quiet harbor", "open sky"],
@@ -84,7 +84,7 @@ describe("waitForReply", () => {
   });
 
   test("fails when no new reply arrives", async () => {
-    const page = new ScriptedPage([[]]);
+    const page = createPageFramesTab([[]]);
 
     await expect(waitForReply(page, [], 400)).rejects.toThrow(
       "Timed out waiting",
@@ -94,7 +94,7 @@ describe("waitForReply", () => {
 
 describe("getSettledReplies", () => {
   test("waits until the same turns appear twice", async () => {
-    const page = new ScriptedPage([
+    const page = createPageFramesTab([
       ["pong"],
       ["pong", "quiet harbor"],
       ["pong", "quiet harbor"],

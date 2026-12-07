@@ -1,7 +1,8 @@
-// Checks conversation changes and history against a scripted ChatGPT page.
+// Checks conversation changes and history against scripted ChatGPT replies.
 
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { createIdleTab } from "@/providers/chatgpt/idle-tab.ts";
 import {
   archiveConversation,
   listLooseConversations,
@@ -11,113 +12,9 @@ import {
 } from "./change-conversation.ts";
 import type { ChatGptHttp } from "./chatgpt-api.ts";
 
-class ScriptedChatPage implements ChromeTab {
-  readonly asked: string[] = [];
-  private currentUrl: string;
-  private readonly httpReplies: ChatGptHttp[];
-  private httpIndex = 0;
-  private readonly menuAnswers: boolean[];
-  private menuIndex = 0;
-
-  constructor(
-    httpReplies: ChatGptHttp[] = [],
-    menuAnswers: boolean[] = [],
-    currentUrl = "https://chatgpt.com/",
-  ) {
-    this.httpReplies = httpReplies;
-    this.menuAnswers = menuAnswers;
-    this.currentUrl = currentUrl;
-  }
-
-  url(): string {
-    return this.currentUrl;
-  }
-
-  async goto(url: string): Promise<void> {
-    this.asked.push(`goto ${url}`);
-    this.currentUrl = url;
-  }
-
-  async count(): Promise<number> {
-    return 0;
-  }
-
-  async fill(): Promise<boolean> {
-    return false;
-  }
-
-  async clickFirst(): Promise<boolean> {
-    return false;
-  }
-
-  async pressEnter(): Promise<void> {}
-
-  async clickLabel(): Promise<boolean> {
-    return false;
-  }
-
-  async clickText(label: string): Promise<boolean> {
-    this.asked.push(`click ${label}`);
-
-    return this.takeNextMenuAnswer();
-  }
-
-  async hover(): Promise<boolean> {
-    return false;
-  }
-
-  async setInputFiles(): Promise<boolean> {
-    return false;
-  }
-
-  async evaluate<Argument, Expected>(
-    _browserFunction: (argument: Argument) => Expected | Promise<Expected>,
-    argument?: Argument,
-  ): Promise<Expected> {
-    const askedCall = pickAskedCall(argument);
-
-    if (askedCall != null) {
-      this.asked.push(askedCall);
-
-      const httpReply = this.httpReplies[this.httpIndex];
-
-      this.httpIndex += 1;
-
-      if (httpReply == null) throw new Error("No scripted ChatGPT reply.");
-
-      return httpReply as Expected;
-    }
-
-    if (typeof argument == "string") {
-      this.asked.push(`evaluate ${argument}`);
-    } else {
-      this.asked.push("evaluate archive");
-    }
-
-    return this.takeNextMenuAnswer() as Expected;
-  }
-
-  async close(): Promise<void> {}
-
-  // Menu retries reuse the last answer. Each ChatGPT call needs its own reply.
-  private takeNextMenuAnswer(): boolean {
-    const lastIndex = this.menuAnswers.length - 1;
-
-    if (lastIndex < 0) return false;
-
-    const answer = this.menuAnswers[Math.min(this.menuIndex, lastIndex)];
-
-    this.menuIndex += 1;
-
-    if (answer == null) return false;
-
-    return answer;
-  }
-}
-
 describe("renameConversation", () => {
   test("patches the title and reads it back", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       { status: 200, bodyText: "{}" },
       {
         status: 200,
@@ -134,7 +31,7 @@ describe("renameConversation", () => {
   });
 
   test("throws when the conversation is missing", async () => {
-    const page = new ScriptedChatPage([{ status: 404, bodyText: "" }]);
+    const page = createChatGptReplyTab([{ status: 404, bodyText: "" }]);
 
     await expect(
       renameConversation(page, "missing", "Harbor notes"),
@@ -146,31 +43,46 @@ describe("renameConversation", () => {
 });
 
 describe("archiveConversation", () => {
-  test("opens the conversation and asks for Archive", async () => {
-    const page = new ScriptedChatPage([], [true, true]);
+  test("patches the archive flag and reads it back", async () => {
+    const page = createChatGptReplyTab([
+      { status: 200, bodyText: "{}" },
+      { status: 200, bodyText: JSON.stringify({ is_archived: true }) },
+    ]);
 
     await archiveConversation(page, "chat-1");
 
     expect(page.asked).toEqual([
-      "goto https://chatgpt.com/c/chat-1",
-      "evaluate chat-1",
-      "evaluate archive",
+      'PATCH /backend-api/conversation/chat-1 {"is_archived":true}',
+      "GET /backend-api/conversation/chat-1",
     ]);
   });
 
-  test("throws when the conversation menu never opens", async () => {
-    const page = new ScriptedChatPage([], [false]);
+  test("throws when ChatGPT still shows the chat as active", async () => {
+    const page = createChatGptReplyTab([
+      { status: 200, bodyText: "{}" },
+      { status: 200, bodyText: JSON.stringify({ is_archived: false }) },
+    ]);
+
+    await expect(archiveConversation(page, "chat-1")).rejects.toThrow(
+      "ChatGPT did not confirm the archive of chat-1.",
+    );
+  });
+
+  test("throws when the conversation is missing", async () => {
+    const page = createChatGptReplyTab([{ status: 404, bodyText: "" }]);
 
     await expect(archiveConversation(page, "missing")).rejects.toThrow(
       "No conversation missing.",
     );
-    expect(page.asked.includes("evaluate archive")).toBe(false);
+    expect(page.asked).toEqual([
+      'PATCH /backend-api/conversation/missing {"is_archived":true}',
+    ]);
   });
 });
 
 describe("moveConversation", () => {
   test("patches the conversation into the named project", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       createProjectSidebarReply("Bridge", "g-p-bridge"),
       { status: 200, bodyText: JSON.stringify({ title: "Notes" }) },
       { status: 200, bodyText: "{}" },
@@ -193,7 +105,7 @@ describe("moveConversation", () => {
   });
 
   test("throws when the project is missing", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       { status: 200, bodyText: JSON.stringify({ items: [] }) },
     ]);
 
@@ -204,7 +116,7 @@ describe("moveConversation", () => {
   });
 
   test("throws when the conversation is missing", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       createProjectSidebarReply("Bridge", "g-p-bridge"),
       { status: 404, bodyText: "" },
     ]);
@@ -220,7 +132,7 @@ describe("moveConversation", () => {
 
 describe("listLooseConversations", () => {
   test("reads history and skips project conversations", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       createHistoryReply([
         { id: "loose-1", title: "Harbor notes" },
         { id: "filed-1", title: "Filed notes", templateId: "g-p-bridge" },
@@ -247,7 +159,7 @@ describe("listLooseConversations", () => {
   });
 
   test("asks for the next history page when the first page is full", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       createFullHistoryReply(0),
       createHistoryReply([
         { id: "tail", title: "Tail notes" },
@@ -271,7 +183,7 @@ describe("listLooseConversations", () => {
 
 describe("searchConversationHistory", () => {
   test("searches that same history", async () => {
-    const page = new ScriptedChatPage([
+    const page = createChatGptReplyTab([
       createHistoryReply([
         { id: "loose-1", title: "Harbor notes" },
         { id: "filed-1", title: "Harbor plan", templateId: "g-p-bridge" },
@@ -298,13 +210,42 @@ describe("searchConversationHistory", () => {
   });
 
   test("does not ask the page for a blank query", async () => {
-    const page = new ScriptedChatPage();
+    const page = createChatGptReplyTab();
     const found = await searchConversationHistory(page, "   ");
 
     expect(found).toEqual([]);
     expect(page.asked).toEqual([]);
   });
 });
+
+// Answers each ChatGPT call with the next scripted reply and records what was asked.
+function createChatGptReplyTab(
+  httpReplies: ChatGptHttp[] = [],
+): ChromeTab & { asked: string[] } {
+  const asked: string[] = [];
+  let httpIndex = 0;
+  const tab = createIdleTab({
+    async evaluate(_browserFunction, argument) {
+      const askedCall = pickAskedCall(argument);
+
+      if (askedCall == null) {
+        throw new Error("Only ChatGPT calls are scripted.");
+      }
+
+      asked.push(askedCall);
+
+      const httpReply = httpReplies[httpIndex];
+
+      httpIndex += 1;
+
+      if (httpReply == null) throw new Error("No scripted ChatGPT reply.");
+
+      return httpReply as never;
+    },
+  });
+
+  return Object.assign(tab, { asked });
+}
 
 function createProjectSidebarReply(
   projectName: string,

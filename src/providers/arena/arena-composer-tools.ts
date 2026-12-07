@@ -56,7 +56,8 @@ function requireArenaImageFile(filePath: string): void {
 async function chooseArenaChatMode(page: ChromeTab): Promise<void> {
   const mode = await page.evaluate(getArenaMode);
 
-  if (mode == "Chat") return;
+  // Agent has no Chat row. Switching it would leave the agent page.
+  if (mode == "Chat" || mode == "Agent") return;
 
   const opened = await page.clickFirst([modeButton]);
 
@@ -81,7 +82,14 @@ async function chooseArenaModality(
 
   const opened = await page.clickFirst([modalityButton]);
 
-  if (opened == false) throw new Error("Could not open Arena modality.");
+  if (opened == false) {
+    const mode = await page.evaluate(getArenaMode);
+
+    // Agent has no Text, Image, or Web Search switch.
+    if (mode == "Agent" && modality == "Text") return;
+
+    throw new Error("Could not open Arena modality.");
+  }
 
   const choiceDeadline = Date.now() + 2_000;
   var clicked = false;

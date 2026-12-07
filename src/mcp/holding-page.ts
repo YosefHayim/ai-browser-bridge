@@ -35,6 +35,8 @@ export class HoldingPage implements ChromeTab {
 
   async pressEnter(): Promise<void> {}
 
+  async pressEscape(): Promise<void> {}
+
   async clickLabel(): Promise<boolean> {
     return false;
   }

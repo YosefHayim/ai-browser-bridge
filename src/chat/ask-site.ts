@@ -9,7 +9,7 @@ import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts"
 import { pickPathSegment } from "@/providers/chat/conversation-url.ts";
 import {
   countLargeImages,
-  waitForNewLargeImage,
+  waitForImageReply,
 } from "@/providers/chat/large-image.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
@@ -137,7 +137,7 @@ export async function askSite(
   }
 
   const previousReplies = await askServices.provider.getReplies(page);
-  var imagesBefore = 0;
+  let imagesBefore = 0;
 
   if (target?.tools?.image) imagesBefore = await countLargeImages(page);
 
@@ -166,11 +166,16 @@ export async function askSite(
 
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 
-  var reply = "";
+  let reply = "";
 
   if (target?.tools?.image) {
-    await waitForNewLargeImage(page, imagesBefore, timeoutMs);
-    reply = await getNewestReply(askServices.provider, page, previousReplies);
+    reply = await waitForImageReply(
+      page,
+      askServices.provider,
+      previousReplies,
+      imagesBefore,
+      timeoutMs,
+    );
   } else {
     reply = await askServices.provider.waitForReply(
       page,
@@ -179,6 +184,7 @@ export async function askSite(
       askRequest.listener,
     );
   }
+
   const conversationUrl = page.url();
 
   if (isNewChat)
@@ -245,22 +251,6 @@ export function refuseBrowserAskTarget(
   refuseSiteTool(label, id, "search", target.tools.search);
   refuseSiteTool(label, id, "image", target.tools.image);
   refuseSiteTool(label, id, "research", target.tools.research);
-}
-
-async function getNewestReply(
-  provider: ChatSite,
-  page: ChromeTab,
-  previousReplies: readonly string[],
-): Promise<string> {
-  const replies = await provider.getReplies(page);
-
-  for (const reply of replies) {
-    if (previousReplies.includes(reply)) continue;
-
-    return reply;
-  }
-
-  return "image";
 }
 
 function pickSiteConversationId(

@@ -30,7 +30,7 @@ function getArenaTurns(): ListedTurn[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: ListedTurn[] = [];
-  const proseNodes = document.querySelectorAll("ol .prose");
+  const proseNodes = document.querySelectorAll(".prose");
   var speaker = "";
 
   for (const proseNode of proseNodes) {
@@ -47,7 +47,9 @@ function getArenaTurns(): ListedTurn[] {
 
     if (isBoxHidden) continue;
 
-    const isUser = proseNode.closest(".self-end") != null;
+    const isUser =
+      proseNode.closest(".self-end") != null ||
+      proseNode.closest(".items-end") != null;
 
     speaker = "Arena";
 

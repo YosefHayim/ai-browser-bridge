@@ -30,19 +30,36 @@ export function waitForReply(
     timeoutMs,
     listener,
     "Arena",
+    getArenaFailure,
   );
+}
+
+function getArenaFailure(): string | null {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  // Arena shows a failed answer as a red line above the composer, not as a turn.
+  const failureMessage = "Something went wrong while generating the response.";
+  const paragraphs = document.querySelectorAll("p");
+
+  for (const paragraph of paragraphs) {
+    const paragraphWords = paragraph.textContent ?? "";
+
+    if (paragraphWords.includes(failureMessage)) return paragraphWords.trim();
+  }
+
+  return null;
 }
 
 function getArenaReplies(): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
-  const proseNodes = document.querySelectorAll("ol .prose");
+  const proseNodes = document.querySelectorAll(".prose");
   var reply = "";
   var wasPreviousSpace = false;
 
   for (const proseNode of proseNodes) {
     if (proseNode.closest(".self-end") != null) continue;
+    if (proseNode.closest(".items-end") != null) continue;
     if (proseNode.closest(".editor-content") != null) continue;
     if (proseNode.closest("[role='dialog']") != null) continue;
 

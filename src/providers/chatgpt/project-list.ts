@@ -539,9 +539,81 @@ async function createProject(
     throw new Error("ChatGPT project name field was not found.");
   }
 
-  const saved = await page.clickText("Create project");
+  // Playwright's fill can leave the React field unchanged, so the submit stays disabled.
+  await page.evaluate(commitProjectName, projectName);
+
+  var saved = false;
+  var attempt = 0;
+
+  // The submit button stays disabled until the name is accepted.
+  while (attempt < 10 && saved == false) {
+    saved = await page.evaluate(clickEnabledProjectButton, "Create project");
+
+    if (saved) break;
+
+    await setTimeout(250);
+    attempt += 1;
+  }
 
   if (saved == false) throw new Error("Could not create the ChatGPT project.");
+}
+
+function commitProjectName(projectName: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const field = document.querySelector('input[name="project-name"]');
+
+  if (field instanceof HTMLInputElement == false) return false;
+
+  const prototype = Object.getPrototypeOf(field);
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, "value");
+  const assignValue = descriptor == null ? null : descriptor.set;
+
+  if (assignValue == null) {
+    field.value = projectName;
+  } else {
+    assignValue.call(field, projectName);
+  }
+
+  field.dispatchEvent(
+    new InputEvent("input", {
+      bubbles: true,
+      data: projectName,
+      inputType: "insertText",
+    }),
+  );
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  field.blur();
+
+  return true;
+}
+
+function clickEnabledProjectButton(label: string): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const namedControls = document.querySelectorAll("button");
+  var controlName = "";
+
+  for (const namedControl of namedControls) {
+    if (namedControl instanceof HTMLButtonElement == false) continue;
+    if (namedControl.disabled) continue;
+
+    controlName = namedControl.getAttribute("aria-label") ?? "";
+
+    const isControlNameBlank = controlName.length == 0;
+
+    if (isControlNameBlank) controlName = namedControl.textContent ?? "";
+
+    controlName = controlName.replaceAll("\n", " ").trim();
+
+    if (controlName != label) continue;
+
+    namedControl.click();
+
+    return true;
+  }
+
+  return false;
 }
 
 async function fillVisibleField(

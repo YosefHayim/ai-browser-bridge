@@ -3,7 +3,6 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { chooseListedModel } from "@/providers/chat/browser-chat.ts";
 import { openChatAddress } from "@/providers/chat/conversation-url.ts";
 import {
   type ChatSite,
@@ -15,7 +14,7 @@ import { ARENA_COMPOSER_SELECTOR, sendPrompt } from "./arena-composer.ts";
 import { listConversations, openConversation } from "./arena-conversations.ts";
 import { getPageThread } from "./arena-page-thread.ts";
 import { getFinishedReplies, waitForReply } from "./arena-reply-reader.ts";
-import { arenaModelMenu } from "./model-menu.ts";
+import { chooseArenaModel } from "./model-menu.ts";
 
 export class ArenaProvider implements ChatSite {
   readonly homeUrl = "https://arena.ai/code/direct";
@@ -60,7 +59,7 @@ export class ArenaProvider implements ChatSite {
   }
 
   async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {
-    await chooseListedModel(page, arenaModelMenu, this.label, choiceName);
+    await chooseArenaModel(page, choiceName);
   }
 
   async openMode(page: ChromeTab, modeName: string): Promise<void> {

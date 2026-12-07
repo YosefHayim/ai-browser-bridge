@@ -181,9 +181,10 @@ export const grok = new BrowserChat({
     },
   },
   modelMenu: {
-    selectedSelector: 'button[aria-label="Model select"]',
-    openSelectors: ['button[aria-label="Model select"]'],
-    choiceSelector: '[role="menuitem"], [role="menuitemradio"]',
+    selectedSelector: 'button[aria-label^="Model"]',
+    openSelectors: ['button[aria-label^="Model"]'],
+    choiceSelector:
+      '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]',
     getNames: getListedModelNames,
     clickName: clickListedModel,
   },

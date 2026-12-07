@@ -4,13 +4,8 @@ import { createIdleTab } from "./idle-tab.ts";
 
 describe("chooseComposerOption", () => {
   test("waits until the switcher shows the chosen model", async () => {
-    const labels: string[] = [];
+    const clicked: unknown[] = [];
     const page = createIdleTab({
-      async clickLabel(label) {
-        labels.push(label);
-
-        return true;
-      },
       async evaluate(browserFunction, argument) {
         if (
           browserFunction.name == "getListedModelNames" &&
@@ -23,6 +18,12 @@ describe("chooseComposerOption", () => {
           return [] as never;
         }
 
+        if (browserFunction.name == "clickListedModel") {
+          clicked.push(argument);
+
+          return true as never;
+        }
+
         if (browserFunction.name == "getControlLabel") {
           return "Instant" as never;
         }
@@ -33,6 +34,8 @@ describe("chooseComposerOption", () => {
 
     await chooseComposerOption(page, "model", "instant");
 
-    expect(labels).toEqual(["Instant"]);
+    expect(clicked).toEqual([
+      { choiceSelector: modelChoiceSelector, choiceName: "Instant" },
+    ]);
   });
 });

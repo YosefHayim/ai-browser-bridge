@@ -10,6 +10,7 @@ export interface ChromeTab {
   fill(selectors: readonly string[], prompt: string): Promise<boolean>;
   clickFirst(selectors: readonly string[]): Promise<boolean>;
   pressEnter(): Promise<void>;
+  pressEscape(): Promise<void>;
   clickLabel(label: string): Promise<boolean>;
   clickText(label: string): Promise<boolean>;
   hover(selector: string): Promise<boolean>;
@@ -87,6 +88,10 @@ export class PlaywrightTab implements ChromeTab {
     }
 
     await composer.press("Enter");
+  }
+
+  async pressEscape(): Promise<void> {
+    await this.page.keyboard.press("Escape");
   }
 
   async clickText(label: string): Promise<boolean> {

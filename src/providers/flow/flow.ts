@@ -115,13 +115,29 @@ function pickFlowLabel(flowName: string): string {
 // Example: "?name=abc-123" -> "abc-123".
 const clipNamePattern = /[?&]name=([^&#]+)/;
 
+// Library stills use this path. Example: "/asb/abc" -> "abc".
+const libraryClipPattern = /\/asb\/([^/?#]+)/;
+
 function pickClipId(mediaUrl: string): string {
   const nameParts = clipNamePattern.exec(mediaUrl);
   const clipId = nameParts?.[1];
 
-  if (clipId == null) return "";
+  if (clipId != null) return decodeURIComponent(clipId);
 
-  return decodeURIComponent(clipId);
+  const libraryParts = libraryClipPattern.exec(mediaUrl);
+  const libraryId = libraryParts?.[1];
+
+  if (libraryId == null) return "";
+
+  return decodeURIComponent(libraryId);
+}
+
+function clipAddress(mediaUrl: string, clipId: string): string {
+  if (mediaUrl.includes("/asb/")) {
+    return new URL(mediaUrl, "https://flow.google.com/").href;
+  }
+
+  return createClipUrl(clipId);
 }
 
 function createClipUrl(clipId: string): string {
@@ -175,6 +191,29 @@ async function pollClick(
 
   while (Date.now() - startedAt <= timeoutMilliseconds) {
     const clicked = await page.clickText(label);
+
+    if (clicked) return true;
+
+    const timedOut = Date.now() - startedAt > timeoutMilliseconds;
+
+    if (timedOut) return false;
+
+    await setTimeout(intervalMilliseconds);
+  }
+
+  return false;
+}
+
+async function pollClickFirst(
+  page: ChromeTab,
+  selectors: readonly string[],
+  timeoutMilliseconds: number,
+  intervalMilliseconds: number,
+): Promise<boolean> {
+  const startedAt = Date.now();
+
+  while (Date.now() - startedAt <= timeoutMilliseconds) {
+    const clicked = await page.clickFirst(selectors);
 
     if (clicked) return true;
 
@@ -466,6 +505,70 @@ async function attachStartImage(
   );
 }
 
+async function closeFlowModelPopover(page: ChromeTab): Promise<void> {
+  // The family menu and the settings popover stay open and block other clicks.
+  // Only a real Escape key closes them, one layer per press, after the last layer
+  // finishes closing.
+  const popoverLayerCount = 2;
+  const layerCloseMilliseconds = 400;
+
+  for (let pressCount = 0; pressCount <= popoverLayerCount; pressCount += 1) {
+    const menuCount = await page.count('[role="menu"]');
+    const familyButtonCount = await page.count(
+      'button[aria-label="Select model family"]',
+    );
+    const isPopoverShown = menuCount > 0 || familyButtonCount > 0;
+
+    if (isPopoverShown == false) return;
+
+    await page.pressEscape();
+    await setTimeout(layerCloseMilliseconds);
+  }
+}
+
+async function openFlowModelFamilyMenu(
+  page: ChromeTab,
+  isLiveFlow: boolean,
+): Promise<boolean> {
+  // The settings popover draws its family button a moment after the trigger click.
+  const popoverWaitMilliseconds = 3_000;
+  const deadline = Date.now() + popoverWaitMilliseconds;
+
+  while (true) {
+    const opened = await page.clickFirst([
+      'button[aria-label="Select model family"]',
+    ]);
+
+    if (opened) return true;
+    if (isLiveFlow == false) return false;
+    if (Date.now() >= deadline) return false;
+
+    await setTimeout(250);
+  }
+}
+
+async function listShownModelChoices(
+  page: ChromeTab,
+  listFlowModelLabels: () => string[],
+  isLiveFlow: boolean,
+): Promise<string[]> {
+  // The family menu opens a moment after the click.
+  const menuWaitMilliseconds = 3_000;
+  const deadline = Date.now() + menuWaitMilliseconds;
+
+  while (true) {
+    const labels = await page.evaluate(listFlowModelLabels);
+    const choices = pickFlowModelLabels(labels);
+    const hasChoices = choices.length > 0;
+
+    if (hasChoices) return choices;
+    if (isLiveFlow == false) return choices;
+    if (Date.now() >= deadline) return choices;
+
+    await setTimeout(250);
+  }
+}
+
 function pickFlowModelLabels(labels: unknown): string[] {
   if (Array.isArray(labels) == false) return [];
 
@@ -582,6 +685,287 @@ async function waitForFreshClip(
   throw new Error("Flow: timed out waiting for the clip to finish rendering.");
 }
 
+const FLOW_LIBRARY_WAIT_MILLISECONDS = 8_000;
+
+async function openGridProject(
+  page: ChromeTab,
+  listProjectLinks: () => FlowProjectLink[] | null,
+): Promise<boolean> {
+  if (page.url().includes("/project/")) return false;
+
+  const projectLinks = await page.evaluate(listProjectLinks);
+
+  if (projectLinks == null || projectLinks.length == 0) return false;
+
+  const firstProject = projectLinks[0];
+
+  if (firstProject == null || firstProject.href.length == 0) return false;
+
+  const address = new URL(firstProject.href, page.url()).href;
+
+  await page.goto(address);
+
+  return true;
+}
+
+function isFlowPromptShown(): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  return (
+    document.querySelector("flow-base-prompt-box [role='textbox']") != null
+  );
+}
+
+function isFlowSingleVideoChosen(): boolean {
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const settingsChip = document.querySelector(
+    'button[aria-label="Settings trigger"]',
+  );
+  const chipCopy = (settingsChip?.textContent ?? "").trim();
+  const isVideo = chipCopy.startsWith("Video");
+  const isSingle = chipCopy.endsWith("x1");
+
+  return isVideo && isSingle;
+}
+
+function isFlowAddMenuOpen(): boolean {
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  return document.querySelector("flow-add-menu-popover-content") != null;
+}
+
+function isFlowUploadReady(fileName: string): boolean {
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const addMenu = document.querySelector("flow-add-menu-popover-content");
+  const isAddMenuMissing = addMenu == null;
+
+  if (isAddMenuMissing) return false;
+
+  const addMenuText = addMenu.textContent ?? "";
+  const isFileListed = addMenuText.includes(fileName);
+  const isUploading = addMenuText.includes("Uploading");
+
+  return isFileListed && isUploading == false;
+}
+
+async function chooseSingleVideo(page: ChromeTab): Promise<void> {
+  // A new project starts in Image mode with two results. The settings popover
+  // switches it to a video built from ingredients, one clip per run.
+  const settingsOpened = await page.clickFirst([
+    'button[aria-label="Settings trigger"]',
+  ]);
+
+  if (settingsOpened == false) {
+    throw new Error("Flow: could not open the generation settings.");
+  }
+
+  const videoChosen = await pollClickFirst(
+    page,
+    ['.cdk-overlay-container button[role="radio"]:has-text("Video")'],
+    pickerOpenMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (videoChosen == false) {
+    throw new Error("Flow: could not choose Video mode.");
+  }
+
+  // Flow keeps the last mode per account; the start image goes in as an ingredient.
+  const ingredientsChosen = await pollClickFirst(
+    page,
+    ['.cdk-overlay-container button[role="radio"]:has-text("Ingredients")'],
+    pickerOpenMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (ingredientsChosen == false) {
+    throw new Error("Flow: could not choose Ingredients mode.");
+  }
+
+  const singleChosen = await pollClickFirst(
+    page,
+    ['.cdk-overlay-container button[role="radio"]:has-text("x1")'],
+    pickerOpenMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (singleChosen == false) {
+    throw new Error("Flow: could not choose one clip per run.");
+  }
+
+  await page.pressEscape();
+
+  const isChosen = await pollPageFlag(
+    page,
+    isFlowSingleVideoChosen,
+    true,
+    pickerOpenMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (isChosen == false) {
+    throw new Error("Flow: the settings did not switch to one video clip.");
+  }
+}
+
+async function addPromptImage(
+  page: ChromeTab,
+  imagePath: string,
+): Promise<void> {
+  // The ingredients menu has no file input. Its Upload media button opens the
+  // native file chooser, then Flow asks the user to confirm the image rights.
+  const rightsDialogMilliseconds = 5_000;
+
+  const menuOpened = await page.clickFirst([
+    'button[aria-label="Add ingredients to the prompt box"]',
+  ]);
+
+  if (menuOpened == false) {
+    throw new Error("Flow: could not open the ingredients menu.");
+  }
+
+  const opened = await pollPageFlag(
+    page,
+    isFlowAddMenuOpen,
+    true,
+    pickerOpenMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (opened == false) {
+    throw new Error("Flow: the ingredients menu did not open.");
+  }
+
+  const uploaded = await page.pickFiles?.(
+    ['flow-add-menu-popover-content button:has-text("Upload media")'],
+    [imagePath],
+  );
+
+  if (uploaded != true) {
+    throw new Error("Flow: could not upload the start image.");
+  }
+
+  // The rights dialog shows only for some uploads, so a missing dialog is fine.
+  await pollClickFirst(
+    page,
+    ['mat-dialog-actions button:has-text("I agree")'],
+    rightsDialogMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  const fileName = basename(imagePath);
+  const uploadDeadline = Date.now() + uploadReadyMilliseconds;
+  let isUploadReady = false;
+
+  while (isUploadReady == false && Date.now() < uploadDeadline) {
+    await setTimeout(uploadPollMilliseconds);
+    isUploadReady = await page.evaluate(isFlowUploadReady, fileName);
+  }
+
+  if (isUploadReady == false) {
+    throw new Error(
+      "Flow: the uploaded start image never finished processing.",
+    );
+  }
+
+  const added = await page.clickFirst([
+    'flow-add-menu-popover-content button:has-text("Add to prompt")',
+  ]);
+
+  if (added == false) {
+    throw new Error("Flow: could not add the start image to the prompt.");
+  }
+
+  const closed = await pollPageFlag(
+    page,
+    isFlowAddMenuOpen,
+    false,
+    pickerOpenMilliseconds,
+    pollIntervalMilliseconds,
+  );
+
+  if (closed == false) {
+    throw new Error(
+      "Flow: the ingredients menu stayed open after adding the image.",
+    );
+  }
+}
+
+async function generateFromPromptBox(
+  page: ChromeTab,
+  prompt: string,
+  startImagePath: string,
+  listClipMediaUrls: () => string[] | null,
+  getTopClipUrl: () => string,
+  getGenerationStatus: () => FlowGeneration,
+): Promise<FlowClip> {
+  const address = page.url();
+  const isExistingProject = address.includes("/project/");
+
+  // An open project belongs to the account. Generation starts from a new one.
+  if (isExistingProject) {
+    await page.goto("https://flow.google.com/");
+  }
+
+  const shown = await page.evaluate(isFlowPromptShown);
+
+  if (shown == false) {
+    // Flow home renders the New project button after the page has loaded.
+    const opened = await pollClick(page, "New project", 8_000, 250);
+
+    if (opened == false) {
+      throw new Error("Flow: could not open a project composer.");
+    }
+
+    const ready = await pollPageFlag(page, isFlowPromptShown, true, 8_000, 250);
+
+    if (ready == false) {
+      throw new Error("Flow: could not open a project composer.");
+    }
+  }
+
+  await chooseSingleVideo(page);
+
+  const filled = await page.fill(
+    ["flow-base-prompt-box [role='textbox']"],
+    prompt,
+  );
+
+  if (filled == false) {
+    throw new Error("Flow: prompt input not found.");
+  }
+
+  await addPromptImage(page, startImagePath);
+
+  // The uploaded start image joins the project grid, so it counts as known.
+  const knownUrls = await page.evaluate(listClipMediaUrls);
+  const knownIds: string[] = [];
+
+  if (knownUrls != null) {
+    for (const knownUrl of knownUrls) {
+      const knownId = pickClipId(knownUrl);
+
+      if (knownId.length == 0) continue;
+
+      knownIds.push(knownId);
+    }
+  }
+
+  const started = await page.clickFirst([
+    'button[aria-label="Start generation"]',
+  ]);
+
+  if (started == false) {
+    throw new Error("Flow: could not find the Create button.");
+  }
+
+  return await waitForFreshClip(
+    page,
+    knownIds,
+    getTopClipUrl,
+    getGenerationStatus,
+  );
+}
+
 export class GoogleFlow {
   readonly homeUrl = "https://flow.google.com/";
   readonly id: string;
@@ -595,9 +979,40 @@ export class GoogleFlow {
   }
 
   async listClips(page: ChromeTab): Promise<FlowClip[]> {
-    const mediaUrls = await page.evaluate(this.listClipMediaUrls);
+    const startedAddress = page.url();
+    var mediaUrls = await page.evaluate(this.listClipMediaUrls);
+    var openedGridProject = false;
+
+    if (mediaUrls == null && page.url().includes("flow.google.com")) {
+      const deadline = Date.now() + FLOW_LIBRARY_WAIT_MILLISECONDS;
+
+      while (mediaUrls == null && Date.now() < deadline) {
+        if (
+          openedGridProject == false &&
+          page.url().includes("/project/") == false
+        ) {
+          openedGridProject = await openGridProject(
+            page,
+            this.listProjectLinks,
+          );
+        }
+
+        await setTimeout(300);
+        mediaUrls = await page.evaluate(this.listClipMediaUrls);
+      }
+    }
+
+    if (mediaUrls == null && openedGridProject == false) {
+      openedGridProject = await openGridProject(page, this.listProjectLinks);
+
+      if (openedGridProject) {
+        mediaUrls = await page.evaluate(this.listClipMediaUrls);
+      }
+    }
 
     if (mediaUrls == null) {
+      if (openedGridProject) await page.goto(startedAddress);
+
       throw new Error("Flow clip list is missing.");
     }
 
@@ -614,13 +1029,15 @@ export class GoogleFlow {
         seenIds.add(clipId);
         clips.push({
           id: clipId,
-          url: createClipUrl(clipId),
+          url: clipAddress(mediaUrl, clipId),
           index: mediaIndex,
         });
       }
 
       mediaIndex += 1;
     }
+
+    if (openedGridProject) await page.goto(startedAddress);
 
     return clips;
   }
@@ -663,34 +1080,87 @@ export class GoogleFlow {
 
     if (wanted.length == 0) throw new Error("Pass the model name.");
 
-    const opened = await page.clickFirst([
+    const modelButtons = [
+      'button[aria-label="Settings trigger"]',
+      'button[aria-label="Settings"]',
       'button:has-text("Settings")',
       'button:has-text("Veo")',
-    ]);
+    ];
+    const startedAddress = page.url();
+    var opened = false;
+    var openedGridProject = false;
+    const isLiveFlow = page.url().includes("flow.google.com");
 
-    if (opened == false) {
-      throw new Error("Flow: the model menu was not found.");
+    // The model control lives on a project page, not on the project grid.
+    if (isLiveFlow && page.url().includes("/project/") == false) {
+      openedGridProject = await openGridProject(page, this.listProjectLinks);
     }
 
-    const labels = await page.evaluate(this.listFlowModelLabels);
-    const choices = pickFlowModelLabels(labels);
-    const chosen = findFlowModelLabel(wanted, choices);
+    const deadline =
+      Date.now() + (isLiveFlow ? FLOW_LIBRARY_WAIT_MILLISECONDS : 0);
 
-    if (chosen == null) {
-      throw new Error(
-        `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
+    // A popover left open by an earlier choice already shows the family button;
+    // clicking the trigger again would close it.
+    const familyButtonCount = await page.count(
+      'button[aria-label="Select model family"]',
+    );
+    const isPopoverOpen = familyButtonCount > 0;
+
+    if (isPopoverOpen) opened = true;
+
+    while (opened == false) {
+      const isOnProject = page.url().includes("/project/");
+
+      if (isLiveFlow && openedGridProject == false && isOnProject == false) {
+        openedGridProject = await openGridProject(page, this.listProjectLinks);
+      }
+
+      opened = await page.clickFirst(modelButtons);
+
+      if (opened) break;
+      if (isLiveFlow == false) break;
+      if (Date.now() >= deadline) break;
+
+      await setTimeout(300);
+    }
+
+    try {
+      if (opened == false) {
+        throw new Error("Flow: the model menu was not found.");
+      }
+
+      // The settings popover shows the current model; its family menu lists the others.
+      const familyMenuOpened = await openFlowModelFamilyMenu(page, isLiveFlow);
+
+      if (familyMenuOpened == false) {
+        throw new Error("Flow: the model family menu was not found.");
+      }
+
+      const choices = await listShownModelChoices(
+        page,
+        this.listFlowModelLabels,
+        isLiveFlow,
       );
+      const chosen = findFlowModelLabel(wanted, choices);
+      if (chosen == null) {
+        throw new Error(
+          `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
+        );
+      }
+
+      const clicked = await page.clickText(chosen);
+
+      if (clicked == false) {
+        throw new Error(
+          `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
+        );
+      }
+
+      return chosen;
+    } finally {
+      if (opened) await closeFlowModelPopover(page);
+      if (openedGridProject) await page.goto(startedAddress);
     }
-
-    const clicked = await page.clickText(chosen);
-
-    if (clicked == false) {
-      throw new Error(
-        `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
-      );
-    }
-
-    return chosen;
   }
 
   async generateClip(
@@ -703,6 +1173,22 @@ export class GoogleFlow {
 
     if (isPromptBlank || isStartImageBlank) {
       throw new Error("Flow generate needs a prompt and a start image.");
+    }
+
+    // The new prompt box shows Start and End slots in its own Frames mode, so
+    // its presence wins over the older Frames composer check.
+    const isPromptBoxShown = await page.evaluate(isFlowPromptShown);
+    const framesReady = await page.evaluate(this.isFramesComposerShown);
+
+    if (isPromptBoxShown || framesReady == false) {
+      return await generateFromPromptBox(
+        page,
+        prompt,
+        startImagePath,
+        this.listClipMediaUrls,
+        this.getTopClipUrl,
+        this.getGenerationStatus,
+      );
     }
 
     await openFramesMode(page, this.isFramesComposerShown);
@@ -869,9 +1355,40 @@ export class GoogleFlow {
   }
 
   async listIngredients(page: ChromeTab): Promise<FlowIngredient[]> {
-    const mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
+    const startedAddress = page.url();
+    var mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
+    var openedGridProject = false;
+
+    if (mediaUrls == null && page.url().includes("flow.google.com")) {
+      const deadline = Date.now() + FLOW_LIBRARY_WAIT_MILLISECONDS;
+
+      while (mediaUrls == null && Date.now() < deadline) {
+        if (
+          openedGridProject == false &&
+          page.url().includes("/project/") == false
+        ) {
+          openedGridProject = await openGridProject(
+            page,
+            this.listProjectLinks,
+          );
+        }
+
+        await setTimeout(300);
+        mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
+      }
+    }
+
+    if (mediaUrls == null && openedGridProject == false) {
+      openedGridProject = await openGridProject(page, this.listProjectLinks);
+
+      if (openedGridProject) {
+        mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
+      }
+    }
 
     if (mediaUrls == null) {
+      if (openedGridProject) await page.goto(startedAddress);
+
       throw new Error("Flow ingredient list is missing.");
     }
 
@@ -895,6 +1412,8 @@ export class GoogleFlow {
 
       mediaIndex += 1;
     }
+
+    if (openedGridProject) await page.goto(startedAddress);
 
     return ingredients;
   }
@@ -937,12 +1456,26 @@ export class GoogleFlow {
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const editor = document.querySelector('[data-slate-editor="true"]');
     const videos = document.querySelectorAll("video");
+    const mediaUrls: string[] = [];
+    var videoUrl = "";
+
+    // The media library shows clips as images, not only as video tags.
+    for (const image of document.querySelectorAll("img")) {
+      videoUrl = image.getAttribute("src") ?? "";
+
+      const isLibraryClip = videoUrl.includes("/asb/");
+      const isRedirectClip = videoUrl.includes("getMediaUrlRedirect");
+
+      if (isLibraryClip == false && isRedirectClip == false) continue;
+
+      mediaUrls.push(videoUrl);
+    }
+
+    if (mediaUrls.length > 0) return mediaUrls;
+
     const isStudioMissing = editor == null && videos.length == 0;
 
     if (isStudioMissing) return null;
-
-    const mediaUrls: string[] = [];
-    var videoUrl = "";
 
     for (const video of videos) {
       videoUrl = video.getAttribute("src") ?? "";
@@ -992,6 +1525,23 @@ export class GoogleFlow {
     | null {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
+    const promptBox = document.querySelector("flow-base-prompt-box");
+
+    if (promptBox != null) {
+      const promptImages = promptBox.querySelectorAll("img");
+      const promptUrls: string[] = [];
+
+      for (const promptImage of promptImages) {
+        const promptUrl = promptImage.getAttribute("src") ?? "";
+
+        if (promptUrl.length == 0) continue;
+
+        promptUrls.push(promptUrl);
+      }
+
+      return promptUrls;
+    }
+
     var root = document.querySelector('[data-slate-editor="true"]');
 
     if (root == null) return null;
@@ -1341,6 +1891,33 @@ export class GoogleFlow {
       const isFurtherLeft = top == bestTop && left < bestLeft;
 
       if (isHigher == false && isFurtherLeft == false) continue;
+
+      found = true;
+      bestTop = top;
+      bestLeft = left;
+      bestUrl = videoUrl;
+    }
+
+    if (bestUrl.length > 0) return bestUrl;
+
+    for (const image of document.querySelectorAll("img")) {
+      const rect = image.getBoundingClientRect();
+
+      width = rect.width;
+
+      if (width <= 100) continue;
+
+      videoUrl = image.getAttribute("src") ?? "";
+
+      if (videoUrl.includes("/asb/") == false) continue;
+
+      top = rect.top;
+      left = rect.left;
+
+      const imageIsHigher = found == false || top < bestTop;
+      const imageIsFurtherLeft = top == bestTop && left < bestLeft;
+
+      if (imageIsHigher == false && imageIsFurtherLeft == false) continue;
 
       found = true;
       bestTop = top;

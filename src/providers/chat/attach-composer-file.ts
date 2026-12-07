@@ -51,6 +51,12 @@ async function attachOneComposerFile(
       throw new Error(`${label} rejected the file because it is too small.`);
     }
 
+    if (attachedStatus == "unsupported") {
+      throw new Error(
+        `${label} rejected this file type. Attach a PNG, JPG, WebP, GIF, or PDF.`,
+      );
+    }
+
     await setTimeout(200);
   }
 
@@ -61,8 +67,11 @@ async function attachOneComposerFile(
 
 function getAttachedFileStatus(fileName: string): string {
   const pageRoot = document.body;
+  const pageWords = pageRoot == null ? "" : (pageRoot.textContent ?? "");
 
-  if (pageRoot != null && (pageRoot.textContent ?? "").includes(fileName)) {
+  if (pageWords.includes("file type is not supported")) return "unsupported";
+
+  if (pageWords.includes(fileName)) {
     return "shown";
   }
 
@@ -84,10 +93,7 @@ function getAttachedFileStatus(fileName: string): string {
     if (label.includes(fileName)) return "shown";
   }
 
-  if (
-    pageRoot != null &&
-    (pageRoot.textContent ?? "").includes("File too small")
-  ) {
+  if (pageWords.includes("File too small")) {
     return "too-small";
   }
 

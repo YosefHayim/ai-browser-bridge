@@ -25,6 +25,9 @@ export async function sendPrompt(
 
   while (attempt < 3) {
     const didSubmit = await page.clickFirst([sendButton]);
+
+    await requireNoArenaSecurityCheck(page);
+
     const remaining = await page.evaluate(hasComposerPrompt, prompt);
 
     if (didSubmit && remaining != true) return;
@@ -37,6 +40,37 @@ export async function sendPrompt(
   }
 
   await page.pressEnter();
+
+  // Arena opens its security check a moment after the send.
+  await setTimeout(1_000);
+  await requireNoArenaSecurityCheck(page);
+}
+
+async function requireNoArenaSecurityCheck(page: ChromeTab): Promise<void> {
+  const isSecurityCheckShowing = await page.evaluate(
+    isArenaSecurityCheckShowing,
+  );
+
+  if (isSecurityCheckShowing != true) return;
+
+  throw new Error(
+    "Arena is showing a security check. Finish it in the bridge Chrome window, then ask again.",
+  );
+}
+
+function isArenaSecurityCheckShowing(): boolean {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  const dialogs = document.querySelectorAll(
+    "[role='dialog'], [role='alertdialog']",
+  );
+
+  for (const dialog of dialogs) {
+    const dialogWords = dialog.textContent ?? "";
+
+    if (dialogWords.includes("Security Verification")) return true;
+  }
+
+  return false;
 }
 
 function hasComposerPrompt(prompt: string): boolean {

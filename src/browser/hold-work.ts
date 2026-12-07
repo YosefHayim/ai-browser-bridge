@@ -1,8 +1,10 @@
 // Runs one Chrome request on the connection the hold already keeps.
 // Ask, search, the live thread, plugins, and projects share that connection.
 
+import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { HoldCall } from "@/browser/hold-call.ts";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { askChatGpt, createChatAsk } from "@/chat/ask-chatgpt.ts";
 import { askSite } from "@/chat/ask-site.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
@@ -11,6 +13,7 @@ import {
   searchConversations,
 } from "@/chat/search-conversations.ts";
 import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
 import {
@@ -21,6 +24,7 @@ import { design } from "@/providers/design/design.ts";
 import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/flow-action.ts";
+import type { ChatSite } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 
 export async function runHoldWork(
@@ -137,7 +141,7 @@ export async function runHoldWork(
       await provider.openConversation(page, call.query, false);
     }
 
-    return await provider.getThread(page);
+    return await waitForOpenedThread(provider, page);
   }
 
   if (call.kind == "plugins") {
@@ -159,4 +163,20 @@ export async function runHoldWork(
   }
 
   return await runProjectAction(page, call.action);
+}
+
+async function waitForOpenedThread(
+  provider: ChatSite,
+  page: ChromeTab,
+): Promise<PageTurn[]> {
+  // The conversation shell loads before the turns are painted.
+  const deadline = Date.now() + 8_000;
+  let turns = await provider.getThread(page);
+
+  while (turns.length == 0 && Date.now() < deadline) {
+    await setTimeout(250);
+    turns = await provider.getThread(page);
+  }
+
+  return turns;
 }

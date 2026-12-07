@@ -7,8 +7,7 @@ import {
   downloadConversationFiles,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
-import { createIdleTab } from "./idle-tab.ts";
-import { ScriptedPage } from "./scripted-page.ts";
+import { createIdleTab, createPageFramesTab } from "./idle-tab.ts";
 
 const conversationMessage = JSON.stringify({
   mapping: {
@@ -79,7 +78,7 @@ describe("downloadConversationFiles", () => {
 
 describe("waitForGeneratedImages", () => {
   test("waits until the page shows that many generated images", async () => {
-    const page = new ScriptedPage([["one"], ["one", "two"]]);
+    const page = createPageFramesTab([["one"], ["one", "two"]]);
 
     await expect(waitForGeneratedImages(page, 2)).resolves.toBeUndefined();
   });

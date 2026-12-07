@@ -63,6 +63,29 @@ describe("ArenaProvider", () => {
     expect(clicked[0]?.[0]).toBe('button[aria-label="Send message"]');
   });
 
+  test("stops when Arena shows its security check after send", async () => {
+    const page = createIdleTab({
+      async fill() {
+        return true;
+      },
+      async clickFirst() {
+        return true;
+      },
+      async evaluate(browserFunction: (...pageArguments: never) => unknown) {
+        const isSecurityCheckQuestion =
+          browserFunction.name == "isArenaSecurityCheckShowing";
+
+        if (isSecurityCheckQuestion) return true as never;
+
+        return false as never;
+      },
+    });
+
+    await expect(
+      provider.sendPrompt(page, "Reply with the single word ready."),
+    ).rejects.toThrow("Arena is showing a security check.");
+  });
+
   test("opens direct and battle at their addresses", async () => {
     const addresses: string[] = [];
     const page = createIdleTab({

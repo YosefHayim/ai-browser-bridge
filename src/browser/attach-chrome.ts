@@ -61,7 +61,7 @@ export class PlaywrightChromeController implements AttachedChrome {
 
     if (current != null && current.isClosed() == false) {
       if (current.url().startsWith(urlPrefix)) {
-        return new PlaywrightTab(current);
+        return await bringTabToFront(current);
       }
     }
 
@@ -79,7 +79,7 @@ export class PlaywrightChromeController implements AttachedChrome {
 
     this.lastPage = home;
 
-    return new PlaywrightTab(home);
+    return await bringTabToFront(home);
   }
 
   async findOrOpenMatchingPage(urlPrefix: string): Promise<ChromeTab> {
@@ -87,7 +87,7 @@ export class PlaywrightChromeController implements AttachedChrome {
 
     if (current != null && current.isClosed() == false) {
       if (current.url().startsWith(urlPrefix)) {
-        return new PlaywrightTab(current);
+        return await bringTabToFront(current);
       }
     }
 
@@ -98,7 +98,7 @@ export class PlaywrightChromeController implements AttachedChrome {
 
       this.lastPage = page;
 
-      return new PlaywrightTab(page);
+      return await bringTabToFront(page);
     }
 
     return await this.openPage(urlPrefix);
@@ -125,6 +125,14 @@ export class PlaywrightChromeController implements AttachedChrome {
     // For an attached CDP browser, close() disconnects this handle; it does not quit Chrome.
     await this.browser.close();
   }
+}
+
+async function bringTabToFront(page: Page): Promise<ChromeTab> {
+  // Chrome pauses animation frames in a background tab, and Playwright waits
+  // for them before every click, so a reused tab must be the shown one.
+  await page.bringToFront();
+
+  return new PlaywrightTab(page);
 }
 
 function pickEndpoint(settings: ChromeDebugAddress): string {

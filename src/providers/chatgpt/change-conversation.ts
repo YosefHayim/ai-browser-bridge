@@ -3,7 +3,6 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { openChatAddress } from "@/providers/chat/conversation-url.ts";
 import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
 import { parseMessageFields, pickStringField } from "./message-fields.ts";
 import { runProjectAction } from "./project-list.ts";
@@ -21,8 +20,6 @@ interface ListedConversation {
   inProject: boolean;
 }
 
-const conversationMenuAttempts = 20;
-const conversationMenuPauseMilliseconds = 250;
 const historyPageSize = 100;
 const historyPageCap = 80;
 const historyPauseMilliseconds = 300;
@@ -65,35 +62,23 @@ export async function archiveConversation(
   conversationId: string,
 ): Promise<void> {
   const id = requireConversationId(conversationId);
-  const address = `${chatgptOrigin}/c/${encodeURIComponent(id)}`;
+  const apiPath = getConversationApiPath(id);
+  const archiveHttp = await patchChatGpt(
+    page,
+    apiPath,
+    JSON.stringify({ is_archived: true }),
+  );
 
-  await openChatAddress(page, address);
+  requireConversationHttp(archiveHttp, "archive", id);
 
-  var attempt = 0;
-  var opened = false;
+  const confirmHttp = await getChatGpt(page, apiPath);
 
-  // The header menu mounts after the conversation address loads.
-  while (attempt < conversationMenuAttempts) {
-    opened = await page.evaluate(clickConversationMenu, id);
+  requireConversationHttp(confirmHttp, "archive check", id);
 
-    if (opened == true) break;
+  const isArchiveUnconfirmed = isArchived(confirmHttp.bodyText) == false;
 
-    attempt += 1;
-
-    if (attempt < conversationMenuAttempts) {
-      await setTimeout(conversationMenuPauseMilliseconds);
-    }
-  }
-
-  const isConversationMissing = opened == false;
-
-  if (isConversationMissing) throw new Error(`No conversation ${id}.`);
-
-  const archived = await page.evaluate(clickArchiveMenuItem);
-  const isArchiveMissing = archived != true;
-
-  if (isArchiveMissing) {
-    throw new Error(`Could not archive conversation ${id}.`);
+  if (isArchiveUnconfirmed) {
+    throw new Error(`ChatGPT did not confirm the archive of ${id}.`);
   }
 }
 
@@ -214,10 +199,10 @@ async function findProjectId(
 async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
   const conversations: ListedConversation[] = [];
   const seenIds = new Set<string>();
-  var offset = 0;
-  var pagesRead = 0;
-  var pageCount = 0;
-  var apiPath = "";
+  let offset = 0;
+  let pagesRead = 0;
+  let pageCount = 0;
+  let apiPath = "";
 
   while (pagesRead < historyPageCap) {
     apiPath =
@@ -307,95 +292,6 @@ function requireConversationHttp(
   }
 }
 
-function clickConversationMenu(conversationId: string): boolean {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const encodedId = encodeURIComponent(conversationId);
-  const openPath = location.pathname;
-  const isThisConversation =
-    openPath.includes(`/c/${conversationId}`) ||
-    openPath.includes(`/c/${encodedId}`);
-  var href = "";
-  var buttonLabel = "";
-  var row: Element | null = null;
-
-  if (isThisConversation) {
-    const headerButtons = document.querySelectorAll(
-      '[data-testid="conversation-options-button"], button[aria-label="Chat actions"][aria-haspopup="menu"]',
-    );
-
-    for (const headerButton of headerButtons) {
-      if (headerButton instanceof HTMLElement == false) continue;
-
-      headerButton.click();
-
-      return true;
-    }
-  }
-
-  const links = document.querySelectorAll("nav a");
-
-  for (const link of links) {
-    href = link.getAttribute("href") ?? "";
-
-    const isConversationLink =
-      href.includes(`/c/${conversationId}`) || href.includes(`/c/${encodedId}`);
-
-    if (isConversationLink == false) continue;
-
-    row = link.parentElement;
-
-    while (row != null) {
-      if (row.tagName == "NAV") break;
-
-      const buttons = row.querySelectorAll("button");
-
-      for (const button of buttons) {
-        buttonLabel = button.getAttribute("aria-label") ?? "";
-
-        const isConversationMenu =
-          buttonLabel == "Chat actions" ||
-          buttonLabel.startsWith("Open conversation options");
-
-        if (isConversationMenu == false) continue;
-        if (button instanceof HTMLElement == false) continue;
-
-        button.click();
-
-        return true;
-      }
-
-      row = row.parentElement;
-    }
-  }
-
-  return false;
-}
-
-function clickArchiveMenuItem(): boolean {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const menuItems = document.querySelectorAll('[role="menuitem"]');
-
-  for (const menuItem of menuItems) {
-    let menuName = menuItem.getAttribute("aria-label") ?? "";
-    const isMenuNameBlank = menuName.length == 0;
-
-    if (isMenuNameBlank) menuName = menuItem.textContent ?? "";
-
-    menuName = menuName.replaceAll("\n", " ").trim();
-
-    if (menuName.toLowerCase() != "archive") continue;
-    if (menuItem instanceof HTMLElement == false) continue;
-
-    menuItem.click();
-
-    return true;
-  }
-
-  return false;
-}
-
 function pickHistoryPage(httpMessage: string): {
   conversations: ListedConversation[];
   pageCount: number;
@@ -466,6 +362,13 @@ function pickTitle(httpMessage: string): string {
   if (title == null) return "";
 
   return title;
+}
+
+function isArchived(httpMessage: string): boolean {
+  const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
+
+  // Strict, so only a real true counts, not "1" or 1.
+  return conversationFields["is_archived"] === true;
 }
 
 function pickTemplateId(httpMessage: string): string {

@@ -44,6 +44,15 @@ class ScriptedFlowPage implements ChromeTab {
   fileBase64 = "aGk=";
   removedIngredient = false;
   pickerOpen = false;
+  isFramesComposerShown = true;
+  isAddMenuOpen = false;
+  canPickFiles = true;
+  isPromptShown = false;
+  newProjectMissingTries = 0;
+  isVideoChosen = false;
+  isSingleChosen = false;
+  isSettingsOpen = false;
+  readonly pickedFiles: string[] = [];
   private currentUrl: string;
 
   constructor(
@@ -83,12 +92,26 @@ class ScriptedFlowPage implements ChromeTab {
     if (this.missingClick) return false;
 
     if (selector.includes("ingredient-remove")) this.removedIngredient = true;
+    if (selector.includes("Add ingredients")) this.isAddMenuOpen = true;
+    if (selector.includes("Add to prompt")) this.isAddMenuOpen = false;
+    if (selector.includes("Settings trigger")) this.isSettingsOpen = true;
+    if (selector.includes("Video") && this.isSettingsOpen) {
+      this.isVideoChosen = true;
+    }
+    if (selector.includes("x1") && this.isVideoChosen) {
+      this.isSingleChosen = true;
+    }
 
     return true;
   }
 
   async pressEnter(): Promise<void> {
     this.clicks.push("Enter");
+  }
+
+  async pressEscape(): Promise<void> {
+    this.clicks.push("Escape");
+    this.isSettingsOpen = false;
   }
 
   async clickLabel(label: string): Promise<boolean> {
@@ -105,6 +128,15 @@ class ScriptedFlowPage implements ChromeTab {
     if (this.missingClick) return false;
 
     switch (label) {
+      case "New project":
+        if (this.newProjectMissingTries > 0) {
+          this.newProjectMissingTries -= 1;
+
+          return false;
+        }
+
+        this.isPromptShown = true;
+        break;
       case "Start":
         this.pickerOpen = true;
         break;
@@ -128,6 +160,16 @@ class ScriptedFlowPage implements ChromeTab {
     if (this.missingClick) return false;
 
     return true;
+  }
+
+  async pickFiles(
+    clickSelectors: readonly string[],
+    paths: readonly string[],
+  ): Promise<boolean> {
+    this.clicks.push(clickSelectors.join(","));
+    this.pickedFiles.push(...paths);
+
+    return this.canPickFiles;
   }
 
   async evaluate<Argument, Expected>(
@@ -162,7 +204,15 @@ class ScriptedFlowPage implements ChromeTab {
       case "pressEscape":
         return true as Expected;
       case "isFramesComposerShown":
+        return this.isFramesComposerShown as Expected;
+      case "isFlowPromptShown":
+        return this.isPromptShown as Expected;
+      case "isFlowAddMenuOpen":
+        return this.isAddMenuOpen as Expected;
+      case "isFlowUploadReady":
         return true as Expected;
+      case "isFlowSingleVideoChosen":
+        return (this.isVideoChosen && this.isSingleChosen) as Expected;
       case "isFlowPickerOpen":
         return this.pickerOpen as Expected;
       case "isStartFrameShown":
@@ -244,7 +294,14 @@ describe("GoogleFlow", () => {
     const chosen = await flow.chooseModel(page, "Veo 3.1");
 
     expect(chosen).toBe("Veo 3.1");
+    expect(page.clicks).toContain('button[aria-label="Select model family"]');
     expect(page.clicks).toContain("Veo 3.1");
+
+    const unlisted = new ScriptedFlowPage();
+
+    await expect(flow.chooseModel(unlisted, "zzzz")).rejects.toThrow(
+      'Flow: no model matches "zzzz". Available: Veo 3.1',
+    );
 
     const missing = new ScriptedFlowPage();
 
@@ -281,6 +338,66 @@ describe("GoogleFlow", () => {
     ).rejects.toThrow(
       "Flow: the Start frame did not attach after retries; aborting before generation.",
     );
+  }, 30_000);
+
+  test("generateClip uploads the start image through the prompt box ingredients menu", async () => {
+    const page = new ScriptedFlowPage();
+
+    page.isFramesComposerShown = false;
+    page.isPromptShown = false;
+    page.newProjectMissingTries = 2;
+
+    const clip = await flow.generateClip(
+      page,
+      "a cat surfing",
+      "start-frame.png",
+    );
+
+    expect(page.visits).toContain("https://flow.google.com/");
+    expect(page.isPromptShown).toBe(true);
+    expect(page.pickedFiles).toEqual(["start-frame.png"]);
+    expect(page.clicks).toContain(
+      'mat-dialog-actions button:has-text("I agree")',
+    );
+    expect(page.isAddMenuOpen).toBe(false);
+    expect(page.isVideoChosen).toBe(true);
+    expect(page.isSingleChosen).toBe(true);
+    expect(page.isSettingsOpen).toBe(false);
+
+    const uploadCheck = page.evaluated.indexOf("isFlowUploadReady");
+    const knownClipsRead = page.evaluated.indexOf("listClipMediaUrls");
+
+    expect(knownClipsRead).toBeGreaterThan(uploadCheck);
+    expect(clip).toEqual({
+      id: "clip-new",
+      url: freshClipUrl,
+      index: 0,
+    });
+
+    const refused = new ScriptedFlowPage();
+
+    refused.isFramesComposerShown = false;
+    refused.canPickFiles = false;
+
+    await expect(
+      flow.generateClip(refused, "a cat surfing", "start-frame.png"),
+    ).rejects.toThrow("Flow: could not upload the start image.");
+  }, 30_000);
+
+  test("generateClip uses the prompt box when its Frames mode shows Start and End", async () => {
+    const page = new ScriptedFlowPage();
+
+    page.isPromptShown = true;
+
+    const clip = await flow.generateClip(
+      page,
+      "a cat surfing",
+      "start-frame.png",
+    );
+
+    expect(page.pickedFiles).toEqual(["start-frame.png"]);
+    expect(page.isVideoChosen).toBe(true);
+    expect(clip.id).toBe("clip-new");
   }, 30_000);
 
   test("downloadClips fetches the clip and errors when the file is missing", async () => {

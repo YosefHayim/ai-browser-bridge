@@ -11,16 +11,23 @@ describe("pickListedMenuName", () => {
 });
 
 describe("chooseArenaModel", () => {
-  test("clicks the model the page shows", async () => {
-    var clicks = 0;
+  test("clears the earlier picks, then clicks the model the page shows", async () => {
+    const pageSteps: string[] = [];
+    let isModelListOpen = false;
     const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "getArenaModelNames") {
           return ["Max", "mimo-v2.6-flash"] as never;
         }
 
+        if (browserFunction.name == "clickDeselectAllModels") {
+          pageSteps.push("deselect all");
+
+          return true as never;
+        }
+
         if (browserFunction.name == "clickArenaModel") {
-          clicks += 1;
+          pageSteps.push("click model");
 
           return true as never;
         }
@@ -32,16 +39,27 @@ describe("chooseArenaModel", () => {
         return "" as never;
       },
       async clickFirst() {
+        isModelListOpen = true;
+
         return true;
+      },
+      async pressEscape() {
+        isModelListOpen = false;
+      },
+      async count() {
+        if (isModelListOpen) return 1;
+
+        return 0;
       },
     });
 
     await chooseArenaModel(page, "mimo-v2.6-flash");
 
-    expect(clicks).toBe(1);
+    expect(pageSteps).toEqual(["deselect all", "click model"]);
   });
 
   test("refuses a model the page does not show", async () => {
+    let isModelListOpen = false;
     const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "getArenaModelNames") {
@@ -51,7 +69,17 @@ describe("chooseArenaModel", () => {
         return "" as never;
       },
       async clickFirst() {
+        isModelListOpen = true;
+
         return true;
+      },
+      async pressEscape() {
+        isModelListOpen = false;
+      },
+      async count() {
+        if (isModelListOpen) return 1;
+
+        return 0;
       },
     });
 

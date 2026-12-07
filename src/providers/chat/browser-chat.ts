@@ -196,12 +196,26 @@ export class BrowserChat implements ChatSite {
 
     if (hasConversationId) {
       const fromUrl = this.pickConversationId(conversationId);
-      let chatId = conversationId;
 
-      if (fromUrl != null) chatId = fromUrl;
+      if (fromUrl != null) {
+        const marker = this.pickAddressMarker(conversationId);
+        const address = `${this.address.origin}${marker}${encodeURIComponent(fromUrl)}`;
+
+        await openChatAddress(page, address);
+        return;
+      }
+
+      const isWebAddress =
+        conversationId.startsWith("https://") ||
+        conversationId.startsWith("http://");
+
+      if (isWebAddress) {
+        await openChatAddress(page, conversationId);
+        return;
+      }
 
       const marker = this.pickAddressMarker(conversationId);
-      const address = `${this.address.origin}${marker}${encodeURIComponent(chatId)}`;
+      const address = `${this.address.origin}${marker}${encodeURIComponent(conversationId)}`;
 
       await openChatAddress(page, address);
       return;
@@ -287,6 +301,9 @@ export class BrowserChat implements ChatSite {
       const isReady = loggedOutCount == 0 && composerCount > 0;
 
       if (isReady) return true;
+
+      // A login control is already on the page. Waiting will not sign the user in.
+      if (loggedOutCount > 0) return false;
 
       const isImmediateCheck = waitMilliseconds == 0;
 
@@ -693,14 +710,31 @@ export function getListedModelNames(choiceSelector: string): string[] {
   const choiceNodes = document.querySelectorAll(choiceSelector);
   var shownName = "";
   var wasPreviousSpace = false;
+  var choiceWords = "";
+  var childWords = "";
 
   for (const choiceNode of choiceNodes) {
-    const spacedName = choiceNode.textContent ?? "";
+    choiceWords = choiceNode.textContent ?? "";
+    const nameChildren = choiceNode.children;
+
+    // The description sits in a later child and has no space before it.
+    // "GPT-5.6" + "Leaving on December 23" would otherwise become one name.
+    if (nameChildren != null && nameChildren.length > 1) {
+      const nameChild = nameChildren[0];
+
+      childWords = "";
+
+      if (nameChild != null) childWords = nameChild.textContent ?? "";
+
+      const isChildBlank = childWords.trim().length == 0;
+
+      if (isChildBlank == false) choiceWords = childWords;
+    }
 
     shownName = "";
     wasPreviousSpace = false;
 
-    for (const character of spacedName) {
+    for (const character of choiceWords) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
@@ -712,6 +746,15 @@ export function getListedModelNames(choiceSelector: string): string[] {
 
       wasPreviousSpace = false;
       shownName += character;
+    }
+
+    // "Fable 5.2For your toughest challenges" keeps the name and drops the description.
+    const gluedDescription = /^(.*?[a-z0-9])(?:[A-Z][a-z].{8,})$/.exec(
+      shownName,
+    );
+
+    if (gluedDescription != null && gluedDescription[1] != null) {
+      shownName = gluedDescription[1];
     }
 
     const isShownNameBlank = shownName.length == 0;
@@ -731,14 +774,30 @@ export function clickListedModel(listedClick: ListedModelClick): boolean {
   const choiceNodes = document.querySelectorAll(listedClick.choiceSelector);
   var shownName = "";
   var wasPreviousSpace = false;
+  var choiceWords = "";
+  var childWords = "";
 
   for (const choiceNode of choiceNodes) {
-    const spacedName = choiceNode.textContent ?? "";
+    choiceWords = choiceNode.textContent ?? "";
+    const nameChildren = choiceNode.children;
+
+    // The description sits in a later child and has no space before it.
+    if (nameChildren != null && nameChildren.length > 1) {
+      const nameChild = nameChildren[0];
+
+      childWords = "";
+
+      if (nameChild != null) childWords = nameChild.textContent ?? "";
+
+      const isChildBlank = childWords.trim().length == 0;
+
+      if (isChildBlank == false) choiceWords = childWords;
+    }
 
     shownName = "";
     wasPreviousSpace = false;
 
-    for (const character of spacedName) {
+    for (const character of choiceWords) {
       const isSpace = " \n\r\t\f\v\u00a0".includes(character);
 
       if (isSpace) {
@@ -750,6 +809,15 @@ export function clickListedModel(listedClick: ListedModelClick): boolean {
 
       wasPreviousSpace = false;
       shownName += character;
+    }
+
+    // "GPT-6 LunaBest for everyday use" keeps the name and drops the description.
+    const gluedDescription = /^(.*?[a-z0-9])(?:[A-Z][a-z].{8,})$/.exec(
+      shownName,
+    );
+
+    if (gluedDescription != null && gluedDescription[1] != null) {
+      shownName = gluedDescription[1];
     }
 
     if (shownName != listedClick.choiceName) continue;
@@ -769,23 +837,36 @@ export async function chooseListedModel(
   label: string,
   choiceName: string,
 ): Promise<void> {
-  const opened = await page.clickFirst(menu.openSelectors);
+  const openDeadline = Date.now() + 3_000;
+  var opened = false;
+
+  while (Date.now() < openDeadline) {
+    opened = await page.clickFirst(menu.openSelectors);
+
+    if (opened) break;
+
+    await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
+  }
 
   if (opened == false) {
     throw new Error(`Could not open the ${label} model list.`);
   }
 
   // The menu paints after the click. Reading immediately sees an empty list.
-  await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
+  const readDeadline = Date.now() + 2_000;
+  var names = await page.evaluate(menu.getNames, menu.choiceSelector);
+  var choices = pickMenuNames(names);
 
-  const names = await page.evaluate(menu.getNames, menu.choiceSelector);
-  const choices = pickMenuNames(names);
+  while (choices.length == 0 && Date.now() < readDeadline) {
+    await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
+    names = await page.evaluate(menu.getNames, menu.choiceSelector);
+    choices = pickMenuNames(names);
+  }
+
   const chosenName = pickListedMenuName(choices, choiceName);
   const isChoiceListEmpty = choices.length == 0;
 
   if (isChoiceListEmpty) {
-    await page.clickFirst(menu.openSelectors);
-
     throw new Error(`Could not read the model list on this ${label} page.`);
   }
 
@@ -812,7 +893,13 @@ export async function chooseListedModel(
 
   if (selectedSelector == null || selectedSelector.length == 0) return;
 
-  await confirmListedModel(page, selectedSelector, chosenName, label);
+  await confirmListedModel(
+    page,
+    selectedSelector,
+    chosenName,
+    label,
+    menu.choiceSelector,
+  );
 }
 
 const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;
@@ -823,16 +910,24 @@ export async function confirmListedModel(
   selectedSelector: string,
   chosenName: string,
   label: string,
+  choiceSelector?: string,
 ): Promise<void> {
   const deadline = Date.now() + MODEL_CONFIRM_WAIT_MILLISECONDS;
-  const wanted = chosenName.toLocaleLowerCase();
 
   while (true) {
     const shown = await page.evaluate(getControlLabel, selectedSelector);
-    const showsChosenName =
-      typeof shown == "string" && shown.toLocaleLowerCase().includes(wanted);
+    const showsChosenName = labelShowsChoice(shown, chosenName);
 
     if (showsChosenName) return;
+
+    if (choiceSelector != null && choiceSelector.length > 0) {
+      const checked = await page.evaluate(isCheckedListedChoice, {
+        choiceSelector,
+        choiceName: chosenName,
+      });
+
+      if (checked == true) return;
+    }
 
     if (Date.now() >= deadline) {
       throw new Error(`Could not confirm ${chosenName} on this ${label} page.`);
@@ -840,6 +935,24 @@ export async function confirmListedModel(
 
     await setTimeout(MODEL_CONFIRM_POLL_MILLISECONDS);
   }
+}
+
+function labelShowsChoice(shown: unknown, chosenName: string): boolean {
+  if (typeof shown != "string") return false;
+
+  const label = collapsePageWords(shown).toLocaleLowerCase();
+  const wanted = chosenName.toLocaleLowerCase();
+  const isLabelBlank = label.length == 0;
+
+  if (isLabelBlank) return false;
+  if (label.includes(wanted)) return true;
+
+  // The button can show a shorter name than the menu, such as "6 Luna".
+  const isLabelLongEnough = label.length >= 3;
+
+  if (isLabelLongEnough && wanted.includes(label)) return true;
+
+  return false;
 }
 
 export function getControlLabel(selector: string): string {
@@ -850,6 +963,71 @@ export function getControlLabel(selector: string): string {
   if (control == null) return "";
 
   return control.textContent ?? "";
+}
+
+export function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const choiceNodes = document.querySelectorAll(listedClick.choiceSelector);
+  var shownName = "";
+  var wasPreviousSpace = false;
+  var choiceWords = "";
+  var childWords = "";
+
+  for (const choiceNode of choiceNodes) {
+    choiceWords = choiceNode.textContent ?? "";
+    const nameChildren = choiceNode.children;
+
+    if (nameChildren != null && nameChildren.length > 1) {
+      const nameChild = nameChildren[0];
+
+      childWords = "";
+
+      if (nameChild != null) childWords = nameChild.textContent ?? "";
+
+      const isChildBlank = childWords.trim().length == 0;
+
+      if (isChildBlank == false) choiceWords = childWords;
+    }
+
+    shownName = "";
+    wasPreviousSpace = false;
+
+    for (const character of choiceWords) {
+      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
+
+      if (isSpace) {
+        wasPreviousSpace = shownName.length > 0;
+        continue;
+      }
+
+      if (wasPreviousSpace) shownName += " ";
+
+      wasPreviousSpace = false;
+      shownName += character;
+    }
+
+    // "GPT-5.6Leaving on December 23" keeps the name and drops the description.
+    const gluedDescription = /^(.*?[a-z0-9])(?:[A-Z][a-z].{8,})$/.exec(
+      shownName,
+    );
+
+    if (gluedDescription != null && gluedDescription[1] != null) {
+      shownName = gluedDescription[1];
+    }
+
+    if (shownName != listedClick.choiceName) continue;
+
+    const checked = choiceNode.getAttribute("aria-checked");
+    const selected = choiceNode.getAttribute("aria-selected");
+    const checkedMark = choiceNode.getAttribute("data-state");
+
+    if (checked == "true") return true;
+    if (selected == "true") return true;
+    if (checkedMark == "checked") return true;
+  }
+
+  return false;
 }
 
 export function pickListedMenuName(

@@ -5,6 +5,10 @@ import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
+import {
+  countLargeImages,
+  waitForImageReply,
+} from "@/providers/chat/large-image.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
@@ -122,6 +126,9 @@ export async function askChatGpt(
   }
 
   const previousReplies = await askServices.provider.getReplies(page);
+  let imagesBefore = 0;
+
+  if (target?.tools?.image) imagesBefore = await countLargeImages(page);
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
@@ -146,12 +153,24 @@ export async function askChatGpt(
 
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 
-  const reply = await askServices.provider.waitForReply(
-    page,
-    previousReplies,
-    timeoutMs,
-    askRequest.listener,
-  );
+  let reply = "";
+
+  if (target?.tools?.image) {
+    reply = await waitForImageReply(
+      page,
+      askServices.provider,
+      previousReplies,
+      imagesBefore,
+      timeoutMs,
+    );
+  } else {
+    reply = await askServices.provider.waitForReply(
+      page,
+      previousReplies,
+      timeoutMs,
+      askRequest.listener,
+    );
+  }
 
   const conversationUrl = page.url();
 

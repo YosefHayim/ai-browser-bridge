@@ -46,7 +46,9 @@ export function pickHttpKind(
 }
 
 async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
-  const sessionReply = await fetch("/api/auth/session");
+  const sessionReply = await fetch("/api/auth/session", {
+    signal: AbortSignal.timeout(20_000),
+  });
 
   if (sessionReply.ok == false) {
     throw new Error(
@@ -86,7 +88,11 @@ async function sendChatGptHttp(call: ChatGptCall): Promise<ChatGptHttp> {
     callMessage = call.bodyText;
   }
 
-  const init: RequestInit = { method: call.method, headers };
+  const init: RequestInit = {
+    method: call.method,
+    headers,
+    signal: AbortSignal.timeout(20_000),
+  };
 
   if (callMessage != null) init.body = callMessage;
 

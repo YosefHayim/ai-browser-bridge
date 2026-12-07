@@ -137,6 +137,7 @@ function createScriptedDesignTab(script: DesignScript): ChromeTab {
       return script.clickOk;
     },
     async pressEnter() {},
+    async pressEscape() {},
     async clickLabel() {
       return false;
     },

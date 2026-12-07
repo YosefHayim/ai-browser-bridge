@@ -28,6 +28,7 @@ export const claude = new BrowserChat({
   signIn: {
     readySelector: '[data-testid="chat-input"]',
     signedOutSelector: 'a[href*="/login"]',
+    waitMilliseconds: 4_000,
   },
   reading: {
     replies: function getClaudeReplies(): string[] {
