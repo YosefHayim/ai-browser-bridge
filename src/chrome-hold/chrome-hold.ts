@@ -4,8 +4,7 @@
 
 import { spawn } from "node:child_process";
 import { createConnection, type Socket } from "node:net";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -16,7 +15,6 @@ import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import { createPrivateFolder } from "@/common/private-folder.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
@@ -37,6 +35,7 @@ import type {
   HoldAnswer,
   HoldCall,
 } from "./hold-call.ts";
+import { getChromeHoldSocketPath } from "./hold-socket-path.ts";
 import { runHoldWork } from "./hold-work.ts";
 
 export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
@@ -123,7 +122,7 @@ export function pickSiteLane(call: HoldCall): string {
 // Several commands may start at once. Opening the hold first stops each one
 // from starting a hold of its own.
 export async function startChromeHoldIfClosed(): Promise<void> {
-  const socketPath = getChromeHoldSocketPath();
+  const socketPath = await getChromeHoldSocketPath();
   const openSocket = await openHoldSocket(socketPath);
 
   if (openSocket != null) {
@@ -147,10 +146,6 @@ export async function chooseHoldEndpoint(
   if (address.debugPort != null) return `http://127.0.0.1:${address.debugPort}`;
 
   return await startBridge();
-}
-
-export function getChromeHoldSocketPath(): string {
-  return join(homedir(), ".ai-browser-bridge", "chrome.sock");
 }
 
 export function parseHeldAsk(askLine: string): HeldAsk {
@@ -225,7 +220,7 @@ export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
 ): Promise<HoldAnswer> {
-  const socketPath = getChromeHoldSocketPath();
+  const socketPath = await getChromeHoldSocketPath();
   let socket = await openHoldSocket(socketPath);
   let openedHold = false;
 
@@ -285,8 +280,6 @@ export function startDetachedChromeHold(): void {
 export async function openHoldSocket(
   socketPath: string,
 ): Promise<Socket | undefined> {
-  await createPrivateFolder(dirname(socketPath));
-
   return await new Promise((resolve) => {
     const socket = createConnection(socketPath);
 

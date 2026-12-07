@@ -5,6 +5,7 @@ name: Cross OS
       - main
     paths:
       - "src/browser/**"
+      - "src/chrome-hold/hold-socket-path*.ts"
       - ".github/workflows/cross-os.yml"
   workflow_dispatch: null
 permissions:
@@ -32,3 +33,5 @@ jobs:
         uses: ./.github/actions/setup
       - name: Run browser tests
         run: pnpm exec vitest run src/browser
+      - name: Run Chrome hold address tests
+        run: pnpm exec vitest run src/chrome-hold/hold-socket-path.test.ts
