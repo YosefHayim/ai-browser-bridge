@@ -289,6 +289,16 @@ describe("GoogleFlow", () => {
     );
   });
 
+  test("listProjects reads the grid on Flow home and returns to the open project", async () => {
+    const projectAddress = "https://flow.google.com/project/proj-one";
+    const page = new ScriptedFlowPage(projectAddress);
+    const projects = await flow.listProjects(page);
+
+    expect(page.visits).toEqual(["https://flow.google.com/", projectAddress]);
+    expect(page.url()).toBe(projectAddress);
+    expect(projects.map((project) => project.id)).toEqual(["proj-one"]);
+  });
+
   test("chooseModel clicks the name the menu shows", async () => {
     const page = new ScriptedFlowPage();
     const chosen = await flow.chooseModel(page, "Veo 3.1");

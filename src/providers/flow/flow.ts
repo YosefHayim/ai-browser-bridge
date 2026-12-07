@@ -687,6 +687,27 @@ async function waitForFreshClip(
 
 const FLOW_LIBRARY_WAIT_MILLISECONDS = 8_000;
 
+async function waitForProjectLinks(
+  page: ChromeTab,
+  listProjectLinks: () => FlowProjectLink[] | null,
+  isLiveFlow: boolean,
+): Promise<FlowProjectLink[] | null> {
+  // Flow home paints the project cards after the page has loaded.
+  const deadline = Date.now() + 8_000;
+  let projectLinks = await page.evaluate(listProjectLinks);
+
+  while (isLiveFlow && Date.now() < deadline) {
+    const hasProjects = projectLinks != null && projectLinks.length > 0;
+
+    if (hasProjects) break;
+
+    await setTimeout(250);
+    projectLinks = await page.evaluate(listProjectLinks);
+  }
+
+  return projectLinks;
+}
+
 async function openGridProject(
   page: ChromeTab,
   listProjectLinks: () => FlowProjectLink[] | null,
@@ -1043,7 +1064,25 @@ export class GoogleFlow {
   }
 
   async listProjects(page: ChromeTab): Promise<FlowProject[]> {
-    const projectLinks = await page.evaluate(this.listProjectLinks);
+    const startedAddress = page.url();
+    const isLiveFlow = startedAddress.includes("flow.google.com");
+    const isOnProject = startedAddress.includes("/project/");
+    const isGridNeeded = isLiveFlow && isOnProject;
+
+    // A project page shows only its own sidebar links; the project grid lives on Flow home.
+    if (isGridNeeded) await page.goto(this.homeUrl);
+
+    let projectLinks: FlowProjectLink[] | null = null;
+
+    try {
+      projectLinks = await waitForProjectLinks(
+        page,
+        this.listProjectLinks,
+        isLiveFlow,
+      );
+    } finally {
+      if (isGridNeeded) await page.goto(startedAddress);
+    }
 
     if (projectLinks == null) {
       throw new Error("Flow project list is missing.");
@@ -1508,12 +1547,24 @@ export class GoogleFlow {
     if (isStudioMissing) return null;
 
     const projectLinks: FlowProjectLink[] = [];
-    var href = "";
-    var title = "";
 
     for (const link of links) {
-      href = link.getAttribute("href") ?? "";
-      title = link.textContent ?? "";
+      // The sidebar links back to the open project, and the account link carries it in its return address.
+      const isSidebarLink =
+        link.closest("nav, aside, [role='navigation']") != null;
+      const isOtherSite =
+        link instanceof HTMLAnchorElement && link.hostname != location.hostname;
+
+      if (isSidebarLink || isOtherSite) continue;
+
+      // A project card keeps its name beside the link, not inside it.
+      const card = link.closest("flow-project-card");
+      const cardTitle = card?.querySelector(".project-title-text")?.textContent;
+      const href = link.getAttribute("href") ?? "";
+      let title = link.textContent ?? "";
+
+      if (cardTitle != null) title = cardTitle;
+
       projectLinks.push({ href, title });
     }
 
