@@ -8,6 +8,7 @@ export type CliCommandName =
   | "status"
   | "ask"
   | "ask-many"
+  | "ask-series"
   | "conversations"
   | "thread"
   | "projects"
@@ -65,6 +66,7 @@ const commandNames: CliCommandName[] = [
   "status",
   "ask",
   "ask-many",
+  "ask-series",
   "conversations",
   "thread",
   "projects",

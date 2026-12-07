@@ -1,0 +1,678 @@
+// Runs an ordered list of ChatGPT prompts in one conversation.
+// Each finished prompt is saved under .bridge/ask-series, so a stopped run
+// continues after the last finished prompt. Images can be saved by label.
+
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { setTimeout } from "node:timers/promises";
+import type { AskTarget } from "@/chat/ask-chatgpt.ts";
+import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import {
+  askThroughChromeHold,
+  callThroughChromeHold,
+  startChromeHoldIfClosed,
+} from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
+import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import type { CliOptionValues } from "../parse-args.ts";
+import { createHeldAsk, pickTimeout } from "./ask.ts";
+
+export interface SeriesPrompt {
+  label: string;
+  prompt: string;
+  filePaths: readonly string[] | null;
+  imageCount: number | null;
+}
+
+export interface PromptSeries {
+  project: string | null;
+  intro: string | null;
+  prompts: readonly SeriesPrompt[];
+}
+
+export interface FinishedPrompt {
+  label: string;
+  reply: string;
+  files: readonly string[];
+}
+
+export interface SeriesProgress {
+  conversationId: string | null;
+  conversationUrl: string | null;
+  finished: FinishedPrompt[];
+  savedImageCount: number;
+  isFiled: boolean;
+}
+
+export interface SeriesAnswer {
+  reply: string;
+  conversationUrl: string;
+  files: readonly string[];
+}
+
+// Image downloads retry while ChatGPT is still adding the image to the conversation.
+const imageWaitMilliseconds = 60_000;
+const imagePollMilliseconds = 2_000;
+
+export async function runAskSeries(
+  flags: CliOptionValues,
+  positionals: readonly string[],
+): Promise<void> {
+  requireChatGptCommand("Ask-series", flags.provider);
+
+  const listPath = pickSeriesListPath(positionals);
+  const series = await loadPromptSeries(listPath);
+  const settings = await getSettings(flags);
+  const timeoutMs = pickTimeout(flags.timeout);
+  const progressPath = pickProgressPath(settings.repoPath, listPath);
+  const startingConversation = flags.conversation;
+  const hasStartingConversation =
+    startingConversation != null && startingConversation.length > 0;
+
+  if (flags.startNew && hasStartingConversation) {
+    throw new Error("Pass either --new or --conversation.");
+  }
+
+  if (flags.startNew) await rm(progressPath, { force: true });
+
+  const progress = await loadSeriesProgress(progressPath);
+  const hasSavedConversation = progress.conversationId != null;
+  const imageFolder = flags.out;
+
+  if (hasStartingConversation && hasSavedConversation) {
+    throw new Error(
+      "This list already has saved progress. Drop --conversation, or pass --new to start over.",
+    );
+  }
+
+  const isCountingUnknownImages =
+    hasStartingConversation && imageFolder != null;
+
+  if (isCountingUnknownImages) {
+    throw new Error(
+      "--out needs a new conversation, because earlier images would be counted as new.",
+    );
+  }
+
+  async function askPrompt(
+    seriesPrompt: SeriesPrompt,
+    promptText: string,
+  ): Promise<SeriesAnswer> {
+    const target = pickSeriesTarget(flags, seriesPrompt);
+    var conversationId: string | undefined;
+    var startNew = false;
+
+    if (progress.conversationId != null) {
+      conversationId = progress.conversationId;
+    } else if (hasStartingConversation) {
+      target.query = startingConversation;
+    } else {
+      startNew = true;
+    }
+
+    const holdAnswer = await askThroughChromeHold(
+      createHeldAsk(
+        settings,
+        promptText,
+        timeoutMs,
+        conversationId,
+        target,
+        startNew,
+      ),
+      undefined,
+      "chatgpt",
+    );
+
+    const conversationUrl = holdAnswer.reply.conversationUrl;
+    const repliedConversationId = pickConversationIdFromUrl(conversationUrl);
+
+    if (repliedConversationId == null) {
+      throw new Error("ChatGPT did not open a conversation for this prompt.");
+    }
+
+    progress.conversationId = repliedConversationId;
+    progress.conversationUrl = conversationUrl;
+
+    const imageCount = pickImageCount(flags, seriesPrompt);
+    var files: string[] = [];
+
+    if (imageFolder != null && imageCount > 0) {
+      files = await saveLabeledImages(settings, {
+        folder: imageFolder,
+        label: seriesPrompt.label,
+        firstImageNumber: progress.savedImageCount + 1,
+        imageCount,
+      });
+      progress.savedImageCount += imageCount;
+    }
+
+    return { reply: holdAnswer.reply.reply, conversationUrl, files };
+  }
+
+  async function saveProgress(): Promise<void> {
+    await saveSeriesProgress(progressPath, progress);
+  }
+
+  await startChromeHoldIfClosed();
+  await askSeriesInOrder(series, progress, askPrompt, saveProgress);
+
+  const project = series.project;
+  const conversationId = progress.conversationId;
+  const isFilingNeeded =
+    project != null && conversationId != null && progress.isFiled == false;
+
+  if (isFilingNeeded) {
+    await callThroughChromeHold({
+      kind: "desk",
+      address: pickHoldAddress(settings, "chatgpt"),
+      deskWords: ["move-conversation", conversationId, project],
+    });
+    progress.isFiled = true;
+    await saveProgress();
+  }
+
+  const summary = {
+    conversationUrl: progress.conversationUrl,
+    prompts: progress.finished,
+  };
+
+  console.log(JSON.stringify(summary, null, 2));
+}
+
+// Asks each prompt that is not finished yet, in list order, and saves progress
+// after each one. The first failure stops the run and keeps what finished.
+export async function askSeriesInOrder(
+  series: PromptSeries,
+  progress: SeriesProgress,
+  askPrompt: (
+    seriesPrompt: SeriesPrompt,
+    promptText: string,
+  ) => Promise<SeriesAnswer>,
+  saveProgress: () => Promise<void>,
+): Promise<void> {
+  for (const seriesPrompt of listRemainingPrompts(series, progress)) {
+    let promptText = seriesPrompt.prompt;
+    const isFirstPrompt = progress.finished.length == 0;
+
+    if (isFirstPrompt && series.intro != null) {
+      promptText = `${series.intro}\n\n${seriesPrompt.prompt}`;
+    }
+
+    try {
+      const answer = await askPrompt(seriesPrompt, promptText);
+
+      progress.finished.push({
+        label: seriesPrompt.label,
+        reply: answer.reply,
+        files: answer.files,
+      });
+    } finally {
+      await saveProgress();
+    }
+  }
+}
+
+export function listRemainingPrompts(
+  series: PromptSeries,
+  progress: SeriesProgress,
+): SeriesPrompt[] {
+  const finishedLabels = new Set<string>();
+
+  for (const finishedPrompt of progress.finished) {
+    finishedLabels.add(finishedPrompt.label);
+  }
+
+  return series.prompts.filter(function isUnfinished(seriesPrompt) {
+    return finishedLabels.has(seriesPrompt.label) == false;
+  });
+}
+
+// One image keeps the label. More images add -2, -3, and so on.
+export function listImageFileNames(
+  label: string,
+  imageCount: number,
+): string[] {
+  const fileNames: string[] = [];
+
+  for (let imageNumber = 1; imageNumber <= imageCount; imageNumber += 1) {
+    if (imageNumber == 1) {
+      fileNames.push(`${label}.png`);
+      continue;
+    }
+
+    fileNames.push(`${label}-${imageNumber}.png`);
+  }
+
+  return fileNames;
+}
+
+interface LabeledImageDownload {
+  folder: string;
+  label: string;
+  firstImageNumber: number;
+  imageCount: number;
+}
+
+async function saveLabeledImages(
+  settings: ResolvedSettings,
+  download: LabeledImageDownload,
+): Promise<string[]> {
+  const imageIds: string[] = [];
+
+  for (let offset = 0; offset < download.imageCount; offset += 1) {
+    imageIds.push(`image-${download.firstImageNumber + offset}`);
+  }
+
+  await downloadImagesWhenReady(settings, download.folder, imageIds);
+
+  const fileNames = listImageFileNames(download.label, download.imageCount);
+  const files: string[] = [];
+
+  for (const [imageIndex, imageId] of imageIds.entries()) {
+    const fileName = fileNames[imageIndex];
+
+    if (fileName == null) continue;
+
+    const labeledPath = resolve(download.folder, fileName);
+
+    await rename(resolve(download.folder, `${imageId}.png`), labeledPath);
+    files.push(labeledPath);
+  }
+
+  return files;
+}
+
+// A new image can reach the conversation a little after the reply ends.
+async function downloadImagesWhenReady(
+  settings: ResolvedSettings,
+  folder: string,
+  imageIds: readonly string[],
+): Promise<void> {
+  const deadline = Date.now() + imageWaitMilliseconds;
+
+  while (true) {
+    try {
+      await callThroughChromeHold({
+        kind: "desk",
+        address: pickHoldAddress(settings, "chatgpt"),
+        deskWords: ["download-files", folder, ...imageIds],
+      });
+      return;
+    } catch (error) {
+      const isPastDeadline = Date.now() >= deadline;
+
+      if (isPastDeadline) throw error;
+
+      await setTimeout(imagePollMilliseconds);
+    }
+  }
+}
+
+function pickImageCount(
+  flags: CliOptionValues,
+  seriesPrompt: SeriesPrompt,
+): number {
+  if (seriesPrompt.imageCount != null) return seriesPrompt.imageCount;
+  if (flags.image == true) return 1;
+
+  return 0;
+}
+
+function pickSeriesTarget(
+  flags: CliOptionValues,
+  seriesPrompt: SeriesPrompt,
+): AskTarget {
+  const target: AskTarget = {};
+
+  if (flags.model != null && flags.model.length > 0) {
+    target.model = flags.model;
+  }
+
+  if (flags.reasoning != null && flags.reasoning.length > 0) {
+    target.reasoning = flags.reasoning;
+  }
+
+  const filePaths = seriesPrompt.filePaths;
+  const isImagePrompt = pickImageCount(flags, seriesPrompt) > 0;
+  const hasFilePaths = filePaths != null;
+
+  if (isImagePrompt || hasFilePaths) {
+    target.tools = { search: false, image: isImagePrompt, research: false };
+  }
+
+  if (target.tools != null && filePaths != null) {
+    target.tools.filePaths = filePaths;
+  }
+
+  return target;
+}
+
+function pickSeriesListPath(positionals: readonly string[]): string {
+  const listPath = positionals[0];
+  const hasOneList =
+    positionals.length == 1 && listPath != null && listPath.trim().length > 0;
+
+  if (hasOneList == false || listPath == null) {
+    throw new Error("Pass the path to one ask-series list file.");
+  }
+
+  return resolve(listPath.trim());
+}
+
+// Progress belongs to one list file, so two lists in one repo never mix.
+export function pickProgressPath(repoPath: string, listPath: string): string {
+  const listKey = createHash("sha256")
+    .update(resolve(listPath))
+    .digest("hex")
+    .slice(0, 16);
+
+  return join(repoPath, ".bridge", "ask-series", `${listKey}.json`);
+}
+
+export async function loadSeriesProgress(
+  progressPath: string,
+): Promise<SeriesProgress> {
+  var savedProgress = "";
+
+  try {
+    savedProgress = await readFile(progressPath, "utf8");
+  } catch {
+    return {
+      conversationId: null,
+      conversationUrl: null,
+      finished: [],
+      savedImageCount: 0,
+      isFiled: false,
+    };
+  }
+
+  var savedFields: unknown;
+
+  try {
+    savedFields = JSON.parse(savedProgress);
+  } catch {
+    throw createProgressFailure();
+  }
+
+  const isProgressObject =
+    savedFields != null &&
+    typeof savedFields == "object" &&
+    Array.isArray(Reflect.get(savedFields, "finished"));
+
+  if (isProgressObject == false || savedFields == null) {
+    throw createProgressFailure();
+  }
+
+  return pickSavedProgress(savedFields);
+}
+
+function pickSavedProgress(savedFields: object): SeriesProgress {
+  const conversationId = Reflect.get(savedFields, "conversationId");
+  const conversationUrl = Reflect.get(savedFields, "conversationUrl");
+  const savedImageCount = Reflect.get(savedFields, "savedImageCount");
+  const progress: SeriesProgress = {
+    conversationId: null,
+    conversationUrl: null,
+    finished: [],
+    savedImageCount: 0,
+    isFiled: Reflect.get(savedFields, "isFiled") == true,
+  };
+
+  if (typeof conversationId == "string") {
+    progress.conversationId = conversationId;
+  }
+
+  if (typeof conversationUrl == "string") {
+    progress.conversationUrl = conversationUrl;
+  }
+
+  if (typeof savedImageCount == "number") {
+    progress.savedImageCount = savedImageCount;
+  }
+
+  for (const finishedFields of Reflect.get(savedFields, "finished")) {
+    if (typeof finishedFields != "object" || finishedFields == null) {
+      throw createProgressFailure();
+    }
+
+    const label = Reflect.get(finishedFields, "label");
+    const reply = Reflect.get(finishedFields, "reply");
+    const files = Reflect.get(finishedFields, "files");
+    const isFinishedPrompt =
+      typeof label == "string" &&
+      typeof reply == "string" &&
+      Array.isArray(files);
+
+    if (isFinishedPrompt == false) throw createProgressFailure();
+
+    const filePaths: string[] = [];
+
+    for (const filePath of files) {
+      if (typeof filePath != "string") throw createProgressFailure();
+
+      filePaths.push(filePath);
+    }
+
+    progress.finished.push({ label, reply, files: filePaths });
+  }
+
+  return progress;
+}
+
+function createProgressFailure(): Error {
+  return new Error(
+    "Ask-series progress could not be read. Pass --new to start over.",
+  );
+}
+
+async function saveSeriesProgress(
+  progressPath: string,
+  progress: SeriesProgress,
+): Promise<void> {
+  await mkdir(dirname(progressPath), { recursive: true });
+  await writeFile(progressPath, `${JSON.stringify(progress, null, 2)}\n`);
+}
+
+export async function loadPromptSeries(
+  listPath: string,
+): Promise<PromptSeries> {
+  var listedSeries: unknown;
+
+  try {
+    listedSeries = JSON.parse(await readFile(listPath, "utf8"));
+  } catch {
+    throw new Error("Ask-series could not read that list.");
+  }
+
+  if (Array.isArray(listedSeries)) {
+    return {
+      project: null,
+      intro: null,
+      prompts: pickSeriesPrompts(listedSeries),
+    };
+  }
+
+  if (typeof listedSeries != "object" || listedSeries == null) {
+    throw new Error("Ask-series needs a JSON array or an object with prompts.");
+  }
+
+  const project = Reflect.get(listedSeries, "project");
+  const intro = Reflect.get(listedSeries, "intro");
+  const listedPrompts = Reflect.get(listedSeries, "prompts");
+
+  if (Array.isArray(listedPrompts) == false) {
+    throw new Error("Ask-series needs a JSON array or an object with prompts.");
+  }
+
+  return {
+    project: pickOptionalWords(project, "project"),
+    intro: pickOptionalWords(intro, "intro"),
+    prompts: pickSeriesPrompts(listedPrompts),
+  };
+}
+
+function pickOptionalWords(
+  listedWords: unknown,
+  fieldName: string,
+): string | null {
+  if (listedWords == null) return null;
+
+  const hasWords =
+    typeof listedWords == "string" && listedWords.trim().length > 0;
+
+  if (hasWords == false) {
+    throw new Error(`Ask-series ${fieldName} needs words.`);
+  }
+
+  return listedWords.trim();
+}
+
+function pickSeriesPrompts(listedPrompts: readonly unknown[]): SeriesPrompt[] {
+  if (listedPrompts.length == 0) {
+    throw new Error("Ask-series needs at least one prompt.");
+  }
+
+  const seriesPrompts: SeriesPrompt[] = [];
+  const seenLabels = new Set<string>();
+  let promptNumber = 0;
+
+  for (const listedPrompt of listedPrompts) {
+    promptNumber += 1;
+
+    const seriesPrompt = pickSeriesPrompt(listedPrompt, promptNumber);
+    const isLabelRepeated = seenLabels.has(seriesPrompt.label);
+
+    if (isLabelRepeated) {
+      throw new Error(
+        `Ask-series prompt ${promptNumber} repeats the label ${seriesPrompt.label}.`,
+      );
+    }
+
+    seenLabels.add(seriesPrompt.label);
+    seriesPrompts.push(seriesPrompt);
+  }
+
+  return seriesPrompts;
+}
+
+function pickSeriesPrompt(
+  listedPrompt: unknown,
+  promptNumber: number,
+): SeriesPrompt {
+  const isPromptObject =
+    listedPrompt != null &&
+    typeof listedPrompt == "object" &&
+    Array.isArray(listedPrompt) == false;
+
+  if (isPromptObject == false) {
+    throw new Error(
+      `Ask-series prompt ${promptNumber} needs a label and a prompt.`,
+    );
+  }
+
+  const label = Reflect.get(listedPrompt, "label");
+  const prompt = Reflect.get(listedPrompt, "prompt");
+  const hasLabelAndPrompt =
+    typeof label == "string" &&
+    typeof prompt == "string" &&
+    prompt.trim().length > 0;
+
+  if (hasLabelAndPrompt == false) {
+    throw new Error(
+      `Ask-series prompt ${promptNumber} needs a label and a prompt.`,
+    );
+  }
+
+  const isFileNameLabel = isSafeFileLabel(label);
+
+  if (isFileNameLabel == false) {
+    throw new Error(
+      `Ask-series prompt ${promptNumber} needs a label of letters, digits, - or _.`,
+    );
+  }
+
+  return {
+    label,
+    prompt,
+    filePaths: pickPromptFilePaths(
+      Reflect.get(listedPrompt, "filePaths"),
+      promptNumber,
+    ),
+    imageCount: pickPromptImageCount(
+      Reflect.get(listedPrompt, "images"),
+      promptNumber,
+    ),
+  };
+}
+
+// Labels become file names, so only letters, digits, - and _ are allowed.
+export function isSafeFileLabel(label: string): boolean {
+  if (label.length == 0) return false;
+
+  for (const character of label) {
+    const isLetter =
+      (character >= "a" && character <= "z") ||
+      (character >= "A" && character <= "Z");
+    const isDigit = character >= "0" && character <= "9";
+    const isJoiner = character == "-" || character == "_";
+
+    if (isLetter || isDigit || isJoiner) continue;
+
+    return false;
+  }
+
+  return true;
+}
+
+function pickPromptFilePaths(
+  listedPaths: unknown,
+  promptNumber: number,
+): readonly string[] | null {
+  if (listedPaths == null) return null;
+
+  if (Array.isArray(listedPaths) == false) {
+    throw new Error(
+      `Ask-series prompt ${promptNumber} needs file paths as an array.`,
+    );
+  }
+
+  const filePaths: string[] = [];
+
+  for (const filePath of listedPaths) {
+    const isFilePath = typeof filePath == "string" && filePath.length > 0;
+
+    if (isFilePath == false) {
+      throw new Error(
+        `Ask-series prompt ${promptNumber} has a file path that is not a path.`,
+      );
+    }
+
+    filePaths.push(filePath);
+  }
+
+  if (filePaths.length == 0) return null;
+
+  return filePaths;
+}
+
+function pickPromptImageCount(
+  listedCount: unknown,
+  promptNumber: number,
+): number | null {
+  if (listedCount == null) return null;
+
+  const isImageCount =
+    typeof listedCount == "number" &&
+    Number.isInteger(listedCount) &&
+    listedCount >= 0;
+
+  if (isImageCount == false) {
+    throw new Error(
+      `Ask-series prompt ${promptNumber} needs images as a whole number.`,
+    );
+  }
+
+  return listedCount;
+}

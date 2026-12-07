@@ -49,6 +49,7 @@ Each command takes `--provider` except `projects`.
 Run `bridge --help` for every command, or `bridge <command> --help` for one.
 
 - `bridge ask-many <list.json>`: send several prompts, up to four sites at once. Each answer has `ok`; a failed one has `error` and the exit code is 1.
+- `bridge ask-series <list.json>`: ChatGPT prompts in order, in one conversation, for image batches. A rerun continues where it stopped; `--new` starts over; `--image --out <dir>` saves each image as `<label>.png`; a `project` field files the chat at the end.
 - `bridge projects file`: Ctrl+C pauses after the chat being moved; run it again to continue.
 - `bridge chrome stop`: close the bridge Chrome.
 - `bridge cache prune`: show the cache size; add `--confirm` to delete it after `bridge chrome stop`.

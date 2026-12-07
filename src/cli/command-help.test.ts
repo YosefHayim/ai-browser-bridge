@@ -7,6 +7,7 @@ describe("getBridgeHelp", () => {
 
     expect(help).toContain("Usage: bridge <command> [flags]");
     expect(help).toContain("ask-many");
+    expect(help).toContain("ask-series");
     expect(help).toContain("Send a prompt and print the newest reply.");
     expect(help).toContain("--help, -h");
   });
