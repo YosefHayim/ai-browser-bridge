@@ -73,7 +73,7 @@ export async function checkHoldProof(
   if (!isProofRight) {
     socket.destroy();
     throw new Error(
-      "Something is listening at the Chrome hold address but cannot prove it is your bridge hold, so nothing was sent to it. On Windows another user may have taken the pipe name: delete ~/.ai-browser-bridge/hold-key and run the command again.",
+      "Something is listening at the Chrome hold address but cannot prove it is your bridge hold, so nothing was sent to it. If a bridge hold is still running from before hold-key changed, stop that hold-chrome process and run the command again. On Windows another user may have taken the pipe name: stop any bridge hold-chrome process, delete ~/.ai-browser-bridge/hold-key, and run the command again.",
     );
   }
 }

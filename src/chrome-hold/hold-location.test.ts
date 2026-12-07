@@ -1,4 +1,4 @@
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { createConnection, createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -51,6 +51,21 @@ describe("getChromeHoldLocation", () => {
     }
     expect(bridgeFiles).toEqual(["hold-key"]);
   });
+
+  it.skipIf(process.platform == "win32")(
+    "keeps the hold key readable by this user only",
+    async () => {
+      await getChromeHoldLocation(process.platform, home);
+
+      const bridgeFolder = await stat(join(home, ".ai-browser-bridge"));
+      const holdKeyFile = await stat(
+        join(home, ".ai-browser-bridge", "hold-key"),
+      );
+
+      expect(bridgeFolder.mode & 0o777).toBe(0o700);
+      expect(holdKeyFile.mode & 0o777).toBe(0o600);
+    },
+  );
 
   it("refuses a damaged hold key", async () => {
     await getChromeHoldLocation("win32", home);

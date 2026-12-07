@@ -43,6 +43,8 @@ export function getHoldLine(
       }
 
       stopReading();
+      // Each side waits for the other's line before it writes the next one,
+      // so nothing follows the newline in this chunk.
       resolve(received.slice(0, newline));
     }
 
