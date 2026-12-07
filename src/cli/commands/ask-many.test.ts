@@ -1,51 +1,73 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
+  type AskManyAnswer,
   type AskManyTask,
   askListedTasks,
   loadAskManyTasks,
 } from "./ask-many.ts";
 
 describe("askListedTasks", () => {
-  test("asks two tasks in order", async () => {
-    const tasks = [createAskManyTask("first"), createAskManyTask("second")];
-    const replies = await askListedTasks(tasks, async function askOne(task) {
+  test("keeps the list order when a later task finishes first", async () => {
+    const tasks = [createAskManyTask("slow"), createAskManyTask("fast")];
+    const answers = await askListedTasks(tasks, async function askOne(task) {
+      const isSlowTask = task.prompt == "slow";
+
+      if (isSlowTask) await setTimeout(20);
+
       return createChatReply(task.prompt);
     });
 
-    expect(replies).toEqual([
-      createChatReply("first"),
-      createChatReply("second"),
+    expect(answers).toEqual([
+      createAskManyAnswer("slow"),
+      createAskManyAnswer("fast"),
     ]);
   });
 
-  test("stops the list when a task throws", async () => {
+  test("turns a failed task into a failed answer and finishes the rest", async () => {
     const tasks = [
       createAskManyTask("first"),
       createAskManyTask("second"),
       createAskManyTask("third"),
     ];
-    const finishedPrompts: string[] = [];
+    const answers = await askListedTasks(tasks, async function askOne(task) {
+      const isFailingTask = task.prompt == "second";
 
-    await expect(
-      askListedTasks(tasks, async function askOne(task) {
-        if (task.prompt == "second") {
-          throw new Error("second task failed");
-        }
+      if (isFailingTask) throw new Error("second task failed");
 
-        if (task.prompt == "third") {
-          throw new Error("third task ran");
-        }
+      return createChatReply(task.prompt);
+    });
 
-        finishedPrompts.push(task.prompt);
+    expect(answers).toEqual([
+      createAskManyAnswer("first"),
+      { provider: "chatgpt", ok: false, error: "second task failed" },
+      createAskManyAnswer("third"),
+    ]);
+  });
+
+  test("asks at most the limit at once", async () => {
+    const tasks = ["a", "b", "c", "d", "e", "f"].map(createAskManyTask);
+    let askingCount = 0;
+    let mostAtOnce = 0;
+
+    await askListedTasks(
+      tasks,
+      async function askOne(task) {
+        askingCount += 1;
+        mostAtOnce = Math.max(mostAtOnce, askingCount);
+        await setTimeout(5);
+        askingCount -= 1;
 
         return createChatReply(task.prompt);
-      }),
-    ).rejects.toThrow("second task failed");
-    expect(finishedPrompts).toEqual(["first"]);
+      },
+      2,
+    );
+
+    expect(mostAtOnce).toBe(2);
   });
 });
 
@@ -127,6 +149,15 @@ function createAskManyTask(prompt: string): AskManyTask {
     provider: "chatgpt",
     conversation: null,
     filePaths: null,
+  };
+}
+
+function createAskManyAnswer(prompt: string): AskManyAnswer {
+  return {
+    provider: "chatgpt",
+    ok: true,
+    reply: prompt,
+    conversationUrl: `https://chatgpt.com/c/${prompt}`,
   };
 }
 

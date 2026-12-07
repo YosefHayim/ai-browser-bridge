@@ -1,5 +1,5 @@
 // Lists ChatGPT projects and files loose chats into a project named in the title.
-// A 429 stops the queue. Run the command again to continue the chats that are still loose.
+// A 429 or a pause stops the queue. Run the command again to continue the chats that are still loose.
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
@@ -77,6 +77,7 @@ export const DEFAULT_CHAT_SCROLLS = 80;
 export async function runProjectAction(
   page: ChromeTab,
   action: ProjectAction,
+  pauseSignal?: AbortSignal,
 ): Promise<ProjectReport> {
   if (action.name == "list") return await listReport(page);
   if (action.name == "create") return await createReport(page, action.project);
@@ -84,7 +85,9 @@ export async function runProjectAction(
     return await renameReport(page, action.project, action.nextName);
   }
 
-  if (action.name == "file") return await fileLooseChats(page, action);
+  if (action.name == "file") {
+    return await fileLooseChats(page, action, pauseSignal);
+  }
 
   throw new Error("Use list, create, rename, or file.");
 }
@@ -163,6 +166,7 @@ export async function moveChatFilings(
   page: ChromeTab,
   plannedFilings: readonly ChatFiling[],
   gapMilliseconds = fileGapMilliseconds,
+  pauseSignal?: AbortSignal,
 ): Promise<FileQueueReport> {
   const moved: ChatFiling[] = [];
   var index = 0;
@@ -173,7 +177,18 @@ export async function moveChatFilings(
     if (chatFiling == null) break;
     const hasEarlierFile = index > 0;
 
-    if (hasEarlierFile) await setTimeout(gapMilliseconds);
+    if (hasEarlierFile) await waitBetweenMoves(gapMilliseconds, pauseSignal);
+
+    const isPaused = pauseSignal?.aborted == true;
+
+    if (isPaused) {
+      const chatsLeft = plannedFilings.length - index;
+
+      return {
+        moved,
+        stopped: `Paused. ${chatsLeft} left. Run it again to continue.`,
+      };
+    }
 
     const moveStatus = await moveChat(page, chatFiling);
 
@@ -191,6 +206,25 @@ export async function moveChatFilings(
   }
 
   return { moved };
+}
+
+// A pause ends the wait early, so the queue stops without one more move.
+async function waitBetweenMoves(
+  gapMilliseconds: number,
+  pauseSignal: AbortSignal | undefined,
+): Promise<void> {
+  if (pauseSignal == null) {
+    await setTimeout(gapMilliseconds);
+    return;
+  }
+
+  try {
+    await setTimeout(gapMilliseconds, undefined, { signal: pauseSignal });
+  } catch (error) {
+    if (pauseSignal.aborted) return;
+
+    throw error;
+  }
 }
 
 export function describeProjectReport(report: ProjectReport): string {
@@ -281,6 +315,7 @@ async function renameReport(
 async function fileLooseChats(
   page: ChromeTab,
   action: FileChats,
+  pauseSignal: AbortSignal | undefined,
 ): Promise<ProjectReport> {
   const projects = await listProjects(page);
   const history = await listLooseChats(page, action.scrolls);
@@ -308,7 +343,12 @@ async function fileLooseChats(
     return projectReport;
   }
 
-  const queue = await moveChatFilings(page, plan.matches);
+  const queue = await moveChatFilings(
+    page,
+    plan.matches,
+    fileGapMilliseconds,
+    pauseSignal,
+  );
 
   projectReport.moved = queue.moved;
 

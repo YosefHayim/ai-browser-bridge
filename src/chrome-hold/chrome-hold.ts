@@ -1,5 +1,6 @@
 // Keeps one connection to the bridge Chrome open for later commands.
 // That Chrome is a separate profile, so a new command does not ask for permission.
+// Calls for different sites run at the same time; calls for one site wait their turn.
 
 import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -27,6 +28,7 @@ import {
   pickDesignAction,
 } from "@/providers/design/design-action.ts";
 import { pickFlowAction } from "@/providers/flow/flow-action.ts";
+import { openNamedSite } from "@/providers/sites/open-site.ts";
 import type {
   AskLimits,
   HeldAsk,
@@ -46,43 +48,93 @@ export interface HeldAskAnswer {
 const allowWaitMilliseconds = 120_000;
 
 export class ChromeHold {
-  private browser: AttachedChrome | undefined;
-  private earlierAsk: Promise<void> = Promise.resolve();
+  private connectingBrowser: Promise<AttachedChrome> | undefined;
+  // Each site has its own line of calls. The newest call in a line is stored here.
+  private readonly siteLanes = new Map<string, Promise<void>>();
 
   async runHoldCall(
     call: HoldCall,
     listener?: ReplyListener,
+    pauseSignal?: AbortSignal,
   ): Promise<unknown> {
-    const previous = this.earlierAsk;
-    let releaseEarlierAsk = markEarlierAskFinished;
-    this.earlierAsk = new Promise((resolve) => {
-      releaseEarlierAsk = resolve;
+    const laneName = pickSiteLane(call);
+    const previous = this.siteLanes.get(laneName) ?? Promise.resolve();
+    let releaseLane = markLaneFinished;
+    const lane = new Promise<void>((resolve) => {
+      releaseLane = resolve;
     });
+
+    this.siteLanes.set(laneName, lane);
 
     await previous;
 
     try {
       const browser = await this.openBrowser(call.address);
 
-      return await runHoldWork(browser, call, listener);
+      return await runHoldWork(browser, call, listener, pauseSignal);
     } finally {
-      releaseEarlierAsk();
+      releaseLane();
+
+      const isLastInLane = this.siteLanes.get(laneName) == lane;
+
+      if (isLastInLane) this.siteLanes.delete(laneName);
     }
   }
 
+  // Calls that arrive together share one connect, so Chrome opens once.
   private async openBrowser(address: HoldAddress): Promise<AttachedChrome> {
-    if (this.browser != null) return this.browser;
+    if (this.connectingBrowser == null) {
+      this.connectingBrowser = this.connectBrowser(address);
+    }
 
+    try {
+      return await this.connectingBrowser;
+    } catch (error) {
+      this.connectingBrowser = undefined;
+      throw error;
+    }
+  }
+
+  private async connectBrowser(address: HoldAddress): Promise<AttachedChrome> {
     const endpoint = await chooseHoldEndpoint(address);
     const browser = await PlaywrightChromeController.connect({
       cdpUrl: endpoint,
       connectTimeoutMs: allowWaitMilliseconds,
     });
 
-    this.browser = browser;
+    // A closed Chrome leaves a dead handle. The next call connects again.
+    browser.onDisconnected(() => {
+      this.connectingBrowser = undefined;
+    });
 
     return browser;
   }
+}
+
+// Flow and Design have their own tabs. Every chat call uses its site's tab.
+export function pickSiteLane(call: HoldCall): string {
+  if (call.kind == "flow") return "flow";
+  if (call.kind == "design") return "design";
+
+  return openNamedSite(call.address.provider).id;
+}
+
+// Several commands may start at once. Opening the hold first stops each one
+// from starting a hold of its own.
+export async function startChromeHoldIfClosed(): Promise<void> {
+  const socketPath = getChromeHoldSocketPath();
+  const openSocket = await openHoldSocket(socketPath);
+
+  if (openSocket != null) {
+    openSocket.destroy();
+    return;
+  }
+
+  startDetachedChromeHold();
+
+  const startedSocket = await waitForHoldSocket(socketPath);
+
+  startedSocket.destroy();
 }
 
 export async function chooseHoldEndpoint(
@@ -731,4 +783,4 @@ function pickOptionalPort(
   return field;
 }
 
-function markEarlierAskFinished(): void {}
+function markLaneFinished(): void {}

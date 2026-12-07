@@ -14,6 +14,7 @@ export interface AttachedChrome {
   findOrOpenPage(urlPrefix: string): Promise<ChromeTab>;
   findOrOpenMatchingPage(urlPrefix: string): Promise<ChromeTab>;
   openPage(url: string): Promise<ChromeTab>;
+  onDisconnected(listener: () => void): void;
   disconnect(): Promise<void>;
 }
 
@@ -27,7 +28,8 @@ export class PlaywrightChromeController implements AttachedChrome {
   private readonly browser: Browser;
   private readonly signedInProfile: BrowserContext;
   private lastPage: Page | undefined;
-  private bridgePage: Page | undefined;
+  // One bridge tab per site, so a new tab for one site keeps another site's tab open.
+  private readonly bridgePages = new Map<string, Page>();
 
   private constructor(browser: Browser, signedInProfile: BrowserContext) {
     this.browser = browser;
@@ -105,7 +107,8 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 
   async openPage(url: string): Promise<ChromeTab> {
-    const previous = this.bridgePage;
+    const site = new URL(url).origin;
+    const previous = this.bridgePages.get(site);
 
     if (previous != null && previous.isClosed() == false) {
       await previous.close();
@@ -115,10 +118,14 @@ export class PlaywrightChromeController implements AttachedChrome {
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
     // The next command reads the tab this bridge opened, not an older chat.
-    this.bridgePage = page;
+    this.bridgePages.set(site, page);
     this.lastPage = page;
 
     return new PlaywrightTab(page);
+  }
+
+  onDisconnected(listener: () => void): void {
+    this.browser.on("disconnected", listener);
   }
 
   async disconnect(): Promise<void> {

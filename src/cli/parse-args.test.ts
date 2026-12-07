@@ -43,6 +43,21 @@ describe("parseCli", () => {
   });
 });
 
+describe("bridge Chrome commands", () => {
+  test("reads chrome stop and cache prune with --confirm", () => {
+    const chromeStop = parseCli(["chrome", "stop"]);
+    const cachePrune = parseCli(["cache", "prune", "--confirm"]);
+    const cacheDryRun = parseCli(["cache", "prune"]);
+
+    expect(chromeStop.command).toBe("chrome");
+    expect(chromeStop.positionals).toEqual(["stop"]);
+    expect(cachePrune.command).toBe("cache");
+    expect(cachePrune.positionals).toEqual(["prune"]);
+    expect(cachePrune.flags.confirm).toBe(true);
+    expect(cacheDryRun.flags.confirm).toBe(false);
+  });
+});
+
 describe("pickPromptInvocation", () => {
   test("joins positional words into a prompt", () => {
     const invocation = parseCli(["ask", "explain", "this"]);

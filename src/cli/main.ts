@@ -15,6 +15,7 @@ import { runFlowCommand } from "@/cli/commands/flow.ts";
 import { runConversations } from "@/cli/commands/list-conversations.ts";
 import { runAsk } from "./commands/ask.ts";
 import { runAskMany } from "./commands/ask-many.ts";
+import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import { runProjects } from "./commands/projects.ts";
 import { runSkill } from "./commands/skill.ts";
@@ -85,6 +86,12 @@ async function main(): Promise<void> {
       return;
     case "skill":
       await runSkill(invocation.flags, invocation.positionals);
+      return;
+    case "chrome":
+      await runChromeCommand(invocation.positionals);
+      return;
+    case "cache":
+      await runCacheCommand(invocation.flags, invocation.positionals);
       return;
   }
 }

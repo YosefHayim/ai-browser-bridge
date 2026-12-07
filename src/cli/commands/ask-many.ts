@@ -1,9 +1,13 @@
 // Asks each task in one list through the same Chrome hold as ask.
-// One task at a time, in order, then prints the replies as a JSON array.
+// Tasks run at the same time, at most four at once. Tasks for the same site
+// wait their turn in the hold. The answers print as a JSON array in list order.
 
 import { readFile } from "node:fs/promises";
 import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
-import { askThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import {
+  askThroughChromeHold,
+  startChromeHoldIfClosed,
+} from "@/chrome-hold/chrome-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";
@@ -14,6 +18,16 @@ export interface AskManyTask {
   conversation: string | null;
   filePaths: readonly string[] | null;
 }
+
+export interface AskManyAnswer {
+  provider: string;
+  ok: boolean;
+  reply?: string;
+  conversationUrl?: string;
+  error?: string;
+}
+
+const defaultAskLimit = 4;
 
 export async function runAskMany(
   flags: CliOptionValues,
@@ -44,24 +58,74 @@ export async function runAskMany(
     return holdAnswer.reply;
   }
 
-  const replies = await askListedTasks(tasks, askOne);
+  await startChromeHoldIfClosed();
 
-  console.log(JSON.stringify(replies, null, 2));
+  const answers = await askListedTasks(tasks, askOne);
+
+  console.log(JSON.stringify(answers, null, 2));
+
+  const hasFailedAnswer = answers.some(function isFailedAnswer(answer) {
+    return answer.ok == false;
+  });
+
+  if (hasFailedAnswer) process.exitCode = 1;
 }
 
+// Each worker takes the next task in the list, so a slow site does not hold
+// back the others. A failed task becomes a failed answer; the rest go on.
 export async function askListedTasks(
   tasks: readonly AskManyTask[],
   askOne: (task: AskManyTask) => Promise<ChatReply>,
-): Promise<ChatReply[]> {
-  const replies: ChatReply[] = [];
+  askLimit = defaultAskLimit,
+): Promise<AskManyAnswer[]> {
+  const answers: AskManyAnswer[] = [];
+  let nextIndex = 0;
 
-  for (const task of tasks) {
-    const reply = await askOne(task);
+  async function askUntilListEnds(): Promise<void> {
+    while (nextIndex < tasks.length) {
+      const taskIndex = nextIndex;
+      const task = tasks[taskIndex];
 
-    replies.push(reply);
+      nextIndex += 1;
+
+      if (task == null) continue;
+
+      answers[taskIndex] = await askForAnswer(task, askOne);
+    }
   }
 
-  return replies;
+  const workers: Promise<void>[] = [];
+  const workerCount = Math.min(askLimit, tasks.length);
+
+  while (workers.length < workerCount) {
+    workers.push(askUntilListEnds());
+  }
+
+  await Promise.all(workers);
+
+  return answers;
+}
+
+async function askForAnswer(
+  task: AskManyTask,
+  askOne: (task: AskManyTask) => Promise<ChatReply>,
+): Promise<AskManyAnswer> {
+  try {
+    const reply = await askOne(task);
+
+    return {
+      provider: reply.provider,
+      ok: true,
+      reply: reply.reply,
+      conversationUrl: reply.conversationUrl,
+    };
+  } catch (error) {
+    let message = String(error);
+
+    if (error instanceof Error) message = error.message;
+
+    return { provider: task.provider, ok: false, error: message };
+  }
 }
 
 export async function loadAskManyTasks(

@@ -1,5 +1,6 @@
 // Lists, creates, renames, files, and deletes ChatGPT projects.
 // A dry run prints the matches and moves nothing. Delete confirms on the projects page.
+// Ctrl+C during filing pauses it after the chat being moved.
 
 import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
@@ -33,6 +34,10 @@ export async function runProjects(
   const scrolls = pickScrollCount(flags.scrolls);
   const action = pickProjectCommand(positionals, flags.dryRun == true, scrolls);
   const settings = await getSettings(flags);
+  const isFilingChats = action.name == "file" && action.dryRun == false;
+
+  if (isFilingChats) process.once("SIGINT", pauseFiling);
+
   const holdAnswer = await callThroughChromeHold({
     kind: "projects",
     address: pickHoldAddress(settings),
@@ -47,6 +52,14 @@ export async function runProjects(
   }
 
   process.stdout.write(describeProjectReport(projectReport));
+}
+
+// Quitting closes the hold socket, and the hold stops before the next move.
+function pauseFiling(): void {
+  process.stderr.write(
+    "Pausing. The chat being moved finishes, then filing stops. Run it again to continue.\n",
+  );
+  process.exit(130);
 }
 
 export function pickScrollCount(scrollFlag: string | undefined): number {

@@ -21,5 +21,7 @@ export class HoldingBrowser implements AttachedChrome {
     return this.page;
   }
 
+  onDisconnected(): void {}
+
   async disconnect(): Promise<void> {}
 }

@@ -166,6 +166,84 @@ describe("moveChatFilings", () => {
   });
 });
 
+describe("moveChatFilings pause", () => {
+  test("moves nothing when the pause came first", async () => {
+    const calls: string[] = [];
+    const page = createIdleTab({ evaluate: createAcceptedMove(calls) });
+    const pause = new AbortController();
+
+    pause.abort();
+
+    const moveReport = await moveChatFilings(
+      page,
+      createBridgeFilings(),
+      0,
+      pause.signal,
+    );
+
+    expect(moveReport.moved).toEqual([]);
+    expect(moveReport.stopped).toBe(
+      "Paused. 2 left. Run it again to continue.",
+    );
+    expect(calls).toEqual([]);
+  });
+
+  test("finishes the chat being moved, then stops", async () => {
+    const calls: string[] = [];
+    const pause = new AbortController();
+    const acceptMove = createAcceptedMove(calls);
+    const page = createIdleTab({
+      evaluate: async (browserFunction, argument) => {
+        const http = await acceptMove(browserFunction, argument);
+        const hasConfirmedFirstMove = calls.length == 2;
+
+        if (hasConfirmedFirstMove) pause.abort();
+
+        return http;
+      },
+    });
+    const filings = createBridgeFilings();
+
+    const moveReport = await moveChatFilings(page, filings, 0, pause.signal);
+
+    expect(moveReport.moved).toEqual([filings[0]]);
+    expect(moveReport.stopped).toBe(
+      "Paused. 1 left. Run it again to continue.",
+    );
+  });
+});
+
+function createBridgeFilings(): ChatFiling[] {
+  return [
+    {
+      chatId: "one",
+      title: "Bridge notes",
+      projectId: "g-p-bridge",
+      projectName: "Bridge",
+    },
+    {
+      chatId: "two",
+      title: "Bridge harbor",
+      projectId: "g-p-bridge",
+      projectName: "Bridge",
+    },
+  ];
+}
+
+// Each move is a PATCH, then a GET that shows the chat in its new project.
+function createAcceptedMove(calls: string[]): ChromeTab["evaluate"] {
+  return async (_browserFunction, argument) => {
+    calls.push(pickApiPath(argument));
+
+    const http = {
+      status: 200,
+      bodyText: JSON.stringify({ conversation_template_id: "g-p-bridge" }),
+    };
+
+    return http as never;
+  };
+}
+
 function createRateLimitedMove(calls: string[]): ChromeTab["evaluate"] {
   return async (_browserFunction, argument) => {
     calls.push(pickApiPath(argument));

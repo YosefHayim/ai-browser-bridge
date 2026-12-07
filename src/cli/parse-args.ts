@@ -17,7 +17,9 @@ export type CliCommandName =
   | "connector"
   | "flow"
   | "design"
-  | "skill";
+  | "skill"
+  | "chrome"
+  | "cache";
 
 export interface CliOptionValues {
   repo?: string;
@@ -48,6 +50,7 @@ export interface CliOptionValues {
   grok?: boolean;
   project?: boolean;
   path?: string;
+  confirm?: boolean;
 }
 
 export interface ParsedCliInvocation {
@@ -71,6 +74,8 @@ const commandNames: CliCommandName[] = [
   "flow",
   "design",
   "skill",
+  "chrome",
+  "cache",
 ];
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
@@ -106,6 +111,7 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       grok: { type: "boolean" },
       project: { type: "boolean" },
       path: { type: "string" },
+      confirm: { type: "boolean" },
     },
   });
 
@@ -168,6 +174,7 @@ function pickFlags(parsedValues: {
   grok?: boolean;
   project?: boolean;
   path?: string;
+  confirm?: boolean;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -181,6 +188,7 @@ function pickFlags(parsedValues: {
     codex: parsedValues.codex ?? false,
     grok: parsedValues.grok ?? false,
     project: parsedValues.project ?? false,
+    confirm: parsedValues.confirm ?? false,
   };
   setStringFlag(flags, "repo", parsedValues.repo);
   setStringFlag(flags, "provider", parsedValues.provider);

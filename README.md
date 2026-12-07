@@ -29,18 +29,20 @@ bridge thread "bridge notes"
 
 ## Commands
 
-| Command                                    | What it does                                                                                                                         |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `doctor`, `status`                         | Check Chrome and its debugging port. `status page` says whether the open ChatGPT page is still replying.                             |
-| `ask`                                      | Send a prompt and print the newest reply.                                                                                            |
-| `ask-many <list.json>`                     | Run a list of `{ prompt, provider, conversation }` tasks in order and print the replies as a JSON array.                             |
-| `conversations`                            | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                   |
-| `thread [id or title]`                     | Print the turns of a conversation.                                                                                                   |
-| `projects`                                 | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. |
-| `tasks`, `download`, `rewind`, `connector` | ChatGPT scheduled tasks, generated files, rewinding a turn, and connectors.                                                          |
-| `flow ...`                                 | Google Flow: projects, clips, generate, extend, download.                                                                            |
-| `design ...`                               | Claude Design: projects, conversations, files, share.                                                                                |
-| `skill install`, `skill remove`            | Add or remove the bridge skill for a coding agent.                                                                                   |
+| Command                                    | What it does                                                                                                                                                                      |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `doctor`, `status`                         | Check Chrome and its debugging port. `status page` says whether the open ChatGPT page is still replying.                                                                          |
+| `ask`                                      | Send a prompt and print the newest reply.                                                                                                                                         |
+| `ask-many <list.json>`                     | Ask a list of `{ prompt, provider, conversation }` tasks, up to four sites at once. Prints `{ provider, ok, reply or error }` in list order.                                      |
+| `conversations`                            | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                                                                |
+| `thread [id or title]`                     | Print the turns of a conversation.                                                                                                                                                |
+| `projects`                                 | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. Ctrl+C pauses filing after the current chat. |
+| `tasks`, `download`, `rewind`, `connector` | ChatGPT scheduled tasks, generated files, rewinding a turn, and connectors.                                                                                                       |
+| `flow ...`                                 | Google Flow: projects, clips, generate, extend, download.                                                                                                                         |
+| `design ...`                               | Claude Design: projects, conversations, files, share.                                                                                                                             |
+| `skill install`, `skill remove`            | Add or remove the bridge skill for a coding agent.                                                                                                                                |
+| `chrome stop`                              | Close the bridge Chrome. Your everyday Chrome stays open.                                                                                                                         |
+| `cache prune [--confirm]`                  | Show the bridge Chrome cache size; `--confirm` deletes it while sign-ins stay. Stop the bridge Chrome first.                                                                      |
 
 Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` for machine-readable output.
 

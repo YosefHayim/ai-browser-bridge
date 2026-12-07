@@ -55,15 +55,27 @@ function acceptHeldAsk(socket: Socket): void {
 }
 
 async function answerHeldAsk(socket: Socket): Promise<void> {
+  // A command that quits closes its socket. That pauses work that can stop between steps.
+  const pause = new AbortController();
+
+  socket.once("close", stopCall);
+  socket.on("error", stopCall);
+
+  function stopCall(): void {
+    pause.abort();
+  }
+
   try {
     const request = parseHoldCall(await getRequestLine(socket));
     const forwarder = new HoldReplyForwarder(socket);
-    const reply = await hold.runHoldCall(request, forwarder);
+    const reply = await hold.runHoldCall(request, forwarder, pause.signal);
     let storedReply = reply;
 
     if (reply == null) storedReply = null;
 
-    const message = request.kind == "ask" ? reply : { result: storedReply };
+    let message: unknown = { result: storedReply };
+
+    if (request.kind == "ask") message = reply;
 
     socket.write(`${JSON.stringify(message)}\n`);
   } catch (error) {

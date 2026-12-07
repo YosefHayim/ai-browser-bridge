@@ -31,6 +31,7 @@ export async function runHoldWork(
   browser: AttachedChrome,
   call: HoldCall,
   listener: ReplyListener | undefined,
+  pauseSignal?: AbortSignal,
 ): Promise<unknown> {
   if (call.kind == "flow") {
     if (call.studio == null) {
@@ -146,7 +147,7 @@ export async function runHoldWork(
     throw new Error("Chrome hold received a project action it could not read.");
   }
 
-  return await runProjectAction(page, call.action);
+  return await runProjectAction(page, call.action, pauseSignal);
 }
 
 async function waitForOpenedThread(
