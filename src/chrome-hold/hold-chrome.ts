@@ -11,6 +11,7 @@ import {
   openHoldSocket,
   parseHoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
+import { getRequestLine, sendHoldAnswer } from "@/chrome-hold/hold-request.ts";
 import { createPrivateFolder } from "@/common/private-folder.ts";
 
 // An ask with its prompt and file paths fits well inside this.
@@ -75,81 +76,32 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
     pause.abort();
   }
 
+  let answer: unknown;
+
   try {
-    const request = parseHoldCall(await getRequestLine(socket));
+    const requestLine = await getRequestLine(socket, {
+      largestRequestCharacters,
+      requestWaitMilliseconds,
+    });
+    const request = parseHoldCall(requestLine);
     const forwarder = new HoldReplyForwarder(socket);
     const reply = await hold.runHoldCall(request, forwarder, pause.signal);
     let storedReply = reply;
 
     if (reply == null) storedReply = null;
 
-    let message: unknown = { result: storedReply };
+    answer = { result: storedReply };
 
-    if (request.kind == "ask") message = reply;
-
-    socket.write(`${JSON.stringify(message)}\n`);
+    if (request.kind == "ask") answer = reply;
   } catch (error) {
     let message = String(error);
 
     if (error instanceof Error) message = error.message;
 
-    socket.write(`${JSON.stringify({ error: message })}\n`);
-  } finally {
-    // end() closes only our side, so a caller that never closes would keep the
-    // socket open. destroySoon() closes it fully once the answer is written.
-    socket.destroySoon();
+    answer = { error: message };
   }
-}
 
-function getRequestLine(socket: Socket): Promise<string> {
-  let received = "";
-
-  socket.setEncoding("utf8");
-  socket.setTimeout(requestWaitMilliseconds);
-
-  return new Promise((resolve, reject) => {
-    socket.on("data", receiveRequestChunk);
-    socket.once("end", reportClosed);
-    socket.once("timeout", reportSilent);
-    socket.once("error", reject);
-
-    function receiveRequestChunk(chunk: string): void {
-      received += chunk;
-
-      const newline = received.indexOf("\n");
-
-      if (newline < 0) {
-        const isRequestTooLong = received.length > largestRequestCharacters;
-
-        if (isRequestTooLong) {
-          stopReading();
-          reject(new Error("Chrome hold received a request that is too long."));
-        }
-
-        return;
-      }
-
-      stopReading();
-      resolve(received.slice(0, newline));
-    }
-
-    function stopReading(): void {
-      socket.off("data", receiveRequestChunk);
-      socket.off("end", reportClosed);
-      socket.off("timeout", reportSilent);
-      // A held ask can run for many minutes after its request arrives.
-      socket.setTimeout(0);
-    }
-
-    function reportClosed(): void {
-      reject(new Error("Chrome hold received a closed ask."));
-    }
-
-    function reportSilent(): void {
-      stopReading();
-      reject(new Error("Chrome hold waited too long for a request."));
-    }
-  });
+  sendHoldAnswer(socket, answer);
 }
 
 function listen(server: Server, path: string): Promise<void> {
