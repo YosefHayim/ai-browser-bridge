@@ -8,12 +8,9 @@ export interface ChromeDiagnosticReport {
   guidanceLines: string[];
 }
 
-export function diagnoseChrome(): ChromeDiagnosticReport {
-  const executablePaths = listChromeExecutablePaths(
-    process.platform,
-    process.env,
-  );
-
+export function diagnoseChrome(
+  executablePaths = listChromeExecutablePaths(process.platform, process.env),
+): ChromeDiagnosticReport {
   for (const executablePath of executablePaths) {
     const installedVersion = getChromeVersion(executablePath);
     const isFound = installedVersion != null;
