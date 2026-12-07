@@ -6,9 +6,11 @@ import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import {
   findConversationId,
   listConversations,
+  unsavedConversationPrefix,
 } from "./chatgpt-conversations.ts";
-import type { PageTurn } from "./chatgpt-page-thread.ts";
+import { addFailedReply, type PageTurn } from "./chatgpt-page-thread.ts";
 import { getConversationFields } from "./conversation-http.ts";
+import { getFailedReply } from "./failed-reply.ts";
 import { pickStringField } from "./message-fields.ts";
 
 interface GatheredAnswer {
@@ -19,18 +21,27 @@ interface GatheredAnswer {
 // A real chat stays far below this, so a longer chain means a broken copy.
 const longestMessageChain = 100_000;
 
+// The saved copy does not keep a failed reply, so the open tab of this
+// conversation, when the caller found one, adds the error it shows.
 export async function getSavedThread(
   page: ChromeTab,
-  query?: string,
+  conversationId: string,
+  chatTab: ChromeTab | null,
 ): Promise<PageTurn[]> {
-  const conversationId = await findSavedConversationId(page, query);
   const conversationFields = await getConversationFields(
     page,
     conversationId,
     "thread",
   );
+  const turns = pickSavedTurns(conversationFields);
 
-  return pickSavedTurns(conversationFields);
+  if (chatTab == null) return turns;
+
+  const failedReply = await getFailedReply(chatTab, false);
+
+  if (failedReply != null) addFailedReply(turns, failedReply);
+
+  return turns;
 }
 
 export function pickLastAnswer(turns: readonly PageTurn[]): PageTurn {
@@ -40,6 +51,10 @@ export function pickLastAnswer(turns: readonly PageTurn[]): PageTurn {
   if (isAnswerMissing) {
     throw new Error("ChatGPT has not answered the last prompt yet.");
   }
+
+  const isFailed = lastTurn.status == "failed";
+
+  if (isFailed) throw new Error(`ChatGPT failed to reply: ${lastTurn.error}`);
 
   return lastTurn;
 }
@@ -98,11 +113,16 @@ export function pickSavedTurns(
   return turns;
 }
 
-async function findSavedConversationId(
+export async function findSavedConversationId(
   page: ChromeTab,
   query: string | undefined,
 ): Promise<string> {
   const isQueryGiven = query != null && query.trim().length > 0;
+  // A chat ChatGPT has not saved yet is in no sidebar, so its id stays as typed.
+  const isUnsavedConversation =
+    isQueryGiven && query.trim().startsWith(unsavedConversationPrefix);
+
+  if (isUnsavedConversation) return query.trim();
 
   if (isQueryGiven) {
     return findConversationId(await listConversations(page), query);

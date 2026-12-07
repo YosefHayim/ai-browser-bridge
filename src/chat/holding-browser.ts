@@ -16,6 +16,20 @@ export class HoldingBrowser implements AttachedChrome {
     return this.page;
   }
 
+  async findOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null> {
+    if (isWantedUrl(this.page.url())) return this.page;
+
+    return null;
+  }
+
+  async focusOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null> {
+    return await this.findOpenPage(isWantedUrl);
+  }
+
   async openPage(url: string): Promise<ChromeTab> {
     await this.page.goto(url);
     return this.page;

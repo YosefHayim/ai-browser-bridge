@@ -2,7 +2,7 @@
 // The page function that reads the replies stays with each site.
 
 import { setTimeout } from "node:timers/promises";
-import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 
 export async function getUniqueReplies(
@@ -136,13 +136,7 @@ async function getPageFailure(
   try {
     return await page.evaluate(getFailureInPage);
   } catch (error) {
-    if (error instanceof Error == false) throw error;
-
-    const pageNavigated = error.message.includes(
-      "Execution context was destroyed",
-    );
-
-    if (pageNavigated == false) throw error;
+    if (isNavigationError(error) == false) throw error;
 
     return null;
   }
@@ -155,13 +149,7 @@ async function getReplySnapshot(
   try {
     return await getUniqueReplies(page, getInPage);
   } catch (error) {
-    if (error instanceof Error == false) throw error;
-
-    const pageNavigated = error.message.includes(
-      "Execution context was destroyed",
-    );
-
-    if (pageNavigated == false) throw error;
+    if (isNavigationError(error) == false) throw error;
 
     return undefined;
   }

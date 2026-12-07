@@ -39,5 +39,13 @@ export function pickConversationIdFromUrl(
 
   if (end == start) return undefined;
 
-  return decodeURIComponent(conversationUrl.slice(start, end));
+  // A tab address with a broken % escape names no conversation, so one odd tab
+  // cannot stop a search across all open tabs.
+  try {
+    return decodeURIComponent(conversationUrl.slice(start, end));
+  } catch (error) {
+    if (error instanceof URIError) return undefined;
+
+    throw error;
+  }
 }

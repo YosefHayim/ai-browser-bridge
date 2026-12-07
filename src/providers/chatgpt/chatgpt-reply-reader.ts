@@ -2,8 +2,9 @@
 // It waits until a new reply stops growing, and ignores turns already on the page.
 
 import { setTimeout } from "node:timers/promises";
-import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { refuseFailedReply } from "./failed-reply.ts";
 
 export async function getReplies(page: ChromeTab): Promise<string[]> {
   const replies = await page.evaluate(getAssistantReplies);
@@ -57,6 +58,8 @@ export async function waitForReply(
   let announcedReply = "";
 
   while (Date.now() < deadline) {
+    await refuseFailedReply(page);
+
     const replies = await getReplySnapshot(page);
 
     if (replies == null) {
@@ -101,7 +104,12 @@ export async function waitForReply(
 
     const isSettled = settledReply == newestReply;
 
-    if (isSettled) return settledReply;
+    if (isSettled) {
+      // A reply cut off by a failure stops growing too, so it is not an answer.
+      await refuseFailedReply(page);
+
+      return settledReply;
+    }
 
     await setTimeout(pollDelayMilliseconds);
   }
@@ -111,19 +119,14 @@ export async function waitForReply(
   );
 }
 
-async function getReplySnapshot(
+// The replies on the page, or undefined while the page navigates.
+export async function getReplySnapshot(
   page: ChromeTab,
 ): Promise<string[] | undefined> {
   try {
     return await getReplies(page);
   } catch (error) {
-    if (error instanceof Error == false) throw error;
-
-    const pageNavigated = error.message.includes(
-      "Execution context was destroyed",
-    );
-
-    if (pageNavigated == false) throw error;
+    if (isNavigationError(error) == false) throw error;
 
     return undefined;
   }

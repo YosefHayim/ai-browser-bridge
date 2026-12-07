@@ -122,13 +122,27 @@ function pickPageTurns(heldTurns: unknown): PageTurn[] {
 
     const turn: PageTurn = { speaker, text: turnWords };
 
-    if (answerStatus == "replying") turn.status = "replying";
-    if (answerStatus == "done") turn.status = "done";
+    switch (answerStatus) {
+      case undefined:
+      case null:
+        break;
+      case "replying":
+      case "done":
+        turn.status = answerStatus;
+        break;
+      case "failed": {
+        const failedReply: unknown = Reflect.get(heldTurn, "error");
 
-    const isStatusUnreadable = answerStatus != null && turn.status == null;
+        if (typeof failedReply != "string") {
+          throw new Error("Chrome hold returned an unexpected thread.");
+        }
 
-    if (isStatusUnreadable) {
-      throw new Error("Chrome hold returned an unexpected thread.");
+        turn.status = "failed";
+        turn.error = failedReply;
+        break;
+      }
+      default:
+        throw new Error("Chrome hold returned an unexpected thread.");
     }
 
     turns.push(turn);

@@ -101,7 +101,10 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
 
     answer = { result: storedReply };
 
-    if (request.kind == "ask") answer = reply;
+    // Ask and retry send a whole reply, which the command reads as it is.
+    const isChatReply = request.kind == "ask" || request.kind == "retry";
+
+    if (isChatReply) answer = reply;
   } catch (error) {
     let message = String(error);
 

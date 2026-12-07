@@ -247,3 +247,11 @@ export class PlaywrightTab implements ChromeTab {
     return undefined;
   }
 }
+
+// Playwright throws this when the page navigates during an evaluate call.
+// The page is still there, so the caller reads it again on the next poll.
+export function isNavigationError(error: unknown): boolean {
+  if (error instanceof Error == false) return false;
+
+  return error.message.includes("Execution context was destroyed");
+}

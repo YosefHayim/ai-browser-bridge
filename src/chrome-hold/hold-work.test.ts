@@ -1,0 +1,189 @@
+import { describe, expect, test } from "vitest";
+import type { AttachedChrome } from "@/browser/attach-chrome.ts";
+import { createIdleTab } from "@/browser/idle-tab.ts";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { HoldCall } from "./hold-call.ts";
+import { runHoldWork } from "./hold-work.ts";
+
+const savedChatId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+const unsavedChatId = `local-chatgpt:${savedChatId}`;
+
+// Stands in for a Chrome with several open tabs. It never opens a new one.
+// calledTabMethods keeps which open-tab lookup each call used, in order.
+class OpenTabsChrome implements AttachedChrome {
+  readonly tabs: readonly ChromeTab[];
+  readonly calledTabMethods: string[] = [];
+
+  constructor(tabs: readonly ChromeTab[]) {
+    this.tabs = tabs;
+  }
+
+  async findOrOpenPage(): Promise<ChromeTab> {
+    return createIdleTab();
+  }
+
+  async findOrOpenMatchingPage(): Promise<ChromeTab> {
+    return createIdleTab();
+  }
+
+  async findOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null> {
+    this.calledTabMethods.push("findOpenPage");
+
+    return this.findTab(isWantedUrl);
+  }
+
+  async focusOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null> {
+    this.calledTabMethods.push("focusOpenPage");
+
+    return this.findTab(isWantedUrl);
+  }
+
+  private findTab(isWantedUrl: (url: string) => boolean): ChromeTab | null {
+    for (const tab of this.tabs) {
+      if (isWantedUrl(tab.url())) return tab;
+    }
+
+    return null;
+  }
+
+  async openPage(): Promise<ChromeTab> {
+    throw new Error("The test Chrome opens no tabs.");
+  }
+
+  onDisconnected(): void {}
+
+  async disconnect(): Promise<void> {}
+}
+
+interface WatchedTab {
+  tab: ChromeTab;
+  readFunctionNames: string[];
+}
+
+// A tab on another site whose address ends in the same conversation id.
+function createForeignTab(tabUrl: string): WatchedTab {
+  const readFunctionNames: string[] = [];
+  const tab = createIdleTab({
+    url() {
+      return tabUrl;
+    },
+    async evaluate(browserFunction) {
+      readFunctionNames.push(browserFunction.name);
+
+      return null as never;
+    },
+  });
+
+  return { tab, readFunctionNames };
+}
+
+// A ChatGPT tab on the conversation that shows no failed reply.
+function createQuietChatTab(tabUrl: string): WatchedTab {
+  const readFunctionNames: string[] = [];
+  const tab = createIdleTab({
+    url() {
+      return tabUrl;
+    },
+    async evaluate(browserFunction) {
+      readFunctionNames.push(browserFunction.name);
+
+      switch (browserFunction.name) {
+        case "clickRetryOnFailedReply":
+          return "missing-banner" as never;
+        case "getFailedReplyBanner":
+          return null as never;
+        default:
+          return [] as never;
+      }
+    },
+  });
+
+  return { tab, readFunctionNames };
+}
+
+describe("runHoldWork retry", () => {
+  test("never clicks a tab on another site whose address ends in the id", async () => {
+    const foreignTab = createForeignTab(`https://example.com/c/${savedChatId}`);
+    const browser = new OpenTabsChrome([foreignTab.tab]);
+    const retryCall: HoldCall = {
+      kind: "retry",
+      address: {},
+      query: savedChatId,
+    };
+
+    await expect(runHoldWork(browser, retryCall, undefined)).rejects.toThrow(
+      "No open tab shows this conversation. Nothing was retried.",
+    );
+    expect(foreignTab.readFunctionNames).toEqual([]);
+  });
+
+  test("uses the ChatGPT tab when a tab on another site comes first", async () => {
+    const foreignTab = createForeignTab(`https://example.com/c/${savedChatId}`);
+    const chatTab = createQuietChatTab(
+      `https://chatgpt.com/c/${savedChatId}?model=auto`,
+    );
+    const browser = new OpenTabsChrome([foreignTab.tab, chatTab.tab]);
+    const retryCall: HoldCall = {
+      kind: "retry",
+      address: {},
+      query: savedChatId,
+    };
+
+    await expect(runHoldWork(browser, retryCall, undefined)).rejects.toThrow(
+      "This conversation has no failed reply to retry.",
+    );
+    expect(foreignTab.readFunctionNames).toEqual([]);
+    expect(chatTab.readFunctionNames).toContain("clickRetryOnFailedReply");
+    // Retry clicks, so it brings the tab to the front.
+    expect(browser.calledTabMethods).toEqual(["focusOpenPage"]);
+  });
+});
+
+describe("runHoldWork retry on a ChatGPT address", () => {
+  test("never clicks a tab that has the id only in its query or hash", async () => {
+    const queryTab = createQuietChatTab(
+      `https://chatgpt.com/?q=/c/${savedChatId}`,
+    );
+    const hashTab = createQuietChatTab(
+      `https://chatgpt.com/#/c/${savedChatId}`,
+    );
+    const browser = new OpenTabsChrome([queryTab.tab, hashTab.tab]);
+    const retryCall: HoldCall = {
+      kind: "retry",
+      address: {},
+      query: savedChatId,
+    };
+
+    await expect(runHoldWork(browser, retryCall, undefined)).rejects.toThrow(
+      "No open tab shows this conversation. Nothing was retried.",
+    );
+    expect(queryTab.readFunctionNames).toEqual([]);
+    expect(hashTab.readFunctionNames).toEqual([]);
+  });
+});
+
+describe("runHoldWork thread of an unsaved chat", () => {
+  test("never reads a tab on another site whose address ends in the id", async () => {
+    const foreignTab = createForeignTab(
+      `https://example.com/c/local-chatgpt%3A${savedChatId}`,
+    );
+    const browser = new OpenTabsChrome([foreignTab.tab]);
+    const threadCall: HoldCall = {
+      kind: "thread",
+      address: {},
+      query: unsavedChatId,
+      readsSavedCopy: true,
+    };
+
+    await expect(runHoldWork(browser, threadCall, undefined)).rejects.toThrow(
+      "No open tab shows this conversation, and ChatGPT has not saved it yet.",
+    );
+    expect(foreignTab.readFunctionNames).toEqual([]);
+    // A thread only reads, so it never brings a tab to the front.
+    expect(browser.calledTabMethods).toEqual(["findOpenPage"]);
+  });
+});

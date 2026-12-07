@@ -2,27 +2,98 @@
 // The text comes from the page itself.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { type FailedReply, getFailedReply } from "./failed-reply.ts";
 
-// Replying while ChatGPT still writes the answer, done once it has finished.
-export type AnswerStatus = "replying" | "done";
+// Replying while ChatGPT still writes the answer, done once it has finished,
+// failed when the page shows an error in place of the rest of the answer.
+export type AnswerStatus = "replying" | "done" | "failed";
 
 export interface PageTurn {
   speaker: string;
   text: string;
   status?: AnswerStatus;
+  error?: string;
 }
 
 export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
-  return await page.evaluate(getPageTurns);
+  const turns = await page.evaluate(getPageTurns);
+  const failedReply = await getFailedReply(page, false);
+
+  if (failedReply != null) addFailedReply(turns, failedReply);
+
+  return turns;
+}
+
+// The failure belongs to the answer of the prompt it follows: a cut-off answer
+// when ChatGPT wrote part of it, or an empty answer when it wrote nothing.
+// The turns can end at an older prompt, as a saved copy does before it holds
+// the failed one, so the failure marks an answer only after that same prompt.
+export function addFailedReply(
+  turns: PageTurn[],
+  failedReply: FailedReply,
+): void {
+  let lastPromptIndex = -1;
+
+  for (let index = turns.length - 1; index >= 0; index -= 1) {
+    const isPrompt = turns[index]?.speaker == "You";
+
+    if (isPrompt) {
+      lastPromptIndex = index;
+      break;
+    }
+  }
+
+  const lastPrompt = turns[lastPromptIndex];
+  const answerTurn = turns[lastPromptIndex + 1];
+  let lastPromptWords = "";
+
+  if (lastPrompt != null) {
+    // Runs of the spaces the page collapses: space, line breaks, tabs, form feed, vertical tab, no-break space.
+    lastPromptWords = lastPrompt.text.replace(/[ \n\r\t\f\v\u00a0]+/g, " ");
+    // One space at either end, which the page drops.
+    lastPromptWords = lastPromptWords.replace(/^ | $/g, "");
+  }
+
+  const isFailedPrompt =
+    lastPrompt != null && lastPromptWords == failedReply.prompt;
+  const isAnswerStarted =
+    isFailedPrompt && answerTurn != null && answerTurn.speaker == "ChatGPT";
+
+  if (isAnswerStarted) {
+    answerTurn.status = "failed";
+    answerTurn.error = failedReply.message;
+    return;
+  }
+
+  turns.push({
+    speaker: "ChatGPT",
+    text: "",
+    status: "failed",
+    error: failedReply.message,
+  });
 }
 
 export function describePageThread(turns: readonly PageTurn[]): string {
   if (turns.length == 0) return "No thread on this page.\n";
 
-  var printedThread = "";
+  let printedThread = "";
 
   for (const turn of turns) {
-    printedThread += `\n${turn.speaker}:\n\n${turn.text}\n`;
+    let turnWords = turn.text;
+    const isFailed = turn.status == "failed";
+
+    if (isFailed) {
+      const failure = `(ChatGPT failed to reply: ${turn.error})`;
+      const isAnswerEmpty = turnWords.length == 0;
+
+      if (isAnswerEmpty) {
+        turnWords = failure;
+      } else {
+        turnWords += `\n\n${failure}`;
+      }
+    }
+
+    printedThread += `\n${turn.speaker}:\n\n${turnWords}\n`;
   }
 
   return printedThread;

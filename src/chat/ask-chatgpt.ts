@@ -16,6 +16,9 @@ import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 import type { ReplyListener } from "./reply-listener.ts";
 
+// How long ask and retry wait for ChatGPT's answer when no timeout is given.
+export const defaultReplyTimeoutMilliseconds = 300_000;
+
 export interface ChatAsk {
   prompt: string;
   conversationId?: string;
@@ -129,7 +132,7 @@ export async function askChatGpt(
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
-  var timeoutMs = 300_000;
+  var timeoutMs = defaultReplyTimeoutMilliseconds;
 
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 

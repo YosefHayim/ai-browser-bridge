@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
-import { createPageFramesTab } from "../../browser/idle-tab.ts";
+import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
 import {
   getReplies,
   getSettledReplies,
@@ -81,6 +81,38 @@ describe("waitForReply", () => {
     const reply = await waitForReply(page, ["pong", "quiet harbor"], 5_000);
 
     expect(reply).toBe("open sky");
+  });
+
+  test("refuses a cut-off reply once the page shows the failure", async () => {
+    let bannerChecks = 0;
+    const page = createIdleTab({
+      url() {
+        return "https://chatgpt.com/c/6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+      },
+      async evaluate(browserFunction) {
+        if (browserFunction.name == "getFailedReplyBanner") {
+          bannerChecks += 1;
+
+          const isBannerShowing = bannerChecks > 1;
+
+          if (isBannerShowing) {
+            return {
+              message: "No response from ChatGPT.",
+              prompt: "Hi",
+              hasAnswerAfterPrompt: true,
+            } as never;
+          }
+
+          return null as never;
+        }
+
+        return ["older", "Hel"] as never;
+      },
+    });
+
+    await expect(waitForReply(page, ["older"], 5_000)).rejects.toThrow(
+      'ChatGPT failed to reply: No response from ChatGPT. Run "bridge retry 6a1f0c3e-1b2c-4d5e-8f90-123456789abc" to try again.',
+    );
   });
 
   test("fails when no new reply arrives", async () => {

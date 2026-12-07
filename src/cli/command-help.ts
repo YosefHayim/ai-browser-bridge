@@ -73,6 +73,14 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
       "  --out <file>          save the output to a file instead of printing it",
     ],
   },
+  retry: {
+    summary: "Retry a failed ChatGPT reply in its open tab.",
+    usageLines: [
+      "bridge retry <conversation id or address> [--timeout <ms>]",
+      "Clicks ChatGPT's Retry button and prints the new answer like ask.",
+      "The conversation must already be open in a tab. Nothing opens it.",
+    ],
+  },
   projects: {
     summary: "List, create, rename, and file ChatGPT projects.",
     usageLines: [

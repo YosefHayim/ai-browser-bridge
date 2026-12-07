@@ -250,6 +250,23 @@ function isConversationUuid(conversationId: string): boolean {
   return true;
 }
 
+// ChatGPT shows a chat it has not saved yet at /c/local-chatgpt:<uuid>.
+export const unsavedConversationPrefix = "local-chatgpt:";
+
+// Only a whole ChatGPT id: a lowercase UUID, with "local-chatgpt:" before it
+// when ChatGPT has not saved the chat yet. A title or a part of an id fails.
+export function isExactConversationId(conversationId: string): boolean {
+  let uuid = conversationId;
+
+  if (conversationId.startsWith(unsavedConversationPrefix)) {
+    uuid = conversationId.slice(unsavedConversationPrefix.length);
+  }
+
+  const isLowercase = uuid == uuid.toLowerCase();
+
+  return isLowercase && isConversationUuid(uuid);
+}
+
 // A long id with no spaces: letters, digits, underscores, and hyphens only.
 // "chatgpt_01h2abcDEF-kept-id" counts once it is at least 20 characters.
 function isLongOpaqueConversationId(conversationId: string): boolean {

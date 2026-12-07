@@ -3,6 +3,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import {
   findConversationId,
+  isExactConversationId,
   openConversation,
 } from "./chatgpt-conversations.ts";
 
@@ -162,3 +163,30 @@ function createSidebarConversation(
 ): SidebarConversation {
   return { id, title, href: `https://chatgpt.com/c/${id}` };
 }
+
+describe("isExactConversationId", () => {
+  const savedChatId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+
+  test("accepts a whole saved or unsaved id", () => {
+    expect(isExactConversationId(savedChatId)).toBe(true);
+    expect(isExactConversationId(`local-chatgpt:${savedChatId}`)).toBe(true);
+  });
+
+  test("refuses a title, part of an id, or an id in capitals", () => {
+    const refusedIds = [
+      "",
+      "  ",
+      "local-chatgpt",
+      "local-chatgpt:",
+      "../x",
+      savedChatId.toUpperCase(),
+      `${savedChatId}x`,
+      savedChatId.slice(0, 20),
+      "Trip plan",
+    ];
+
+    for (const refusedId of refusedIds) {
+      expect(isExactConversationId(refusedId)).toBe(false);
+    }
+  });
+});

@@ -16,6 +16,7 @@ import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
+import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
   type FileChats,
@@ -213,6 +214,18 @@ export async function askThroughChromeHold(
     { kind: "ask", address, ask: request },
     listener,
   );
+
+  return {
+    reply: pickChatReply(pickReplyFields(holdAnswer.heldMessage)),
+    openedHold: holdAnswer.openedHold,
+  };
+}
+
+export async function retryThroughChromeHold(
+  call: HoldCall,
+  listener?: ReplyListener,
+): Promise<HeldAskAnswer> {
+  const holdAnswer = await callThroughChromeHold(call, listener);
 
   return {
     reply: pickChatReply(pickReplyFields(holdAnswer.heldMessage)),
@@ -500,6 +513,8 @@ export function parseHoldCall(callLine: string): HoldCall {
     return pickQueryCall("thread", address, callFields);
   }
 
+  if (callKind == "retry") return pickRetryCall(address, callFields);
+
   if (callKind == "projects") {
     return {
       kind: "projects",
@@ -545,6 +560,27 @@ export function parseHoldCall(callLine: string): HoldCall {
   }
 
   throw new Error("Chrome hold received an unknown request.");
+}
+
+// Retry clicks on a page, so it reaches only a tab that shows this exact id.
+function pickRetryCall(
+  address: HoldAddress,
+  fields: Record<string, unknown>,
+): HoldCall {
+  const conversationId = fields["query"];
+  const isConversationId =
+    typeof conversationId == "string" && isExactConversationId(conversationId);
+
+  if (isConversationId == false) {
+    throw new Error("Chrome hold received a retry without a conversation id.");
+  }
+
+  const retryCall: HoldCall = { kind: "retry", address, query: conversationId };
+  const replyTimeoutMs = pickOptionalWholeNumber(fields, "replyTimeoutMs");
+
+  if (replyTimeoutMs != null) retryCall.replyTimeoutMs = replyTimeoutMs;
+
+  return retryCall;
 }
 
 function pickWordList(fields: Record<string, unknown>, key: string): string[] {

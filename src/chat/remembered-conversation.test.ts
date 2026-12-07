@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  pickConversationIdFromUrl,
   type RememberedConversation,
   rememberConversation,
 } from "./remembered-conversation.ts";
@@ -19,5 +20,19 @@ describe("rememberConversation", () => {
     rememberConversation(active, "https://chatgpt.com/");
 
     expect(active.conversationId).toBe("kept");
+  });
+});
+
+describe("pickConversationIdFromUrl", () => {
+  test("decodes the id in a conversation address", () => {
+    expect(
+      pickConversationIdFromUrl("https://chatgpt.com/c/local-chatgpt%3Akept"),
+    ).toBe("local-chatgpt:kept");
+  });
+
+  test("finds no id in an address with a broken escape", () => {
+    expect(
+      pickConversationIdFromUrl("https://chatgpt.com/c/kept%E0%A4%A"),
+    ).toBe(undefined);
   });
 });

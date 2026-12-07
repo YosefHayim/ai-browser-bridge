@@ -4,7 +4,9 @@ import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ChatGptHttp } from "./chatgpt-api.ts";
+import type { PageTurn } from "./chatgpt-page-thread.ts";
 import {
+  findSavedConversationId,
   getSavedThread,
   pickLastAnswer,
   pickSavedTurns,
@@ -330,6 +332,22 @@ describe("pickLastAnswer", () => {
       "ChatGPT has not answered the last prompt yet.",
     );
   });
+
+  test("throws the page error when the last answer failed", () => {
+    const failedTurns: PageTurn[] = [
+      { speaker: "You", text: "Hi" },
+      {
+        speaker: "ChatGPT",
+        text: "Hel",
+        status: "failed",
+        error: "No response from ChatGPT.",
+      },
+    ];
+
+    expect(() => pickLastAnswer(failedTurns)).toThrow(
+      "ChatGPT failed to reply: No response from ChatGPT.",
+    );
+  });
 });
 
 describe("getSavedThread", () => {
@@ -346,7 +364,7 @@ describe("getSavedThread", () => {
       },
     ]);
 
-    const turns = await getSavedThread(page);
+    const turns = await getSavedThread(page, "chat-1", null);
 
     expect(turns).toEqual([
       { speaker: "You", text: "Hi" },
@@ -355,13 +373,65 @@ describe("getSavedThread", () => {
     expect(page.asked).toEqual(["GET /backend-api/conversation/chat-1"]);
   });
 
+  test("adds the error the open tab shows to the last answer", async () => {
+    const page = createSavedChatTab(
+      "https://chatgpt.com/c/chat-1",
+      [
+        {
+          status: 200,
+          bodyText: JSON.stringify(
+            createSavedChat([
+              { role: "user", parts: ["Hi"] },
+              { role: "assistant", parts: [""], status: "in_progress" },
+            ]),
+          ),
+        },
+      ],
+      "No response from ChatGPT. Check your connection.",
+    );
+
+    const turns = await getSavedThread(page, "chat-1", page);
+
+    expect(turns.at(-1)).toMatchObject({
+      speaker: "ChatGPT",
+      status: "failed",
+      error: "No response from ChatGPT. Check your connection.",
+    });
+  });
+
+  test("does not read an error when no tab shows the chat", async () => {
+    const page = createSavedChatTab(
+      "https://chatgpt.com/c/chat-2",
+      [
+        {
+          status: 200,
+          bodyText: JSON.stringify(
+            createSavedChat([
+              { role: "user", parts: ["Hi"] },
+              { role: "assistant", parts: ["Hello"] },
+            ]),
+          ),
+        },
+      ],
+      "No response from ChatGPT. Check your connection.",
+    );
+
+    const turns = await getSavedThread(page, "chat-1", null);
+
+    expect(turns.at(-1)).toEqual({
+      speaker: "ChatGPT",
+      text: "Hello",
+      status: "done",
+    });
+  });
+
   test("reads the conversation named by its id", async () => {
     const conversationId = "6b170fb5-1111-4222-8333-944455556666";
     const page = createSavedChatTab("https://chatgpt.com/", [
       { status: 200, bodyText: JSON.stringify(createSavedChat([])) },
     ]);
 
-    await getSavedThread(page, conversationId);
+    await getSavedThread(page, conversationId, null);
 
     expect(page.asked).toEqual([
       `GET /backend-api/conversation/${conversationId}`,
@@ -373,15 +443,33 @@ describe("getSavedThread", () => {
       { status: 429, bodyText: "" },
     ]);
 
-    await expect(getSavedThread(page)).rejects.toThrow(
+    await expect(getSavedThread(page, "chat-1", null)).rejects.toThrow(
       "ChatGPT rate-limited the chat thread (HTTP 429).",
     );
+  });
+});
+
+describe("findSavedConversationId", () => {
+  test("uses the conversation open on the page", async () => {
+    const page = createSavedChatTab("https://chatgpt.com/c/chat-1", []);
+
+    expect(await findSavedConversationId(page, undefined)).toBe("chat-1");
+  });
+
+  test("keeps an unsaved chat's id as typed", async () => {
+    const conversationId = "local-chatgpt:6b170fb5-1111-4222-8333-944455556666";
+    const page = createSavedChatTab("https://chatgpt.com/", []);
+
+    expect(await findSavedConversationId(page, ` ${conversationId} `)).toBe(
+      conversationId,
+    );
+    expect(page.asked).toEqual([]);
   });
 
   test("asks for a conversation when none is open", async () => {
     const page = createSavedChatTab("https://chatgpt.com/", []);
 
-    await expect(getSavedThread(page)).rejects.toThrow(
+    await expect(findSavedConversationId(page, undefined)).rejects.toThrow(
       "Open a conversation or pass its id.",
     );
     expect(page.asked).toEqual([]);
@@ -429,9 +517,11 @@ function createMessage(message: SavedMessage): Record<string, unknown> {
 }
 
 // Answers each ChatGPT call with the next scripted reply and records what was asked.
+// Any other page read gets the failed reply banner when one is given.
 function createSavedChatTab(
   pageUrl: string,
   httpReplies: ChatGptHttp[],
+  bannerMessage?: string,
 ): ChromeTab & { asked: string[] } {
   const asked: string[] = [];
   let httpIndex = 0;
@@ -442,7 +532,15 @@ function createSavedChatTab(
     async evaluate(_browserFunction, argument) {
       const askedCall = pickAskedCall(argument);
 
-      // The sidebar read has no API call; an empty sidebar is enough here.
+      // The sidebar and banner reads have no API call; an empty sidebar is enough here.
+      if (askedCall == null && bannerMessage != null) {
+        return {
+          message: bannerMessage,
+          prompt: "Hi",
+          hasAnswerAfterPrompt: false,
+        } as never;
+      }
+
       if (askedCall == null) return [] as never;
 
       asked.push(askedCall);
