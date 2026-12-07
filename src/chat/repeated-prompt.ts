@@ -1,7 +1,7 @@
 // Stops a prompt that mostly repeats text already in the open thread.
 // A short quote still goes through, and the prompt is never rewritten.
 
-import { isWhitespaceCharacter } from "@/common/text-characters.ts";
+import { collapseSpaces } from "@/common/text-characters.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 
 const shortQuoteLength = 240;
@@ -46,27 +46,4 @@ export function isPromptRepeated(
   if (covered > collapsedPrompt.length) covered = collapsedPrompt.length;
 
   return covered * 2 >= collapsedPrompt.length;
-}
-
-// Turns any run of spaces into one space, and drops spaces at the ends.
-// "The  branch\nis ahead" becomes "The branch is ahead".
-function collapseSpaces(spacedWords: string): string {
-  const words: string[] = [];
-  let word = "";
-
-  for (const character of spacedWords) {
-    if (isWhitespaceCharacter(character)) {
-      if (word.length == 0) continue;
-
-      words.push(word);
-      word = "";
-      continue;
-    }
-
-    word += character;
-  }
-
-  if (word.length > 0) words.push(word);
-
-  return words.join(" ");
 }

@@ -11,6 +11,7 @@ import {
   loadSeriesProgress,
   type PromptSeries,
   pickProgressPath,
+  pickSavedFilePaths,
   type SeriesProgress,
   type SeriesPrompt,
 } from "./ask-series.ts";
@@ -129,12 +130,36 @@ describe("isSafeFileLabel", () => {
 
 describe("listImageFileNames", () => {
   test("keeps the label for one image and numbers the rest", () => {
-    expect(listImageFileNames("cover", 1)).toEqual(["cover.png"]);
-    expect(listImageFileNames("cover", 3)).toEqual([
-      "cover.png",
-      "cover-2.png",
-      "cover-3.png",
+    expect(listImageFileNames("cover", ["/out/image-1.webp"])).toEqual([
+      "cover.webp",
     ]);
+    expect(
+      listImageFileNames("cover", [
+        "/out/image-1.png",
+        "/out/image-2.jpg",
+        "/out/image-3.webp",
+      ]),
+    ).toEqual(["cover.png", "cover-2.jpg", "cover-3.webp"]);
+  });
+});
+
+describe("pickSavedFilePaths", () => {
+  test("orders the saved paths by the requested image ids", () => {
+    const heldMessage = [
+      { id: "image-2", filePath: "/out/image-2.png" },
+      { id: "image-1", filePath: "/out/image-1.webp" },
+    ];
+
+    expect(pickSavedFilePaths(heldMessage, ["image-1", "image-2"])).toEqual([
+      "/out/image-1.webp",
+      "/out/image-2.png",
+    ]);
+  });
+
+  test("fails when the hold did not save a requested image", () => {
+    expect(() => pickSavedFilePaths(null, ["image-1"])).toThrow(
+      "ChatGPT did not save image-1.",
+    );
   });
 });
 

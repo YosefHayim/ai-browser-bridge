@@ -4,7 +4,7 @@
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, extname, join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
@@ -230,19 +230,23 @@ export function listRemainingPrompts(
 }
 
 // One image keeps the label. More images add -2, -3, and so on.
+// Each name keeps the extension of the file ChatGPT saved.
 export function listImageFileNames(
   label: string,
-  imageCount: number,
+  savedPaths: readonly string[],
 ): string[] {
   const fileNames: string[] = [];
 
-  for (let imageNumber = 1; imageNumber <= imageCount; imageNumber += 1) {
+  for (const [imageIndex, savedPath] of savedPaths.entries()) {
+    const imageNumber = imageIndex + 1;
+    const extension = extname(savedPath);
+
     if (imageNumber == 1) {
-      fileNames.push(`${label}.png`);
+      fileNames.push(`${label}${extension}`);
       continue;
     }
 
-    fileNames.push(`${label}-${imageNumber}.png`);
+    fileNames.push(`${label}-${imageNumber}${extension}`);
   }
 
   return fileNames;
@@ -265,19 +269,22 @@ async function saveLabeledImages(
     imageIds.push(`image-${download.firstImageNumber + offset}`);
   }
 
-  await downloadImagesWhenReady(settings, download.folder, imageIds);
-
-  const fileNames = listImageFileNames(download.label, download.imageCount);
+  const savedPaths = await downloadImagesWhenReady(
+    settings,
+    download.folder,
+    imageIds,
+  );
+  const fileNames = listImageFileNames(download.label, savedPaths);
   const files: string[] = [];
 
-  for (const [imageIndex, imageId] of imageIds.entries()) {
+  for (const [imageIndex, savedPath] of savedPaths.entries()) {
     const fileName = fileNames[imageIndex];
 
     if (fileName == null) continue;
 
     const labeledPath = resolve(download.folder, fileName);
 
-    await rename(resolve(download.folder, `${imageId}.png`), labeledPath);
+    await rename(savedPath, labeledPath);
     files.push(labeledPath);
   }
 
@@ -289,17 +296,18 @@ async function downloadImagesWhenReady(
   settings: ResolvedSettings,
   folder: string,
   imageIds: readonly string[],
-): Promise<void> {
+): Promise<string[]> {
   const deadline = Date.now() + imageWaitMilliseconds;
 
   while (true) {
     try {
-      await callThroughChromeHold({
+      const holdAnswer = await callThroughChromeHold({
         kind: "desk",
         address: pickHoldAddress(settings, "chatgpt"),
         deskWords: ["download-files", folder, ...imageIds],
       });
-      return;
+
+      return pickSavedFilePaths(holdAnswer.heldMessage, imageIds);
     } catch (error) {
       const isPastDeadline = Date.now() >= deadline;
 
@@ -308,6 +316,44 @@ async function downloadImagesWhenReady(
       await setTimeout(imagePollMilliseconds);
     }
   }
+}
+
+// The hold answers with the saved files as { id, filePath }, in any order.
+export function pickSavedFilePaths(
+  heldMessage: unknown,
+  imageIds: readonly string[],
+): string[] {
+  const savedPathById = new Map<string, string>();
+  const isFileList = Array.isArray(heldMessage);
+
+  if (isFileList) {
+    for (const savedFile of heldMessage) {
+      const isFileFields = typeof savedFile == "object" && savedFile != null;
+
+      if (isFileFields == false) continue;
+
+      const savedId = Reflect.get(savedFile, "id");
+      const savedPath = Reflect.get(savedFile, "filePath");
+      const hasNamedPath =
+        typeof savedId == "string" && typeof savedPath == "string";
+
+      if (hasNamedPath) savedPathById.set(savedId, savedPath);
+    }
+  }
+
+  const savedPaths: string[] = [];
+
+  for (const imageId of imageIds) {
+    const savedPath = savedPathById.get(imageId);
+
+    if (savedPath == null) {
+      throw new Error(`ChatGPT did not save ${imageId}.`);
+    }
+
+    savedPaths.push(savedPath);
+  }
+
+  return savedPaths;
 }
 
 function pickImageCount(

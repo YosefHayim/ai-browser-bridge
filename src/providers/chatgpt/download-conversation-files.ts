@@ -173,12 +173,38 @@ async function saveConversationFile(
     );
   }
 
-  const fileName = `${conversationFile.id}.png`;
+  const fileBytes = Buffer.from(byteNumbers);
+  const fileName = `${conversationFile.id}${pickFileExtension(fileBytes)}`;
   const filePath = pickConversationFilePath(folder, fileName);
 
-  await writeFile(filePath, Buffer.from(byteNumbers));
+  await writeFile(filePath, fileBytes);
 
   return { id: conversationFile.id, filePath };
+}
+
+// ChatGPT serves images as PNG, JPEG, WebP or GIF. The first bytes say which.
+export function pickFileExtension(fileBytes: Buffer): string {
+  const firstFour = fileBytes.toString("latin1", 0, 4);
+  const isPng =
+    fileBytes[0] == 0x89 && fileBytes.toString("latin1", 1, 4) == "PNG";
+
+  if (isPng) return ".png";
+
+  const isJpeg =
+    fileBytes[0] == 0xff && fileBytes[1] == 0xd8 && fileBytes[2] == 0xff;
+
+  if (isJpeg) return ".jpg";
+
+  const isWebp =
+    firstFour == "RIFF" && fileBytes.toString("latin1", 8, 12) == "WEBP";
+
+  if (isWebp) return ".webp";
+
+  const isGif = firstFour == "GIF8";
+
+  if (isGif) return ".gif";
+
+  return ".bin";
 }
 
 function pickFileDownloadPath(conversationId: string, fileId: string): string {

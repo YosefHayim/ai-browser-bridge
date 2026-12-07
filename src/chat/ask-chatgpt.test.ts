@@ -70,6 +70,25 @@ describe("askChatGpt", () => {
     expect(chat.sent).toEqual(["Reply with the two words blank slate."]);
   });
 
+  test("accepts a new chat whose page shows line breaks as spaces", async () => {
+    const chat = new ScriptedChat();
+
+    chat.shownSentPrompt = "Answer in one word. What color is grass?";
+
+    const answer = await askChatGpt(
+      { browser: new HoldingBrowser(), provider: chat },
+      createChatAsk(
+        "Answer in one word.\n\nWhat color is grass?",
+        undefined,
+        true,
+        undefined,
+        undefined,
+      ),
+    );
+
+    expect(answer.reply).toBe("ok");
+  });
+
   test("stops when several titles match and does not send", async () => {
     const chat = new ScriptedChat();
 
@@ -115,6 +134,7 @@ class ScriptedChat implements ChatGptPage {
   reasoningLevels: string[] = [];
   conversations: SidebarConversation[] = [];
   thread: PageTurn[] = [];
+  shownSentPrompt: string | null = null;
 
   async isSignedIn(): Promise<boolean> {
     return true;
@@ -136,6 +156,13 @@ class ScriptedChat implements ChatGptPage {
 
   async sendPrompt(_page: ChromeTab, prompt: string): Promise<void> {
     this.sent.push(prompt);
+
+    const shownSentPrompt = this.shownSentPrompt;
+    const showsSentPrompt = shownSentPrompt != null;
+
+    if (showsSentPrompt) {
+      this.thread.push({ speaker: "You", text: shownSentPrompt });
+    }
   }
 
   async listComposerChoices(
