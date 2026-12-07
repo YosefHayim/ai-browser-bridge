@@ -1,40 +1,42 @@
-// Reads the one request line a command sends to the Chrome hold, and sends
-// the answer back. Kept apart from hold-chrome.ts so tests can run it.
+// Reads one line from a Chrome hold socket, and sends the hold's answer back.
+// Both sides of the hold use it: the hold reads requests, and a command reads
+// the hold's proof. Kept apart from hold-chrome.ts so tests can run it.
 
 import type { Socket } from "node:net";
 
-export interface HoldRequestLimits {
-  largestRequestCharacters: number;
-  requestWaitMilliseconds: number;
+export interface HoldLineLimits {
+  // What the line is, used in error messages, such as "request" or "proof".
+  lineName: string;
+  largestLineCharacters: number;
+  lineWaitMilliseconds: number;
 }
 
-export function getRequestLine(
+export function getHoldLine(
   socket: Socket,
-  limits: HoldRequestLimits,
+  limits: HoldLineLimits,
 ): Promise<string> {
   let received = "";
 
   socket.setEncoding("utf8");
-  socket.setTimeout(limits.requestWaitMilliseconds);
+  socket.setTimeout(limits.lineWaitMilliseconds);
 
   return new Promise((resolve, reject) => {
-    socket.on("data", receiveRequestChunk);
+    socket.on("data", receiveLineChunk);
     socket.once("end", reportClosed);
     socket.once("timeout", reportSilent);
     socket.once("error", reject);
 
-    function receiveRequestChunk(chunk: string): void {
+    function receiveLineChunk(chunk: string): void {
       received += chunk;
 
       const newline = received.indexOf("\n");
 
       if (newline < 0) {
-        const isRequestTooLong =
-          received.length > limits.largestRequestCharacters;
+        const isLineTooLong = received.length > limits.largestLineCharacters;
 
-        if (isRequestTooLong) {
+        if (isLineTooLong) {
           stopReading();
-          reject(new Error("Chrome hold received a request that is too long."));
+          reject(new Error(`The Chrome hold ${limits.lineName} is too long.`));
         }
 
         return;
@@ -45,7 +47,7 @@ export function getRequestLine(
     }
 
     function stopReading(): void {
-      socket.off("data", receiveRequestChunk);
+      socket.off("data", receiveLineChunk);
       socket.off("end", reportClosed);
       socket.off("timeout", reportSilent);
       // A held ask can run for many minutes after its request arrives.
@@ -53,12 +55,19 @@ export function getRequestLine(
     }
 
     function reportClosed(): void {
-      reject(new Error("Chrome hold received a closed ask."));
+      stopReading();
+      reject(
+        new Error(
+          `The Chrome hold socket closed before the ${limits.lineName} arrived.`,
+        ),
+      );
     }
 
     function reportSilent(): void {
       stopReading();
-      reject(new Error("Chrome hold waited too long for a request."));
+      reject(
+        new Error(`Waited too long for the Chrome hold ${limits.lineName}.`),
+      );
     }
   });
 }

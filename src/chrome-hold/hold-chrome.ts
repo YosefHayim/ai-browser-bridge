@@ -6,11 +6,12 @@ import { createServer, type Server, type Socket } from "node:net";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   ChromeHold,
-  openHoldSocket,
+  openCheckedHoldSocket,
   parseHoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
-import { getRequestLine, sendHoldAnswer } from "@/chrome-hold/hold-request.ts";
-import { getChromeHoldSocketPath } from "@/chrome-hold/hold-socket-path.ts";
+import { getHoldLine, sendHoldAnswer } from "@/chrome-hold/hold-line.ts";
+import { getChromeHoldLocation } from "@/chrome-hold/hold-location.ts";
+import { sendHoldProof } from "@/chrome-hold/hold-proof.ts";
 
 // An ask with its prompt and file paths fits well inside this.
 const largestRequestCharacters = 4 * 1024 * 1024;
@@ -31,9 +32,12 @@ class HoldReplyForwarder extends ReplyListener {
   }
 }
 
-const socketPath = await getChromeHoldSocketPath();
+const holdLocation = await getChromeHoldLocation();
+const socketPath = holdLocation.socketPath;
 const isNamedPipe = process.platform == "win32";
-const existingHold = await openHoldSocket(socketPath);
+// Throws when a listener at this address cannot prove it holds the key, so
+// this hold stops with that error instead of quietly leaving it in place.
+const existingHold = await openCheckedHoldSocket(holdLocation);
 
 if (existingHold != null) {
   existingHold.end();
@@ -81,9 +85,12 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
   let answer: unknown;
 
   try {
-    const requestLine = await getRequestLine(socket, {
-      largestRequestCharacters,
-      requestWaitMilliseconds,
+    await sendHoldProof(socket, holdLocation.holdKey);
+
+    const requestLine = await getHoldLine(socket, {
+      lineName: "request",
+      largestLineCharacters: largestRequestCharacters,
+      lineWaitMilliseconds: requestWaitMilliseconds,
     });
     const request = parseHoldCall(requestLine);
     const forwarder = new HoldReplyForwarder(socket);

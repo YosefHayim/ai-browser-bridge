@@ -35,7 +35,11 @@ import type {
   HoldAnswer,
   HoldCall,
 } from "./hold-call.ts";
-import { getChromeHoldSocketPath } from "./hold-socket-path.ts";
+import {
+  type ChromeHoldLocation,
+  getChromeHoldLocation,
+} from "./hold-location.ts";
+import { checkHoldProof } from "./hold-proof.ts";
 import { runHoldWork } from "./hold-work.ts";
 
 export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
@@ -122,8 +126,8 @@ export function pickSiteLane(call: HoldCall): string {
 // Several commands may start at once. Opening the hold first stops each one
 // from starting a hold of its own.
 export async function startChromeHoldIfClosed(): Promise<void> {
-  const socketPath = await getChromeHoldSocketPath();
-  const openSocket = await openHoldSocket(socketPath);
+  const holdLocation = await getChromeHoldLocation();
+  const openSocket = await openCheckedHoldSocket(holdLocation);
 
   if (openSocket != null) {
     openSocket.destroy();
@@ -132,7 +136,7 @@ export async function startChromeHoldIfClosed(): Promise<void> {
 
   startDetachedChromeHold();
 
-  const startedSocket = await waitForHoldSocket(socketPath);
+  const startedSocket = await waitForHoldSocket(holdLocation);
 
   startedSocket.destroy();
 }
@@ -220,14 +224,14 @@ export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
 ): Promise<HoldAnswer> {
-  const socketPath = await getChromeHoldSocketPath();
-  let socket = await openHoldSocket(socketPath);
+  const holdLocation = await getChromeHoldLocation();
+  let socket = await openCheckedHoldSocket(holdLocation);
   let openedHold = false;
 
   if (socket == null) {
     startDetachedChromeHold();
     openedHold = true;
-    socket = await waitForHoldSocket(socketPath);
+    socket = await waitForHoldSocket(holdLocation);
   }
 
   const holdReply = await sendHoldCall(socket, call, listener);
@@ -298,13 +302,29 @@ export async function openHoldSocket(
   });
 }
 
-async function waitForHoldSocket(socketPath: string): Promise<Socket> {
+// Opens the hold socket and checks the hold's proof before anything is sent.
+// Undefined means no hold is listening yet.
+export async function openCheckedHoldSocket(
+  holdLocation: ChromeHoldLocation,
+): Promise<Socket | undefined> {
+  const socket = await openHoldSocket(holdLocation.socketPath);
+
+  if (socket == null) return undefined;
+
+  await checkHoldProof(socket, holdLocation.holdKey);
+
+  return socket;
+}
+
+async function waitForHoldSocket(
+  holdLocation: ChromeHoldLocation,
+): Promise<Socket> {
   const deadline = Date.now() + allowWaitMilliseconds;
-  var socket = await openHoldSocket(socketPath);
+  var socket = await openCheckedHoldSocket(holdLocation);
 
   while (socket == null && Date.now() < deadline) {
     await setTimeout(200);
-    socket = await openHoldSocket(socketPath);
+    socket = await openCheckedHoldSocket(holdLocation);
   }
 
   if (socket == null) {

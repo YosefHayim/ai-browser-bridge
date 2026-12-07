@@ -75,7 +75,8 @@ bridge skill install --path ./skills      # any skills folder
 
 - The bridge Chrome listens for DevTools on `127.0.0.1:9333`. Any program running as your user on this computer can drive it and the sites you signed in to there, so only run the bridge on a computer you trust.
 - `--cdp-url` takes only a local address (`127.0.0.1`, `localhost`, or `[::1]`).
-- `~/.ai-browser-bridge` (the Chrome profile and the hold socket) is created readable by your user only.
+- `~/.ai-browser-bridge` (the Chrome profile, the hold socket, and the hold key) is created readable by your user only.
+- Later commands talk to the shared Chrome connection (the hold) over a local socket, or a named pipe on Windows. Before sending anything, a command checks that the hold can prove it has the key in `hold-key`. On Windows, file modes do not limit other users, so this relies on your user profile folder being closed to other users, as it is by default.
 - `--file` refuses paths that look like keys or credentials, such as `~/.ssh`, `~/.aws`, `.env`, and `*.pem`. Pass `--allow-secret-file` to send one anyway. The same check runs on file paths in `ask-many` and `ask-series` lists. It matches names and folders, so treat it as a guardrail against mistakes, not a wall: a copied or renamed secret still gets through.
 - `ask-series` saves replies under `.bridge/` in the repository and writes a `.gitignore` there so Git skips them.
 
