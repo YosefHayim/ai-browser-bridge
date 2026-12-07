@@ -1,5 +1,5 @@
 // Describes one request sent to the open Chrome connection.
-// Ask, search, the live thread, plugins, and projects share that connection.
+// Ask, search, the live thread, and projects share that connection.
 
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import type { ChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
@@ -34,7 +34,6 @@ export interface HoldCall {
     | "ask"
     | "conversations"
     | "thread"
-    | "plugins"
     | "projects"
     | "desk"
     | "flow"

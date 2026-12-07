@@ -184,6 +184,4 @@ class RecordingProvider implements ChatGptPage {
     await page.goto("https://chatgpt.com/c/fresh");
     return "Fresh";
   }
-
-  async openPluginsPage(): Promise<void> {}
 }

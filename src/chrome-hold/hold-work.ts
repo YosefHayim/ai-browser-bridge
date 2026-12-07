@@ -1,5 +1,5 @@
 // Runs one Chrome request on the connection the hold already keeps.
-// Ask, search, the live thread, plugins, and projects share that connection.
+// Ask, search, the live thread, and projects share that connection.
 
 import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
@@ -114,10 +114,6 @@ export async function runHoldWork(
     );
   }
 
-  if (provider.id != "chatgpt" && call.kind == "plugins") {
-    throw new Error("Connect stays on ChatGPT.");
-  }
-
   if (provider.id != "chatgpt" && call.kind == "projects") {
     throw new Error("Projects stays on ChatGPT.");
   }
@@ -142,12 +138,6 @@ export async function runHoldWork(
     }
 
     return await waitForOpenedThread(provider, page);
-  }
-
-  if (call.kind == "plugins") {
-    await chatgpt.openPluginsPage(page);
-
-    return { opened: true };
   }
 
   if (call.kind == "desk") {

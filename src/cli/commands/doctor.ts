@@ -1,7 +1,6 @@
-// Prints whether the bridge Chrome and ngrok are ready.
+// Prints whether the bridge Chrome is ready.
 // A closed bridge port means the next command starts that Chrome.
 
-import { execFileSync } from "node:child_process";
 import {
   BRIDGE_DEBUG_PORT,
   getBridgePortStatus,
@@ -14,7 +13,6 @@ export async function runDoctor(): Promise<void> {
   for (const line of chromeReport.guidanceLines) console.log(line);
 
   await reportDebugPort();
-  reportNgrok();
 }
 
 async function reportDebugPort(): Promise<void> {
@@ -28,19 +26,4 @@ async function reportDebugPort(): Promise<void> {
   console.log(
     `Bridge Chrome on ${BRIDGE_DEBUG_PORT} is not running. The next command starts it. Sign in to ChatGPT there once.`,
   );
-}
-
-function reportNgrok(): void {
-  try {
-    const version = execFileSync("ngrok", ["version"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-
-    console.log(`ngrok found: ${version}`);
-  } catch {
-    console.log(
-      "ngrok was not found on PATH. Install it before using bridge connect.",
-    );
-  }
 }

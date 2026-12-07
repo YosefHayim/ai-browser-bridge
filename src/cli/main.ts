@@ -14,7 +14,6 @@ import { runFlowCommand } from "@/cli/commands/flow.ts";
 import { runConversations } from "@/cli/commands/list-conversations.ts";
 import { startOutboundServe } from "@/mcp/local-agent.ts";
 import { runAsk } from "./commands/ask.ts";
-import { runConnect } from "./commands/connect.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import { runFanOut } from "./commands/fan-out.ts";
 import { runInspect } from "./commands/inspect.ts";
@@ -56,9 +55,6 @@ async function main(): Promise<void> {
       return;
     case "conversations":
       await runConversations(invocation.flags, invocation.positionals);
-      return;
-    case "connect":
-      await runConnect(invocation.flags, getReadline());
       return;
     case "serve":
       await startOutboundServe();

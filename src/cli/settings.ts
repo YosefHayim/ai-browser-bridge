@@ -7,14 +7,12 @@ import { resolve } from "node:path";
 
 export interface ResolvedSettings {
   repoPath: string;
-  mcpPort: number;
   debugPort?: number;
   cdpUrl?: string;
 }
 
 export interface UnparsedCliSettings {
   repo?: string;
-  port?: string;
   debugPort?: string;
   cdpUrl?: string;
 }
@@ -41,16 +39,8 @@ export async function findRepoRoot(directory: string): Promise<string> {
 export async function getSettings(
   flags: UnparsedCliSettings,
 ): Promise<ResolvedSettings> {
-  const defaultMcpPort = 8_765;
   const repoPath = await findRepoRoot(flags.repo ?? process.cwd());
-  const mcpPort = Number(flags.port ?? defaultMcpPort);
-  const isMcpPortValid = isPortNumber(mcpPort);
-
-  if (isMcpPortValid == false) {
-    throw new Error(`Invalid MCP port: ${flags.port}`);
-  }
-
-  const settings: ResolvedSettings = { repoPath, mcpPort };
+  const settings: ResolvedSettings = { repoPath };
 
   if (flags.debugPort != null) {
     const debugPort = Number(flags.debugPort);

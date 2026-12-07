@@ -9,7 +9,6 @@ export type CliCommandName =
   | "ask"
   | "fan-out"
   | "conversations"
-  | "connect"
   | "serve"
   | "inspect"
   | "plan"
@@ -24,7 +23,6 @@ export type CliCommandName =
 
 export interface CliOptionValues {
   repo?: string;
-  port?: string;
   provider?: string;
   debugPort?: string;
   cdpUrl?: string;
@@ -63,7 +61,6 @@ const commandNames: CliCommandName[] = [
   "ask",
   "fan-out",
   "conversations",
-  "connect",
   "serve",
   "inspect",
   "plan",
@@ -83,7 +80,6 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
     allowPositionals: true,
     options: {
       repo: { type: "string", short: "r" },
-      port: { type: "string", short: "P" },
       provider: { type: "string", short: "p" },
       "debug-port": { type: "string" },
       "cdp-url": { type: "string" },
@@ -156,7 +152,6 @@ export function pickInspectInvocation(
 
 function pickFlags(parsedValues: {
   repo?: string;
-  port?: string;
   provider?: string;
   "debug-port"?: string;
   "cdp-url"?: string;
@@ -193,7 +188,6 @@ function pickFlags(parsedValues: {
     stop: parsedValues.stop ?? false,
   };
   setStringFlag(flags, "repo", parsedValues.repo);
-  setStringFlag(flags, "port", parsedValues.port);
   setStringFlag(flags, "provider", parsedValues.provider);
   setStringFlag(flags, "debugPort", parsedValues["debug-port"]);
   setStringFlag(flags, "cdpUrl", parsedValues["cdp-url"]);
@@ -216,7 +210,6 @@ function pickFlags(parsedValues: {
 
 type StringFlagName =
   | "repo"
-  | "port"
   | "provider"
   | "debugPort"
   | "cdpUrl"

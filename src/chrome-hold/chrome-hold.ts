@@ -412,8 +412,6 @@ export function parseHoldCall(callLine: string): HoldCall {
     return pickQueryCall("thread", address, callFields);
   }
 
-  if (callKind == "plugins") return { kind: "plugins", address };
-
   if (callKind == "projects") {
     return {
       kind: "projects",

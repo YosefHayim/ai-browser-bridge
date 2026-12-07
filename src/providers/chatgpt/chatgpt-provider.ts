@@ -60,7 +60,6 @@ export interface ChatGptPage {
     timeoutMs: number,
     listener?: ReplyListener,
   ): Promise<string>;
-  openPluginsPage(page: ChromeTab): Promise<void>;
 }
 
 export class ChatGptProvider implements ChatGptPage {
@@ -99,10 +98,6 @@ export class ChatGptProvider implements ChatGptPage {
     const conversationCount = await page.count('nav a[href^="/c/"]');
 
     return conversationCount > 0;
-  }
-
-  async openPluginsPage(page: ChromeTab): Promise<void> {
-    await page.goto("https://chatgpt.com/plugins");
   }
 
   async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {

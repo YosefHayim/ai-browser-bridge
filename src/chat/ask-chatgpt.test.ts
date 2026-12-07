@@ -236,8 +236,6 @@ class ScriptedChat implements ChatGptPage {
 
     return "ok";
   }
-
-  async openPluginsPage(): Promise<void> {}
 }
 
 function createSidebarConversation(
