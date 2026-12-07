@@ -9,7 +9,7 @@ import {
   openHoldSocket,
   parseHeldAsk,
   parseHoldCall,
-  sendHeldAsk,
+  sendHoldCall,
 } from "./chrome-hold.ts";
 
 class HeardProgress extends ReplyListener {
@@ -152,7 +152,7 @@ describe("chooseHoldEndpoint", () => {
   });
 });
 
-describe("sendHeldAsk", () => {
+describe("sendHoldCall", () => {
   test("reads progress and the final reply from the open connection", async () => {
     const directory = await mkdtemp(join(tmpdir(), "chrome-hold-"));
     const socketPath = join(directory, "chrome.sock");
@@ -166,7 +166,7 @@ describe("sendHeldAsk", () => {
 
       if (socket == null) throw new Error("The hold socket did not open.");
 
-      const reply = await sendHeldAsk(
+      const heldMessage = await sendHoldCall(
         socket,
         {
           repoRoot: "/repo",
@@ -179,8 +179,12 @@ describe("sendHeldAsk", () => {
       );
 
       expect(heard.lines).toEqual(["morning"]);
-      expect(reply.reply).toBe("morning light");
-      expect(reply.conversationUrl).toBe("https://chatgpt.com/c/kept");
+      expect(heldMessage).toEqual({
+        sessionId: "turn",
+        provider: "chatgpt",
+        reply: "morning light",
+        conversationUrl: "https://chatgpt.com/c/kept",
+      });
     } finally {
       await new Promise<void>(stop);
       await rm(directory, { recursive: true, force: true });

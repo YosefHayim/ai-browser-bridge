@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createIdleTab, createPageFramesTab } from "@/browser/idle-tab.ts";
-import { getReplies, waitForReply } from "./arena-reply-reader.ts";
+import { createIdleTab } from "@/browser/idle-tab.ts";
+import { waitForReply } from "./arena-reply-reader.ts";
 
 interface ArenaPagePlayback {
   replyFrames: string[][];
@@ -35,15 +35,6 @@ function createArenaTab(playback: ArenaPagePlayback) {
     },
   });
 }
-
-describe("getReplies", () => {
-  test("keeps one copy of the assistant text", async () => {
-    const page = createPageFramesTab([["ready", "ready"]]);
-    const replies = await getReplies(page);
-
-    expect(replies).toEqual(["ready"]);
-  });
-});
 
 describe("waitForReply", () => {
   test("returns the reply after it stops growing", async () => {

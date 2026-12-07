@@ -1,15 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { createPageFramesTab } from "@/browser/idle-tab.ts";
-import { getReplies, waitForReply } from "./duck-reply-reader.ts";
-
-describe("getReplies", () => {
-  test("keeps one copy of the assistant text", async () => {
-    const page = createPageFramesTab([["ready", "ready"]]);
-    const replies = await getReplies(page);
-
-    expect(replies).toEqual(["ready"]);
-  });
-});
+import { waitForReply } from "./duck-reply-reader.ts";
 
 describe("waitForReply", () => {
   test("returns the reply after it stops growing", async () => {

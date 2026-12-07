@@ -5,13 +5,8 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   getSettledReplies,
-  getUniqueReplies,
   waitForSettledReply,
 } from "@/providers/chat/settled-replies.ts";
-
-export function getReplies(page: ChromeTab): Promise<string[]> {
-  return getUniqueReplies(page, getArenaReplies);
-}
 
 export function getFinishedReplies(page: ChromeTab): Promise<string[]> {
   return getSettledReplies(page, getArenaReplies);

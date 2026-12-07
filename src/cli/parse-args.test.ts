@@ -3,7 +3,6 @@ import {
   parseCli,
   pickInspectInvocation,
   pickPromptInvocation,
-  pickQueryInvocation,
 } from "./parse-args.ts";
 
 describe("parseCli", () => {
@@ -53,14 +52,6 @@ describe("pickPromptInvocation", () => {
     const invocation = parseCli(["ask", "explain", "this"]);
 
     expect(pickPromptInvocation(invocation)).toBe("explain this");
-  });
-});
-
-describe("pickQueryInvocation", () => {
-  test("reads the fuzzy flag", () => {
-    const invocation = parseCli(["conversations", "--fuzzy", "mcp"]);
-
-    expect(pickQueryInvocation(invocation)).toBe("mcp");
   });
 });
 

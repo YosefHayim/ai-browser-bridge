@@ -189,16 +189,6 @@ export async function callThroughChromeHold(
   return { openedHold, heldMessage: holdReply };
 }
 
-export async function sendHeldAsk(
-  socket: Socket,
-  request: HeldAsk,
-  listener?: ReplyListener,
-): Promise<ChatReply> {
-  const holdReply = await sendHoldCall(socket, request, listener);
-
-  return pickChatReply(pickReplyFields(holdReply));
-}
-
 export async function sendHoldCall(
   socket: Socket,
   call: unknown,

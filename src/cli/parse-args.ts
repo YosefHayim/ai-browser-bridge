@@ -141,17 +141,6 @@ export function pickPromptInvocation(
   return invocation.flags.prompt;
 }
 
-export function pickQueryInvocation(
-  invocation: ParsedCliInvocation,
-): string | undefined {
-  const queryFromArguments = invocation.positionals.join(" ").trim();
-  const isQueryProvided = queryFromArguments.length > 0;
-
-  if (isQueryProvided) return queryFromArguments;
-
-  return invocation.flags.fuzzy;
-}
-
 export function pickInspectInvocation(
   invocation: ParsedCliInvocation,
 ): string | undefined {

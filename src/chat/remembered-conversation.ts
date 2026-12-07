@@ -1,28 +1,8 @@
 // Remembers which ChatGPT conversation the next prompt should continue.
-// A requested id switches to that conversation, and starting fresh clears it.
+// It keeps the id from the conversation URL the last reply came from.
 
 export interface RememberedConversation {
   conversationId?: string;
-}
-
-export function pickRememberedConversation(
-  active: RememberedConversation,
-  requestedId: string | undefined,
-  startNew: boolean,
-): string | undefined {
-  if (startNew) {
-    delete active.conversationId;
-    return undefined;
-  }
-
-  const hasRequestedId = requestedId != null && requestedId.length > 0;
-
-  if (hasRequestedId) {
-    active.conversationId = requestedId;
-    return requestedId;
-  }
-
-  return active.conversationId;
 }
 
 export function rememberConversation(
