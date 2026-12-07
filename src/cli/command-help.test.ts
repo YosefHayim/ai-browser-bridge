@@ -21,3 +21,12 @@ describe("getCommandHelp", () => {
     expect(help).toContain("  bridge projects create <name>");
   });
 });
+
+describe("getCommandHelp thread", () => {
+  test("shows how to save the newest answer", () => {
+    const help = getCommandHelp("thread");
+
+    expect(help).toContain("--last [--out <file>]");
+    expect(help).toContain("--markdown");
+  });
+});

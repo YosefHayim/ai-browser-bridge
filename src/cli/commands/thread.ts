@@ -1,17 +1,28 @@
-// Prints the turns on the open ChatGPT page.
+// Prints the turns of a ChatGPT conversation.
 // Pass a conversation id or title to open that thread first.
+// --last, --markdown, --out, and --json on ChatGPT read the saved markdown copy instead of the page.
 
+import { resolve } from "node:path";
 import {
   callThroughChromeHold,
   type HoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
-import { removeTerminalControls } from "@/common/terminal-controls.ts";
+import { writePrivateFile } from "@/common/private-file.ts";
+import {
+  removeControlCharacters,
+  removeTerminalControls,
+} from "@/common/terminal-controls.ts";
 import {
   describePageThread,
   type PageTurn,
 } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { pickLastAnswer } from "@/providers/chatgpt/saved-conversation.ts";
+import {
+  openNamedSite,
+  requireChatGptCommand,
+} from "@/providers/sites/open-site.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runThread(
@@ -20,6 +31,16 @@ export async function runThread(
 ): Promise<void> {
   const settings = await getSettings(flags);
   const query = positionals.join(" ").trim();
+  const isSavedCopyAsked =
+    flags.last == true || flags.markdown == true || flags.out != null;
+
+  if (isSavedCopyAsked) {
+    requireChatGptCommand(
+      "thread --last, --markdown, and --out",
+      flags.provider,
+    );
+  }
+
   const call: HoldCall = {
     kind: "thread",
     address: pickHoldAddress(settings, flags.provider),
@@ -27,15 +48,56 @@ export async function runThread(
 
   if (query.length > 0) call.query = query;
 
+  const isChatGptThread = openNamedSite(flags.provider).id == "chatgpt";
+  const isChatGptJson = flags.asJson && isChatGptThread;
+
+  if (isSavedCopyAsked || isChatGptJson) call.readsSavedCopy = true;
+
   const holdAnswer = await callThroughChromeHold(call);
   const turns = pickPageTurns(holdAnswer.heldMessage);
+  const threadWords = describeAskedTurns(flags, turns);
 
-  if (flags.asJson) {
-    console.log(JSON.stringify(turns, null, 2));
+  if (flags.out != null) {
+    const filePath = resolve(flags.out);
+
+    await writePrivateFile(filePath, removeControlCharacters(threadWords));
+
+    let savedPart = "thread";
+
+    if (flags.last == true) savedPart = "answer";
+
+    console.log(
+      removeTerminalControls(`Saved the ${savedPart} to ${filePath}.`),
+    );
     return;
   }
 
-  process.stdout.write(removeTerminalControls(describePageThread(turns)));
+  process.stdout.write(removeTerminalControls(threadWords));
+}
+
+function describeAskedTurns(
+  flags: CliOptionValues,
+  turns: readonly PageTurn[],
+): string {
+  if (flags.last == true) {
+    const lastAnswer = pickLastAnswer(turns);
+
+    if (flags.asJson) return `${JSON.stringify(lastAnswer, null, 2)}\n`;
+
+    const isStillReplying = lastAnswer.status == "replying";
+
+    if (isStillReplying) {
+      throw new Error(
+        "ChatGPT is still replying. Run this again when it is done.",
+      );
+    }
+
+    return `${lastAnswer.text}\n`;
+  }
+
+  if (flags.asJson) return `${JSON.stringify(turns, null, 2)}\n`;
+
+  return describePageThread(turns);
 }
 
 function pickPageTurns(heldTurns: unknown): PageTurn[] {
@@ -52,12 +114,24 @@ function pickPageTurns(heldTurns: unknown): PageTurn[] {
 
     const speaker = Reflect.get(heldTurn, "speaker");
     const turnWords = Reflect.get(heldTurn, "text");
+    const answerStatus: unknown = Reflect.get(heldTurn, "status");
 
     if (typeof speaker != "string" || typeof turnWords != "string") {
       throw new Error("Chrome hold returned an unexpected thread.");
     }
 
-    turns.push({ speaker, text: turnWords });
+    const turn: PageTurn = { speaker, text: turnWords };
+
+    if (answerStatus == "replying") turn.status = "replying";
+    if (answerStatus == "done") turn.status = "done";
+
+    const isStatusUnreadable = answerStatus != null && turn.status == null;
+
+    if (isStatusUnreadable) {
+      throw new Error("Chrome hold returned an unexpected thread.");
+    }
+
+    turns.push(turn);
   }
 
   return turns;

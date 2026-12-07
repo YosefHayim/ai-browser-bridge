@@ -4,6 +4,10 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import {
+  getConversationApiPath,
+  requireConversationHttp,
+} from "./conversation-http.ts";
 import { parseMessageFields, pickStringField } from "./message-fields.ts";
 import { runProjectAction } from "./project-list.ts";
 
@@ -264,32 +268,6 @@ function requireConversationId(conversationId: string): string {
   if (isIdBlank) throw new Error("Pass a conversation id.");
 
   return trimmed;
-}
-
-function getConversationApiPath(conversationId: string): string {
-  return `/backend-api/conversation/${encodeURIComponent(conversationId)}`;
-}
-
-function requireConversationHttp(
-  conversationHttp: { status: number },
-  action: string,
-  conversationId: string,
-): void {
-  const isMissing = conversationHttp.status == 404;
-
-  if (isMissing) throw new Error(`No conversation ${conversationId}.`);
-
-  const httpKind = pickHttpKind(conversationHttp.status);
-
-  if (httpKind == "rate-limited") {
-    throw new Error(`ChatGPT rate-limited the chat ${action} (HTTP 429).`);
-  }
-
-  if (httpKind != "ok") {
-    throw new Error(
-      `ChatGPT chat ${action} failed with HTTP ${conversationHttp.status}.`,
-    );
-  }
 }
 
 function pickHistoryPage(httpMessage: string): {

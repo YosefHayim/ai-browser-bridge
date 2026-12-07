@@ -16,6 +16,7 @@ import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
+import { getSavedThread } from "@/providers/chatgpt/saved-conversation.ts";
 import { design } from "@/providers/design/design.ts";
 import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
@@ -125,6 +126,14 @@ export async function runHoldWork(
     if (call.query != null) search.query = call.query;
 
     return await searchConversations({ browser, provider }, search);
+  }
+
+  if (call.kind == "thread" && call.readsSavedCopy == true) {
+    if (provider.id != "chatgpt") {
+      throw new Error("thread --last, --markdown, and --out stay on ChatGPT.");
+    }
+
+    return await getSavedThread(page, call.query);
   }
 
   if (call.kind == "thread") {

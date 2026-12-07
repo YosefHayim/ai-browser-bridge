@@ -8,6 +8,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
 import { getChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { getConversationFields } from "./conversation-http.ts";
 import { parseMessageFields, pickStringField } from "./message-fields.ts";
 
 export interface SavedConversationFile {
@@ -53,11 +54,10 @@ export async function downloadConversationFiles(
     throw new Error("Conversation files need a directory.");
   }
 
-  const conversationPath = `/backend-api/conversation/${encodeURIComponent(conversationId)}`;
-  const conversationFields = await getChatFields(
+  const conversationFields = await getConversationFields(
     page,
-    conversationPath,
-    "conversation",
+    conversationId,
+    "file lookup",
   );
   const chosen = chooseConversationFiles(
     listConversationFiles(conversationFields),

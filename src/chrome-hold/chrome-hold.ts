@@ -606,6 +606,12 @@ function pickQueryCall(
 
   if (query != null) call.query = query;
 
+  // Strict, so only a real true asks for the saved copy, not "1" or 1.
+  const readsSavedCopy =
+    callKind == "thread" && callFields["readsSavedCopy"] === true;
+
+  if (readsSavedCopy) call.readsSavedCopy = true;
+
   return call;
 }
 

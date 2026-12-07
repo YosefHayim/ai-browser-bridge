@@ -3,9 +3,13 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
+// Replying while ChatGPT still writes the answer, done once it has finished.
+export type AnswerStatus = "replying" | "done";
+
 export interface PageTurn {
   speaker: string;
   text: string;
+  status?: AnswerStatus;
 }
 
 export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
