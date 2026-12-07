@@ -27,7 +27,7 @@ describe("pickSavedTurns", () => {
       { role: "system", parts: [""] },
       { role: "user", parts: ["Write the report"] },
       { role: "assistant", parts: ["# Report\n\n- first"] },
-      { role: "assistant", parts: ["- second"], hidden: true },
+      { role: "assistant", parts: ["- second"] },
     ]);
 
     expect(pickSavedTurns(savedChat)).toEqual([
@@ -35,6 +35,35 @@ describe("pickSavedTurns", () => {
       {
         speaker: "ChatGPT",
         text: "# Report\n\n- first\n\n- second",
+        status: "done",
+      },
+    ]);
+  });
+
+  test("leaves out the hidden copy of an answer's second half", () => {
+    // The shape of a real long research answer: the page shows only the first.
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Write the report"] },
+      {
+        role: "assistant",
+        parts: ["# Report\n\n## Part one\n\n## Part two"],
+        channel: "final",
+        endTurn: true,
+      },
+      {
+        role: "assistant",
+        parts: ["## Part two"],
+        channel: "final",
+        endTurn: true,
+        hidden: true,
+      },
+    ]);
+
+    expect(pickSavedTurns(savedChat)).toEqual([
+      { speaker: "You", text: "Write the report" },
+      {
+        speaker: "ChatGPT",
+        text: "# Report\n\n## Part one\n\n## Part two",
         status: "done",
       },
     ]);
