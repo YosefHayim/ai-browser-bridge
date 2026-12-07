@@ -13,6 +13,16 @@ import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
 export interface AttachedChrome {
   findOrOpenPage(urlPrefix: string): Promise<ChromeTab>;
   findOrOpenMatchingPage(urlPrefix: string): Promise<ChromeTab>;
+  // Finds a tab already open on a wanted address, only to read it. It never
+  // opens one, never brings it to the front, and never changes which tab later commands use.
+  findOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null>;
+  // Finds a tab already open on a wanted address and brings it to the front,
+  // so clicks on it work. It never opens one, and later commands keep their own tab.
+  focusOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null>;
   openPage(url: string): Promise<ChromeTab>;
   onDisconnected(listener: () => void): void;
   disconnect(): Promise<void>;
@@ -104,6 +114,32 @@ export class PlaywrightChromeController implements AttachedChrome {
     }
 
     return await this.openPage(urlPrefix);
+  }
+
+  async findOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null> {
+    for (const page of this.signedInProfile.pages()) {
+      if (isWantedUrl(page.url()) == false) continue;
+
+      return new PlaywrightTab(page);
+    }
+
+    return null;
+  }
+
+  // lastPage stays as it was: a conversation address starts with the home
+  // address, so keeping this tab would send the next ask into this chat.
+  async focusOpenPage(
+    isWantedUrl: (url: string) => boolean,
+  ): Promise<ChromeTab | null> {
+    for (const page of this.signedInProfile.pages()) {
+      if (isWantedUrl(page.url()) == false) continue;
+
+      return await bringTabToFront(page);
+    }
+
+    return null;
   }
 
   async openPage(url: string): Promise<ChromeTab> {

@@ -250,3 +250,46 @@ describe("hold addresses", () => {
     expect(heldAsk.limits.cdpUrl).toBe("http://127.0.0.1:9333");
   });
 });
+
+describe("parseHoldCall retry", () => {
+  const savedChatId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+
+  test("reads the conversation id and the reply timeout", () => {
+    const retryCall = parseHoldCall(
+      JSON.stringify({
+        kind: "retry",
+        address: {},
+        query: savedChatId,
+        replyTimeoutMs: 60_000,
+      }),
+    );
+
+    expect(retryCall.kind).toBe("retry");
+    expect(retryCall.query).toBe(savedChatId);
+    expect(retryCall.replyTimeoutMs).toBe(60_000);
+  });
+
+  test("refuses a retry without one whole conversation id", () => {
+    const refusedQueries = [
+      "",
+      "  ",
+      "local-chatgpt",
+      "../x",
+      savedChatId.toUpperCase(),
+      42,
+      null,
+    ];
+
+    for (const refusedQuery of refusedQueries) {
+      const retryLine = JSON.stringify({
+        kind: "retry",
+        address: {},
+        query: refusedQuery,
+      });
+
+      expect(() => parseHoldCall(retryLine)).toThrow(
+        "Chrome hold received a retry without a conversation id.",
+      );
+    }
+  });
+});

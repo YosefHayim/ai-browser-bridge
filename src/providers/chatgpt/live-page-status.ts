@@ -1,12 +1,15 @@
 // Reads whether the open ChatGPT page is still replying.
-// `bridge status page` prints three facts: streaming, images still loading, and a limit notice.
+// `bridge status page` prints four facts: streaming, images still loading, a limit notice,
+// and the message of a failed reply.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { getFailedReply } from "./failed-reply.ts";
 
 export interface LivePageStatus {
   streaming: boolean;
   imagesInProgress: number;
   limitNotice: string | null;
+  failedReply: string | null;
 }
 
 interface LivePageSnapshot {
@@ -22,11 +25,16 @@ export async function getLivePageStatus(
   const snapshot = await page.evaluate(getLivePageSnapshot);
   const liveSnapshot = pickLivePageSnapshot(snapshot);
   const noticeLines = [liveSnapshot.assistantLine, ...liveSnapshot.noticeLines];
+  const failedReply = await getFailedReply(page, false);
+  let failedReplyMessage: string | null = null;
+
+  if (failedReply != null) failedReplyMessage = failedReply.message;
 
   return {
     streaming: liveSnapshot.streaming,
     imagesInProgress: liveSnapshot.imagesInProgress,
     limitNotice: pickLimitNotice(noticeLines),
+    failedReply: failedReplyMessage,
   };
 }
 

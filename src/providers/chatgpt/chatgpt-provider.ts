@@ -21,6 +21,7 @@ import {
   chooseComposerOption,
   getComposerMenu,
 } from "./composer-menu.ts";
+import { markShownFailedReplies } from "./failed-reply.ts";
 
 const chatGptStopControl = [
   'button[aria-label="Stop generating"]',
@@ -72,7 +73,6 @@ export class ChatGptProvider implements ChatGptPage {
   readonly chooseComposerChoice = chooseComposerOption;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
-  readonly sendPrompt: typeof sendPrompt;
   readonly waitForReply: typeof waitForReply;
 
   constructor() {
@@ -86,7 +86,6 @@ export class ChatGptProvider implements ChatGptPage {
     this.label = pickSiteLabel(siteId);
     this.openConversation = openConversation;
     this.listConversations = listConversations;
-    this.sendPrompt = sendPrompt;
     this.waitForReply = waitForReply;
   }
 
@@ -102,6 +101,12 @@ export class ChatGptProvider implements ChatGptPage {
 
   async chooseModel(page: ChromeTab, choiceName: string): Promise<void> {
     await this.chooseComposerChoice(page, "model", choiceName);
+  }
+
+  async sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
+    // An error already on the page belongs to an older prompt, so the reply wait skips it.
+    await markShownFailedReplies(page);
+    await sendPrompt(page, prompt);
   }
 
   async stopReply(page: ChromeTab): Promise<void> {

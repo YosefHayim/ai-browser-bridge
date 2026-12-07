@@ -4,8 +4,14 @@
 import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { askChatGpt, createChatAsk } from "@/chat/ask-chatgpt.ts";
+import {
+  askChatGpt,
+  type ChatReply,
+  createChatAsk,
+  defaultReplyTimeoutMilliseconds,
+} from "@/chat/ask-chatgpt.ts";
 import { askSite } from "@/chat/ask-site.ts";
+import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   type ConversationSearchRequest,
@@ -13,10 +19,15 @@ import {
 } from "@/chat/search-conversations.ts";
 import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
+import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
-import { getSavedThread } from "@/providers/chatgpt/saved-conversation.ts";
+import { retryFailedReply } from "@/providers/chatgpt/retry-failed-reply.ts";
+import {
+  findSavedConversationId,
+  getSavedThread,
+} from "@/providers/chatgpt/saved-conversation.ts";
 import { design } from "@/providers/design/design.ts";
 import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
@@ -110,6 +121,12 @@ export async function runHoldWork(
     );
   }
 
+  if (call.kind == "retry") {
+    if (provider.id != "chatgpt") throw new Error("Retry stays on ChatGPT.");
+
+    return await retryOpenConversation(browser, call, listener, pauseSignal);
+  }
+
   if (provider.id != "chatgpt" && call.kind == "projects") {
     throw new Error("Projects stays on ChatGPT.");
   }
@@ -133,7 +150,7 @@ export async function runHoldWork(
       throw new Error("thread --last, --markdown, and --out stay on ChatGPT.");
     }
 
-    return await getSavedThread(page, call.query);
+    return await getChatGptThread(browser, page, call.query);
   }
 
   if (call.kind == "thread") {
@@ -157,6 +174,86 @@ export async function runHoldWork(
   }
 
   return await runProjectAction(page, call.action, pauseSignal);
+}
+
+// Retry clicks on the page, so it uses only a tab already showing this exact
+// conversation. It never opens one, so a wrong id cannot retry another chat.
+async function retryOpenConversation(
+  browser: AttachedChrome,
+  call: HoldCall,
+  listener: ReplyListener | undefined,
+  pauseSignal: AbortSignal | undefined,
+): Promise<ChatReply> {
+  const conversationId = call.query;
+
+  if (conversationId == null) {
+    throw new Error("Chrome hold received a retry without a conversation id.");
+  }
+
+  const chatTab = await browser.focusOpenPage(
+    function isRetriedConversation(tabUrl) {
+      return isChatGptConversationTab(tabUrl, conversationId);
+    },
+  );
+
+  if (chatTab == null) {
+    throw new Error(
+      "No open tab shows this conversation. Nothing was retried.",
+    );
+  }
+
+  let replyTimeoutMs = defaultReplyTimeoutMilliseconds;
+
+  if (call.replyTimeoutMs != null) replyTimeoutMs = call.replyTimeoutMs;
+
+  return await retryFailedReply(chatTab, replyTimeoutMs, listener, pauseSignal);
+}
+
+// ChatGPT has no saved copy of a chat it has not saved yet, so that chat is
+// read from its own open tab. A saved chat is read from the saved copy.
+async function getChatGptThread(
+  browser: AttachedChrome,
+  page: ChromeTab,
+  query: string | undefined,
+): Promise<PageTurn[]> {
+  const conversationId = await findSavedConversationId(page, query);
+  const isUnsavedConversation = conversationId.startsWith(
+    unsavedConversationPrefix,
+  );
+  const chatTab = await browser.findOpenPage(function isThreadChatTab(tabUrl) {
+    return isChatGptConversationTab(tabUrl, conversationId);
+  });
+
+  if (isUnsavedConversation == false) {
+    return await getSavedThread(page, conversationId, chatTab);
+  }
+
+  if (chatTab == null) {
+    throw new Error(
+      "No open tab shows this conversation, and ChatGPT has not saved it yet.",
+    );
+  }
+
+  return await chatgpt.getThread(chatTab);
+}
+
+// A tab counts only on ChatGPT itself, so a page elsewhere whose address
+// ends in the same id is never read or clicked as this conversation.
+// The id is read from the path alone, so "?q=/c/<id>" or "#/c/<id>" names no conversation.
+function isChatGptConversationTab(
+  tabUrl: string,
+  conversationId: string,
+): boolean {
+  const canReadUrl = URL.canParse(tabUrl);
+
+  if (canReadUrl == false) return false;
+
+  const tabAddress = new URL(tabUrl);
+  const isChatGptOrigin = tabAddress.origin == new URL(chatgpt.homeUrl).origin;
+
+  if (isChatGptOrigin == false) return false;
+
+  return pickConversationIdFromUrl(tabAddress.pathname) == conversationId;
 }
 
 async function waitForOpenedThread(

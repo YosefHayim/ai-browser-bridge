@@ -35,12 +35,15 @@ export interface HoldCall {
     | "projects"
     | "desk"
     | "flow"
-    | "design";
+    | "design"
+    | "retry";
   address: HoldAddress;
   ask?: HeldAsk;
   query?: string;
   // Thread only: read ChatGPT's saved markdown copy instead of the page.
   readsSavedCopy?: boolean;
+  // Retry only: how long to wait for the new answer.
+  replyTimeoutMs?: number;
   action?: ProjectAction;
   deskWords?: readonly string[];
   flowWords?: readonly string[];

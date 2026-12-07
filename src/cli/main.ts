@@ -23,6 +23,7 @@ import { runAskSeries } from "./commands/ask-series.ts";
 import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import { runProjects } from "./commands/projects.ts";
+import { runRetry } from "./commands/retry.ts";
 import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
 import { runThread } from "./commands/thread.ts";
@@ -89,6 +90,9 @@ async function main(): Promise<void> {
       return;
     case "thread":
       await runThread(invocation.flags, invocation.positionals);
+      return;
+    case "retry":
+      await runRetry(invocation.flags, invocation.positionals);
       return;
     case "projects":
       await runProjects(invocation.flags, invocation.positionals);
