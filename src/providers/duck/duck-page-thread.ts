@@ -1,5 +1,5 @@
 // Reads the turns showing on the open Duck.ai page.
-// The text comes from the page, not from the saved exchange log.
+// The text comes from the page itself.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";

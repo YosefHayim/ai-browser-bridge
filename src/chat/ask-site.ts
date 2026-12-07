@@ -1,10 +1,8 @@
-// Sends one prompt to a site other than ChatGPT and records both sides.
-// It types only the new instruction, writes that line, waits for the reply, then writes the reply.
+// Sends one prompt to a site other than ChatGPT and returns the reply.
+// It types only the new instruction, then waits for the reply on the page.
 
-import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
@@ -22,13 +20,11 @@ import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 export interface SiteAskSetup {
   browser: AttachedChrome;
   provider: ChatSite;
-  repoRoot: string;
 }
 
 export async function askSite(
   askServices: SiteAskSetup,
   askRequest: ChatAsk,
-  localClient: string,
   target?: AskTarget,
 ): Promise<ChatReply> {
   if (askServices.provider.id == "chatgpt") {
@@ -89,11 +85,13 @@ export async function askSite(
 
   if (pageConversationId != null) conversationId = pageConversationId;
 
-  await refuseRepeatedPrompt(
-    askServices.repoRoot,
-    conversationId,
-    askRequest.prompt,
-  );
+  const hasOpenConversation = conversationId != null;
+
+  if (hasOpenConversation) {
+    const openTurns = await askServices.provider.getThread(page);
+
+    refuseRepeatedPrompt(askRequest.prompt, openTurns);
+  }
 
   const modeName = target?.mode;
 
@@ -143,25 +141,6 @@ export async function askSite(
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
-  const turnId = randomUUID();
-  var speaker = localClient.trim();
-
-  const isSpeakerBlank = speaker.length == 0;
-
-  if (isSpeakerBlank) speaker = "local";
-
-  const promptExchange: ExchangeLine = {
-    at: new Date().toISOString(),
-    turnId,
-    from: speaker,
-    to: askServices.provider.id,
-    text: askRequest.prompt,
-  };
-
-  if (conversationId != null) promptExchange.conversationId = conversationId;
-
-  await appendExchange(askServices.repoRoot, promptExchange);
-
   var timeoutMs = 300_000;
 
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
@@ -190,29 +169,7 @@ export async function askSite(
   if (isNewChat)
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
 
-  var settledConversationId = pickSiteConversationId(
-    askServices.provider.id,
-    conversationUrl,
-  );
-
-  if (settledConversationId == null) settledConversationId = conversationId;
-
-  const replyExchange: ExchangeLine = {
-    at: new Date().toISOString(),
-    turnId,
-    from: askServices.provider.id,
-    to: speaker,
-    text: reply,
-  };
-
-  if (settledConversationId != null) {
-    replyExchange.conversationId = settledConversationId;
-  }
-
-  await appendExchange(askServices.repoRoot, replyExchange);
-
   return {
-    sessionId: turnId,
     provider: askServices.provider.id,
     reply,
     conversationUrl,

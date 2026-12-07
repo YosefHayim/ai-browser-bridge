@@ -24,9 +24,7 @@ describe("parseHeldAsk", () => {
   test("reads the ask that a later command sends to the open Chrome connection", () => {
     const request = parseHeldAsk(
       JSON.stringify({
-        repoRoot: "/repo",
         prompt: "Reply with the two words morning light.",
-        speaker: "terminal",
         target: { query: "kept" },
         limits: { startNew: false, timeoutMs: 90_000 },
       }),
@@ -56,9 +54,7 @@ describe("parseHoldCall", () => {
         kind: "ask",
         address: { debugPort: 9222 },
         ask: {
-          repoRoot: "/repo",
           prompt: "hello",
-          speaker: "terminal",
           target: {
             tools: {
               search: true,
@@ -169,9 +165,7 @@ describe("sendHoldCall", () => {
       const heldMessage = await sendHoldCall(
         socket,
         {
-          repoRoot: "/repo",
           prompt: "Reply with the two words morning light.",
-          speaker: "terminal",
           target: {},
           limits: { startNew: false },
         },
@@ -180,7 +174,6 @@ describe("sendHoldCall", () => {
 
       expect(heard.lines).toEqual(["morning"]);
       expect(heldMessage).toEqual({
-        sessionId: "turn",
         provider: "chatgpt",
         reply: "morning light",
         conversationUrl: "https://chatgpt.com/c/kept",
@@ -197,7 +190,6 @@ describe("sendHoldCall", () => {
         connection.write(`${JSON.stringify({ progress: "morning" })}\n`);
         connection.write(
           `${JSON.stringify({
-            sessionId: "turn",
             provider: "chatgpt",
             reply: "morning light",
             conversationUrl: "https://chatgpt.com/c/kept",

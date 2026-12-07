@@ -6,7 +6,6 @@ function createAskFlags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {
     asJson: false,
     startNew: false,
-    follow: false,
     ...overrides,
   };
 }

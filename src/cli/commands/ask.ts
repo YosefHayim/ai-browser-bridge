@@ -210,9 +210,7 @@ export function createHeldAsk(
   if (settings.debugPort != null) limits.debugPort = settings.debugPort;
 
   return {
-    repoRoot: settings.repoPath,
     prompt,
-    speaker: "terminal",
     target,
     limits,
   };

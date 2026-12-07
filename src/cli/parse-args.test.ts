@@ -1,9 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  parseCli,
-  pickInspectInvocation,
-  pickPromptInvocation,
-} from "./parse-args.ts";
+import { parseCli, pickPromptInvocation } from "./parse-args.ts";
 
 describe("parseCli", () => {
   test("reads a command with flags", () => {
@@ -17,7 +13,7 @@ describe("parseCli", () => {
     expect(() => parseCli(["nope"])).toThrow("Unknown or missing command");
   });
 
-  test("reads a model, a reasoning level, and a plan", () => {
+  test("reads a model, a reasoning level, and an ask-many list", () => {
     const ask = parseCli([
       "ask",
       "--model",
@@ -28,13 +24,13 @@ describe("parseCli", () => {
       "Bridge notes",
       "hello",
     ]);
-    const plan = parseCli(["plan", "kept"]);
+    const askMany = parseCli(["ask-many", "list.json"]);
 
     expect(ask.flags.model).toBe("North");
     expect(ask.flags.reasoning).toBe("High");
     expect(ask.flags.conversation).toBe("Bridge notes");
-    expect(plan.command).toBe("plan");
-    expect(plan.positionals).toEqual(["kept"]);
+    expect(askMany.command).toBe("ask-many");
+    expect(askMany.positionals).toEqual(["list.json"]);
   });
 
   test("reads a new Conversation and an existing one", () => {
@@ -149,27 +145,5 @@ describe("ask tools and project filing", () => {
     expect(ask.flags.stop).toBe(true);
     expect(ask.flags.mode).toBe("battle");
     expect(ask.flags.file).toEqual(["a.txt", "b.txt"]);
-  });
-});
-
-describe("pickInspectInvocation", () => {
-  test("reads a conversation id, a local model, and follow", () => {
-    const invocation = parseCli([
-      "inspect",
-      "kept",
-      "--from",
-      "opencode",
-      "--follow",
-    ]);
-
-    expect(pickInspectInvocation(invocation)).toBe("kept");
-    expect(invocation.flags.from).toBe("opencode");
-    expect(invocation.flags.follow).toBe(true);
-  });
-
-  test("rejects a local model typed as a second word", () => {
-    const invocation = parseCli(["inspect", "kept", "opencode"]);
-
-    expect(() => pickInspectInvocation(invocation)).toThrow("--from");
   });
 });

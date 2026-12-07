@@ -1,6 +1,6 @@
 ---
 name: ai-browser-bridge
-description: Ask ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek, Duck.ai, or Arena in a signed-in Chrome through the bridge CLI or its MCP server. Use when an agent should get a second opinion from a browser-hosted model, attach local files, search or read browser conversations, sort ChatGPT projects, fan one prompt out to several sites, or drive Google Flow and Claude Design.
+description: Ask ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek, Duck.ai, or Arena in a signed-in Chrome through the bridge CLI. Use when an agent should get a second opinion from a browser-hosted model, attach local files, search or read browser conversations, sort ChatGPT projects, send a list of prompts in order, or drive Google Flow and Claude Design.
 ---
 
 # ai-browser-bridge
@@ -46,10 +46,8 @@ Each command takes `--provider` except `projects`.
 
 ## More commands
 
-- `bridge fan-out <list.json>`: send several prompts to several sites at once.
+- `bridge ask-many <list.json>`: send several prompts, one after another in order.
 - `bridge flow ...` and `bridge design ...`: Google Flow and Claude Design.
-- `bridge serve`: an MCP server over stdio with the `ask_chatgpt` tool.
-
 ## Install this skill
 
 ```bash

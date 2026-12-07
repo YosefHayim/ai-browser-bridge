@@ -3,11 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
-import { askListedTasks, type FanOutTask, loadFanOutTasks } from "./fan-out.ts";
+import {
+  type AskManyTask,
+  askListedTasks,
+  loadAskManyTasks,
+} from "./ask-many.ts";
 
 describe("askListedTasks", () => {
   test("asks two tasks in order", async () => {
-    const tasks = [createFanOutTask("first"), createFanOutTask("second")];
+    const tasks = [createAskManyTask("first"), createAskManyTask("second")];
     const replies = await askListedTasks(tasks, async function askOne(task) {
       return createChatReply(task.prompt);
     });
@@ -20,9 +24,9 @@ describe("askListedTasks", () => {
 
   test("stops the list when a task throws", async () => {
     const tasks = [
-      createFanOutTask("first"),
-      createFanOutTask("second"),
-      createFanOutTask("third"),
+      createAskManyTask("first"),
+      createAskManyTask("second"),
+      createAskManyTask("third"),
     ];
     const finishedPrompts: string[] = [];
 
@@ -45,9 +49,9 @@ describe("askListedTasks", () => {
   });
 });
 
-describe("loadFanOutTasks", () => {
+describe("loadAskManyTasks", () => {
   test("reads an inline list", async () => {
-    const tasks = await loadFanOutTasks([
+    const tasks = await loadAskManyTasks([
       JSON.stringify([
         { prompt: "hello" },
         {
@@ -60,7 +64,7 @@ describe("loadFanOutTasks", () => {
     ]);
 
     expect(tasks).toEqual([
-      createFanOutTask("hello"),
+      createAskManyTask("hello"),
       {
         prompt: "there",
         provider: "claude",
@@ -71,7 +75,7 @@ describe("loadFanOutTasks", () => {
   });
 
   test("reads a list from a file", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "bridge-fan-out-"));
+    const directory = await mkdtemp(join(tmpdir(), "bridge-ask-many-"));
     const listPath = join(directory, "tasks.json");
 
     try {
@@ -81,7 +85,7 @@ describe("loadFanOutTasks", () => {
         "utf8",
       );
 
-      const tasks = await loadFanOutTasks([listPath]);
+      const tasks = await loadAskManyTasks([listPath]);
 
       expect(tasks).toEqual([
         {
@@ -99,23 +103,25 @@ describe("loadFanOutTasks", () => {
   test("throws when a task has no prompt", async () => {
     const taskList = JSON.stringify([{ prompt: "ok" }, { provider: "claude" }]);
 
-    await expect(loadFanOutTasks([taskList])).rejects.toThrow(
-      "Fan-out task 2 needs a prompt.",
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Ask-many task 2 needs a prompt.",
     );
   });
 
   test("throws when the list is not an array", async () => {
-    await expect(loadFanOutTasks(['{"prompt":"hello"}'])).rejects.toThrow(
-      "Fan-out needs a JSON array.",
+    await expect(loadAskManyTasks(['{"prompt":"hello"}'])).rejects.toThrow(
+      "Ask-many needs a JSON array.",
     );
   });
 
   test("throws when the list is missing", async () => {
-    await expect(loadFanOutTasks([])).rejects.toThrow("Pass one fan-out list.");
+    await expect(loadAskManyTasks([])).rejects.toThrow(
+      "Pass one ask-many list.",
+    );
   });
 });
 
-function createFanOutTask(prompt: string): FanOutTask {
+function createAskManyTask(prompt: string): AskManyTask {
   return {
     prompt,
     provider: "chatgpt",
@@ -126,7 +132,6 @@ function createFanOutTask(prompt: string): FanOutTask {
 
 function createChatReply(prompt: string): ChatReply {
   return {
-    sessionId: prompt,
     provider: "chatgpt",
     reply: prompt,
     conversationUrl: `https://chatgpt.com/c/${prompt}`,

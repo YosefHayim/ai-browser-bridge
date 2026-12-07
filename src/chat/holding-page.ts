@@ -1,5 +1,5 @@
-// Stands in for one Chrome tab in the local MCP test.
-// It remembers the last URL the server opened.
+// Stands in for one Chrome tab in the ask tests.
+// It remembers the last URL the ask opened.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 

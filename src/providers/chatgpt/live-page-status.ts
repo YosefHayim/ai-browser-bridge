@@ -1,5 +1,5 @@
 // Reads whether the open ChatGPT page is still replying.
-// The three facts match the inspect command: streaming, images still loading, and a limit notice.
+// `bridge status page` prints three facts: streaming, images still loading, and a limit notice.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 

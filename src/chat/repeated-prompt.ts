@@ -1,22 +1,20 @@
-// Stops a prompt that mostly repeats text already in the ChatGPT thread.
+// Stops a prompt that mostly repeats text already in the open thread.
 // A short quote still goes through, and the prompt is never rewritten.
 
-import type { ExchangeLine } from "@/chat/exchange-log.ts";
-import { getExchanges } from "@/chat/exchange-log.ts";
 import { isWhitespaceCharacter } from "@/common/text-characters.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 
 const shortQuoteLength = 240;
 const minimumRepeatedTurn = 40;
 
-export async function refuseRepeatedPrompt(
-  repoRoot: string,
-  conversationId: string | undefined,
+export function refuseRepeatedPrompt(
   prompt: string,
-): Promise<void> {
-  if (conversationId == null) return;
+  openTurns: readonly PageTurn[],
+): void {
+  const earlierTurns: string[] = [];
 
-  const exchanges = await getExchanges(repoRoot);
-  const earlierTurns = listConversationMessages(exchanges, conversationId);
+  for (const turn of openTurns) earlierTurns.push(turn.text);
+
   const repeats = isPromptRepeated(prompt, earlierTurns);
 
   if (repeats == false) return;
@@ -48,33 +46,6 @@ export function isPromptRepeated(
   if (covered > collapsedPrompt.length) covered = collapsedPrompt.length;
 
   return covered * 2 >= collapsedPrompt.length;
-}
-
-function listConversationMessages(
-  exchanges: ExchangeLine[],
-  conversationId: string,
-): string[] {
-  const turnIds = new Set<string>();
-
-  for (const exchange of exchanges) {
-    if (exchange.conversationId == conversationId) turnIds.add(exchange.turnId);
-  }
-
-  const messages: string[] = [];
-
-  for (const exchange of exchanges) {
-    if (exchange.conversationId == conversationId) {
-      messages.push(exchange.text);
-      continue;
-    }
-
-    if (exchange.conversationId != null) continue;
-    if (turnIds.has(exchange.turnId) == false) continue;
-
-    messages.push(exchange.text);
-  }
-
-  return messages;
 }
 
 // Turns any run of spaces into one space, and drops spaces at the ends.

@@ -1,10 +1,8 @@
-// Sends one prompt to the open ChatGPT conversation and records both sides as they happen.
-// It types only the new instruction, writes that line, waits for the reply, then writes the reply.
+// Sends one prompt to the open ChatGPT conversation and returns the reply.
+// It types only the new instruction, then waits for the reply on the page.
 
-import { randomUUID } from "node:crypto";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
@@ -29,11 +27,9 @@ export interface ChatAsk {
 export interface ChatAskSetup {
   browser: AttachedChrome;
   provider: ChatGptPage;
-  repoRoot: string;
 }
 
 export interface ChatReply {
-  sessionId: string;
   provider:
     | "chatgpt"
     | "claude"
@@ -66,7 +62,6 @@ export interface AskTarget {
 export async function askChatGpt(
   askServices: ChatAskSetup,
   askRequest: ChatAsk,
-  localClient: string,
   target?: AskTarget,
 ): Promise<ChatReply> {
   const startNew = askRequest.startNew == true;
@@ -105,11 +100,13 @@ export async function askChatGpt(
 
   if (pageConversationId != null) conversationId = pageConversationId;
 
-  await refuseRepeatedPrompt(
-    askServices.repoRoot,
-    conversationId,
-    askRequest.prompt,
-  );
+  const hasOpenConversation = conversationId != null;
+
+  if (hasOpenConversation) {
+    const openTurns = await askServices.provider.getThread(page);
+
+    refuseRepeatedPrompt(askRequest.prompt, openTurns);
+  }
   await chooseAskTools(page, target?.tools);
 
   const filePaths = target?.tools?.filePaths;
@@ -131,23 +128,6 @@ export async function askChatGpt(
   if (target?.tools?.image) imagesBefore = await countLargeImages(page);
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
-
-  const turnId = randomUUID();
-  var speaker = localClient.trim();
-
-  if (speaker.length == 0) speaker = "local";
-
-  const promptExchange: ExchangeLine = {
-    at: new Date().toISOString(),
-    turnId,
-    from: speaker,
-    to: "chatgpt",
-    text: askRequest.prompt,
-  };
-
-  if (conversationId != null) promptExchange.conversationId = conversationId;
-
-  await appendExchange(askServices.repoRoot, promptExchange);
 
   var timeoutMs = 300_000;
 
@@ -176,26 +156,7 @@ export async function askChatGpt(
 
   if (startNew) await requirePromptOnPage(page, askRequest.prompt);
 
-  var settledConversationId = pickConversationIdFromUrl(conversationUrl);
-
-  if (settledConversationId == null) settledConversationId = conversationId;
-
-  const replyExchange: ExchangeLine = {
-    at: new Date().toISOString(),
-    turnId,
-    from: "chatgpt",
-    to: speaker,
-    text: reply,
-  };
-
-  if (settledConversationId != null) {
-    replyExchange.conversationId = settledConversationId;
-  }
-
-  await appendExchange(askServices.repoRoot, replyExchange);
-
   return {
-    sessionId: turnId,
     provider: "chatgpt",
     reply,
     conversationUrl,

@@ -7,11 +7,8 @@ export type CliCommandName =
   | "doctor"
   | "status"
   | "ask"
-  | "fan-out"
+  | "ask-many"
   | "conversations"
-  | "serve"
-  | "inspect"
-  | "plan"
   | "thread"
   | "projects"
   | "tasks"
@@ -33,8 +30,6 @@ export interface CliOptionValues {
   timeout?: string;
   prompt?: string;
   startNew: boolean;
-  from?: string;
-  follow: boolean;
   model?: string;
   reasoning?: string;
   file?: string[];
@@ -65,11 +60,8 @@ const commandNames: CliCommandName[] = [
   "doctor",
   "status",
   "ask",
-  "fan-out",
+  "ask-many",
   "conversations",
-  "serve",
-  "inspect",
-  "plan",
   "thread",
   "projects",
   "tasks",
@@ -96,8 +88,6 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       timeout: { type: "string", short: "t" },
       prompt: { type: "string" },
       new: { type: "boolean" },
-      from: { type: "string" },
-      follow: { type: "boolean" },
       model: { type: "string" },
       reasoning: { type: "string" },
       file: { type: "string", multiple: true },
@@ -149,19 +139,6 @@ export function pickPromptInvocation(
   return invocation.flags.prompt;
 }
 
-export function pickInspectInvocation(
-  invocation: ParsedCliInvocation,
-): string | undefined {
-  if (invocation.positionals.length > 1)
-    throw new Error("Pass the local model with --from.");
-
-  const conversationId = invocation.positionals[0];
-
-  if (conversationId == null || conversationId.length == 0) return undefined;
-
-  return conversationId;
-}
-
 function pickFlags(parsedValues: {
   repo?: string;
   provider?: string;
@@ -173,8 +150,6 @@ function pickFlags(parsedValues: {
   timeout?: string;
   prompt?: string;
   new?: boolean;
-  from?: string;
-  follow?: boolean;
   model?: string;
   reasoning?: string;
   file?: string[];
@@ -197,7 +172,6 @@ function pickFlags(parsedValues: {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
     startNew: parsedValues.new ?? false,
-    follow: parsedValues.follow ?? false,
     search: parsedValues.search ?? false,
     image: parsedValues.image ?? false,
     research: parsedValues.research ?? false,
@@ -216,7 +190,6 @@ function pickFlags(parsedValues: {
   setStringFlag(flags, "conversation", parsedValues.conversation);
   setStringFlag(flags, "timeout", parsedValues.timeout);
   setStringFlag(flags, "prompt", parsedValues.prompt);
-  setStringFlag(flags, "from", parsedValues.from);
   setStringFlag(flags, "model", parsedValues.model);
   setStringFlag(flags, "reasoning", parsedValues.reasoning);
   setStringFlag(flags, "mode", parsedValues.mode);
@@ -239,7 +212,6 @@ type StringFlagName =
   | "conversation"
   | "timeout"
   | "prompt"
-  | "from"
   | "model"
   | "reasoning"
   | "mode"

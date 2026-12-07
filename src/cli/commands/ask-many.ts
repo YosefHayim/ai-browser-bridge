@@ -8,23 +8,23 @@ import { getSettings } from "@/cli/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";
 
-export interface FanOutTask {
+export interface AskManyTask {
   prompt: string;
   provider: string;
   conversation: string | null;
   filePaths: readonly string[] | null;
 }
 
-export async function runFanOut(
+export async function runAskMany(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const tasks = await loadFanOutTasks(positionals);
+  const tasks = await loadAskManyTasks(positionals);
   const settings = await getSettings(flags);
   const timeoutMs = pickTimeout(flags.timeout);
 
-  async function askOne(task: FanOutTask): Promise<ChatReply> {
-    const target = pickFanOutTarget(task);
+  async function askOne(task: AskManyTask): Promise<ChatReply> {
+    const target = pickAskManyTarget(task);
 
     const heldAsk = createHeldAsk(
       settings,
@@ -50,8 +50,8 @@ export async function runFanOut(
 }
 
 export async function askListedTasks(
-  tasks: readonly FanOutTask[],
-  askOne: (task: FanOutTask) => Promise<ChatReply>,
+  tasks: readonly AskManyTask[],
+  askOne: (task: AskManyTask) => Promise<ChatReply>,
 ): Promise<ChatReply[]> {
   const replies: ChatReply[] = [];
 
@@ -64,64 +64,64 @@ export async function askListedTasks(
   return replies;
 }
 
-export async function loadFanOutTasks(
+export async function loadAskManyTasks(
   positionals: readonly string[],
-): Promise<FanOutTask[]> {
+): Promise<AskManyTask[]> {
   const hasOneList = positionals.length == 1;
 
   if (hasOneList == false) {
-    throw new Error("Pass one fan-out list.");
+    throw new Error("Pass one ask-many list.");
   }
 
   const taskList = positionals[0];
   const isListMissing = taskList == null || taskList.trim().length == 0;
 
   if (isListMissing) {
-    throw new Error("Pass one fan-out list.");
+    throw new Error("Pass one ask-many list.");
   }
 
   const trimmedList = taskList.trim();
-  const fanOutList = await loadFanOutList(trimmedList);
-  const isTaskArray = Array.isArray(fanOutList);
+  const askList = await loadAskManyList(trimmedList);
+  const isTaskArray = Array.isArray(askList);
 
   if (isTaskArray == false) {
-    throw new Error("Fan-out needs a JSON array.");
+    throw new Error("Ask-many needs a JSON array.");
   }
 
-  const tasks: FanOutTask[] = [];
+  const tasks: AskManyTask[] = [];
   let taskNumber = 0;
 
-  for (const listedTask of fanOutList) {
+  for (const listedTask of askList) {
     taskNumber += 1;
 
-    tasks.push(pickFanOutTask(listedTask, taskNumber));
+    tasks.push(pickAskManyTask(listedTask, taskNumber));
   }
 
   return tasks;
 }
 
 // Inline JSON is the list. Anything that is not JSON is a path to a UTF-8 file.
-async function loadFanOutList(taskList: string): Promise<unknown> {
+async function loadAskManyList(taskList: string): Promise<unknown> {
   try {
     return JSON.parse(taskList);
   } catch {
-    let fanOutList = "";
+    let askList = "";
 
     try {
-      fanOutList = await readFile(taskList, "utf8");
+      askList = await readFile(taskList, "utf8");
     } catch {
-      throw new Error("Fan-out could not read that list.");
+      throw new Error("Ask-many could not read that list.");
     }
 
     try {
-      return JSON.parse(fanOutList);
+      return JSON.parse(askList);
     } catch {
-      throw new Error("Fan-out could not read that list.");
+      throw new Error("Ask-many could not read that list.");
     }
   }
 }
 
-function pickFanOutTask(listedTask: unknown, taskNumber: number): FanOutTask {
+function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
   var providerName = "chatgpt";
   var conversationName: string | null = null;
   var filePaths: readonly string[] | null = null;
@@ -132,7 +132,7 @@ function pickFanOutTask(listedTask: unknown, taskNumber: number): FanOutTask {
     Array.isArray(listedTask) == false;
 
   if (isTaskObject == false) {
-    throw new Error(`Fan-out task ${taskNumber} needs a prompt.`);
+    throw new Error(`Ask-many task ${taskNumber} needs a prompt.`);
   }
 
   const taskFields: Record<string, unknown> = {};
@@ -145,7 +145,7 @@ function pickFanOutTask(listedTask: unknown, taskNumber: number): FanOutTask {
   const hasPrompt = typeof prompt == "string" && prompt.length > 0;
 
   if (hasPrompt == false) {
-    throw new Error(`Fan-out task ${taskNumber} needs a prompt.`);
+    throw new Error(`Ask-many task ${taskNumber} needs a prompt.`);
   }
 
   const provider = taskFields["provider"];
@@ -154,7 +154,7 @@ function pickFanOutTask(listedTask: unknown, taskNumber: number): FanOutTask {
     const isProviderName = typeof provider == "string" && provider.length > 0;
 
     if (isProviderName == false) {
-      throw new Error(`Fan-out task ${taskNumber} needs a provider name.`);
+      throw new Error(`Ask-many task ${taskNumber} needs a provider name.`);
     }
 
     providerName = provider;
@@ -168,7 +168,7 @@ function pickFanOutTask(listedTask: unknown, taskNumber: number): FanOutTask {
 
     if (isConversationName == false) {
       throw new Error(
-        `Fan-out task ${taskNumber} needs a conversation id or title.`,
+        `Ask-many task ${taskNumber} needs a conversation id or title.`,
       );
     }
 
@@ -194,7 +194,9 @@ function pickTaskFilePaths(
   taskNumber: number,
 ): readonly string[] | null {
   if (Array.isArray(listedPaths) == false) {
-    throw new Error(`Fan-out task ${taskNumber} needs file paths as an array.`);
+    throw new Error(
+      `Ask-many task ${taskNumber} needs file paths as an array.`,
+    );
   }
 
   const filePaths: string[] = [];
@@ -204,7 +206,7 @@ function pickTaskFilePaths(
 
     if (isFilePath == false) {
       throw new Error(
-        `Fan-out task ${taskNumber} has a file path that is not a path.`,
+        `Ask-many task ${taskNumber} has a file path that is not a path.`,
       );
     }
 
@@ -218,7 +220,7 @@ function pickTaskFilePaths(
   return filePaths;
 }
 
-function pickFanOutTarget(task: FanOutTask): AskTarget {
+function pickAskManyTarget(task: AskManyTask): AskTarget {
   const target: AskTarget = {};
   const conversation = task.conversation;
   const hasConversation = conversation != null;

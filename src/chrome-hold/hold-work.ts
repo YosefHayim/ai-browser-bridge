@@ -98,18 +98,12 @@ export async function runHoldWork(
     );
 
     if (provider.id != "chatgpt") {
-      return await askSite(
-        { browser, provider, repoRoot: call.ask.repoRoot },
-        ask,
-        call.ask.speaker,
-        call.ask.target,
-      );
+      return await askSite({ browser, provider }, ask, call.ask.target);
     }
 
     return await askChatGpt(
-      { browser, provider: chatgpt, repoRoot: call.ask.repoRoot },
+      { browser, provider: chatgpt },
       ask,
-      call.ask.speaker,
       call.ask.target,
     );
   }

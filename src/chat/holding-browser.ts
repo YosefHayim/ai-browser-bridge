@@ -1,4 +1,4 @@
-// Stands in for the attached Chrome in the local MCP test.
+// Stands in for the attached Chrome in the ask tests.
 // Every page request returns the same tab.
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";

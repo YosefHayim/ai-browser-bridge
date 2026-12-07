@@ -125,9 +125,7 @@ export function parseHeldAsk(askLine: string): HeldAsk {
   }
 
   const heldAsk: HeldAsk = {
-    repoRoot: pickRequiredString(askFields, "repoRoot"),
     prompt: pickRequiredString(askFields, "prompt"),
-    speaker: pickRequiredString(askFields, "speaker"),
     target: pickAskTarget(target),
     limits: { startNew },
   };
@@ -362,7 +360,6 @@ function pickChatReply(message: Record<string, unknown>): ChatReply {
     providerName == "arena"
   ) {
     return {
-      sessionId: pickRequiredString(message, "sessionId"),
       provider: providerName,
       reply: pickRequiredString(message, "reply"),
       conversationUrl: pickRequiredString(message, "conversationUrl"),

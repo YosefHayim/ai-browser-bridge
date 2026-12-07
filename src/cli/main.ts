@@ -13,21 +13,14 @@ import {
 import { runDesignCommand } from "@/cli/commands/design.ts";
 import { runFlowCommand } from "@/cli/commands/flow.ts";
 import { runConversations } from "@/cli/commands/list-conversations.ts";
-import { startOutboundServe } from "@/mcp/local-agent.ts";
 import { runAsk } from "./commands/ask.ts";
+import { runAskMany } from "./commands/ask-many.ts";
 import { runDoctor } from "./commands/doctor.ts";
-import { runFanOut } from "./commands/fan-out.ts";
-import { runInspect } from "./commands/inspect.ts";
-import { pickPlanConversation, runPlan } from "./commands/plan.ts";
 import { runProjects } from "./commands/projects.ts";
 import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
 import { runThread } from "./commands/thread.ts";
-import {
-  parseCli,
-  pickInspectInvocation,
-  pickPromptInvocation,
-} from "./parse-args.ts";
+import { parseCli, pickPromptInvocation } from "./parse-args.ts";
 
 let readlineInterface: Interface | undefined;
 
@@ -42,9 +35,17 @@ async function main(): Promise<void> {
     case "doctor":
       await runDoctor();
       return;
-    case "status":
+    case "status": {
+      const isPageStatus = invocation.positionals[0] == "page";
+
+      if (isPageStatus) {
+        await runLivePage(invocation.flags, invocation.positionals.slice(1));
+        return;
+      }
+
       await runStatus();
       return;
+    }
     case "ask":
       await runAsk(
         invocation.flags,
@@ -52,28 +53,11 @@ async function main(): Promise<void> {
         getReadline(),
       );
       return;
-    case "fan-out":
-      await runFanOut(invocation.flags, invocation.positionals);
+    case "ask-many":
+      await runAskMany(invocation.flags, invocation.positionals);
       return;
     case "conversations":
       await runConversations(invocation.flags, invocation.positionals);
-      return;
-    case "serve":
-      await startOutboundServe();
-      return;
-    case "inspect":
-      if (invocation.positionals[0] == "page") {
-        await runLivePage(invocation.flags, invocation.positionals.slice(1));
-        return;
-      }
-
-      await runInspect(invocation.flags, pickInspectInvocation(invocation));
-      return;
-    case "plan":
-      await runPlan(
-        invocation.flags,
-        pickPlanConversation(invocation.positionals),
-      );
       return;
     case "thread":
       await runThread(invocation.flags, invocation.positionals);

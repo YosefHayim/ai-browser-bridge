@@ -16,9 +16,7 @@ export interface AskLimits {
 }
 
 export interface HeldAsk {
-  repoRoot: string;
   prompt: string;
-  speaker: string;
   target: AskTarget;
   limits: AskLimits;
 }
