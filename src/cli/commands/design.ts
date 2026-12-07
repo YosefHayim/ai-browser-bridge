@@ -1,14 +1,17 @@
 // Runs one Claude Design operation through the shared Chrome hold.
 // Design is not a chat site, so a chat provider is refused.
 
-import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
+import {
+  callThroughChromeHold,
+  type HoldCall,
+} from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import {
   type DesignActionExtras,
   pickDesignAction,
 } from "@/providers/design/design-action.ts";
-import { pickHoldAddress } from "../fresh-hold.ts";
-import type { CliOptionValues } from "../parse-args.ts";
 import { describeHoldAnswer } from "./print-held.ts";
 
 export async function runDesignCommand(

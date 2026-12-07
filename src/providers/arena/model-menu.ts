@@ -7,7 +7,7 @@ import {
   chooseListedModel,
   type ListedChoiceMenu,
   type ListedModelClick,
-} from "@/providers/chat/browser-chat.ts";
+} from "@/providers/shared-page/browser-chat.ts";
 
 // The picker loses aria-label="Model" when no model is picked, so match its stable marker.
 const ARENA_MODEL_PICKER_SELECTOR = 'button[data-perf-target="model_picker"]';

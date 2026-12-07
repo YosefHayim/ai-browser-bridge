@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
-import {
-  clickListedModel,
-  getListedModelNames,
-  type ListedModelClick,
-} from "@/providers/chat/browser-chat.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { claude } from "@/providers/claude/claude.ts";
 import { duck } from "@/providers/duck/duck-provider.ts";
 import { gemini } from "@/providers/gemini/gemini.ts";
+import {
+  clickListedModel,
+  getListedModelNames,
+  type ListedModelClick,
+} from "@/providers/shared-page/browser-chat.ts";
 
 const claudeChoiceSelector = '[role="menuitem"], [role="menuitemradio"]';
 const duckChoiceSelector =

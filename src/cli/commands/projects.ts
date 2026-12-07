@@ -1,7 +1,8 @@
 // Lists, creates, renames, files, and deletes ChatGPT projects.
 // A dry run prints the matches and moves nothing. Delete confirms on the projects page.
 
-import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
+import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
 import {
   type ChatFiling,
@@ -13,9 +14,8 @@ import {
   type ProjectReport,
 } from "@/providers/chatgpt/project-list.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
-import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
-import { pickProjectDeleteWords, runDesk } from "./chat-desk-command.ts";
+import { pickProjectDeleteWords, runDesk } from "./chat-desk.ts";
 
 export async function runProjects(
   flags: CliOptionValues,

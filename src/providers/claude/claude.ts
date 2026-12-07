@@ -1,13 +1,13 @@
 // The signed-in Claude chat. The page functions stay here because
 // Playwright sends them into the page, where they cannot see this file.
 
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   BrowserChat,
   clickListedModel,
   getListedModelNames,
   type SidebarLink,
-} from "@/providers/chat/browser-chat.ts";
-import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+} from "@/providers/shared-page/browser-chat.ts";
 
 export const claude = new BrowserChat({
   homeUrl: "https://claude.ai/",

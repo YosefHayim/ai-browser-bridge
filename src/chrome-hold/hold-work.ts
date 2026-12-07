@@ -3,7 +3,6 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
-import type { HoldCall } from "@/browser/hold-call.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { askChatGpt, createChatAsk } from "@/chat/ask-chatgpt.ts";
 import { askSite } from "@/chat/ask-site.ts";
@@ -12,20 +11,21 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
+import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
-import {
-  setupClaudeConnector,
-  setupGrokConnector,
-} from "@/providers/connectors/site-connector.ts";
 import { design } from "@/providers/design/design.ts";
 import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/flow-action.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
+import {
+  setupClaudeConnector,
+  setupGrokConnector,
+} from "@/providers/sites/site-connector.ts";
 
 export async function runHoldWork(
   browser: AttachedChrome,

@@ -1,12 +1,12 @@
 // The signed-in Perplexity chat. The page functions stay here because
 // Playwright sends them into the page, where they cannot see this file.
 
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   BrowserChat,
   clickListedModel,
   getListedModelNames,
-} from "@/providers/chat/browser-chat.ts";
-import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+} from "@/providers/shared-page/browser-chat.ts";
 
 export const perplexity = new BrowserChat({
   homeUrl: "https://www.perplexity.ai/",

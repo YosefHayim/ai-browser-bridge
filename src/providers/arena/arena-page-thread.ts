@@ -2,8 +2,8 @@
 // The text comes from the page, not from the saved exchange log.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { collapsePageWords } from "@/providers/chat/page-text.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
 
 export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
   const listedTurns = await page.evaluate(getArenaTurns);

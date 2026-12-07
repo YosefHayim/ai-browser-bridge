@@ -4,13 +4,13 @@
 import { mkdir, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
+import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   ChromeHold,
   getChromeHoldSocketPath,
   openHoldSocket,
   parseHoldCall,
-} from "@/browser/chrome-hold.ts";
-import { ReplyListener } from "@/chat/reply-listener.ts";
+} from "@/chrome-hold/chrome-hold.ts";
 
 class HoldReplyForwarder extends ReplyListener {
   private readonly socket: Socket;

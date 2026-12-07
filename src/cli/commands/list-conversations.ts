@@ -1,12 +1,15 @@
 // Lists ChatGPT conversations from the terminal.
 // A fuzzy query ranks titles. rename, archive, move, loose, and history use the desk.
 
-import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
+import {
+  callThroughChromeHold,
+  type HoldCall,
+} from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
-import { pickHoldAddress } from "../fresh-hold.ts";
-import type { CliOptionValues } from "../parse-args.ts";
-import { pickConversationDeskWords, runDesk } from "./chat-desk-command.ts";
+import { pickConversationDeskWords, runDesk } from "./chat-desk.ts";
 
 export async function runConversations(
   flags: CliOptionValues,

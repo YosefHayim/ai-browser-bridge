@@ -8,6 +8,11 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import {
+  type AttachedChrome,
+  PlaywrightChromeController,
+} from "@/browser/attach-chrome.ts";
+import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
@@ -22,11 +27,6 @@ import {
   pickDesignAction,
 } from "@/providers/design/design-action.ts";
 import { pickFlowAction } from "@/providers/flow/flow-action.ts";
-import {
-  type AttachedChrome,
-  PlaywrightChromeController,
-} from "./attach-chrome.ts";
-import { openBridgeChrome } from "./bridge-chrome.ts";
 import type {
   AskLimits,
   HeldAsk,
@@ -203,7 +203,7 @@ export function startDetachedChromeHold(): void {
   const packageRoot = fileURLToPath(new URL("../..", import.meta.url));
   const tsxCli = join(packageRoot, "node_modules", "tsx", "dist", "cli.mjs");
   const holdScript = fileURLToPath(
-    new URL("../cli/hold-chrome.ts", import.meta.url),
+    new URL("./hold-chrome.ts", import.meta.url),
   );
   const child = spawn(process.execPath, [tsxCli, holdScript], {
     detached: true,

@@ -6,13 +6,13 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   clickListedModel,
   getListedModelNames,
-} from "@/providers/chat/browser-chat.ts";
+} from "@/providers/shared-page/browser-chat.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/chat/conversation-url.ts";
-import { collapsePageWords } from "@/providers/chat/page-text.ts";
-import { rankConversations } from "@/providers/chat/rank-conversation-titles.ts";
+} from "@/providers/shared-page/conversation-url.ts";
+import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
+import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";

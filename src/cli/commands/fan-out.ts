@@ -2,8 +2,8 @@
 // One task at a time, in order, then prints the replies as a JSON array.
 
 import { readFile } from "node:fs/promises";
-import { askThroughChromeHold } from "@/browser/chrome-hold.ts";
 import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
+import { askThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";

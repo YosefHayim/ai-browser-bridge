@@ -3,7 +3,7 @@
 
 import type { ExchangeLine } from "@/chat/exchange-log.ts";
 import { getExchanges } from "@/chat/exchange-log.ts";
-import { isWhitespaceCharacter } from "@/parse/text-characters.ts";
+import { isWhitespaceCharacter } from "@/common/text-characters.ts";
 
 const shortQuoteLength = 240;
 const minimumRepeatedTurn = 40;

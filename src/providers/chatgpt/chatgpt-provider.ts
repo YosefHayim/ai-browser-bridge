@@ -3,7 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
-import { stopOpenReply } from "@/providers/chat/browser-chat.ts";
+import { stopOpenReply } from "@/providers/shared-page/browser-chat.ts";
 import {
   pickSiteId,
   pickSiteLabel,

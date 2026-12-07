@@ -1,13 +1,16 @@
 // Prints the turns on the open ChatGPT page.
 // Pass a conversation id or title to open that thread first.
 
-import { callThroughChromeHold, type HoldCall } from "@/browser/chrome-hold.ts";
+import {
+  callThroughChromeHold,
+  type HoldCall,
+} from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings } from "@/cli/settings.ts";
 import {
   describePageThread,
   type PageTurn,
 } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runThread(

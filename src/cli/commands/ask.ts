@@ -2,16 +2,16 @@
 // One prompt prints the reply as JSON, and an open terminal keeps the same conversation while the reply grows.
 
 import type { Interface } from "node:readline/promises";
-import {
-  type AskLimits,
-  askThroughChromeHold,
-  type HeldAsk,
-} from "@/browser/chrome-hold.ts";
 import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
 import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
+import {
+  type AskLimits,
+  askThroughChromeHold,
+  type HeldAsk,
+} from "@/chrome-hold/chrome-hold.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";

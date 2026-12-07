@@ -5,7 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { collapsePageWords } from "@/providers/chat/page-text.ts";
+import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
 
 const clipMenuSelector = '[data-bridge-kebab="1"]';
 const projectMenuSelector = '[data-bridge-more="1"]';

@@ -4,8 +4,8 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { BrowserChat } from "@/providers/chat/browser-chat.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { BrowserChat } from "@/providers/shared-page/browser-chat.ts";
 
 const sendCircle = "div.ds-button--primary.ds-button--circle";
 

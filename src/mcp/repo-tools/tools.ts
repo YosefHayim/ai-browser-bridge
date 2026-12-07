@@ -6,12 +6,12 @@ import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { promisify } from "node:util";
-import { isMissingFile } from "@/files/is-missing-file.ts";
+import { isMissingFile } from "@/common/is-missing-file.ts";
 import {
   isWhitespaceCharacter,
   isWordBoundary,
   isWordCharacter,
-} from "@/parse/text-characters.ts";
+} from "@/common/text-characters.ts";
 import {
   pickArgumentFields,
   pickChoice,

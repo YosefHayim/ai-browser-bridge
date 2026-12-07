@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import {
   getFuzzyScore,
   rankConversations,
-} from "@/providers/chat/rank-conversation-titles.ts";
+} from "@/providers/shared-page/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
 describe("getFuzzyScore", () => {

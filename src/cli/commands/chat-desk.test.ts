@@ -8,7 +8,7 @@ import {
   pickRewindWords,
   pickSetupConnectorWords,
   pickTasksWords,
-} from "./chat-desk-command.ts";
+} from "./chat-desk.ts";
 
 describe("chat desk command words", () => {
   test("maps project delete and conversation changes", () => {

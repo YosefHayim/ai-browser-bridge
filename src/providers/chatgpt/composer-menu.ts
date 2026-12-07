@@ -8,7 +8,7 @@ import {
   confirmListedModel,
   getListedModelNames,
   pickListedMenuName,
-} from "@/providers/chat/browser-chat.ts";
+} from "@/providers/shared-page/browser-chat.ts";
 
 export type ComposerMenu = "model" | "reasoning";
 

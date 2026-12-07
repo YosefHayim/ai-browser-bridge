@@ -2,14 +2,14 @@
 // It starts the MCP server, opens an ngrok HTTPS address, and shows that address on the plugins page.
 
 import type { Interface } from "node:readline/promises";
-import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
+import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { startNgrokTunnel } from "@/mcp/ngrok-tunnel.ts";
 import { SessionApprovals } from "@/mcp/repo-tools/approvals.ts";
 import { startInboundMcpServer } from "@/mcp/repo-tools/server.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import { ReadlineApprovalPrompt } from "../approval-prompt.ts";
-import { pickHoldAddress } from "../fresh-hold.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runConnect(

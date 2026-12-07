@@ -6,13 +6,13 @@ import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { appendExchange, type ExchangeLine } from "@/chat/exchange-log.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
-import { pickPathSegment } from "@/providers/chat/conversation-url.ts";
+import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
+import { pickPathSegment } from "@/providers/shared-page/conversation-url.ts";
 import {
   countLargeImages,
   waitForImageReply,
-} from "@/providers/chat/large-image.ts";
-import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
+} from "@/providers/shared-page/large-image.ts";
 import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";

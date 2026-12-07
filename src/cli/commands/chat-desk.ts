@@ -1,12 +1,12 @@
 // Runs a ChatGPT desk action through the shared Chrome hold.
 // Projects, conversations, tasks, files, rewind, and the connector each map onto one desk verb.
 
-import { callThroughChromeHold } from "@/browser/chrome-hold.ts";
+import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
-import { pickHoldAddress } from "../fresh-hold.ts";
-import type { CliOptionValues } from "../parse-args.ts";
 import { describeHoldAnswer } from "./print-held.ts";
 
 export async function runTasks(

@@ -9,7 +9,7 @@ import {
   getListedModelNames,
   type ListedChoiceMenu,
   stopOpenReply,
-} from "@/providers/chat/browser-chat.ts";
+} from "@/providers/shared-page/browser-chat.ts";
 import {
   type ChatSite,
   pickSiteId,

@@ -11,17 +11,17 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/chat/conversation-url.ts";
-import { collapsePageWords } from "@/providers/chat/page-text.ts";
-import { rankConversations } from "@/providers/chat/rank-conversation-titles.ts";
+} from "@/providers/shared-page/conversation-url.ts";
+import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
+import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
 import {
   getSettledReplies,
   waitForSettledReply,
-} from "@/providers/chat/settled-replies.ts";
-import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+} from "@/providers/shared-page/settled-replies.ts";
 import {
   type ChatSite,
   pickSiteId,

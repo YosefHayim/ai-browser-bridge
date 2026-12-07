@@ -9,12 +9,6 @@ import {
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import {
-  type AskLimits,
-  askThroughChromeHold,
-  callThroughChromeHold,
-  type HoldCall,
-} from "@/browser/chrome-hold.ts";
-import {
   type AskTarget,
   type AskTools,
   askChatGpt,
@@ -30,6 +24,12 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
+import {
+  type AskLimits,
+  askThroughChromeHold,
+  callThroughChromeHold,
+  type HoldCall,
+} from "@/chrome-hold/chrome-hold.ts";
 import { findRepoRoot } from "@/cli/settings.ts";
 import {
   type ChatGptPage,

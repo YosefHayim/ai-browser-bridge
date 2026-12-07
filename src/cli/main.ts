@@ -2,22 +2,22 @@
 // It parses the arguments, runs that command, and prints a short error if the command fails.
 
 import { createInterface, type Interface } from "node:readline/promises";
-import { startOutboundServe } from "@/mcp/local-agent.ts";
-import { runAsk } from "./commands/ask.ts";
 import {
   runConnector,
   runDownload,
   runLivePage,
   runRewind,
   runTasks,
-} from "./commands/chat-desk-command.ts";
+} from "@/cli/commands/chat-desk.ts";
+import { runDesignCommand } from "@/cli/commands/design.ts";
+import { runFlowCommand } from "@/cli/commands/flow.ts";
+import { runConversations } from "@/cli/commands/list-conversations.ts";
+import { startOutboundServe } from "@/mcp/local-agent.ts";
+import { runAsk } from "./commands/ask.ts";
 import { runConnect } from "./commands/connect.ts";
-import { runDesignCommand } from "./commands/design-command.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import { runFanOut } from "./commands/fan-out.ts";
-import { runFlowCommand } from "./commands/flow-command.ts";
 import { runInspect } from "./commands/inspect.ts";
-import { runConversations } from "./commands/list-conversations-command.ts";
 import { pickPlanConversation, runPlan } from "./commands/plan.ts";
 import { runProjects } from "./commands/projects.ts";
 import { runStatus } from "./commands/status.ts";

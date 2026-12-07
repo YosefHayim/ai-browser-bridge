@@ -3,13 +3,13 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { getSidebarLinks } from "@/providers/chat/browser-chat.ts";
+import { getSidebarLinks } from "@/providers/shared-page/browser-chat.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/chat/conversation-url.ts";
-import { collapsePageWords } from "@/providers/chat/page-text.ts";
-import { rankConversations } from "@/providers/chat/rank-conversation-titles.ts";
+} from "@/providers/shared-page/conversation-url.ts";
+import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
+import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import { ARENA_COMPOSER_SELECTOR } from "./arena-composer.ts";
 

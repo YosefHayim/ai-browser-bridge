@@ -1,7 +1,7 @@
 // Copies the Chrome address a command asked for.
 // An empty address means the shared bridge Chrome.
 
-import type { HoldAddress } from "@/browser/hold-call.ts";
+import type { HoldAddress } from "@/chrome-hold/hold-call.ts";
 
 export function pickHoldAddress(
   settings: HoldAddress,

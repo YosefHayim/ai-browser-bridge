@@ -14,7 +14,7 @@ import {
   toNodeHandler,
 } from "@modelcontextprotocol/node";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { isWhitespaceCharacter } from "@/parse/text-characters.ts";
+import { isWhitespaceCharacter } from "@/common/text-characters.ts";
 import {
   createToolRateLimiter,
   type McpToolReply,
