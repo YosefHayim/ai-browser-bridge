@@ -1,6 +1,6 @@
 {
   "name": "ai-browser-bridge",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "Drive the chat sites you are signed in to in Chrome from the terminal: ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek, Duck.ai, Arena, Google Flow, and Claude Design.",
   "type": "module",
   "packageManager": "pnpm@12.17.0",
@@ -14,6 +14,18 @@
     "dist",
     "SKILL.md"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YosefHayim/ai-browser-bridge.git"
+  },
+  "homepage": "https://github.com/YosefHayim/ai-browser-bridge#readme",
+  "bugs": {
+    "url": "https://github.com/YosefHayim/ai-browser-bridge/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "scripts": {
     "bridge": "tsx src/cli/main.ts",
     "dev": "tsx watch src/cli/main.ts",
