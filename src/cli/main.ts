@@ -16,6 +16,7 @@ import { runConversations } from "@/cli/commands/list-conversations.ts";
 import { getBridgeHelp, getCommandHelp } from "./command-help.ts";
 import { runAsk } from "./commands/ask.ts";
 import { runAskMany } from "./commands/ask-many.ts";
+import { runAskSeries } from "./commands/ask-series.ts";
 import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import { runProjects } from "./commands/projects.ts";
@@ -68,6 +69,9 @@ async function main(): Promise<void> {
       return;
     case "ask-many":
       await runAskMany(invocation.flags, invocation.positionals);
+      return;
+    case "ask-series":
+      await runAskSeries(invocation.flags, invocation.positionals);
       return;
     case "conversations":
       await runConversations(invocation.flags, invocation.positionals);

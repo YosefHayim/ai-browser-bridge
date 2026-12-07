@@ -42,6 +42,15 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
       'Each task is { "prompt", "provider", "conversation", "filePaths" }.',
     ],
   },
+  "ask-series": {
+    summary: "Ask a list of ChatGPT prompts in order, in one conversation.",
+    usageLines: [
+      "bridge ask-series <list.json> [--new | --conversation <id or title>]",
+      "bridge ask-series <list.json> --image --out <folder>",
+      'The list is [{ "label", "prompt", "filePaths", "images" }] or { "project", "intro", "prompts" }.',
+      "A rerun continues after the last finished prompt. --new starts over.",
+    ],
+  },
   conversations: {
     summary: "List, search, or change conversations.",
     usageLines: [
