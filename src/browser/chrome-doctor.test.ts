@@ -69,9 +69,19 @@ describe("listChromeExecutablePaths", () => {
 });
 
 describe("diagnoseChrome", () => {
-  test("always returns setup guidance", () => {
-    const chromeReport = diagnoseChrome();
+  test("reports the version of the first program that answers", () => {
+    const chromeReport = diagnoseChrome(["/no/such/chrome", process.execPath]);
 
-    expect(chromeReport.guidanceLines.length).toBeGreaterThan(0);
+    expect(chromeReport.installedVersion).toBe(process.version);
+    expect(chromeReport.guidanceLines[0]).toBe(`${process.version} found.`);
+  });
+
+  test("gives install guidance when no program answers", () => {
+    const chromeReport = diagnoseChrome(["/no/such/chrome"]);
+
+    expect(chromeReport.installedVersion).toBeUndefined();
+    expect(chromeReport.guidanceLines[0]).toBe(
+      "Google Chrome was not found in the usual locations.",
+    );
   });
 });
