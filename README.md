@@ -13,12 +13,21 @@ A CLI and MCP bridge that drives ChatGPT in a Chrome profile the bridge keeps. T
 - `bridge serve`: expose the same ask/search abilities to a local coding agent over stdio MCP. `ask_chatgpt` continues the active conversation. When the client sends a progress token, each progress message is the full reply so far. Ask, search, thread, and projects share one Chrome connection.
 - `bridge inspect`: show the saved conversation between ChatGPT and a local agent, including the thread size and the latest local prompt. `--follow` keeps printing new lines as they are sent. `--from` keeps one local agent, such as `opencode`.
 - `bridge plan`: print the latest turn whose text starts with `Plan:`.
+- `bridge skill install` and `bridge skill remove`: copy the packaged `SKILL.md` into a coding agent's skills folder, or remove it. Name each agent with `--claude`, `--codex`, or `--grok`. The file goes under your home folder, under the repo root with `--project`, or into any skills folder with `--path`. A linked skill folder is left alone.
 
 `serve` uses the MCP TypeScript SDK v2. There is no separate login command. The bridge starts Chrome with the profile at `~/.ai-browser-bridge/chrome-profile`. Sign in to ChatGPT there once. Later commands reuse that Chrome and do not ask for debugging permission. Firefox and Safari are not tested.
 
 ## Setup
 
-Needs **Node.js 24.11+**, **pnpm**, and **Google Chrome 144+**. This bridge drives Chrome only. It is not tested on Firefox or Safari.
+Needs **Node.js 24.11+** and **Google Chrome 144+**. This bridge drives Chrome only. It is not tested on Firefox or Safari.
+
+```bash
+npm install -g ai-browser-bridge
+bridge doctor
+bridge skill install --claude
+```
+
+To work on the code, use **pnpm**:
 
 ```bash
 pnpm install
@@ -61,6 +70,10 @@ pnpm bridge inspect --follow
 pnpm bridge inspect <conversation-id> --from opencode
 pnpm bridge plan
 pnpm bridge plan <conversation-id>
+pnpm bridge skill install --claude --codex
+pnpm bridge skill install --grok --project
+pnpm bridge skill install --path ./my-skills
+pnpm bridge skill remove --claude
 ```
 
 `ask` and `serve` append each prompt when it is sent and each reply when it settles to `<repo>/.bridge/sessions/exchanges.jsonl`. `inspect` reads that file and does not open Chrome. `--follow` waits for new lines until you stop it. `--json` prints the turns as JSON, one object per line while following.

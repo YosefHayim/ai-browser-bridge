@@ -20,6 +20,7 @@ import { runFanOut } from "./commands/fan-out.ts";
 import { runInspect } from "./commands/inspect.ts";
 import { pickPlanConversation, runPlan } from "./commands/plan.ts";
 import { runProjects } from "./commands/projects.ts";
+import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
 import { runThread } from "./commands/thread.ts";
 import {
@@ -97,6 +98,9 @@ async function main(): Promise<void> {
       return;
     case "design":
       await runDesignCommand(invocation.flags, invocation.positionals);
+      return;
+    case "skill":
+      await runSkill(invocation.flags, invocation.positionals);
       return;
   }
 }

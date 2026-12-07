@@ -19,7 +19,8 @@ export type CliCommandName =
   | "rewind"
   | "connector"
   | "flow"
-  | "design";
+  | "design"
+  | "skill";
 
 export interface CliOptionValues {
   repo?: string;
@@ -47,6 +48,11 @@ export interface CliOptionValues {
   effort?: string;
   template?: string;
   out?: string;
+  claude?: boolean;
+  codex?: boolean;
+  grok?: boolean;
+  project?: boolean;
+  path?: string;
 }
 
 export interface ParsedCliInvocation {
@@ -72,6 +78,7 @@ const commandNames: CliCommandName[] = [
   "connector",
   "flow",
   "design",
+  "skill",
 ];
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
@@ -104,6 +111,11 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       effort: { type: "string" },
       template: { type: "string" },
       out: { type: "string" },
+      claude: { type: "boolean" },
+      codex: { type: "boolean" },
+      grok: { type: "boolean" },
+      project: { type: "boolean" },
+      path: { type: "string" },
     },
   });
 
@@ -176,6 +188,11 @@ function pickFlags(parsedValues: {
   effort?: string;
   template?: string;
   out?: string;
+  claude?: boolean;
+  codex?: boolean;
+  grok?: boolean;
+  project?: boolean;
+  path?: string;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -186,6 +203,10 @@ function pickFlags(parsedValues: {
     research: parsedValues.research ?? false,
     dryRun: parsedValues["dry-run"] ?? false,
     stop: parsedValues.stop ?? false,
+    claude: parsedValues.claude ?? false,
+    codex: parsedValues.codex ?? false,
+    grok: parsedValues.grok ?? false,
+    project: parsedValues.project ?? false,
   };
   setStringFlag(flags, "repo", parsedValues.repo);
   setStringFlag(flags, "provider", parsedValues.provider);
@@ -204,6 +225,7 @@ function pickFlags(parsedValues: {
   setStringFlag(flags, "effort", parsedValues.effort);
   setStringFlag(flags, "template", parsedValues.template);
   setStringFlag(flags, "out", parsedValues.out);
+  setStringFlag(flags, "path", parsedValues.path);
 
   return flags;
 }
@@ -224,7 +246,8 @@ type StringFlagName =
   | "scrolls"
   | "effort"
   | "template"
-  | "out";
+  | "out"
+  | "path";
 
 function setFileFlag(
   flags: CliOptionValues,
