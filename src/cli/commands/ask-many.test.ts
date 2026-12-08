@@ -211,6 +211,108 @@ describe("loadAskManyTasks", () => {
     }
   });
 
+  test("reads search and research for a site that has them", async () => {
+    const tasks = await loadAskManyTasks([
+      JSON.stringify([
+        {
+          prompt: "facts",
+          provider: "perplexity",
+          search: true,
+          research: true,
+        },
+        {
+          prompt: "check",
+          provider: "gemini",
+          search: true,
+          filePaths: ["notes.txt"],
+        },
+      ]),
+    ]);
+
+    expect(
+      tasks.map(function pickTarget(task) {
+        return task.target;
+      }),
+    ).toEqual([
+      { tools: { search: true, image: false, research: true } },
+      {
+        tools: {
+          search: true,
+          image: false,
+          research: false,
+          filePaths: ["notes.txt"],
+        },
+      },
+    ]);
+  });
+
+  test("sends no tools when every switch is off", async () => {
+    const tasks = await loadAskManyTasks([
+      JSON.stringify([{ prompt: "hi", search: false, research: false }]),
+    ]);
+
+    expect(tasks[0]?.target).toEqual({});
+  });
+
+  test("throws when search is not true or false", async () => {
+    const taskList = JSON.stringify([{ prompt: "hi", search: "yes" }]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      'Ask-many task 1 needs "search" as true or false.',
+    );
+  });
+
+  test("throws when research is not true or false", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "perplexity", research: 1 },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      'Ask-many task 1 needs "research" as true or false.',
+    );
+  });
+
+  test("throws when a site has no search", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "claude", search: true },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Claude ask does not take --search.",
+    );
+  });
+
+  test("throws when a site has no research", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "gemini", research: true },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Gemini ask does not take --research.",
+    );
+  });
+
+  test("refuses the whole list when a later task asks for a missing tool", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "fine", provider: "perplexity", search: true },
+      { prompt: "bad", provider: "claude", research: true },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Claude ask does not take --research.",
+    );
+  });
+
+  test("still refuses search when the file list is empty", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "claude", filePaths: [], search: true },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Claude ask does not take --search.",
+    );
+  });
+
   test("throws when a task has both new and conversation", async () => {
     const taskList = JSON.stringify([
       { prompt: "hi", new: true, conversation: "kept" },
