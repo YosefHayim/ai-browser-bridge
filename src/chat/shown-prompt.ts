@@ -35,14 +35,18 @@ export async function requirePromptOnPage(
 // Pages add words around the prompt, such as "You said" before it or
 // "Show more" after it, and may join its lines with no space. Perplexity shows
 // the prompt as a formatted list, so "1. " and "- " at a line start are gone.
+// Claude and Perplexity show "**bold**" as bold words and "### Title" as a
+// heading, so those marks are gone too. Both sides lose the same marks.
 // Every prompt line must still show, in the order it was sent.
 export function isPromptShown(shownTurn: string, prompt: string): boolean {
-  const shownWords = removeSpaces(shownTurn);
+  const shownWords = removeSpaces(dropFormattingMarks(shownTurn));
   let searchFrom = 0;
   let checkedLineCount = 0;
 
   for (const promptLine of prompt.split("\n")) {
-    const lineWords = removeSpaces(dropListMarker(promptLine));
+    const lineWords = removeSpaces(
+      dropFormattingMarks(dropListMarker(promptLine)),
+    );
     const isBlankLine = lineWords.length == 0;
 
     if (isBlankLine) continue;
@@ -60,6 +64,23 @@ export function isPromptShown(shownTurn: string, prompt: string): boolean {
   const hasCheckedLine = checkedLineCount > 0;
 
   return hasCheckedLine;
+}
+
+// Drops the marks a page turns into formatting: "*" and "_" for bold and
+// italic, "`" for code, "#" for a heading, "~" for strike-through.
+// "**The chain** (English)" becomes "The chain (English)".
+function dropFormattingMarks(words: string): string {
+  let plainWords = "";
+
+  for (const character of words) {
+    const isFormattingMark = "*_`#~".includes(character);
+
+    if (isFormattingMark) continue;
+
+    plainWords += character;
+  }
+
+  return plainWords;
 }
 
 // Drops the list marker a formatted page hides at the start of a line:

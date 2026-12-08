@@ -38,6 +38,23 @@ describe("isPromptShown", () => {
     expect(isPromptShown(shownTurn, listPrompt)).toBe(true);
   });
 
+  test("finds a prompt whose bold marks and heading marks the page dropped", () => {
+    // Claude shows "**The customer**" as bold words and "### <niche>" as a plain line.
+    const markdownPrompt =
+      "Use this format:\n### <niche>\n**The customer** (English, 2 lines): who they are.\n**The ad** (Hebrew, 3–5 lines): נמאס לך?\nUse `code` and _italic_ words.";
+    const shownTurn =
+      "Use this format: <niche> The customer (English, 2 lines): who they are. The ad (Hebrew, 3–5 lines): נמאס לך? Use code and italic words.";
+
+    expect(isPromptShown(shownTurn, markdownPrompt)).toBe(true);
+  });
+
+  test("refuses a page that shows other words under the same marks", () => {
+    const markdownPrompt = "**The customer** (English): who they are.";
+    const shownTurn = "The buyer (English): who they are.";
+
+    expect(isPromptShown(shownTurn, markdownPrompt)).toBe(false);
+  });
+
   test.each([
     ["2024 was a good year.", "was a good year."],
     ["-5 degrees outside.", "5 degrees outside."],
