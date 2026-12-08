@@ -5,13 +5,17 @@
 import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
 import { refuseFailedReply } from "./failed-reply.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
 export async function getReplies(page: ChromeTab): Promise<string[]> {
-  const replies = await page.evaluate(getAssistantReplies);
-  const uniqueReplies = new Set(replies);
+  const replies = await getAnswerWordsFromPage(page, getAssistantReplies);
+  const uniqueReplies = new Set(replies.map(tidyAnswerWords));
 
   return [...uniqueReplies];
 }
@@ -243,25 +247,7 @@ function getAssistantReplies(): string[] {
   }
 
   for (const answerNode of answerNodes) {
-    // Collapsed DOM whitespace makes duplicate replies compare reliably.
-    // "The\n  branch" becomes "The branch".
-    const spacedReply = answerNode.textContent ?? "";
-    let reply = "";
-    let wasPreviousSpace = false;
-
-    for (const character of spacedReply) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (space) {
-        wasPreviousSpace = reply.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) reply += " ";
-
-      wasPreviousSpace = false;
-      reply += character;
-    }
+    const reply = window.bridgeReadAnswerWords(answerNode);
     const isReplyEmpty = reply.length == 0;
 
     if (isReplyEmpty) continue;

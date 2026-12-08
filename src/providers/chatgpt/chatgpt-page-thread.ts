@@ -2,6 +2,10 @@
 // The text comes from the page itself.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
 import { type FailedReply, getFailedReply } from "./failed-reply.ts";
 
 // Replying while ChatGPT still writes the answer, done once it has finished,
@@ -16,7 +20,15 @@ export interface PageTurn {
 }
 
 export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
-  const turns = await page.evaluate(getPageTurns);
+  const pageTurns = await getAnswerWordsFromPage(page, getPageTurns);
+  const turns: PageTurn[] = [];
+
+  for (const pageTurn of pageTurns) {
+    turns.push({
+      speaker: pageTurn.speaker,
+      text: tidyAnswerWords(pageTurn.text),
+    });
+  }
   const failedReply = await getFailedReply(page, false);
 
   if (failedReply != null) addFailedReply(turns, failedReply);
@@ -105,9 +117,7 @@ function getPageTurns(): PageTurn[] {
   const turns: PageTurn[] = [];
   const units = document.querySelectorAll("[data-content-search-unit-key]");
   var speaker = "";
-  var spacedWords = "";
-  var collapsedWords = "";
-  var wasPreviousSpace = false;
+  var answerWords = "";
   var messageNode: Element | null = null;
 
   for (const unit of units) {
@@ -128,42 +138,26 @@ function getPageTurns(): PageTurn[] {
       messageNode = unit.querySelector("[data-thread-reading-passage]");
     }
 
-    spacedWords = unit.textContent ?? "";
-
-    if (messageNode != null) spacedWords = messageNode.textContent ?? "";
-
-    // Collapsed DOM whitespace makes the same turn compare reliably.
-    // "The\n  branch" becomes "The branch".
-    collapsedWords = "";
-    wasPreviousSpace = false;
-
-    for (const character of spacedWords) {
-      const space = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (space) {
-        wasPreviousSpace = collapsedWords.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) collapsedWords += " ";
-
-      wasPreviousSpace = false;
-      collapsedWords += character;
+    if (messageNode == null) {
+      answerWords = window.bridgeReadAnswerWords(unit);
+    } else {
+      answerWords = window.bridgeReadAnswerWords(messageNode);
     }
 
-    if (collapsedWords.startsWith("You said:")) {
-      collapsedWords = collapsedWords.slice("You said:".length).trim();
+    // The turn wrapper includes the screen-reader label, such as "You said:".
+    if (answerWords.startsWith("You said:")) {
+      answerWords = answerWords.slice("You said:".length).trim();
     }
 
-    if (collapsedWords.startsWith("ChatGPT said:")) {
-      collapsedWords = collapsedWords.slice("ChatGPT said:".length).trim();
+    if (answerWords.startsWith("ChatGPT said:")) {
+      answerWords = answerWords.slice("ChatGPT said:".length).trim();
     }
 
-    const isTurnBlank = collapsedWords.length == 0;
+    const isTurnBlank = answerWords.length == 0;
 
     if (isTurnBlank) continue;
 
-    turns.push({ speaker, text: collapsedWords });
+    turns.push({ speaker, text: answerWords });
   }
 
   return turns;

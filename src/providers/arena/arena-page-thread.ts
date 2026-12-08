@@ -3,19 +3,22 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
+import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
 
 export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
-  const listedTurns = await page.evaluate(getArenaTurns);
+  const listedTurns = await getAnswerWordsFromPage(page, getArenaTurns);
   const turns: PageTurn[] = [];
 
   for (const turn of listedTurns) {
-    const collapsedTurn = collapsePageWords(turn.text);
-    const isEmpty = collapsedTurn.length == 0;
+    const tidyTurn = tidyAnswerWords(turn.text);
+    const isEmpty = tidyTurn.length == 0;
 
     if (isEmpty) continue;
 
-    turns.push({ speaker: turn.speaker, text: collapsedTurn });
+    turns.push({ speaker: turn.speaker, text: tidyTurn });
   }
 
   return turns;
@@ -55,7 +58,7 @@ function getArenaTurns(): ListedTurn[] {
 
     if (isUser) speaker = "You";
 
-    turns.push({ speaker, text: proseNode.textContent ?? "" });
+    turns.push({ speaker, text: window.bridgeReadAnswerWords(proseNode) });
   }
 
   // The chat list is newest-first in the DOM. Callers expect the oldest turn first.

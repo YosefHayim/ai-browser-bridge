@@ -13,6 +13,10 @@ import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
+import {
   openChatAddress,
   pickPathSegment,
 } from "@/providers/shared-page/conversation-url.ts";
@@ -395,20 +399,22 @@ export class BrowserChat implements ChatSite {
       timeoutMs,
       listener,
       this.label,
+      undefined,
+      this.composer.stopSelectors,
     );
   }
 
   async getThread(page: ChromeTab): Promise<PageTurn[]> {
-    const listedTurns = await page.evaluate(this.reading.turns);
+    const listedTurns = await getAnswerWordsFromPage(page, this.reading.turns);
     const turns: PageTurn[] = [];
 
     for (const turn of listedTurns) {
-      const collapsedTurn = collapsePageWords(turn.text);
-      const isEmpty = collapsedTurn.length == 0;
+      const tidyTurn = tidyAnswerWords(turn.text);
+      const isEmpty = tidyTurn.length == 0;
 
       if (isEmpty) continue;
 
-      turns.push({ speaker: turn.speaker, text: collapsedTurn });
+      turns.push({ speaker: turn.speaker, text: tidyTurn });
     }
 
     return turns;

@@ -43,7 +43,6 @@ export const gemini = new BrowserChat({
         "model-response, message-content, .model-response-text, .response-content";
       const answerNodes = document.querySelectorAll(assistantSelector);
       var reply = "";
-      var wasPreviousSpace = false;
       var ancestor: Element | null = null;
       var heading = "gemini said";
 
@@ -56,33 +55,14 @@ export const gemini = new BrowserChat({
 
         if (answerNode.closest(userSelector) != null) continue;
 
-        const spacedReply = answerNode.textContent ?? "";
+        reply = window.bridgeReadAnswerWords(answerNode);
 
-        reply = "";
-        wasPreviousSpace = false;
-
-        for (const character of spacedReply) {
-          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-          if (isSpace) {
-            wasPreviousSpace = reply.length > 0;
-            continue;
-          }
-
-          if (wasPreviousSpace) reply += " ";
-
-          wasPreviousSpace = false;
-          reply += character;
-        }
-
-        // The page joins its speaker label to the answer. "Gemini saidready" becomes "ready".
+        // The page puts its speaker label before the answer. "Gemini said\nready" becomes "ready".
         const isHeadingPrefix =
           reply.slice(0, heading.length).toLowerCase() == heading;
 
         if (isHeadingPrefix) {
-          reply = reply.slice(heading.length);
-
-          if (reply.charAt(0) == " ") reply = reply.slice(1);
+          reply = reply.slice(heading.length).trim();
         }
 
         const isReplyBlank = reply.length == 0;
@@ -109,7 +89,9 @@ export const gemini = new BrowserChat({
         `${userSelector}, ${assistantSelector}`,
       );
       var speaker = "";
+      var turnWords = "";
       var ancestor: Element | null = null;
+      var heading = "gemini said";
 
       for (const turnNode of turnNodes) {
         const isUser = turnNode.matches(userSelector);
@@ -138,7 +120,16 @@ export const gemini = new BrowserChat({
 
         if (isUser) speaker = "You";
 
-        turns.push({ speaker, text: turnNode.textContent ?? "" });
+        turnWords = window.bridgeReadAnswerWords(turnNode);
+
+        // The page puts its speaker label before the answer.
+        const isHeadingPrefix =
+          isUser == false &&
+          turnWords.slice(0, heading.length).toLowerCase() == heading;
+
+        if (isHeadingPrefix) turnWords = turnWords.slice(heading.length).trim();
+
+        turns.push({ speaker, text: turnWords });
       }
 
       return turns;

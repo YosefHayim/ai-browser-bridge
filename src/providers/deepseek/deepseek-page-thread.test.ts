@@ -4,11 +4,11 @@ import { describePageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { deepseek } from "./deepseek.ts";
 
 describe("getPageThread", () => {
-  test("prints the speaker and the collapsed text", async () => {
+  test("prints the speaker and the text with its line breaks", async () => {
     const page = createIdleTab({
       async evaluate() {
         const turns = [
-          { speaker: "You", text: "Hello\n  there" },
+          { speaker: "You", text: "Hello   \n\n\n\n- there" },
           { speaker: "DeepSeek", text: "ready" },
         ];
 
@@ -18,7 +18,7 @@ describe("getPageThread", () => {
     const turns = await deepseek.getThread(page);
 
     expect(describePageThread(turns)).toBe(
-      "\nYou:\n\nHello there\n\nDeepSeek:\n\nready\n",
+      "\nYou:\n\nHello\n\n- there\n\nDeepSeek:\n\nready\n",
     );
   });
 });

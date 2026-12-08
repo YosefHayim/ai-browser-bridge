@@ -4,13 +4,17 @@
 import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
 
 export async function getUniqueReplies(
   page: ChromeTab,
   getInPage: () => string[],
 ): Promise<string[]> {
-  const replies = await page.evaluate(getInPage);
-  const uniqueReplies = new Set(replies);
+  const replies = await getAnswerWordsFromPage(page, getInPage);
+  const uniqueReplies = new Set(replies.map(tidyAnswerWords));
 
   return [...uniqueReplies];
 }
@@ -58,6 +62,7 @@ export async function waitForSettledReply(
   listener: ReplyListener | undefined,
   siteLabel: string,
   getFailureInPage?: () => string | null,
+  stopSelectors: readonly string[] = [],
 ): Promise<string> {
   // Let streaming text finish before comparing replies; poll more often while waiting.
   const settleDelayMilliseconds = 300;
@@ -117,7 +122,13 @@ export async function waitForSettledReply(
 
     const isSettled = settledReply == newestReply;
 
-    if (isSettled) return settledReply;
+    if (isSettled) {
+      // A site can pause for longer than the settle wait, for example before a
+      // long code block. Its Stop button shows the reply is not over yet.
+      const isStreaming = await isStopButtonShown(page, stopSelectors);
+
+      if (isStreaming == false) return settledReply;
+    }
 
     await setTimeout(pollDelayMilliseconds);
   }
@@ -125,6 +136,27 @@ export async function waitForSettledReply(
   throw new Error(
     `Timed out waiting for a new ${siteLabel} reply after ${timeoutMs}ms`,
   );
+}
+
+async function isStopButtonShown(
+  page: ChromeTab,
+  stopSelectors: readonly string[],
+): Promise<boolean> {
+  try {
+    for (const stopSelector of stopSelectors) {
+      const stopButtonCount = await page.count(stopSelector);
+      const isShown = stopButtonCount > 0;
+
+      if (isShown) return true;
+    }
+
+    return false;
+  } catch (error) {
+    // While the page navigates it cannot show a finished reply.
+    if (isNavigationError(error) == false) throw error;
+
+    return true;
+  }
 }
 
 async function getPageFailure(

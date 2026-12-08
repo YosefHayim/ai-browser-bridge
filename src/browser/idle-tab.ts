@@ -74,6 +74,11 @@ export function createPageFramesTab(
 
   return createIdleTab({
     async evaluate(browserFunction) {
+      const isReaderInstall =
+        browserFunction.name == "installAnswerWordsReader";
+
+      if (isReaderInstall) return undefined as never;
+
       const isFailedReplyCheck =
         browserFunction.name == "getFailedReplyBanner" ||
         browserFunction.name == "markShownAlerts";

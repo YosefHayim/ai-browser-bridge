@@ -36,31 +36,13 @@ function getDuckReplies(): string[] {
     'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
   );
   var reply = "";
-  var wasPreviousSpace = false;
 
   for (const answerNode of answerNodes) {
     const parent = answerNode.parentElement;
 
     if (parent != null && parent.closest(".space-y-4") != null) continue;
 
-    const spacedReply = answerNode.textContent ?? "";
-
-    reply = "";
-    wasPreviousSpace = false;
-
-    for (const character of spacedReply) {
-      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (isSpace) {
-        wasPreviousSpace = reply.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) reply += " ";
-
-      wasPreviousSpace = false;
-      reply += character;
-    }
+    reply = window.bridgeReadAnswerWords(answerNode);
 
     const isReplyBlank = reply.length == 0;
 
