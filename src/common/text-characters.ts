@@ -66,6 +66,21 @@ export function isWordBoundary(characters: string, index: number): boolean {
   return previousIsWord != currentIsWord;
 }
 
+// Drops every space and line break, because some pages show a prompt's lines
+// joined with no space between them.
+// "Answer in one word.\n\nWhat color" becomes "Answerinoneword.Whatcolor".
+export function removeSpaces(spacedWords: string): string {
+  let joinedWords = "";
+
+  for (const character of spacedWords) {
+    if (isWhitespaceCharacter(character)) continue;
+
+    joinedWords += character;
+  }
+
+  return joinedWords;
+}
+
 // Turns any run of spaces into one space, and drops spaces at the ends.
 // "The  branch\nis ahead" becomes "The branch is ahead".
 export function collapseSpaces(spacedWords: string): string {

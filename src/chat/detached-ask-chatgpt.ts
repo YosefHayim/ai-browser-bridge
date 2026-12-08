@@ -22,9 +22,9 @@ import {
   type ChatAsk,
   type ChatAskSetup,
   openReadyAskTab,
-  requirePromptOnPage,
   waitForConversationId,
 } from "./ask-chatgpt.ts";
+import { requirePromptOnPage } from "./shown-prompt.ts";
 
 // How long the send waits for ChatGPT to name and save the new chat.
 const savedPromptWaitMilliseconds = 60_000;

@@ -4,7 +4,6 @@
 import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { collapseSpaces } from "@/common/text-characters.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import {
@@ -19,6 +18,7 @@ import {
 import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 import type { ReplyListener } from "./reply-listener.ts";
+import { requirePromptOnPage } from "./shown-prompt.ts";
 
 // How long ask and retry wait for ChatGPT's answer when no timeout is given.
 export const defaultReplyTimeoutMilliseconds = 300_000;
@@ -275,30 +275,6 @@ async function requireBlankChat(
       "New chat stayed on an existing conversation. Nothing was sent.",
     );
   }
-}
-
-export async function requirePromptOnPage(
-  provider: ChatGptPage,
-  page: ChromeTab,
-  prompt: string,
-): Promise<void> {
-  // The page shows a line break in the prompt as a space.
-  const sentPrompt = collapseSpaces(prompt);
-  const turns = await provider.getThread(page);
-
-  for (const turn of turns) {
-    if (turn.speaker != "You") continue;
-
-    const shownPrompt = collapseSpaces(turn.text);
-
-    if (shownPrompt.includes(sentPrompt) == false) continue;
-
-    return;
-  }
-
-  throw new Error(
-    "This reply is from another conversation. Nothing was accepted.",
-  );
 }
 
 async function chooseComposer(
