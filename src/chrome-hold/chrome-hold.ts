@@ -54,6 +54,7 @@ import {
   getChromeHoldLocation,
 } from "./hold-location.ts";
 import { checkHoldProof } from "./hold-proof.ts";
+import { holdOutdatedMessage } from "./hold-version.ts";
 import { runHoldWork } from "./hold-work.ts";
 import { SiteLanes } from "./site-lanes.ts";
 
@@ -321,10 +322,20 @@ export async function callThroughChromeHold(
     socket = await waitForHoldSocket(holdLocation);
   }
 
-  const openSocket = socket;
+  let openSocket = socket;
 
   function closeStoppedSocket(): void {
     openSocket.destroy(new Error("Stopped waiting for the Chrome hold."));
+  }
+
+  async function openFreshHoldSocket(): Promise<Socket> {
+    startDetachedChromeHold();
+    openedHold = true;
+    openSocket = await waitForHoldSocket(holdLocation);
+
+    if (stopSignal?.aborted == true) closeStoppedSocket();
+
+    return openSocket;
   }
 
   stopSignal?.addEventListener("abort", closeStoppedSocket, { once: true });
@@ -332,12 +343,39 @@ export async function callThroughChromeHold(
   if (stopSignal?.aborted == true) closeStoppedSocket();
 
   try {
-    const holdReply = await sendHoldCall(openSocket, call, listener);
+    const holdReply = await sendHoldCallToCurrentHold(
+      openSocket,
+      call,
+      listener,
+      openFreshHoldSocket,
+    );
 
     return { openedHold, heldMessage: holdReply };
   } finally {
     stopSignal?.removeEventListener("abort", closeStoppedSocket);
   }
+}
+
+// A hold that finds a newer package on disk answers that it is out of date
+// and runs nothing. The call goes once more, to a hold started from the new files.
+export async function sendHoldCallToCurrentHold(
+  socket: Socket,
+  call: unknown,
+  listener: ReplyListener | undefined,
+  openFreshHoldSocket: () => Promise<Socket>,
+): Promise<unknown> {
+  try {
+    return await sendHoldCall(socket, call, listener);
+  } catch (error) {
+    const isHoldOutdated =
+      error instanceof Error && error.message == holdOutdatedMessage;
+
+    if (!isHoldOutdated) throw error;
+  }
+
+  const freshSocket = await openFreshHoldSocket();
+
+  return await sendHoldCall(freshSocket, call, listener);
 }
 
 export async function sendHoldCall(
@@ -512,6 +550,8 @@ function applyHoldLine(
   const progress = message["progress"];
 
   if (typeof error == "string") throw new Error(error);
+
+  if (message["holdOutdated"] == true) throw new Error(holdOutdatedMessage);
 
   if (typeof progress == "string") {
     if (listener != null) void listener.receive(progress);
