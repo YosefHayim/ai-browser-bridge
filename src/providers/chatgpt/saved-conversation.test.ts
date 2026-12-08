@@ -7,6 +7,7 @@ import type { ChatGptHttp } from "./chatgpt-api.ts";
 import type { PageTurn } from "./chatgpt-page-thread.ts";
 import {
   findSavedConversationId,
+  getSavedAnswerProgress,
   getSavedThread,
   listVisiblePromptIds,
   pickLastAnswer,
@@ -326,6 +327,7 @@ describe("pickNewestReply", () => {
 
     expect(pickNewestReply(savedChat)).toEqual({
       kind: "done",
+      prompt: "New question",
       answer: "First part\n\nSecond part",
     });
   });
@@ -360,6 +362,7 @@ describe("pickNewestReply", () => {
 
     expect(pickNewestReply(savedChat)).toEqual({
       kind: "done",
+      prompt: "Shown question",
       answer: "Answer",
     });
     expect(
@@ -549,6 +552,42 @@ describe("findSavedConversationId", () => {
 });
 
 // Builds a saved chat whose messages form one branch, oldest first.
+describe("getSavedAnswerProgress", () => {
+  test("asks the saved copy of the chat the tab's path names", async () => {
+    const page = createSavedChatTab("https://chatgpt.com/c/chat-1?model=gpt", [
+      {
+        status: 200,
+        bodyText: JSON.stringify(
+          createSavedChat([
+            { role: "user", parts: ["Hi"] },
+            { role: "assistant", parts: ["Hello"] },
+          ]),
+        ),
+      },
+    ]);
+
+    await expect(getSavedAnswerProgress(page)).resolves.toBe("over");
+    expect(page.asked).toEqual(["GET /backend-api/conversation/chat-1"]);
+  });
+
+  test("asks nothing for a chat id outside the path", async () => {
+    const page = createSavedChatTab("https://chatgpt.com/?q=/c/chat-1", [
+      {
+        status: 200,
+        bodyText: JSON.stringify(
+          createSavedChat([
+            { role: "user", parts: ["Hi"] },
+            { role: "assistant", parts: ["Hello"] },
+          ]),
+        ),
+      },
+    ]);
+
+    await expect(getSavedAnswerProgress(page)).resolves.toBe("unknown");
+    expect(page.asked).toEqual([]);
+  });
+});
+
 function createSavedChat(
   messages: readonly SavedMessage[],
 ): Record<string, unknown> {

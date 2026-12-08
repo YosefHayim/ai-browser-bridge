@@ -31,7 +31,7 @@ interface GatheredAnswer {
 // no-prompt: ChatGPT saved the chat before its first prompt.
 export type NewestReply =
   | { kind: "waiting"; prompt: string }
-  | { kind: "done"; answer: string }
+  | { kind: "done"; prompt: string; answer: string }
   | { kind: "no-prompt" };
 
 // A real chat stays far below this, so a longer chain means a broken copy.
@@ -166,7 +166,11 @@ export function pickNewestReply(
     if (hasAnswerPart) answerParts.push(answerPart);
   }
 
-  return { kind: "done", answer: answerParts.join("\n\n") };
+  return {
+    kind: "done",
+    prompt: newestPrompt,
+    answer: answerParts.join("\n\n"),
+  };
 }
 
 // The ids of the prompts the page shows on the current branch. A detached ask
@@ -419,7 +423,10 @@ export type SavedAnswerProgress = "over" | "coming" | "unknown";
 export async function getSavedAnswerProgress(
   page: ChromeTab,
 ): Promise<SavedAnswerProgress> {
-  const conversationId = pickConversationIdFromUrl(page.url());
+  // The id is read from the path alone, so "?q=/c/<id>" names no chat.
+  const conversationId = pickConversationIdFromUrl(
+    new URL(page.url()).pathname,
+  );
 
   // A page with no chat in its address has no saved copy to ask.
   if (conversationId == null) return "unknown";

@@ -4,7 +4,9 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { isNavigationError } from "@/browser/playwright-tab.ts";
+import { pickErrorReason } from "@/common/error-reason.ts";
 import {
+  type ChatGptAttempt,
   getChatGpt,
   pickHttpKind,
   tryGetChatGpt,
@@ -13,6 +15,7 @@ import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations
 import { getConversationApiPath } from "@/providers/chatgpt/conversation-http.ts";
 import { refuseFailedReply } from "@/providers/chatgpt/failed-reply.ts";
 import { parseMessageFields } from "@/providers/chatgpt/message-fields.ts";
+import { pickFailedHttpStatus } from "@/providers/chatgpt/reply-status.ts";
 import { listVisiblePromptIds } from "@/providers/chatgpt/saved-conversation.ts";
 import {
   type AskTarget,
@@ -93,7 +96,7 @@ async function listSavedPromptIds(
 
 // The saved copy is what bridge wait reads, so the send counts only once a
 // prompt id that was not there before shows up in it.
-async function waitForSavedPrompt(
+export async function waitForSavedPrompt(
   page: ChromeTab,
   conversationId: string,
   promptIdsBefore: readonly string[],
@@ -103,7 +106,15 @@ async function waitForSavedPrompt(
   let lastCheck: SavedPromptCheck = "not-saved";
 
   while (Date.now() < deadline) {
-    lastCheck = await checkSavedPrompt(page, conversationId, promptIdsBefore);
+    try {
+      lastCheck = await checkSavedPrompt(page, conversationId, promptIdsBefore);
+    } catch (error: unknown) {
+      // The prompt is already out, so the message says so and how to read the reply.
+      throw new Error(
+        `Sent the prompt to ${page.url()}, but could not check that ChatGPT saved it: ${pickErrorReason(error)}\nRun "bridge wait ${conversationId}" to check.`,
+        { cause: error },
+      );
+    }
 
     const isSaved = lastCheck == "saved";
 
@@ -147,41 +158,71 @@ async function checkSavedPrompt(
   conversationId: string,
   promptIdsBefore: readonly string[],
 ): Promise<SavedPromptCheck> {
+  let attempt: ChatGptAttempt;
+
   try {
-    const attempt = await tryGetChatGpt(
-      page,
-      getConversationApiPath(conversationId),
-    );
-
-    if (attempt.kind != "answered") return "not-saved";
-
-    const httpKind = pickHttpKind(attempt.http.status);
-
-    switch (httpKind) {
-      case "rate-limited":
-        return "rate-limited";
-      case "failed":
-        return "not-saved";
-      case "ok":
-        break;
-    }
-
-    const promptIds = listVisiblePromptIds(
-      parseMessageFields(attempt.http.bodyText, "ChatGPT chat"),
-    );
-    const hasNewPrompt = promptIds.some(function isPromptNew(promptId) {
-      return promptIdsBefore.includes(promptId) == false;
-    });
-
-    if (hasNewPrompt) return "saved";
-
-    return "not-saved";
+    attempt = await tryGetChatGpt(page, getConversationApiPath(conversationId));
   } catch (error: unknown) {
     // ChatGPT can move the tab to the new chat's address while the call runs.
     if (isNavigationError(error)) return "not-saved";
 
     throw error;
   }
+
+  switch (attempt.kind) {
+    case "unreachable":
+      return "not-saved";
+    case "signed-out":
+      throw new Error("ChatGPT is signed out in Chrome.");
+    case "session-failed":
+      return pickFailedCheck(attempt.sessionStatus, "ChatGPT's sign-in check");
+    case "answered":
+      break;
+  }
+
+  // ChatGPT saves a new chat a moment after the prompt is sent.
+  const isNotSavedYet = attempt.http.status == 404;
+
+  if (isNotSavedYet) return "not-saved";
+
+  const isSuccess = pickHttpKind(attempt.http.status) == "ok";
+
+  if (isSuccess == false) {
+    return pickFailedCheck(attempt.http.status, "ChatGPT's copy of the chat");
+  }
+
+  const promptIds = listVisiblePromptIds(
+    parseMessageFields(attempt.http.bodyText, "ChatGPT chat"),
+  );
+  const hasNewPrompt = promptIds.some(function isPromptNew(promptId) {
+    return promptIdsBefore.includes(promptId) == false;
+  });
+
+  if (hasNewPrompt) return "saved";
+
+  return "not-saved";
+}
+
+// A rate limit, a slow request or a ChatGPT outage may pass, so the check runs
+// again. Signing out or a refusal will not pass by waiting, so it stops the wait.
+function pickFailedCheck(
+  httpStatus: number,
+  checkedPart: string,
+): SavedPromptCheck {
+  const isRateLimited = httpStatus == 429;
+
+  if (isRateLimited) return "rate-limited";
+
+  const failedStatus = pickFailedHttpStatus(httpStatus);
+
+  switch (failedStatus.kind) {
+    case "busy":
+      return "not-saved";
+    case "signed-out":
+      throw new Error("ChatGPT is signed out in Chrome.");
+  }
+
+  throw new Error(`${checkedPart} answered HTTP ${httpStatus}.`);
 }
 
 // Reads what the hold sent back for a detached ask. Anything else stops the
