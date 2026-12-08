@@ -292,6 +292,27 @@ describe("loadAskManyTasks", () => {
     );
   });
 
+  test("refuses the whole list when a later task asks for a missing tool", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "fine", provider: "perplexity", search: true },
+      { prompt: "bad", provider: "claude", research: true },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Claude ask does not take --research.",
+    );
+  });
+
+  test("still refuses search when the file list is empty", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "claude", filePaths: [], search: true },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Claude ask does not take --search.",
+    );
+  });
+
   test("throws when a task has both new and conversation", async () => {
     const taskList = JSON.stringify([
       { prompt: "hi", new: true, conversation: "kept" },
