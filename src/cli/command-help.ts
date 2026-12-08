@@ -44,9 +44,11 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
   "ask-many": {
     summary: "Ask a list of prompts, up to four at once.",
     usageLines: [
-      "bridge ask-many <list.json or inline JSON> [--detach]",
+      "bridge ask-many <list.json or inline JSON> [--detach | --out <folder>]",
       'Each task is { "label", "prompt", "provider", "new", "conversation", "model", "reasoning", "filePaths", "search", "research" }.',
       'A ChatGPT task with "new": true opens its own tab, so up to three ChatGPT chats reply at once.',
+      '--out <folder> saves each reply as <folder>/<label>.md and prints only { "label", "provider", "ok", "file", "conversationUrl", "error" } per task.',
+      'Every task needs its own label for --out: no empty label, no "/" or "\\", no "..", no repeats. Nothing is sent until the labels pass.',
       '--detach sends each ChatGPT task and prints { "label", "conversation", "url" }. Read each reply with bridge wait <id>.',
     ],
   },

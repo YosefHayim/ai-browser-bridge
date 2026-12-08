@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -9,7 +9,9 @@ import {
   type AskManyTask,
   askForAnswer,
   askListedTasks,
+  checkAnswerLabels,
   loadAskManyTasks,
+  saveAnswerInFolder,
   sendForAnswer,
 } from "./ask-many.ts";
 
@@ -369,6 +371,126 @@ describe("loadAskManyTasks", () => {
     );
   });
 });
+
+describe("checkAnswerLabels", () => {
+  test("accepts one distinct label per task", () => {
+    const tasks = [createLabeledTask("part-a"), createLabeledTask("Part B 2")];
+
+    expect(() => checkAnswerLabels(tasks)).not.toThrow();
+  });
+
+  test("refuses a task with no label", () => {
+    const tasks = [createLabeledTask("part-a"), createAskManyTask("no label")];
+
+    expect(() => checkAnswerLabels(tasks)).toThrow(
+      'needs a "label" on every task. Task 2 has none',
+    );
+  });
+
+  test.each([
+    ["an empty label", ""],
+    ["a blank label", "   "],
+    ["a single dot", "."],
+    ["a forward slash", "notes/part"],
+    ["a backslash", "notes\\part"],
+    ["a parent folder", ".."],
+    ["a parent folder inside a path", "../escape"],
+    ["a null character", "part\0a"],
+  ])("refuses %s", (_caseName, label) => {
+    expect(() => checkAnswerLabels([createLabeledTask(label)])).toThrow(
+      "cannot be a file name",
+    );
+  });
+
+  test("refuses a label used twice, whatever its letter case", () => {
+    const tasks = [createLabeledTask("Part-A"), createLabeledTask("part-a")];
+
+    expect(() => checkAnswerLabels(tasks)).toThrow("is used twice");
+  });
+});
+
+describe("saveAnswerInFolder", () => {
+  test("saves the reply as <label>.md and summarizes without the reply", async () => {
+    const answerFolder = await mkdtemp(join(tmpdir(), "ask-many-out-"));
+
+    try {
+      const summary = await saveAnswerInFolder(
+        "part-a",
+        {
+          provider: "claude",
+          ok: true,
+          reply: "```json\n[1]\n```\n\nDone.",
+          conversationUrl: "https://claude.ai/chat/abc",
+        },
+        answerFolder,
+      );
+      const filePath = join(answerFolder, "part-a.md");
+
+      expect(summary).toEqual({
+        label: "part-a",
+        provider: "claude",
+        ok: true,
+        file: filePath,
+        conversationUrl: "https://claude.ai/chat/abc",
+      });
+      expect(await readFile(filePath, "utf8")).toBe(
+        "```json\n[1]\n```\n\nDone.\n",
+      );
+
+      const savedFile = await stat(filePath);
+
+      expect(savedFile.mode & 0o777).toBe(0o600);
+    } finally {
+      await rm(answerFolder, { recursive: true, force: true });
+    }
+  });
+
+  test("names the error of a failed task and saves no file", async () => {
+    const answerFolder = await mkdtemp(join(tmpdir(), "ask-many-out-"));
+
+    try {
+      const summary = await saveAnswerInFolder(
+        "part-b",
+        { provider: "gemini", ok: false, error: "task failed" },
+        answerFolder,
+      );
+
+      expect(summary).toEqual({
+        label: "part-b",
+        provider: "gemini",
+        ok: false,
+        error: "task failed",
+      });
+      await expect(stat(join(answerFolder, "part-b.md"))).rejects.toThrow();
+    } finally {
+      await rm(answerFolder, { recursive: true, force: true });
+    }
+  });
+
+  test("marks the task failed when the file cannot be saved", async () => {
+    const answerFolder = await mkdtemp(join(tmpdir(), "ask-many-out-"));
+
+    await rm(answerFolder, { recursive: true, force: true });
+
+    const summary = await saveAnswerInFolder(
+      "part-c",
+      { provider: "claude", ok: true, reply: "text" },
+      answerFolder,
+    );
+
+    expect(summary.ok).toBe(false);
+    expect(summary.file).toBeUndefined();
+    expect(summary.error).toContain("Could not save the reply");
+  });
+});
+
+function createLabeledTask(label: string): AskManyTask {
+  const task = createAskManyTask(label);
+
+  task.label = label;
+
+  return task;
+}
 
 function createAskManyTask(prompt: string): AskManyTask {
   return {

@@ -3,9 +3,11 @@
 // its own tab, so up to three ChatGPT chats can reply at once; other tasks for
 // the same site wait their turn in the hold. With --detach, each ChatGPT task
 // is only sent, and its conversation id prints. Answers print as a JSON array
-// in list order.
+// in list order. With --out <folder>, each answer is saved as <label>.md and
+// only a short summary of each task prints.
 
 import { readFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
@@ -15,7 +17,10 @@ import {
 } from "@/chrome-hold/chrome-hold.ts";
 import type { HeldAsk } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { writePrivateFile } from "@/common/private-file.ts";
+import { createPrivateFolder } from "@/common/private-folder.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
+import { removeControlCharacters } from "@/common/terminal-controls.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
@@ -35,6 +40,16 @@ export interface AskManyAnswer {
   provider: string;
   ok: boolean;
   reply?: string;
+  conversationUrl?: string;
+  error?: string;
+}
+
+// What prints for a task whose answer was saved in a folder.
+export interface SavedAnswerSummary {
+  label: string;
+  provider: string;
+  ok: boolean;
+  file?: string;
   conversationUrl?: string;
   error?: string;
 }
@@ -71,6 +86,10 @@ export async function runAskMany(
   const timeoutMs = pickTimeout(flags.timeout);
 
   if (isDetached) refuseUndetachableTasks(tasks, timeoutMs);
+
+  const answerFolder = pickAnswerFolder(flags.out, isDetached);
+
+  if (answerFolder != null) await prepareAnswerFolder(tasks, answerFolder);
 
   for (const task of tasks) {
     const filePaths = task.target.tools?.filePaths;
@@ -133,21 +152,168 @@ export async function runAskMany(
       },
     );
   } else {
-    answers = await askListedTasks(
+    const askedAnswers = await askListedTasks(
       tasks,
       function answerAskedTask(task: AskManyTask) {
         return askForAnswer(task, askOne);
       },
     );
+
+    if (answerFolder != null) {
+      const savedAnswers = await saveAnswersInFolder(
+        tasks,
+        askedAnswers,
+        answerFolder,
+      );
+
+      console.log(JSON.stringify(savedAnswers, null, 2));
+      process.exitCode = pickExitCode(savedAnswers);
+      return;
+    }
+
+    answers = askedAnswers;
   }
 
   console.log(JSON.stringify(answers, null, 2));
+  process.exitCode = pickExitCode(answers);
+}
 
+function pickExitCode(answers: readonly { ok: boolean }[]): number {
   const hasFailedAnswer = answers.some(function isFailedAnswer(answer) {
     return answer.ok == false;
   });
 
-  if (hasFailedAnswer) process.exitCode = 1;
+  if (hasFailedAnswer) return 1;
+
+  return 0;
+}
+
+// --out is the folder that holds one file per answer. --detach has no answer to save.
+function pickAnswerFolder(
+  outFlag: string | undefined,
+  isDetached: boolean,
+): string | null {
+  if (outFlag == null) return null;
+
+  if (isDetached) {
+    throw new Error(
+      "ask-many --out saves replies, and --detach does not wait for them. Use one or the other.",
+    );
+  }
+
+  return resolve(outFlag);
+}
+
+// The labels become file names, so they are checked before anything is sent.
+async function prepareAnswerFolder(
+  tasks: readonly AskManyTask[],
+  answerFolder: string,
+): Promise<void> {
+  checkAnswerLabels(tasks);
+
+  await createPrivateFolder(answerFolder);
+}
+
+// With --out, each task needs its own label that is safe as a file name.
+export function checkAnswerLabels(tasks: readonly AskManyTask[]): void {
+  const seenLabels = new Set<string>();
+  let taskNumber = 0;
+
+  for (const task of tasks) {
+    taskNumber += 1;
+
+    const label = task.label;
+
+    if (label == null) {
+      throw new Error(
+        `ask-many --out needs a "label" on every task. Task ${taskNumber} has none. Nothing was sent.`,
+      );
+    }
+
+    const isPathSeparator = label.includes("/") || label.includes("\\");
+    const isParentFolder = label.includes("..");
+    const hasNullCharacter = label.includes("\0");
+    const isBlankLabel = label.trim().length == 0 || label == ".";
+
+    if (isPathSeparator || isParentFolder || hasNullCharacter || isBlankLabel) {
+      throw new Error(
+        `ask-many --out label "${label}" on task ${taskNumber} cannot be a file name. Use letters, digits, spaces, - or _, with no / or \\ or "..". Nothing was sent.`,
+      );
+    }
+
+    // A case-insensitive disk keeps "A.md" and "a.md" as one file.
+    const labelKey = label.toLowerCase();
+    const isRepeated = seenLabels.has(labelKey);
+
+    if (isRepeated) {
+      throw new Error(
+        `ask-many --out label "${label}" is used twice (task ${taskNumber}). Each label becomes one file. Nothing was sent.`,
+      );
+    }
+
+    seenLabels.add(labelKey);
+  }
+}
+
+// Each reply goes to <folder>/<label>.md. The summary names the file instead of
+// holding the reply, so a long list never floods the terminal.
+async function saveAnswersInFolder(
+  tasks: readonly AskManyTask[],
+  answers: readonly AskManyAnswer[],
+  answerFolder: string,
+): Promise<SavedAnswerSummary[]> {
+  const summaries: SavedAnswerSummary[] = [];
+
+  for (const [taskIndex, answer] of answers.entries()) {
+    const label = tasks[taskIndex]?.label ?? "";
+
+    summaries.push(await saveAnswerInFolder(label, answer, answerFolder));
+  }
+
+  return summaries;
+}
+
+export async function saveAnswerInFolder(
+  label: string,
+  answer: AskManyAnswer,
+  answerFolder: string,
+): Promise<SavedAnswerSummary> {
+  let isSaved = answer.ok;
+  let saveFailure: string | undefined;
+  let filePath: string | undefined;
+
+  if (answer.reply != null) {
+    filePath = join(answerFolder, `${label}.md`);
+
+    try {
+      await writePrivateFile(
+        filePath,
+        `${removeControlCharacters(answer.reply)}\n`,
+      );
+    } catch (error: unknown) {
+      isSaved = false;
+      filePath = undefined;
+      saveFailure = `Could not save the reply: ${pickErrorMessage(error)}`;
+    }
+  }
+
+  const summary: SavedAnswerSummary = {
+    label,
+    provider: answer.provider,
+    ok: isSaved,
+  };
+
+  if (filePath != null) summary.file = filePath;
+  if (answer.conversationUrl != null) {
+    summary.conversationUrl = answer.conversationUrl;
+  }
+
+  if (saveFailure != null) summary.error = saveFailure;
+  if (saveFailure == null && answer.error != null) {
+    summary.error = answer.error;
+  }
+
+  return summary;
 }
 
 // --detach only sends, so each task must name a ChatGPT chat that bridge wait
