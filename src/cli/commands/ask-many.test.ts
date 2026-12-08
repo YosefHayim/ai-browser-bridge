@@ -1,4 +1,12 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
@@ -11,6 +19,7 @@ import {
   askListedTasks,
   checkAnswerLabels,
   loadAskManyTasks,
+  prepareAnswerFolder,
   saveAnswerInFolder,
   sendForAnswer,
 } from "./ask-many.ts";
@@ -417,6 +426,84 @@ describe("checkAnswerLabels", () => {
 
     expect(() => checkAnswerLabels(tasks)).toThrow("is used twice");
   });
+
+  test("refuses a label that differs only by spaces around it", () => {
+    const tasks = [createLabeledTask("part-a"), createLabeledTask(" part-a ")];
+
+    expect(() => checkAnswerLabels(tasks)).toThrow("is used twice");
+  });
+
+  test("refuses one letter written in two Unicode forms twice", () => {
+    const tasks = [createLabeledTask("café"), createLabeledTask("café")];
+
+    expect(() => checkAnswerLabels(tasks)).toThrow("is used twice");
+  });
+
+  test.each([
+    ["a dot inside the name", "notes.md"],
+    ["a colon", "part:a"],
+    ["an asterisk", "part*"],
+    ["a control character", "part\u0007a"],
+    ["a label over 100 characters", "a".repeat(101)],
+  ])("refuses %s", (_caseName, label) => {
+    expect(() => checkAnswerLabels([createLabeledTask(label)])).toThrow(
+      "cannot be a file name",
+    );
+  });
+
+  test("accepts letters of other languages", () => {
+    expect(() =>
+      checkAnswerLabels([createLabeledTask("דף נחיתה 2")]),
+    ).not.toThrow();
+  });
+
+  test.each(["CON", "nul", "Com1", "LPT9", "aux", "prn"])(
+    "refuses the Windows reserved name %s",
+    (label) => {
+      expect(() => checkAnswerLabels([createLabeledTask(label)])).toThrow(
+        "Windows reserves",
+      );
+    },
+  );
+});
+
+describe("prepareAnswerFolder", () => {
+  test("refuses a label whose file name is a folder, before anything is sent", async () => {
+    const answerFolder = await mkdtemp(join(tmpdir(), "ask-many-out-"));
+
+    try {
+      await mkdir(join(answerFolder, "part-a.md"));
+
+      await expect(
+        prepareAnswerFolder([createLabeledTask("part-a")], answerFolder),
+      ).rejects.toThrow("a folder with that name");
+    } finally {
+      await rm(answerFolder, { recursive: true, force: true });
+    }
+  });
+
+  test("lets an existing file be overwritten and keeps the folder mode", async () => {
+    const answerFolder = await mkdtemp(join(tmpdir(), "ask-many-out-"));
+
+    try {
+      await chmod(answerFolder, 0o755);
+      await writeFile(join(answerFolder, "part-a.md"), "old");
+
+      await prepareAnswerFolder([createLabeledTask("part-a")], answerFolder);
+      await saveAnswerInFolder(
+        "part-a",
+        { provider: "claude", ok: true, reply: "new" },
+        answerFolder,
+      );
+
+      expect(await readFile(join(answerFolder, "part-a.md"), "utf8")).toBe(
+        "new\n",
+      );
+      expect((await stat(answerFolder)).mode & 0o777).toBe(0o755);
+    } finally {
+      await rm(answerFolder, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("saveAnswerInFolder", () => {
@@ -490,6 +577,7 @@ describe("saveAnswerInFolder", () => {
 
     expect(summary.ok).toBe(false);
     expect(summary.file).toBeUndefined();
+    expect(summary.reply).toBe("text");
     expect(summary.error).toContain("Could not save the reply");
   });
 });

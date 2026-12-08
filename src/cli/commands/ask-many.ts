@@ -6,7 +6,8 @@
 // in list order. With --out <folder>, each answer is saved as <label>.md and
 // only a short summary of each task prints.
 
-import { readFile } from "node:fs/promises";
+import type { Stats } from "node:fs";
+import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
@@ -50,6 +51,7 @@ export interface SavedAnswerSummary {
   provider: string;
   ok: boolean;
   file?: string;
+  reply?: string;
   conversationUrl?: string;
   error?: string;
 }
@@ -205,13 +207,24 @@ function pickAnswerFolder(
 }
 
 // The labels become file names, so they are checked before anything is sent.
-async function prepareAnswerFolder(
+export async function prepareAnswerFolder(
   tasks: readonly AskManyTask[],
   answerFolder: string,
 ): Promise<void> {
   checkAnswerLabels(tasks);
 
   await createPrivateFolder(answerFolder);
+  await refuseLabelsNamingFolders(tasks, answerFolder);
+}
+
+// Letters (with their accent marks) and digits of any language, spaces, - and _, up to 100 characters.
+const answerLabelPattern = /^[\p{L}\p{M}\p{N} _-]{1,100}$/u;
+// Windows cannot create a file with one of these names, with or without ".md".
+const windowsReservedNamePattern = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+
+// The file name a label makes: <label>.md, without the spaces around the label.
+export function getAnswerFileName(label: string): string {
+  return `${label.trim()}.md`;
 }
 
 // With --out, each task needs its own label that is safe as a file name.
@@ -230,19 +243,26 @@ export function checkAnswerLabels(tasks: readonly AskManyTask[]): void {
       );
     }
 
-    const isPathSeparator = label.includes("/") || label.includes("\\");
-    const isParentFolder = label.includes("..");
-    const hasNullCharacter = label.includes("\0");
-    const isBlankLabel = label.trim().length == 0 || label == ".";
+    const trimmedLabel = label.trim();
+    const isAllowedLabel = answerLabelPattern.test(trimmedLabel);
 
-    if (isPathSeparator || isParentFolder || hasNullCharacter || isBlankLabel) {
+    if (!isAllowedLabel) {
       throw new Error(
-        `ask-many --out label "${label}" on task ${taskNumber} cannot be a file name. Use letters, digits, spaces, - or _, with no / or \\ or "..". Nothing was sent.`,
+        `ask-many --out label "${label}" on task ${taskNumber} cannot be a file name. Use 1 to 100 letters, digits, spaces, - or _. Nothing was sent.`,
       );
     }
 
-    // A case-insensitive disk keeps "A.md" and "a.md" as one file.
-    const labelKey = label.toLowerCase();
+    // A case-insensitive disk keeps "A.md" and "a.md" as one file, and some
+    // disks store the same letter in two Unicode forms.
+    const labelKey = trimmedLabel.normalize("NFC").toLowerCase();
+    const isReservedName = windowsReservedNamePattern.test(labelKey);
+
+    if (isReservedName) {
+      throw new Error(
+        `ask-many --out label "${label}" on task ${taskNumber} is a name Windows reserves. Pick another. Nothing was sent.`,
+      );
+    }
+
     const isRepeated = seenLabels.has(labelKey);
 
     if (isRepeated) {
@@ -252,6 +272,29 @@ export function checkAnswerLabels(tasks: readonly AskManyTask[]): void {
     }
 
     seenLabels.add(labelKey);
+  }
+}
+
+// An existing file is overwritten, but a folder in its place cannot be.
+async function refuseLabelsNamingFolders(
+  tasks: readonly AskManyTask[],
+  answerFolder: string,
+): Promise<void> {
+  for (const task of tasks) {
+    const fileName = getAnswerFileName(task.label ?? "");
+    let existingPath: Stats | null = null;
+
+    try {
+      existingPath = await lstat(join(answerFolder, fileName));
+    } catch {
+      continue;
+    }
+
+    if (existingPath.isDirectory()) {
+      throw new Error(
+        `ask-many --out cannot save ${fileName}: a folder with that name is in ${answerFolder}. Nothing was sent.`,
+      );
+    }
   }
 }
 
@@ -281,9 +324,10 @@ export async function saveAnswerInFolder(
   let isSaved = answer.ok;
   let saveFailure: string | undefined;
   let filePath: string | undefined;
+  let unsavedReply: string | undefined;
 
   if (answer.reply != null) {
-    filePath = join(answerFolder, `${label}.md`);
+    filePath = join(answerFolder, getAnswerFileName(label));
 
     try {
       await writePrivateFile(
@@ -293,6 +337,7 @@ export async function saveAnswerInFolder(
     } catch (error: unknown) {
       isSaved = false;
       filePath = undefined;
+      unsavedReply = answer.reply;
       saveFailure = `Could not save the reply: ${pickErrorMessage(error)}`;
     }
   }
@@ -304,6 +349,8 @@ export async function saveAnswerInFolder(
   };
 
   if (filePath != null) summary.file = filePath;
+  // A reply that could not be saved stays in the summary, so it is not lost.
+  if (unsavedReply != null) summary.reply = unsavedReply;
   if (answer.conversationUrl != null) {
     summary.conversationUrl = answer.conversationUrl;
   }
