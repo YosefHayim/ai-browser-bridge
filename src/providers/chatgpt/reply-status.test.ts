@@ -206,6 +206,49 @@ describe("getReplyStatus", () => {
     });
   });
 
+  test("reports a reply saved as done when the open chat shows it failed", async () => {
+    const chatTab = createChatTab({
+      tabUrl: chatUrl,
+      savedChatAttempt: createSavedChatAttempt("finished_successfully"),
+      banner: {
+        message: "Something went wrong.",
+        prompt: "Hi",
+        hasAnswerAfterPrompt: true,
+      },
+    });
+
+    const replyStatus = await getStatusFromTabs([chatTab]);
+
+    expect(replyStatus.kind).toBe("failed");
+    expect(replyStatus).toMatchObject({
+      error: expect.stringContaining(
+        "ChatGPT failed to reply: Something went wrong.",
+      ),
+    });
+  });
+
+  test("returns a saved answer when the failure is under an older prompt or no tab shows the chat", async () => {
+    const olderFailureTab = createChatTab({
+      tabUrl: chatUrl,
+      savedChatAttempt: createSavedChatAttempt("finished_successfully"),
+      banner: {
+        message: "Something went wrong.",
+        prompt: "An older prompt",
+        hasAnswerAfterPrompt: false,
+      },
+    });
+    const homeTab = createChatTab({
+      tabUrl: "https://chatgpt.com/",
+      savedChatAttempt: createSavedChatAttempt("finished_successfully"),
+    });
+    const savedAnswer = { kind: "done", answer: "Hello there." };
+
+    await expect(getStatusFromTabs([olderFailureTab])).resolves.toEqual(
+      savedAnswer,
+    );
+    await expect(getStatusFromTabs([homeTab])).resolves.toEqual(savedAnswer);
+  });
+
   test("ignores the banner of a tab opened before the newest prompt was sent", async () => {
     const failedBanner: FailedReply = {
       message: "Something went wrong.",

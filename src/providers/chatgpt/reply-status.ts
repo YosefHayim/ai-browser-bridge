@@ -120,28 +120,40 @@ async function getSavedReplyStatus(
     "ChatGPT chat",
   );
   const newestReply = pickNewestReply(conversationFields);
+  const savedPromptCount = listVisiblePromptIds(conversationFields).length;
 
   switch (newestReply.kind) {
-    case "done":
+    // A reply that failed partway can be saved as done with the words written
+    // before it failed, so the open tab of the chat is asked first.
+    case "done": {
+      const tabStatus = await getOpenTabStatus(
+        browser,
+        conversationId,
+        newestReply.prompt,
+        savedPromptCount,
+      );
+      const hasFailedOnPage = tabStatus.kind == "failed";
+
+      if (hasFailedOnPage) return tabStatus;
+
       return { kind: "done", answer: newestReply.answer };
+    }
     // A chat saved a moment before its prompt is treated like one not saved yet.
     case "no-prompt":
       return { kind: "missing" };
-    case "waiting": {
-      const savedPromptCount = listVisiblePromptIds(conversationFields).length;
-
+    case "waiting":
       return await getOpenTabStatus(
         browser,
         conversationId,
         newestReply.prompt,
         savedPromptCount,
       );
-    }
   }
 }
 
-// The saved copy never keeps a failed reply, so a reply still on its way there
-// may have failed on the page. The failure counts only for the same prompt.
+// The saved copy never keeps the failure itself: a failed reply stays on its
+// way there, or is saved as done with the words written before it failed. Only
+// the page shows the failure, and it counts only for the same prompt.
 // The page shows no prompt id, so the tab must show as many prompts as the
 // saved copy, and its last prompt must have the same words. A tab left open
 // before the newest prompt was sent shows fewer prompts, so its old failure is
@@ -281,7 +293,7 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
 // A sign-in problem or a refusal will not pass by waiting; a slow request, a
 // rate limit or a ChatGPT outage may, so those are asked again. Only 401 means
 // signed out: 403 also comes from blocked or hidden chats.
-function pickFailedHttpStatus(httpStatus: number): ReplyStatus {
+export function pickFailedHttpStatus(httpStatus: number): ReplyStatus {
   const isSignInNeeded = httpStatus == 401;
 
   if (isSignInNeeded) return { kind: "signed-out" };
