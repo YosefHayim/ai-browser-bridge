@@ -138,19 +138,40 @@ export async function waitForSettledReply(
   );
 }
 
+// Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+// Keep every helper inline so no nested named function is rewritten during bundling.
+// A hidden leftover Stop node is not a reply that is still streaming.
+export function countVisibleStopButtons(
+  stopSelectors: readonly string[],
+): number {
+  let visibleCount = 0;
+
+  for (const stopSelector of stopSelectors) {
+    const stopButtons = document.querySelectorAll(stopSelector);
+
+    for (const stopButton of stopButtons) {
+      const isVisible = stopButton.checkVisibility({
+        checkVisibilityCSS: true,
+      });
+
+      if (isVisible) visibleCount += 1;
+    }
+  }
+
+  return visibleCount;
+}
+
 async function isStopButtonShown(
   page: ChromeTab,
   stopSelectors: readonly string[],
 ): Promise<boolean> {
   try {
-    for (const stopSelector of stopSelectors) {
-      const stopButtonCount = await page.count(stopSelector);
-      const isShown = stopButtonCount > 0;
+    const stopButtonCount = await page.evaluate(
+      countVisibleStopButtons,
+      stopSelectors,
+    );
 
-      if (isShown) return true;
-    }
-
-    return false;
+    return stopButtonCount > 0;
   } catch (error) {
     // While the page navigates it cannot show a finished reply.
     if (isNavigationError(error) == false) throw error;
