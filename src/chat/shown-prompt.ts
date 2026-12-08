@@ -39,6 +39,7 @@ export async function requirePromptOnPage(
 export function isPromptShown(shownTurn: string, prompt: string): boolean {
   const shownWords = removeSpaces(shownTurn);
   let searchFrom = 0;
+  let checkedLineCount = 0;
 
   for (const promptLine of prompt.split("\n")) {
     const lineWords = removeSpaces(dropListMarker(promptLine));
@@ -52,9 +53,13 @@ export function isPromptShown(shownTurn: string, prompt: string): boolean {
     if (isLineShown == false) return false;
 
     searchFrom = lineStart + lineWords.length;
+    checkedLineCount += 1;
   }
 
-  return true;
+  // A prompt with no words to look for proves nothing about the page.
+  const hasCheckedLine = checkedLineCount > 0;
+
+  return hasCheckedLine;
 }
 
 // Drops the list marker a formatted page hides at the start of a line:

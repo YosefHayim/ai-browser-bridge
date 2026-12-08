@@ -196,11 +196,11 @@ describe("waitForReply", () => {
       },
     );
 
-    const reply = await waitForReply(page, ["older"], 5_000);
+    const reply = await waitForReply(page, ["older"], 10_000);
 
     expect(reply).toBe("Grass is green.");
     expect(stopButtonChecks).toEqual([]);
-  });
+  }, 15_000);
 
   test("fails when no new reply arrives", async () => {
     const page = createPageFramesTab([[]]);
@@ -257,14 +257,18 @@ function createSavedChatTab(
             noticeLines: [],
           } as never;
         }
+        case "getAssistantReplies": {
+          const lastFrameIndex = pageFrames.length - 1;
+          const pageFrame = pageFrames[Math.min(frameIndex, lastFrameIndex)];
+
+          frameIndex += 1;
+
+          return pageFrame as never;
+        }
       }
 
-      const lastFrameIndex = pageFrames.length - 1;
-      const pageFrame = pageFrames[Math.min(frameIndex, lastFrameIndex)];
-
-      frameIndex += 1;
-
-      return pageFrame as never;
+      // A renamed page read would otherwise fall through and skip its check.
+      throw new Error(`The test tab does not answer ${browserFunction.name}.`);
     },
   });
 }

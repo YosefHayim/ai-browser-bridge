@@ -38,6 +38,21 @@ describe("isPromptShown", () => {
     expect(isPromptShown(shownTurn, listPrompt)).toBe(true);
   });
 
+  test.each([
+    ["2024 was a good year.", "was a good year."],
+    ["-5 degrees outside.", "5 degrees outside."],
+    ["1.5 times faster.", "5 times faster."],
+  ])(
+    "keeps %j whole, since it starts with no list marker",
+    (sentLine, shownTurn) => {
+      expect(isPromptShown(shownTurn, sentLine)).toBe(false);
+    },
+  );
+
+  test("refuses a prompt with no words to look for", () => {
+    expect(isPromptShown("Any earlier prompt.", "1. \n- ")).toBe(false);
+  });
+
   test("refuses a page that shows the prompt lines out of order", () => {
     const shownTurn = "What color is grass?Answer in one word.- Keep it short.";
 
