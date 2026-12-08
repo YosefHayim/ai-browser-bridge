@@ -6,7 +6,7 @@
 // in list order.
 
 import { readFile } from "node:fs/promises";
-import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
+import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
   askDetachedThroughChromeHold,
@@ -16,6 +16,7 @@ import {
 import type { HeldAsk } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
+import type { ChatSite } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { CliOptionValues } from "../parse-args.ts";
@@ -57,6 +58,8 @@ const taskFieldNames = [
   "model",
   "reasoning",
   "filePaths",
+  "search",
+  "research",
 ];
 
 export async function runAskMany(
@@ -360,13 +363,7 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
 
   const providerName = pickTaskWord(taskFields, "provider", taskNumber);
   const site = openNamedSite(providerName ?? undefined);
-  const startNew = taskFields["new"] ?? false;
-
-  if (typeof startNew != "boolean") {
-    throw new Error(
-      `Ask-many task ${taskNumber} needs "new" as true or false.`,
-    );
-  }
+  const startNew = pickTaskSwitch(taskFields, "new", taskNumber);
 
   const target: AskTarget = {};
   const conversation = pickTaskWord(taskFields, "conversation", taskNumber);
@@ -389,20 +386,9 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
 
-  const listedPaths = taskFields["filePaths"];
+  const tools = pickTaskTools(taskFields, site, taskNumber);
 
-  if (listedPaths != null) {
-    const filePaths = pickTaskFilePaths(listedPaths, taskNumber);
-
-    if (filePaths != null) {
-      target.tools = {
-        search: false,
-        image: false,
-        research: false,
-        filePaths,
-      };
-    }
-  }
+  if (tools != null) target.tools = tools;
 
   return {
     label: pickTaskWord(taskFields, "label", taskNumber),
@@ -411,6 +397,50 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
     startNew,
     target,
   };
+}
+
+// Files, search and research each go only to a site that has that tool, as
+// in ask. Image is left out: ask-many prints text, so no picture would be saved.
+function pickTaskTools(
+  taskFields: Record<string, unknown>,
+  site: ChatSite,
+  taskNumber: number,
+): AskTools | null {
+  const filePaths = pickTaskFilePaths(taskFields["filePaths"], taskNumber);
+  const search = pickTaskSwitch(taskFields, "search", taskNumber);
+  const research = pickTaskSwitch(taskFields, "research", taskNumber);
+  const hasFile = filePaths != null;
+
+  refuseSiteTool(site.label, site.id, "file", hasFile);
+  refuseSiteTool(site.label, site.id, "search", search);
+  refuseSiteTool(site.label, site.id, "research", research);
+
+  const hasTool = hasFile || search || research;
+
+  if (hasTool == false) return null;
+
+  const tools: AskTools = { search, image: false, research };
+
+  if (filePaths != null) tools.filePaths = filePaths;
+
+  return tools;
+}
+
+// A listed switch that is there must be true or false. A missing one is off.
+function pickTaskSwitch(
+  taskFields: Record<string, unknown>,
+  fieldName: string,
+  taskNumber: number,
+): boolean {
+  const taskSwitch = taskFields[fieldName] ?? false;
+
+  if (typeof taskSwitch != "boolean") {
+    throw new Error(
+      `Ask-many task ${taskNumber} needs "${fieldName}" as true or false.`,
+    );
+  }
+
+  return taskSwitch;
 }
 
 // A listed field that is there must be a non-empty string.
@@ -434,10 +464,13 @@ function pickTaskWord(
   return taskWord;
 }
 
+// No paths, or an empty list, means no file is attached.
 function pickTaskFilePaths(
   listedPaths: unknown,
   taskNumber: number,
 ): readonly string[] | null {
+  if (listedPaths == null) return null;
+
   if (Array.isArray(listedPaths) == false) {
     throw new Error(
       `Ask-many task ${taskNumber} needs file paths as an array.`,
