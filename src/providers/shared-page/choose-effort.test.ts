@@ -7,6 +7,7 @@ const effortLevels = ["Low", "Medium", "High", "Extra", "Max"];
 
 interface EffortPageLog {
   clickedTexts: string[];
+  triedDialogSelectors: string[];
   clickedLevels: ListedModelClick[];
   pressedEscape: number;
 }
@@ -18,11 +19,22 @@ function createEffortPage(
 ): { page: ReturnType<typeof createIdleTab>; log: EffortPageLog } {
   const log: EffortPageLog = {
     clickedTexts: [],
+    triedDialogSelectors: [],
     clickedLevels: [],
     pressedEscape: 0,
   };
   const page = createIdleTab({
-    async clickFirst() {
+    async clickFirst(selectors) {
+      const isDialogClick = selectors.some(function isDialogSelector(selector) {
+        return selector.includes("dialog");
+      });
+
+      if (isDialogClick) {
+        log.triedDialogSelectors.push(...selectors);
+
+        return hasWarning;
+      }
+
       return true;
     },
     async count() {
@@ -31,10 +43,6 @@ function createEffortPage(
       return 0;
     },
     async clickText(label: string) {
-      const isWarningButton = label.startsWith("Use ");
-
-      if (isWarningButton && hasWarning == false) return false;
-
       log.clickedTexts.push(label);
 
       return true;
@@ -81,8 +89,36 @@ describe("chooseReasoning on Claude", () => {
 
     await claude.chooseReasoning(page, "Extra");
 
-    expect(log.clickedTexts).toEqual(["Effort", "Use Extra"]);
+    expect(log.clickedTexts).toEqual(["Effort"]);
+    expect(log.triedDialogSelectors).toEqual([
+      '[role="dialog"] button:text-is("Use Extra")',
+      '[role="alertdialog"] button:text-is("Use Extra")',
+    ]);
   });
+
+  test("looks for the dialog button only inside a dialog, never by page text", async () => {
+    const { page, log } = createEffortPage("Opus 5.5 Max", true, true);
+
+    await claude.chooseReasoning(page, "Max");
+
+    expect(log.clickedTexts).toEqual(["Effort"]);
+    expect(log.triedDialogSelectors).toEqual([
+      '[role="dialog"] button:text-is("Use Max")',
+      '[role="alertdialog"] button:text-is("Use Max")',
+    ]);
+  });
+
+  test.each(["Low", "Medium", "High"])(
+    "never looks for the warning dialog on %s",
+    async (level) => {
+      const { page, log } = createEffortPage(`Opus 5.5 ${level}`, true, true);
+
+      await claude.chooseReasoning(page, level);
+
+      expect(log.triedDialogSelectors).toEqual([]);
+      expect(log.clickedTexts).toEqual(["Effort"]);
+    },
+  );
 
   test("refuses an unknown level and lists the shown levels", async () => {
     const { page, log } = createEffortPage("Opus 5.5 Medium", true);

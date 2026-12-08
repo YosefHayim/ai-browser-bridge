@@ -120,16 +120,29 @@ export async function chooseEffortLevel(
   await confirmListedModel(page, menu.selectedSelector, chosenLevel, siteLabel);
 }
 
-// Extra and Max open a dialog, such as "Most tasks don't need Extra", with a
-// "Use Extra" button next to "Use Medium". The level is set only after that button.
+// Only these levels open a dialog, such as "Most tasks don't need Extra", with
+// a "Use Extra" button next to "Use Medium". The level is set only after that button.
+const levelsWithWarning = ["extra", "max"];
+
+// The click is limited to a dialog and needs the exact button text, so a
+// button elsewhere on the page can never be taken for it.
 async function acceptHeavyLevelWarning(
   page: ChromeTab,
   chosenLevel: string,
 ): Promise<void> {
+  const hasWarning = levelsWithWarning.includes(chosenLevel.toLowerCase());
+
+  if (hasWarning == false) return;
+
+  const buttonName = JSON.stringify(`Use ${chosenLevel}`);
+  const buttonSelectors = [
+    `[role="dialog"] button:text-is(${buttonName})`,
+    `[role="alertdialog"] button:text-is(${buttonName})`,
+  ];
   const deadline = Date.now() + EFFORT_WARNING_WAIT_MILLISECONDS;
 
   while (Date.now() < deadline) {
-    const didAccept = await page.clickText(`Use ${chosenLevel}`);
+    const didAccept = await page.clickFirst(buttonSelectors);
 
     if (didAccept) return;
 
