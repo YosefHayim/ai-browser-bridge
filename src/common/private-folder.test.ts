@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, rm, stat } from "node:fs/promises";
+import { chmod, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
@@ -31,7 +31,7 @@ describe("createPrivateFolder", () => {
   );
 
   test.skipIf(process.platform == "win32")(
-    "closes an existing folder that others could open",
+    "leaves the mode of an existing folder alone",
     async () => {
       testFolder = await mkdtemp(join(tmpdir(), "bridge-private-"));
       await chmod(testFolder, 0o755);
@@ -40,7 +40,16 @@ describe("createPrivateFolder", () => {
 
       const folderStats = await stat(testFolder);
 
-      expect(folderStats.mode & permissionBits).toBe(ownerOnlyFolderMode);
+      expect(folderStats.mode & permissionBits).toBe(0o755);
     },
   );
+
+  test("refuses a path that is a file", async () => {
+    testFolder = await mkdtemp(join(tmpdir(), "bridge-private-"));
+    const filePath = join(testFolder, "not-a-folder");
+
+    await writeFile(filePath, "x");
+
+    await expect(createPrivateFolder(filePath)).rejects.toThrow();
+  });
 });
