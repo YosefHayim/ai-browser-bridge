@@ -48,6 +48,7 @@ export async function runHoldWork(
   call: HoldCall,
   listener: ReplyListener | undefined,
   pauseSignal?: AbortSignal,
+  passTurn?: () => void,
 ): Promise<unknown> {
   if (call.kind == "flow") {
     if (call.studio == null) {
@@ -127,6 +128,15 @@ export async function runHoldWork(
         { browser, provider: chatgpt },
         ask,
         call.ask.target,
+      );
+    }
+
+    if (call.ask.limits.separateTab == true) {
+      return await askChatGpt(
+        { browser, provider: chatgpt },
+        ask,
+        call.ask.target,
+        passTurn,
       );
     }
 

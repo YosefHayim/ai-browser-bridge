@@ -1,10 +1,12 @@
 // Reads the assistant replies on the ChatGPT page.
-// It waits until a new reply stops growing, and ignores turns already on the page.
+// It waits until a new reply stops growing and ChatGPT's saved copy says it is
+// over, and ignores turns already on the page.
 
 import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { refuseFailedReply } from "./failed-reply.ts";
+import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
 export async function getReplies(page: ChromeTab): Promise<string[]> {
   const replies = await page.evaluate(getAssistantReplies);
@@ -54,6 +56,8 @@ export async function waitForReply(
   // Let streaming text finish before comparing replies; poll more often while waiting.
   const settleDelayMilliseconds = 300;
   const pollDelayMilliseconds = 250;
+  // Asks the saved copy at most this often, so ChatGPT does not rate-limit it.
+  const savedCopyDelayMilliseconds = 2_000;
   const deadline = Date.now() + timeoutMs;
   let announcedReply = "";
 
@@ -105,6 +109,14 @@ export async function waitForReply(
     const isSettled = settledReply == newestReply;
 
     if (isSettled) {
+      const savedAnswerProgress = await getSavedAnswerProgress(page);
+      const isAnswerStillComing = savedAnswerProgress == "coming";
+
+      if (isAnswerStillComing) {
+        await setTimeout(savedCopyDelayMilliseconds);
+        continue;
+      }
+
       // A reply cut off by a failure stops growing too, so it is not an answer.
       await refuseFailedReply(page);
 

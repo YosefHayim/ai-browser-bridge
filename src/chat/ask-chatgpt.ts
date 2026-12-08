@@ -1,12 +1,16 @@
 // Sends one prompt to the open ChatGPT conversation and returns the reply.
 // It types only the new instruction, then waits for the reply on the page.
 
+import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { collapseSpaces } from "@/common/text-characters.ts";
 import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
-import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import {
+  findConversationId,
+  unsavedConversationPrefix,
+} from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import {
   countLargeImages,
@@ -18,6 +22,8 @@ import type { ReplyListener } from "./reply-listener.ts";
 
 // How long ask and retry wait for ChatGPT's answer when no timeout is given.
 export const defaultReplyTimeoutMilliseconds = 300_000;
+// How long a send waits for ChatGPT to name a new chat in the address.
+const conversationIdWaitMilliseconds = 30_000;
 
 export interface ChatAsk {
   prompt: string;
@@ -72,13 +78,16 @@ export async function askChatGpt(
   askServices: ChatAskSetup,
   askRequest: ChatAsk,
   target?: AskTarget,
+  passTurn?: () => void,
 ): Promise<ChatReply> {
   const startNew = askRequest.startNew == true;
+  // passTurn comes only with an ask in its own tab.
+  const usesSeparateTab = passTurn != null;
   const readyTab = await openReadyAskTab(
     askServices,
     askRequest,
     target,
-    false,
+    usesSeparateTab,
   );
   const page = readyTab.page;
 
@@ -88,6 +97,13 @@ export async function askChatGpt(
   if (target?.tools?.image) imagesBefore = await countLargeImages(page);
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
+
+  // A tab whose address names its chat is one no later call takes, so the
+  // next call for ChatGPT may start while this reply comes in.
+  if (passTurn != null) {
+    await waitForConversationId(page);
+    passTurn();
+  }
 
   var timeoutMs = defaultReplyTimeoutMilliseconds;
 
@@ -123,6 +139,28 @@ export async function askChatGpt(
     reply,
     conversationUrl,
   };
+}
+
+// A new chat gets its id in the address only after ChatGPT takes the prompt.
+// ChatGPT first shows a made-up "local-chatgpt:" id, then its saved id. Only
+// the saved id can be opened or read again later, so the wait keeps going.
+export async function waitForConversationId(page: ChromeTab): Promise<string> {
+  const deadline = Date.now() + conversationIdWaitMilliseconds;
+
+  while (Date.now() < deadline) {
+    const conversationId = pickConversationIdFromUrl(page.url());
+    const hasSavedConversationId =
+      conversationId != null &&
+      conversationId.startsWith(unsavedConversationPrefix) == false;
+
+    if (hasSavedConversationId) return conversationId;
+
+    await setTimeout(500);
+  }
+
+  throw new Error(
+    "Sent the prompt, but ChatGPT did not open a conversation for it. Check the ChatGPT tab.",
+  );
 }
 
 // Opens the conversation and sets the composer up, without sending anything.

@@ -36,6 +36,42 @@ describe("parseHeldAsk", () => {
     expect(request.limits.startNew).toBe(false);
     expect(request.limits.timeoutMs).toBe(90_000);
   });
+
+  test("reads a separate-tab ask for a new chat", () => {
+    const heldAsk = parseHeldAsk(
+      JSON.stringify({
+        prompt: "hello",
+        target: {},
+        limits: { startNew: true, separateTab: true },
+      }),
+    );
+
+    expect(heldAsk.limits.separateTab).toBe(true);
+  });
+
+  test("refuses a separate-tab ask for an open chat", () => {
+    const askLine = JSON.stringify({
+      prompt: "hello",
+      target: {},
+      limits: { startNew: false, separateTab: true },
+    });
+
+    expect(() => parseHeldAsk(askLine)).toThrow(
+      "Chrome hold received a separate-tab ask for an open chat.",
+    );
+  });
+
+  test("refuses a separate-tab flag that is not true or false", () => {
+    const askLine = JSON.stringify({
+      prompt: "hello",
+      target: {},
+      limits: { startNew: true, separateTab: "yes" },
+    });
+
+    expect(() => parseHeldAsk(askLine)).toThrow(
+      "Chrome hold received an ask it could not read.",
+    );
+  });
 });
 
 describe("parseHoldCall", () => {

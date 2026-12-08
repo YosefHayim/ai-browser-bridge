@@ -89,6 +89,52 @@ describe("askChatGpt", () => {
     expect(answer.reply).toBe("ok");
   });
 
+  test("passes the turn once the new chat has its id", async () => {
+    const chat = new ScriptedChat();
+    const passedTurns: string[] = [];
+
+    chat.shownSentPrompt = "hello";
+    chat.addressAfterSend = "https://chatgpt.com/c/fresh";
+
+    const answer = await askChatGpt(
+      { browser: new HoldingBrowser(), provider: chat },
+      createChatAsk("hello", undefined, true, undefined, undefined),
+      undefined,
+      function passTurn() {
+        passedTurns.push(chat.sent.join());
+      },
+    );
+
+    expect(passedTurns).toEqual(["hello"]);
+    expect(answer.conversationUrl).toBe("https://chatgpt.com/c/fresh");
+  });
+
+  test("passes the turn only once ChatGPT saved the new chat", async () => {
+    const chat = new ScriptedChat();
+    const passedAddresses: string[] = [];
+
+    chat.shownSentPrompt = "hello";
+    chat.addressAfterSend =
+      "https://chatgpt.com/c/local-chatgpt%3A6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+    chat.savedAddress = "https://chatgpt.com/c/saved";
+
+    const answer = await askChatGpt(
+      { browser: new HoldingBrowser(), provider: chat },
+      createChatAsk("hello", undefined, true, undefined, undefined),
+      undefined,
+      function passTurn() {
+        const sentTab = chat.lastPage;
+
+        if (sentTab == null) throw new Error("No tab got the prompt.");
+
+        passedAddresses.push(sentTab.url());
+      },
+    );
+
+    expect(passedAddresses).toEqual(["https://chatgpt.com/c/saved"]);
+    expect(answer.conversationUrl).toBe("https://chatgpt.com/c/saved");
+  });
+
   test("stops when several titles match and does not send", async () => {
     const chat = new ScriptedChat();
 
@@ -135,6 +181,10 @@ class ScriptedChat implements ChatGptPage {
   conversations: SidebarConversation[] = [];
   thread: PageTurn[] = [];
   shownSentPrompt: string | null = null;
+  addressAfterSend: string | null = null;
+  // Where the tab goes a moment after the send, as ChatGPT saves a new chat.
+  savedAddress: string | null = null;
+  lastPage: ChromeTab | null = null;
 
   async isSignedIn(): Promise<boolean> {
     return true;
@@ -154,8 +204,22 @@ class ScriptedChat implements ChatGptPage {
     return this.conversations;
   }
 
-  async sendPrompt(_page: ChromeTab, prompt: string): Promise<void> {
+  async sendPrompt(page: ChromeTab, prompt: string): Promise<void> {
     this.sent.push(prompt);
+
+    const addressAfterSend = this.addressAfterSend;
+
+    if (addressAfterSend != null) await page.goto(addressAfterSend);
+
+    this.lastPage = page;
+
+    const savedAddress = this.savedAddress;
+
+    if (savedAddress != null) {
+      setTimeout(function saveNewChat() {
+        void page.goto(savedAddress);
+      }, 100);
+    }
 
     const shownSentPrompt = this.shownSentPrompt;
     const showsSentPrompt = shownSentPrompt != null;

@@ -42,10 +42,12 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     ],
   },
   "ask-many": {
-    summary: "Ask a list of prompts, up to four sites at once.",
+    summary: "Ask a list of prompts, up to four at once.",
     usageLines: [
-      "bridge ask-many <list.json or inline JSON>",
-      'Each task is { "prompt", "provider", "conversation", "filePaths" }.',
+      "bridge ask-many <list.json or inline JSON> [--detach]",
+      'Each task is { "label", "prompt", "provider", "new", "conversation", "model", "reasoning", "filePaths" }.',
+      'A ChatGPT task with "new": true opens its own tab, so up to three ChatGPT chats reply at once.',
+      '--detach sends each ChatGPT task and prints { "label", "conversation", "url" }. Read each reply with bridge wait <id>.',
     ],
   },
   "ask-series": {

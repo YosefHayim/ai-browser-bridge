@@ -4,7 +4,11 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { isNavigationError } from "@/browser/playwright-tab.ts";
-import { getChatGpt, tryGetChatGpt } from "@/providers/chatgpt/chatgpt-api.ts";
+import {
+  getChatGpt,
+  pickHttpKind,
+  tryGetChatGpt,
+} from "@/providers/chatgpt/chatgpt-api.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { getConversationApiPath } from "@/providers/chatgpt/conversation-http.ts";
 import { refuseFailedReply } from "@/providers/chatgpt/failed-reply.ts";
@@ -16,11 +20,19 @@ import {
   type ChatAskSetup,
   openReadyAskTab,
   requirePromptOnPage,
+  waitForConversationId,
 } from "./ask-chatgpt.ts";
-import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
 
 // How long the send waits for ChatGPT to name and save the new chat.
-const savedPromptWaitMilliseconds = 30_000;
+const savedPromptWaitMilliseconds = 60_000;
+// Checks of the saved copy start this far apart. While ChatGPT rate-limits
+// them, the pause doubles up to the longest one, so the checks do not keep
+// the limit going.
+const firstSavedCheckPauseMilliseconds = 1_000;
+const longestSavedCheckPauseMilliseconds = 8_000;
+
+// What one check of the saved copy found.
+export type SavedPromptCheck = "saved" | "not-saved" | "rate-limited";
 
 export interface DetachedAsk {
   conversation: string;
@@ -79,23 +91,6 @@ async function listSavedPromptIds(
   );
 }
 
-// A new chat gets its id in the address only after ChatGPT takes the prompt.
-async function waitForConversationId(page: ChromeTab): Promise<string> {
-  const deadline = Date.now() + savedPromptWaitMilliseconds;
-
-  while (Date.now() < deadline) {
-    const conversationId = pickConversationIdFromUrl(page.url());
-
-    if (conversationId != null) return conversationId;
-
-    await setTimeout(500);
-  }
-
-  throw new Error(
-    "Sent the prompt, but ChatGPT did not open a conversation for it. Check the ChatGPT tab.",
-  );
-}
-
 // The saved copy is what bridge wait reads, so the send counts only once a
 // prompt id that was not there before shows up in it.
 async function waitForSavedPrompt(
@@ -104,17 +99,27 @@ async function waitForSavedPrompt(
   promptIdsBefore: readonly string[],
 ): Promise<void> {
   const deadline = Date.now() + savedPromptWaitMilliseconds;
+  let pauseMilliseconds = firstSavedCheckPauseMilliseconds;
+  let lastCheck: SavedPromptCheck = "not-saved";
 
   while (Date.now() < deadline) {
-    const hasSavedPrompt = await hasNewSavedPrompt(
-      page,
-      conversationId,
-      promptIdsBefore,
+    lastCheck = await checkSavedPrompt(page, conversationId, promptIdsBefore);
+
+    const isSaved = lastCheck == "saved";
+
+    if (isSaved) return;
+
+    pauseMilliseconds = pickSavedCheckPause(lastCheck, pauseMilliseconds);
+
+    await setTimeout(pauseMilliseconds);
+  }
+
+  const isRateLimited = lastCheck == "rate-limited";
+
+  if (isRateLimited) {
+    throw new Error(
+      `Sent the prompt to ${page.url()}, but ChatGPT rate-limited reading the chat (HTTP 429), so the save could not be checked. Run "bridge wait ${conversationId}" to check.`,
     );
-
-    if (hasSavedPrompt) return;
-
-    await setTimeout(1_000);
   }
 
   throw new Error(
@@ -122,33 +127,58 @@ async function waitForSavedPrompt(
   );
 }
 
-async function hasNewSavedPrompt(
+// The pause before the next check of the saved copy.
+export function pickSavedCheckPause(
+  lastCheck: SavedPromptCheck,
+  previousPauseMilliseconds: number,
+): number {
+  const isRateLimited = lastCheck == "rate-limited";
+
+  if (isRateLimited == false) return firstSavedCheckPauseMilliseconds;
+
+  return Math.min(
+    previousPauseMilliseconds * 2,
+    longestSavedCheckPauseMilliseconds,
+  );
+}
+
+async function checkSavedPrompt(
   page: ChromeTab,
   conversationId: string,
   promptIdsBefore: readonly string[],
-): Promise<boolean> {
+): Promise<SavedPromptCheck> {
   try {
     const attempt = await tryGetChatGpt(
       page,
       getConversationApiPath(conversationId),
     );
 
-    if (attempt.kind != "answered") return false;
+    if (attempt.kind != "answered") return "not-saved";
 
-    const isSuccess = attempt.http.status >= 200 && attempt.http.status < 300;
+    const httpKind = pickHttpKind(attempt.http.status);
 
-    if (isSuccess == false) return false;
+    switch (httpKind) {
+      case "rate-limited":
+        return "rate-limited";
+      case "failed":
+        return "not-saved";
+      case "ok":
+        break;
+    }
 
     const promptIds = listVisiblePromptIds(
       parseMessageFields(attempt.http.bodyText, "ChatGPT chat"),
     );
-
-    return promptIds.some(function isPromptNew(promptId) {
+    const hasNewPrompt = promptIds.some(function isPromptNew(promptId) {
       return promptIdsBefore.includes(promptId) == false;
     });
+
+    if (hasNewPrompt) return "saved";
+
+    return "not-saved";
   } catch (error: unknown) {
     // ChatGPT can move the tab to the new chat's address while the call runs.
-    if (isNavigationError(error)) return false;
+    if (isNavigationError(error)) return "not-saved";
 
     throw error;
   }

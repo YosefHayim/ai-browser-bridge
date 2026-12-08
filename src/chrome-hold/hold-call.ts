@@ -13,6 +13,8 @@ export interface AskLimits {
   conversationId?: string;
   // Detach only: send the prompt, prove ChatGPT took it, and return at once.
   detach?: boolean;
+  // A new ChatGPT ask in its own tab, so other asks can start while it replies.
+  separateTab?: boolean;
   cdpUrl?: string;
   debugPort?: number;
 }
