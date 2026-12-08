@@ -25,7 +25,7 @@ bridge ask --conversation "bridge notes" "continue"    # by id or title
 bridge ask --file ./notes.txt "read this file"
 bridge conversations --fuzzy "bridge"
 bridge thread "bridge notes"
-bridge thread "bridge notes" --last --out answer.md   # newest answer, as markdown
+bridge thread "bridge notes" --last --out answer.md   # newest answer, saved to a file
 ```
 
 For a long reply, send it and wait for it later:
@@ -55,7 +55,7 @@ Notes on `wait`:
 | `ask-many <list.json>`                     | Ask a list of `{ label, prompt, provider, new, conversation, model, reasoning, filePaths, search, research }` tasks, up to four at once; new ChatGPT tasks get their own tabs. Prints `{ label, provider, ok, reply or error }` in list order. `--detach` prints `{ label, conversation, url }`. |
 | `ask-series <list.json>`                   | Ask a list of `{ label, prompt }` ChatGPT prompts in order, in one conversation. A rerun continues after the last finished prompt; `--out` saves images as `<label>.png`.                                                                                                                        |
 | `conversations`                            | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                                                                                                                                                                               |
-| `thread [id or title]`                     | Print the turns of a conversation. `--last` prints only the newest ChatGPT answer as markdown; `--out <file>` saves it.                                                                                                                                                                          |
+| `thread [id or title]`                     | Print the turns of a conversation on any site. `--last` prints only the newest answer (ChatGPT as markdown, other sites as the page shows it); `--out <file>` saves it. `--markdown` reads ChatGPT's saved copy and stays on ChatGPT.                                                            |
 | `retry <conversation>`                     | Click Retry on a failed ChatGPT reply in its open tab, then wait for the new answer like `ask`.                                                                                                                                                                                                  |
 | `wait <conversation>`                      | Wait for a reply sent with `ask --detach`. Exits 0 when done, 2 when ChatGPT failed to reply, 124 on timeout (run it again), 1 for other errors.                                                                                                                                                 |
 | `projects`                                 | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. Ctrl+C pauses filing after the current chat.                                                                                                                |
@@ -82,6 +82,8 @@ Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` fo
 | Arena (Chat)      | `arena`      | `--model`, `--file` (png, jpg, webp), `--search` or `--image`           |
 
 `--model` and `--reasoning` take a name shown on the page. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
+
+Replies and thread turns keep the shape the page shows: line breaks, list items on their own lines, and each code block inside a ``` fence with its language. Nothing else is turned into markdown. A reply never contains the code block's language label or Copy button text.
 
 ## Use from a coding agent
 

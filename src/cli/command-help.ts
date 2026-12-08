@@ -75,8 +75,8 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     usageLines: [
       "bridge thread [--provider <name>] [id or title]",
       "bridge thread [id or title] --last [--out <file>] [--json]",
-      "  --last                print only the newest ChatGPT answer, as markdown",
-      "  --markdown            read the saved markdown instead of the page",
+      "  --last                print only the newest answer (ChatGPT as markdown, other sites as shown)",
+      "  --markdown            read the saved markdown instead of the page (ChatGPT only)",
       "  --out <file>          save the output to a file instead of printing it",
     ],
   },

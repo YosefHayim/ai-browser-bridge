@@ -387,10 +387,13 @@ describe("listVisiblePromptIds", () => {
 
 describe("pickLastAnswer", () => {
   test("returns the newest answer", () => {
-    const lastAnswer = pickLastAnswer([
-      { speaker: "You", text: "Hi" },
-      { speaker: "ChatGPT", text: "Hello", status: "done" },
-    ]);
+    const lastAnswer = pickLastAnswer(
+      [
+        { speaker: "You", text: "Hi" },
+        { speaker: "ChatGPT", text: "Hello", status: "done" },
+      ],
+      "ChatGPT",
+    );
 
     expect(lastAnswer).toEqual({
       speaker: "ChatGPT",
@@ -399,11 +402,29 @@ describe("pickLastAnswer", () => {
     });
   });
 
-  test("throws when the last prompt has no answer yet", () => {
-    expect(() => pickLastAnswer([{ speaker: "You", text: "Hi" }])).toThrow(
-      "ChatGPT has not answered the last prompt yet.",
+  test("returns the newest answer of another site", () => {
+    const lastAnswer = pickLastAnswer(
+      [
+        { speaker: "You", text: "Hi" },
+        { speaker: "Claude", text: "Hello\n\n- one" },
+      ],
+      "Claude",
     );
-    expect(() => pickLastAnswer([])).toThrow(
+
+    expect(lastAnswer.text).toBe("Hello\n\n- one");
+  });
+
+  test("names the site when its last prompt has no answer yet", () => {
+    expect(() =>
+      pickLastAnswer([{ speaker: "You", text: "Hi" }], "Claude"),
+    ).toThrow("Claude has not answered the last prompt yet.");
+  });
+
+  test("throws when the last prompt has no answer yet", () => {
+    expect(() =>
+      pickLastAnswer([{ speaker: "You", text: "Hi" }], "ChatGPT"),
+    ).toThrow("ChatGPT has not answered the last prompt yet.");
+    expect(() => pickLastAnswer([], "ChatGPT")).toThrow(
       "ChatGPT has not answered the last prompt yet.",
     );
   });
@@ -419,7 +440,7 @@ describe("pickLastAnswer", () => {
       },
     ];
 
-    expect(() => pickLastAnswer(failedTurns)).toThrow(
+    expect(() => pickLastAnswer(failedTurns, "ChatGPT")).toThrow(
       "ChatGPT failed to reply: No response from ChatGPT.",
     );
   });

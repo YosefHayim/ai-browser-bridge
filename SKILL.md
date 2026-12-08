@@ -38,12 +38,12 @@ bridge ask --json "reply as JSON lines"
 ```bash
 bridge conversations --fuzzy "bridge"        # list or search
 bridge thread "<id or title>"                # print the turns
-bridge thread "<id>" --last --out answer.md  # save the newest answer as markdown
+bridge thread "<id>" --last --out answer.md  # save the newest answer (any site)
 bridge projects                              # ChatGPT projects
 bridge projects file --dry-run               # preview moving loose chats
 ```
 
-Each command takes `--provider` except `projects`.
+Each command takes `--provider` except `projects`. `thread --last` and `--out` work on every site; `--markdown` is ChatGPT only. Replies keep their line breaks, and a code block comes as a ``` fence with its language, so a JSON reply can be cut out between the fences.
 
 ## More commands
 
