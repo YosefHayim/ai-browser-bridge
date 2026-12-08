@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
-import { type DotMessage, listDotTurns, pickDotAnswer } from "./dot-thread.ts";
+import { type DotMessage, pickDotAnswer } from "./dot-thread.ts";
 
 function createDotMessage(
   isOurs: boolean,
   text: string,
   choices: string[] = [],
 ): DotMessage {
-  return { isOurs, text, choices };
+  return { id: text, isOurs, text, choices };
 }
 
 describe("pickDotAnswer", () => {
@@ -41,19 +41,5 @@ describe("pickDotAnswer", () => {
     );
 
     expect(answer?.text).toBe(hebrewAnswer);
-  });
-});
-
-describe("listDotTurns", () => {
-  test("names our messages You and Dot's messages Dot", () => {
-    const turns = listDotTurns([
-      createDotMessage(true, "Hi"),
-      createDotMessage(false, "Hello"),
-    ]);
-
-    expect(turns).toEqual([
-      { speaker: "You", text: "Hi" },
-      { speaker: "Dot", text: "Hello" },
-    ]);
   });
 });

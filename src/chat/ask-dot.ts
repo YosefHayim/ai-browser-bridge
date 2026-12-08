@@ -10,7 +10,7 @@ import {
   type ChatReply,
   defaultReplyTimeoutMilliseconds,
 } from "@/chat/ask-chatgpt.ts";
-import { isPromptShown, requirePromptOnPage } from "@/chat/shown-prompt.ts";
+import { isPromptShown } from "@/chat/shown-prompt.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import {
   DOT_COMPOSER_SELECTOR,
@@ -19,11 +19,13 @@ import {
   getDotMessages,
   getDotPageId,
   isDotWorking,
-  listDotTurns,
   pickDotAnswer,
 } from "@/providers/chatgpt/dot-thread.ts";
 
 const DOT_PAGE_ADDRESS = "https://chatgpt.com/dots/";
+// Dot's id as the sidebar gives it: letters, digits, - _ and ~, up to 100.
+// Anything else is not put into an address.
+const dotPageIdPattern = /^[A-Za-z0-9_~-]{1,100}$/;
 const DOT_SIDEBAR_WAIT_MILLISECONDS = 10_000;
 const DOT_COMPOSER_WAIT_MILLISECONDS = 20_000;
 const DOT_PROMPT_WAIT_MILLISECONDS = 30_000;
@@ -56,7 +58,7 @@ export async function askDotOnPage(
   waitTiming: DotWaitTiming,
 ): Promise<ChatReply> {
   const earlierMessages = await page.evaluate(getDotMessages);
-  const earlierMessageCount = earlierMessages.length;
+  const earlierDotMessages = listEarlierDotMessages(earlierMessages);
 
   await sendDotPrompt(page, askRequest.prompt);
 
@@ -64,24 +66,15 @@ export async function askDotOnPage(
 
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 
+  // The answer is found after our own message, which has to show the prompt,
+  // so a reply from another conversation is never accepted.
   const answer = await waitForDotAnswer(
     page,
     askRequest,
-    earlierMessageCount,
+    earlierDotMessages,
     timeoutMs,
     waitTiming,
   );
-
-  // Dot's thread is never new, so only messages after the send can hold the prompt.
-  const dotThreadReader = {
-    async getThread(dotPage: ChromeTab) {
-      const messages = await dotPage.evaluate(getDotMessages);
-
-      return listDotTurns(messages.slice(earlierMessageCount));
-    },
-  };
-
-  await requirePromptOnPage(dotThreadReader, page, askRequest.prompt);
 
   return {
     provider: "chatgpt",
@@ -91,16 +84,39 @@ export async function askDotOnPage(
   };
 }
 
-async function openDotPage(browser: AttachedChrome): Promise<ChromeTab> {
-  const page = await browser.findOrOpenPage(chatgpt.homeUrl);
+// What the page showed before we sent. A message is told apart by its own id,
+// so older history loading in above it cannot make an old message look new.
+// A page that gives no ids falls back to the position counted from the top.
+interface EarlierDotMessages {
+  ids: Set<string>;
+  count: number;
+}
+
+function listEarlierDotMessages(
+  messages: readonly DotMessage[],
+): EarlierDotMessages {
+  const ids = new Set<string>();
+
+  for (const message of messages) {
+    const hasId = message.id.length > 0;
+
+    if (hasId) ids.add(message.id);
+  }
+
+  return { ids, count: messages.length };
+}
+
+// Dot opens in the bridge's own ChatGPT tab, so the tab the user has open is never moved.
+export async function openDotPage(browser: AttachedChrome): Promise<ChromeTab> {
+  const page = await browser.openPage(chatgpt.homeUrl);
+  const dotPageId = await waitForDotPageId(page);
+
+  await page.goto(`${DOT_PAGE_ADDRESS}${dotPageId}`);
+
   const isOnDotPage = page.url().startsWith(DOT_PAGE_ADDRESS);
 
   if (isOnDotPage == false) {
-    await page.goto(chatgpt.homeUrl);
-
-    const dotPageId = await waitForDotPageId(page);
-
-    await page.goto(`${DOT_PAGE_ADDRESS}${dotPageId}`);
+    throw new Error("ChatGPT did not open Dot's page. Nothing was sent.");
   }
 
   await waitForDotComposer(page);
@@ -116,7 +132,7 @@ export async function waitForDotPageId(
 
   while (Date.now() < deadline) {
     const dotPageId = await page.evaluate(getDotPageId);
-    const hasDotPageId = dotPageId.length > 0;
+    const hasDotPageId = dotPageIdPattern.test(dotPageId);
 
     if (hasDotPageId) return dotPageId;
 
@@ -168,7 +184,7 @@ async function sendDotPrompt(page: ChromeTab, prompt: string): Promise<void> {
 async function waitForDotAnswer(
   page: ChromeTab,
   askRequest: ChatAsk,
-  earlierMessageCount: number,
+  earlierDotMessages: EarlierDotMessages,
   timeoutMs: number,
   waitTiming: DotWaitTiming,
 ): Promise<DotMessage> {
@@ -176,12 +192,13 @@ async function waitForDotAnswer(
   const deadline = startedAt + timeoutMs;
   let lastChangeKey = "";
   let lastChangeAt = startedAt;
+  let hasSeenTypingIndicator = false;
 
   while (Date.now() < deadline) {
     const messages = await page.evaluate(getDotMessages);
     const promptIndex = findSentPromptIndex(
       messages,
-      earlierMessageCount,
+      earlierDotMessages,
       askRequest.prompt,
     );
     const hasPrompt = promptIndex != -1;
@@ -201,7 +218,7 @@ async function waitForDotAnswer(
     }
 
     const answer = pickDotAnswer(messages, promptIndex);
-    const changeKey = `${messages.length}|${answer?.text}|${answer?.choices.join("\n")}`;
+    const changeKey = `${messages.length - promptIndex}|${answer?.text}|${answer?.choices.join("\n")}`;
     const hasChanged = changeKey != lastChangeKey;
 
     if (hasChanged) {
@@ -212,12 +229,23 @@ async function waitForDotAnswer(
     }
 
     const isDotWorkingNow = await page.evaluate(isDotWorking);
+
+    if (isDotWorkingNow) hasSeenTypingIndicator = true;
+
     const hasBeenQuiet =
       Date.now() - lastChangeAt >= waitTiming.quietMilliseconds;
     const isAnswerSettled =
       answer != null && isDotWorkingNow == false && hasBeenQuiet;
 
-    if (isAnswerSettled) return answer;
+    if (isAnswerSettled) {
+      if (hasSeenTypingIndicator == false) {
+        process.stderr.write(
+          "Dot's typing indicator was not seen, so this answer was taken after a quiet wait and may be an interim bubble.\n",
+        );
+      }
+
+      return answer;
+    }
 
     await setTimeout(waitTiming.pollMilliseconds);
   }
@@ -227,17 +255,16 @@ async function waitForDotAnswer(
   );
 }
 
-// Our message is the first message after the earlier ones that shows the prompt.
+// Our message is the first of our messages that was not on the page before we
+// sent and that shows the prompt.
 function findSentPromptIndex(
   messages: readonly DotMessage[],
-  earlierMessageCount: number,
+  earlierDotMessages: EarlierDotMessages,
   prompt: string,
 ): number {
-  for (let index = earlierMessageCount; index < messages.length; index += 1) {
-    const message = messages[index];
-
-    if (message == null) continue;
+  for (const [index, message] of messages.entries()) {
     if (message.isOurs == false) continue;
+    if (isEarlierDotMessage(message, index, earlierDotMessages)) continue;
 
     const isSentPrompt = isPromptShown(message.text, prompt);
 
@@ -245,4 +272,16 @@ function findSentPromptIndex(
   }
 
   return -1;
+}
+
+function isEarlierDotMessage(
+  message: DotMessage,
+  index: number,
+  earlierDotMessages: EarlierDotMessages,
+): boolean {
+  const hasId = message.id.length > 0;
+
+  if (hasId) return earlierDotMessages.ids.has(message.id);
+
+  return index < earlierDotMessages.count;
 }

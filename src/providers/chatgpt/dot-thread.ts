@@ -1,10 +1,10 @@
 // Reads Dot's page. Dot is ChatGPT's one ongoing thread, shown at /dots/<id>.
-// Each message is an article. Our messages carry the "self" class. Dot's own
-// carry data-dot-message. A Dot message may end with reply chips.
-
-import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+// Each message is an article with a data-message-id. Our messages carry the
+// "self" class. Dot's own carry data-dot-message. A Dot message may end with reply chips.
 
 export interface DotMessage {
+  // The page's own id for this message, "" when the page gives none.
+  id: string;
   isOurs: boolean;
   text: string;
   choices: string[];
@@ -53,6 +53,7 @@ export function getDotMessages(): DotMessage[] {
 
     if (contentNode == null) continue;
 
+    const id = messageNode.getAttribute("data-message-id") ?? "";
     const isOurs = messageNode.classList.contains("self");
     const lines: string[] = [];
     const markdownNodes = contentNode.querySelectorAll(
@@ -103,7 +104,7 @@ export function getDotMessages(): DotMessage[] {
       choices.push(chipText.trim());
     }
 
-    messages.push({ isOurs, text: lines.join("\n"), choices });
+    messages.push({ id, isOurs, text: lines.join("\n"), choices });
   }
 
   return messages;
@@ -126,19 +127,4 @@ export function pickDotAnswer(
   }
 
   return null;
-}
-
-// Names each message the way the shared prompt check reads a thread.
-export function listDotTurns(messages: readonly DotMessage[]): PageTurn[] {
-  const turns: PageTurn[] = [];
-
-  for (const message of messages) {
-    let speaker = "Dot";
-
-    if (message.isOurs) speaker = "You";
-
-    turns.push({ speaker, text: message.text });
-  }
-
-  return turns;
 }
