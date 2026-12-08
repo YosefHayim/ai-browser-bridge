@@ -8,7 +8,7 @@ import { createHmac, randomBytes } from "node:crypto";
 import { link, readFile, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { createPrivateFolder } from "@/common/private-folder.ts";
+import { createBridgeFolder } from "@/common/private-folder.ts";
 
 export interface ChromeHoldLocation {
   socketPath: string;
@@ -26,7 +26,7 @@ export async function getChromeHoldLocation(
 ): Promise<ChromeHoldLocation> {
   const bridgeFolder = join(home, ".ai-browser-bridge");
 
-  await createPrivateFolder(bridgeFolder);
+  await createBridgeFolder(bridgeFolder);
 
   const holdKey = await getHoldKey(bridgeFolder);
 

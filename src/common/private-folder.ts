@@ -1,6 +1,7 @@
 // Creates folders that only the current user can open.
-// A folder that already exists keeps its mode: it may be the user's own folder,
-// and tightening it is not this call's job.
+// createPrivateFolder leaves an existing folder alone: it may be the user's own
+// folder, and tightening it is not this call's job. createBridgeFolder is for
+// the bridge's own state folders, which an older version may have left open.
 
 import { chmod, mkdir } from "node:fs/promises";
 
@@ -17,4 +18,9 @@ export async function createPrivateFolder(folderPath: string): Promise<void> {
 
   // A strict umask can remove bits from the mode mkdir was given.
   if (isFolderCreated) await chmod(folderPath, ownerOnlyFolderMode);
+}
+
+export async function createBridgeFolder(folderPath: string): Promise<void> {
+  await mkdir(folderPath, { recursive: true, mode: ownerOnlyFolderMode });
+  await chmod(folderPath, ownerOnlyFolderMode);
 }
