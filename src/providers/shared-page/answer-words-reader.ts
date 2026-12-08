@@ -66,12 +66,55 @@ export function installAnswerWordsReader(): void {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   window.bridgeReadAnswerWords = (answerNode: Element): string => {
-    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
-    var shownWords = (answerNode as HTMLElement).innerText ?? "";
-    const codeBlocks = answerNode.querySelectorAll("pre");
-    const chromeNodes = answerNode.querySelectorAll("div, span, button");
-    var searchFrom = 0;
+    // A code block is a pre, or the source node of ChatGPT's newer code widget,
+    // which has no pre. A small inline code node in prose is neither.
+    const blockSelector = "pre, [data-code-block-source]";
+    const codeBlocks: Element[] = [];
+    const markers: Text[] = [];
+    const blockWords: string[] = [];
+    var shownWords = "";
+
+    // A marker just before each code block shows where that block starts in
+    // the shown text, in page order, so prose that repeats the code is never
+    // taken for it. The markers come out again before anything else runs.
+    try {
+      for (const preNode of answerNode.querySelectorAll(blockSelector)) {
+        if (preNode.parentElement?.closest(blockSelector) != null) continue;
+
+        // Private-use characters that no answer holds, around the block number.
+        const marker = document.createTextNode(
+          `\uE000${codeBlocks.length}\uE001`,
+        );
+
+        preNode.before(marker);
+        codeBlocks.push(preNode);
+        markers.push(marker);
+      }
+
+      // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
+      shownWords = (answerNode as HTMLElement).innerText ?? "";
+    } finally {
+      for (const marker of markers) marker.remove();
+    }
+
+    var wordsOfBlock = "";
+
+    for (const codeBlock of codeBlocks) {
+      // The line breaks after the last code line are not part of the code.
+      // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
+      wordsOfBlock = (codeBlock as HTMLElement).innerText ?? "";
+
+      while (wordsOfBlock.endsWith("\n")) {
+        wordsOfBlock = wordsOfBlock.slice(0, -1);
+      }
+
+      blockWords.push(wordsOfBlock);
+    }
+
+    var previousEnd = 0;
+    var markerWords = "";
     var codeWords = "";
+    var markerStart = 0;
     var codeStart = 0;
     var blockStart = 0;
     var language = "";
@@ -80,59 +123,88 @@ export function installAnswerWordsReader(): void {
     var lineStart = 0;
     var lineWords = "";
     var isChromeLine = false;
+    var wrapper: Element = answerNode;
 
-    for (const codeBlock of codeBlocks) {
-      // The line breaks after the last code line are not part of the code.
-      // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
-      codeWords = (codeBlock as HTMLElement).innerText ?? "";
+    for (const [blockNumber, codeBlock] of codeBlocks.entries()) {
+      markerWords = markers[blockNumber]?.data ?? "";
+      markerStart = shownWords.indexOf(markerWords);
 
-      while (codeWords.endsWith("\n")) codeWords = codeWords.slice(0, -1);
+      if (markerWords.length == 0 || markerStart == -1) continue;
 
-      if (codeWords.length == 0) continue;
+      codeWords = blockWords[blockNumber] ?? "";
 
-      codeStart = shownWords.indexOf(codeWords, searchFrom);
+      // The code is the first text after its marker. Only white space may lie between.
+      codeStart = shownWords.indexOf(codeWords, markerStart);
 
-      if (codeStart == -1) continue;
+      const gapWords = shownWords.slice(
+        markerStart + markerWords.length,
+        codeStart,
+      );
+      const isCodeAtMarker = codeStart != -1 && gapWords.trim().length == 0;
 
+      if (codeWords.length == 0 || isCodeAtMarker == false) continue;
+
+      // The marker and the gap go; the code stays where the marker was.
+      shownWords =
+        shownWords.slice(0, markerStart) + shownWords.slice(codeStart);
+      codeStart = markerStart;
       blockStart = codeStart;
       language = "";
 
-      // The lines right above the code belong to the block: its language label
-      // and buttons such as "Copy". A line of the answer's own paragraph does not.
+      // The code's own class names its language, as in language-json.
+      // Matches language- or lang- and captures the name that follows.
+      const classNames = `${codeBlock.querySelector("code")?.getAttribute("class") ?? ""} ${codeBlock.getAttribute("class") ?? ""}`;
+      const languageClass =
+        /(?:^|\s)(?:language|lang)-([A-Za-z][\w+#.-]*)/.exec(classNames);
+
+      if (languageClass != null) language = languageClass[1] ?? "";
+
+      // The block's own wrapper is the widest parent that holds this one code
+      // block and no prose. Its other nodes are the block's language label and
+      // buttons such as "Copy". Nothing else in the answer is code block chrome.
+      wrapper = codeBlock;
+
+      while (wrapper.parentElement != null) {
+        const parent: Element = wrapper.parentElement;
+
+        if (parent == answerNode) break;
+        if (parent.querySelectorAll(blockSelector).length != 1) break;
+        if (parent.querySelector("p, li, h1, h2, h3, h4, h5, h6, blockquote")) {
+          break;
+        }
+
+        wrapper = parent;
+      }
+
+      const chromeLines: string[] = [];
+
+      for (const chromeNode of wrapper.querySelectorAll("div, span, button")) {
+        if (chromeNode.closest(blockSelector)) continue;
+        if (chromeNode.querySelector(blockSelector)) continue;
+
+        // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
+        const chromeWords = (chromeNode as HTMLElement).innerText ?? "";
+
+        chromeLines.push(chromeWords.trim());
+      }
+
+      // The lines right above the code belong to the block when they are that
+      // wrapper's chrome. A line of the answer's own paragraph does not.
       for (let lineStep = 0; lineStep < 3; lineStep += 1) {
         lineEnd = blockStart - 1;
 
-        if (lineEnd < searchFrom) break;
+        if (lineEnd < previousEnd) break;
         if (shownWords.charAt(lineEnd) != "\n") break;
 
         lineStart = shownWords.lastIndexOf("\n", lineEnd - 1) + 1;
 
-        if (lineStart < searchFrom) break;
+        if (lineStart < previousEnd) break;
 
         lineWords = shownWords.slice(lineStart, lineEnd).trim();
-        isChromeLine = false;
-
-        if (lineWords.length > 0 && lineWords.length <= 30) {
-          for (const chromeNode of chromeNodes) {
-            if (chromeNode.closest("pre, p, li, h1, h2, h3, h4, h5, h6")) {
-              continue;
-            }
-
-            if (
-              chromeNode.querySelector("pre, p, li, h1, h2, h3, h4, h5, h6")
-            ) {
-              continue;
-            }
-
-            // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
-            const chromeWords = (chromeNode as HTMLElement).innerText ?? "";
-
-            if (chromeWords.trim() != lineWords) continue;
-
-            isChromeLine = true;
-            break;
-          }
-        }
+        isChromeLine =
+          lineWords.length > 0 &&
+          lineWords.length <= 30 &&
+          chromeLines.includes(lineWords);
 
         if (isChromeLine == false) break;
 
@@ -145,8 +217,15 @@ export function installAnswerWordsReader(): void {
         const isButtonWord = /^(copy|copied|edit|run|download|preview)$/i.test(
           lineWords,
         );
+        // ChatGPT labels a block with no language "Code".
+        const isGenericLabel = lineWords.toLowerCase() == "code";
+        const isLabelLanguage =
+          isLanguageWord &&
+          isButtonWord == false &&
+          isGenericLabel == false &&
+          language.length == 0;
 
-        if (isLanguageWord && isButtonWord == false) language = lineWords;
+        if (isLabelLanguage) language = lineWords;
       }
 
       fenceWords = `\`\`\`${language.toLowerCase()}\n${codeWords}\n\`\`\``;
@@ -160,7 +239,12 @@ export function installAnswerWordsReader(): void {
         shownWords.slice(0, blockStart) +
         fenceWords +
         shownWords.slice(codeStart + codeWords.length);
-      searchFrom = blockStart + fenceWords.length;
+      previousEnd = blockStart + fenceWords.length;
+    }
+
+    // A block that could not be fenced leaves no marker behind.
+    for (const marker of markers) {
+      shownWords = shownWords.replace(marker.data, "");
     }
 
     return shownWords.trim();
