@@ -106,6 +106,11 @@ describe("waitForReply", () => {
           return null as never;
         }
 
+        // No saved copy can be read, so the page alone decides.
+        if (browserFunction.name == "sendChatGptAttempt") {
+          return { kind: "unreachable", reason: "offline" } as never;
+        }
+
         return ["older", "Hel"] as never;
       },
     });
@@ -113,6 +118,49 @@ describe("waitForReply", () => {
     await expect(waitForReply(page, ["older"], 5_000)).rejects.toThrow(
       'ChatGPT failed to reply: No response from ChatGPT. Run "bridge retry 6a1f0c3e-1b2c-4d5e-8f90-123456789abc" to try again.',
     );
+  });
+
+  test("keeps waiting through a pause while the saved answer is still coming", async () => {
+    const pageFrames = [
+      ["older", "Hi"],
+      ["older", "Hi"],
+      ["older", "Hi there"],
+      ["older", "Hi there"],
+    ];
+    const savedAnswerStatuses = ["in_progress", "finished_successfully"];
+    const page = createSavedChatTab(
+      pageFrames,
+      function pickSavedChatAttempt() {
+        const answerStatus = savedAnswerStatuses.shift();
+
+        if (answerStatus == null)
+          throw new Error("The saved copy was read too often.");
+
+        return createSavedChatAttempt(answerStatus);
+      },
+    );
+
+    const reply = await waitForReply(page, ["older"], 5_000);
+
+    expect(reply).toBe("Hi there");
+    expect(savedAnswerStatuses).toEqual([]);
+  });
+
+  test("returns the page reply when the saved copy cannot be read", async () => {
+    const pageFrames = [
+      ["older", "Hi"],
+      ["older", "Hi"],
+    ];
+    const page = createSavedChatTab(
+      pageFrames,
+      function pickSavedChatAttempt() {
+        return { kind: "answered", http: { status: 500, bodyText: "" } };
+      },
+    );
+
+    const reply = await waitForReply(page, ["older"], 1_000);
+
+    expect(reply).toBe("Hi");
   });
 
   test("fails when no new reply arrives", async () => {
@@ -137,3 +185,71 @@ describe("getSettledReplies", () => {
     expect(replies).toEqual(["pong", "quiet harbor"]);
   });
 });
+
+// A tab on a saved chat. The page shows the frames in order and keeps the
+// last one; each read of the saved copy asks pickSavedChatAttempt.
+function createSavedChatTab(
+  pageFrames: readonly string[][],
+  pickSavedChatAttempt: () => unknown,
+) {
+  let frameIndex = 0;
+
+  return createIdleTab({
+    url() {
+      return "https://chatgpt.com/c/6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+    },
+    async evaluate(browserFunction) {
+      switch (browserFunction.name) {
+        case "getFailedReplyBanner":
+        case "markShownAlerts":
+          return null as never;
+        case "sendChatGptAttempt":
+          return pickSavedChatAttempt() as never;
+      }
+
+      const lastFrameIndex = pageFrames.length - 1;
+      const pageFrame = pageFrames[Math.min(frameIndex, lastFrameIndex)];
+
+      frameIndex += 1;
+
+      return pageFrame as never;
+    },
+  });
+}
+
+// The saved copy of a chat with one prompt and one answer in the given status.
+function createSavedChatAttempt(answerStatus: string): unknown {
+  const savedChat = {
+    current_node: "answer",
+    mapping: {
+      root: { parent: null, message: null },
+      prompt: {
+        parent: "root",
+        message: {
+          id: "prompt",
+          author: { role: "user" },
+          content: { content_type: "text", parts: ["Hi"] },
+          status: "finished_successfully",
+          recipient: "all",
+          metadata: {},
+        },
+      },
+      answer: {
+        parent: "prompt",
+        message: {
+          id: "answer",
+          author: { role: "assistant" },
+          content: { content_type: "text", parts: ["Hi there"] },
+          status: answerStatus,
+          recipient: "all",
+          metadata: {},
+        },
+      },
+    },
+  };
+
+  return {
+    kind: "answered",
+    http: { status: 200, bodyText: JSON.stringify(savedChat) },
+  };
+}

@@ -1,6 +1,7 @@
 // Keeps one connection to the bridge Chrome open for later commands.
 // That Chrome is a separate profile, so a new command does not ask for permission.
 // Calls for different sites run at the same time; calls for one site wait their turn.
+// A new ChatGPT ask in its own tab passes its turn once ChatGPT names its chat.
 
 import { spawn } from "node:child_process";
 import { createConnection, type Socket } from "node:net";
@@ -54,6 +55,7 @@ import {
 } from "./hold-location.ts";
 import { checkHoldProof } from "./hold-proof.ts";
 import { runHoldWork } from "./hold-work.ts";
+import { SiteLanes } from "./site-lanes.ts";
 
 export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
 
@@ -63,38 +65,37 @@ export interface HeldAskAnswer {
 }
 
 const allowWaitMilliseconds = 120_000;
+// At most this many new ChatGPT asks reply in their own tabs at once.
+const askTabLimit = 3;
 
 export class ChromeHold {
   private connectingBrowser: Promise<AttachedChrome> | undefined;
-  // Each site has its own line of calls. The newest call in a line is stored here.
-  private readonly siteLanes = new Map<string, Promise<void>>();
+  private readonly siteLanes = new SiteLanes(askTabLimit);
 
   async runHoldCall(
     call: HoldCall,
     listener?: ReplyListener,
     pauseSignal?: AbortSignal,
   ): Promise<unknown> {
-    const laneName = pickSiteLane(call);
-    const previous = this.siteLanes.get(laneName) ?? Promise.resolve();
-    let releaseLane = markLaneFinished;
-    const lane = new Promise<void>((resolve) => {
-      releaseLane = resolve;
-    });
-
-    this.siteLanes.set(laneName, lane);
-
-    await previous;
+    const usesSeparateTab =
+      call.kind == "ask" && call.ask?.limits.separateTab == true;
+    const turn = await this.siteLanes.takeTurn(
+      pickSiteLane(call),
+      usesSeparateTab,
+    );
 
     try {
       const browser = await this.openBrowser(call.address);
 
-      return await runHoldWork(browser, call, listener, pauseSignal);
+      return await runHoldWork(
+        browser,
+        call,
+        listener,
+        pauseSignal,
+        turn.passTurn,
+      );
     } finally {
-      releaseLane();
-
-      const isLastInLane = this.siteLanes.get(laneName) == lane;
-
-      if (isLastInLane) this.siteLanes.delete(laneName);
+      turn.finish();
     }
   }
 
@@ -212,6 +213,25 @@ export function parseHeldAsk(askLine: string): HeldAsk {
   }
 
   if (detach == true) heldAsk.limits.detach = true;
+
+  const separateTab = limits["separateTab"];
+  const isSeparateTabUnreadable =
+    separateTab != null && typeof separateTab != "boolean";
+
+  if (isSeparateTabUnreadable) {
+    throw new Error("Chrome hold received an ask it could not read.");
+  }
+
+  // Only a new chat gets its own tab, so two tabs never type into one chat.
+  const isSeparateTabForOpenChat = separateTab == true && startNew == false;
+
+  if (isSeparateTabForOpenChat) {
+    throw new Error(
+      "Chrome hold received a separate-tab ask for an open chat.",
+    );
+  }
+
+  if (separateTab == true) heldAsk.limits.separateTab = true;
 
   return heldAsk;
 }
@@ -986,5 +1006,3 @@ function pickOptionalCdpUrl(
 
   return cdpUrl;
 }
-
-function markLaneFinished(): void {}

@@ -1,26 +1,36 @@
 // Asks each task in one list through the same Chrome hold as ask.
-// Tasks run at the same time, at most four at once. Tasks for the same site
-// wait their turn in the hold. The answers print as a JSON array in list order.
+// Tasks run at the same time, at most four at once. A new ChatGPT task gets
+// its own tab, so up to three ChatGPT chats can reply at once; other tasks for
+// the same site wait their turn in the hold. With --detach, each ChatGPT task
+// is only sent, and its conversation id prints. Answers print as a JSON array
+// in list order.
 
 import { readFile } from "node:fs/promises";
 import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
+import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
+  askDetachedThroughChromeHold,
   askThroughChromeHold,
   startChromeHoldIfClosed,
 } from "@/chrome-hold/chrome-hold.ts";
+import type { HeldAsk } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
+import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { createHeldAsk, pickTimeout } from "./ask.ts";
 
 export interface AskManyTask {
+  label: string | null;
   prompt: string;
   provider: string;
-  conversation: string | null;
-  filePaths: readonly string[] | null;
+  startNew: boolean;
+  target: AskTarget;
 }
 
 export interface AskManyAnswer {
+  label?: string;
   provider: string;
   ok: boolean;
   reply?: string;
@@ -28,37 +38,75 @@ export interface AskManyAnswer {
   error?: string;
 }
 
+export interface DetachedTaskAnswer {
+  label?: string;
+  ok: boolean;
+  conversation?: string;
+  url?: string;
+  error?: string;
+}
+
 const defaultAskLimit = 4;
+
+const taskFieldNames = [
+  "label",
+  "prompt",
+  "provider",
+  "new",
+  "conversation",
+  "model",
+  "reasoning",
+  "filePaths",
+];
 
 export async function runAskMany(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
   const tasks = await loadAskManyTasks(positionals);
+  const isDetached = flags.detach == true;
+  const timeoutMs = pickTimeout(flags.timeout);
+
+  if (isDetached) refuseUndetachableTasks(tasks, timeoutMs);
 
   for (const task of tasks) {
-    if (task.filePaths == null) continue;
+    const filePaths = task.target.tools?.filePaths;
 
-    await refuseSecretFiles(task.filePaths, flags.allowSecretFile ?? false);
+    if (filePaths == null) continue;
+
+    await refuseSecretFiles(filePaths, flags.allowSecretFile ?? false);
   }
 
   const settings = await getSettings(flags);
-  const timeoutMs = pickTimeout(flags.timeout);
 
-  async function askOne(task: AskManyTask): Promise<ChatReply> {
-    const target = pickAskManyTarget(task);
-
+  function createTaskAsk(task: AskManyTask): HeldAsk {
     const heldAsk = createHeldAsk(
       settings,
       task.prompt,
       timeoutMs,
       undefined,
-      target,
-      false,
+      task.target,
+      task.startNew,
     );
 
+    if (isDetached) {
+      heldAsk.limits.detach = true;
+
+      return heldAsk;
+    }
+
+    // Only a new chat can reply in its own tab: an open chat lives in the
+    // shared tab, and another site has no tab of its own.
+    const repliesInOwnTab = task.provider == "chatgpt" && task.startNew;
+
+    if (repliesInOwnTab) heldAsk.limits.separateTab = true;
+
+    return heldAsk;
+  }
+
+  async function askOne(task: AskManyTask): Promise<ChatReply> {
     const holdAnswer = await askThroughChromeHold(
-      heldAsk,
+      createTaskAsk(task),
       undefined,
       task.provider,
     );
@@ -66,9 +114,29 @@ export async function runAskMany(
     return holdAnswer.reply;
   }
 
+  async function sendOne(task: AskManyTask): Promise<DetachedAsk> {
+    return await askDetachedThroughChromeHold(createTaskAsk(task));
+  }
+
   await startChromeHoldIfClosed();
 
-  const answers = await askListedTasks(tasks, askOne);
+  let answers: AskManyAnswer[] | DetachedTaskAnswer[];
+
+  if (isDetached) {
+    answers = await askListedTasks(
+      tasks,
+      function answerSentTask(task: AskManyTask) {
+        return sendForAnswer(task, sendOne);
+      },
+    );
+  } else {
+    answers = await askListedTasks(
+      tasks,
+      function answerAskedTask(task: AskManyTask) {
+        return askForAnswer(task, askOne);
+      },
+    );
+  }
 
   console.log(JSON.stringify(answers, null, 2));
 
@@ -79,14 +147,42 @@ export async function runAskMany(
   if (hasFailedAnswer) process.exitCode = 1;
 }
 
-// Each worker takes the next task in the list, so a slow site does not hold
-// back the others. A failed task becomes a failed answer; the rest go on.
-export async function askListedTasks(
+// --detach only sends, so each task must name a ChatGPT chat that bridge wait
+// can read later, and nothing waits for a timeout to limit.
+function refuseUndetachableTasks(
   tasks: readonly AskManyTask[],
-  askOne: (task: AskManyTask) => Promise<ChatReply>,
+  timeoutMs: number | undefined,
+): void {
+  if (timeoutMs != null) {
+    throw new Error(
+      "ask-many --detach does not wait, so --timeout has nothing to limit. Pass it to bridge wait <id>.",
+    );
+  }
+
+  let taskNumber = 0;
+
+  for (const task of tasks) {
+    taskNumber += 1;
+
+    const hasChosenChat = task.startNew || task.target.query != null;
+    const isDetachable = task.provider == "chatgpt" && hasChosenChat;
+
+    if (isDetachable) continue;
+
+    throw new Error(
+      `ask-many --detach task ${taskNumber} needs ChatGPT and "new": true or a "conversation". Nothing was sent.`,
+    );
+  }
+}
+
+// Each worker takes the next task in the list, so a slow site does not hold
+// back the others. Each answer lands at its task's place in the list.
+export async function askListedTasks<TaskAnswer>(
+  tasks: readonly AskManyTask[],
+  answerTask: (task: AskManyTask) => Promise<TaskAnswer>,
   askLimit = defaultAskLimit,
-): Promise<AskManyAnswer[]> {
-  const answers: AskManyAnswer[] = [];
+): Promise<TaskAnswer[]> {
+  const answers: TaskAnswer[] = [];
   let nextIndex = 0;
 
   async function askUntilListEnds(): Promise<void> {
@@ -98,7 +194,7 @@ export async function askListedTasks(
 
       if (task == null) continue;
 
-      answers[taskIndex] = await askForAnswer(task, askOne);
+      answers[taskIndex] = await answerTask(task);
     }
   }
 
@@ -114,7 +210,8 @@ export async function askListedTasks(
   return answers;
 }
 
-async function askForAnswer(
+// A failed task becomes a failed answer, so the rest of the list goes on.
+export async function askForAnswer(
   task: AskManyTask,
   askOne: (task: AskManyTask) => Promise<ChatReply>,
 ): Promise<AskManyAnswer> {
@@ -122,18 +219,55 @@ async function askForAnswer(
     const reply = await askOne(task);
 
     return {
+      ...pickLabelField(task),
       provider: reply.provider,
       ok: true,
       reply: reply.reply,
       conversationUrl: reply.conversationUrl,
     };
-  } catch (error) {
-    let message = String(error);
-
-    if (error instanceof Error) message = error.message;
-
-    return { provider: task.provider, ok: false, error: message };
+  } catch (error: unknown) {
+    return {
+      ...pickLabelField(task),
+      provider: task.provider,
+      ok: false,
+      error: pickErrorMessage(error),
+    };
   }
+}
+
+export async function sendForAnswer(
+  task: AskManyTask,
+  sendOne: (task: AskManyTask) => Promise<DetachedAsk>,
+): Promise<DetachedTaskAnswer> {
+  try {
+    const detachedAsk = await sendOne(task);
+
+    return {
+      ...pickLabelField(task),
+      ok: true,
+      conversation: detachedAsk.conversation,
+      url: detachedAsk.url,
+    };
+  } catch (error: unknown) {
+    return {
+      ...pickLabelField(task),
+      ok: false,
+      error: pickErrorMessage(error),
+    };
+  }
+}
+
+// The label shows only when the task named one.
+function pickLabelField(task: AskManyTask): { label?: string } {
+  if (task.label == null) return {};
+
+  return { label: task.label };
+}
+
+function pickErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+
+  return String(error);
 }
 
 export async function loadAskManyTasks(
@@ -194,10 +328,6 @@ async function loadAskManyList(taskList: string): Promise<unknown> {
 }
 
 function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
-  var providerName = "chatgpt";
-  var conversationName: string | null = null;
-  var filePaths: readonly string[] | null = null;
-
   const isTaskObject =
     listedTask != null &&
     typeof listedTask == "object" &&
@@ -210,55 +340,98 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
   const taskFields: Record<string, unknown> = {};
 
   for (const [taskKey, taskField] of Object.entries(listedTask)) {
-    taskFields[taskKey] = taskField;
-  }
+    // A misspelled field would quietly ask with the wrong settings.
+    const isKnownField = taskFieldNames.includes(taskKey);
 
-  const prompt = taskFields["prompt"];
-  const hasPrompt = typeof prompt == "string" && prompt.length > 0;
-
-  if (hasPrompt == false) {
-    throw new Error(`Ask-many task ${taskNumber} needs a prompt.`);
-  }
-
-  const provider = taskFields["provider"];
-
-  if (provider != null) {
-    const isProviderName = typeof provider == "string" && provider.length > 0;
-
-    if (isProviderName == false) {
-      throw new Error(`Ask-many task ${taskNumber} needs a provider name.`);
-    }
-
-    providerName = provider;
-  }
-
-  const conversation = taskFields["conversation"];
-
-  if (conversation != null) {
-    const isConversationName =
-      typeof conversation == "string" && conversation.length > 0;
-
-    if (isConversationName == false) {
+    if (isKnownField == false) {
       throw new Error(
-        `Ask-many task ${taskNumber} needs a conversation id or title.`,
+        `Ask-many task ${taskNumber} has an unknown field "${taskKey}". Use ${taskFieldNames.join(", ")}.`,
       );
     }
 
-    conversationName = conversation;
+    taskFields[taskKey] = taskField;
   }
+
+  const prompt = pickTaskWord(taskFields, "prompt", taskNumber);
+
+  if (prompt == null) {
+    throw new Error(`Ask-many task ${taskNumber} needs a prompt.`);
+  }
+
+  const providerName = pickTaskWord(taskFields, "provider", taskNumber);
+  const site = openNamedSite(providerName ?? undefined);
+  const startNew = taskFields["new"] ?? false;
+
+  if (typeof startNew != "boolean") {
+    throw new Error(
+      `Ask-many task ${taskNumber} needs "new" as true or false.`,
+    );
+  }
+
+  const target: AskTarget = {};
+  const conversation = pickTaskWord(taskFields, "conversation", taskNumber);
+  const model = pickTaskWord(taskFields, "model", taskNumber);
+  const reasoning = pickTaskWord(taskFields, "reasoning", taskNumber);
+
+  if (conversation != null) {
+    if (startNew) {
+      throw new Error(
+        `Ask-many task ${taskNumber} has both "new" and "conversation". Pick one.`,
+      );
+    }
+
+    target.query = conversation;
+  }
+
+  refuseSiteTool(site.label, site.id, "model", model != null);
+  refuseSiteTool(site.label, site.id, "reasoning", reasoning != null);
+
+  if (model != null) target.model = model;
+  if (reasoning != null) target.reasoning = reasoning;
 
   const listedPaths = taskFields["filePaths"];
 
   if (listedPaths != null) {
-    filePaths = pickTaskFilePaths(listedPaths, taskNumber);
+    const filePaths = pickTaskFilePaths(listedPaths, taskNumber);
+
+    if (filePaths != null) {
+      target.tools = {
+        search: false,
+        image: false,
+        research: false,
+        filePaths,
+      };
+    }
   }
 
   return {
+    label: pickTaskWord(taskFields, "label", taskNumber),
     prompt,
-    provider: providerName,
-    conversation: conversationName,
-    filePaths,
+    provider: site.id,
+    startNew,
+    target,
   };
+}
+
+// A listed field that is there must be a non-empty string.
+function pickTaskWord(
+  taskFields: Record<string, unknown>,
+  fieldName: string,
+  taskNumber: number,
+): string | null {
+  const taskWord = taskFields[fieldName];
+
+  if (taskWord == null) return null;
+
+  const isTaskWord = typeof taskWord == "string" && taskWord.length > 0;
+
+  if (isTaskWord == false) {
+    throw new Error(
+      `Ask-many task ${taskNumber} needs "${fieldName}" as a non-empty string.`,
+    );
+  }
+
+  return taskWord;
 }
 
 function pickTaskFilePaths(
@@ -290,27 +463,4 @@ function pickTaskFilePaths(
   }
 
   return filePaths;
-}
-
-function pickAskManyTarget(task: AskManyTask): AskTarget {
-  const target: AskTarget = {};
-  const conversation = task.conversation;
-  const hasConversation = conversation != null;
-  const filePaths = task.filePaths;
-  const hasFilePaths = filePaths != null;
-
-  if (hasConversation) {
-    target.query = conversation;
-  }
-
-  if (hasFilePaths) {
-    target.tools = {
-      search: false,
-      image: false,
-      research: false,
-      filePaths,
-    };
-  }
-
-  return target;
 }

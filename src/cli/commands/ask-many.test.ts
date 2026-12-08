@@ -7,46 +7,27 @@ import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
   type AskManyAnswer,
   type AskManyTask,
+  askForAnswer,
   askListedTasks,
   loadAskManyTasks,
+  sendForAnswer,
 } from "./ask-many.ts";
 
 describe("askListedTasks", () => {
   test("keeps the list order when a later task finishes first", async () => {
     const tasks = [createAskManyTask("slow"), createAskManyTask("fast")];
-    const answers = await askListedTasks(tasks, async function askOne(task) {
-      const isSlowTask = task.prompt == "slow";
+    const answers = await askListedTasks(
+      tasks,
+      async function answerTask(task) {
+        const isSlowTask = task.prompt == "slow";
 
-      if (isSlowTask) await setTimeout(20);
+        if (isSlowTask) await setTimeout(20);
 
-      return createChatReply(task.prompt);
-    });
+        return task.prompt;
+      },
+    );
 
-    expect(answers).toEqual([
-      createAskManyAnswer("slow"),
-      createAskManyAnswer("fast"),
-    ]);
-  });
-
-  test("turns a failed task into a failed answer and finishes the rest", async () => {
-    const tasks = [
-      createAskManyTask("first"),
-      createAskManyTask("second"),
-      createAskManyTask("third"),
-    ];
-    const answers = await askListedTasks(tasks, async function askOne(task) {
-      const isFailingTask = task.prompt == "second";
-
-      if (isFailingTask) throw new Error("second task failed");
-
-      return createChatReply(task.prompt);
-    });
-
-    expect(answers).toEqual([
-      createAskManyAnswer("first"),
-      { provider: "chatgpt", ok: false, error: "second task failed" },
-      createAskManyAnswer("third"),
-    ]);
+    expect(answers).toEqual(["slow", "fast"]);
   });
 
   test("asks at most the limit at once", async () => {
@@ -56,18 +37,92 @@ describe("askListedTasks", () => {
 
     await askListedTasks(
       tasks,
-      async function askOne(task) {
+      async function answerTask(task) {
         askingCount += 1;
         mostAtOnce = Math.max(mostAtOnce, askingCount);
         await setTimeout(5);
         askingCount -= 1;
 
-        return createChatReply(task.prompt);
+        return task.prompt;
       },
       2,
     );
 
     expect(mostAtOnce).toBe(2);
+  });
+});
+
+describe("askForAnswer", () => {
+  test("turns a reply into an answer", async () => {
+    const answer = await askForAnswer(
+      createAskManyTask("hello"),
+      async function askOne(task) {
+        return createChatReply(task.prompt);
+      },
+    );
+
+    expect(answer).toEqual(createAskManyAnswer("hello"));
+  });
+
+  test("turns a failed task into a failed answer", async () => {
+    const answer = await askForAnswer(
+      createAskManyTask("hello"),
+      async function askOne() {
+        throw new Error("task failed");
+      },
+    );
+
+    expect(answer).toEqual({
+      provider: "chatgpt",
+      ok: false,
+      error: "task failed",
+    });
+  });
+
+  test("puts the task label first in the answer", async () => {
+    const task = createAskManyTask("hello");
+
+    task.label = "greeting";
+
+    const answer = await askForAnswer(task, async function askOne() {
+      return createChatReply("hello");
+    });
+
+    expect(Object.keys(answer)[0]).toBe("label");
+    expect(answer).toEqual({
+      label: "greeting",
+      ...createAskManyAnswer("hello"),
+    });
+  });
+});
+
+describe("sendForAnswer", () => {
+  test("prints the label, conversation and url of a sent task", async () => {
+    const task = createAskManyTask("hello");
+
+    task.label = "first";
+
+    const answer = await sendForAnswer(task, async function sendOne() {
+      return { conversation: "abc", url: "https://chatgpt.com/c/abc" };
+    });
+
+    expect(answer).toEqual({
+      label: "first",
+      ok: true,
+      conversation: "abc",
+      url: "https://chatgpt.com/c/abc",
+    });
+  });
+
+  test("turns a failed send into a failed answer", async () => {
+    const answer = await sendForAnswer(
+      createAskManyTask("hello"),
+      async function sendOne() {
+        throw new Error("not saved");
+      },
+    );
+
+    expect(answer).toEqual({ ok: false, error: "not saved" });
   });
 });
 
@@ -88,10 +143,43 @@ describe("loadAskManyTasks", () => {
     expect(tasks).toEqual([
       createAskManyTask("hello"),
       {
+        label: null,
         prompt: "there",
         provider: "claude",
-        conversation: "kept",
-        filePaths: ["notes.txt"],
+        startNew: false,
+        target: {
+          query: "kept",
+          tools: {
+            search: false,
+            image: false,
+            research: false,
+            filePaths: ["notes.txt"],
+          },
+        },
+      },
+    ]);
+  });
+
+  test("reads label, new, model and reasoning", async () => {
+    const tasks = await loadAskManyTasks([
+      JSON.stringify([
+        {
+          label: "market",
+          prompt: "research",
+          new: true,
+          model: "Thinking",
+          reasoning: "High",
+        },
+      ]),
+    ]);
+
+    expect(tasks).toEqual([
+      {
+        label: "market",
+        prompt: "research",
+        provider: "chatgpt",
+        startNew: true,
+        target: { model: "Thinking", reasoning: "High" },
       },
     ]);
   });
@@ -111,15 +199,52 @@ describe("loadAskManyTasks", () => {
 
       expect(tasks).toEqual([
         {
+          label: null,
           prompt: "from file",
           provider: "chatgpt",
-          conversation: "Bridge notes",
-          filePaths: null,
+          startNew: false,
+          target: { query: "Bridge notes" },
         },
       ]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  test("throws when a task has both new and conversation", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", new: true, conversation: "kept" },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      'Ask-many task 1 has both "new" and "conversation". Pick one.',
+    );
+  });
+
+  test("throws when new is not true or false", async () => {
+    const taskList = JSON.stringify([{ prompt: "hi", new: "yes" }]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      'Ask-many task 1 needs "new" as true or false.',
+    );
+  });
+
+  test("throws on a misspelled field", async () => {
+    const taskList = JSON.stringify([{ prompt: "hi", reasonng: "High" }]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      'Ask-many task 1 has an unknown field "reasonng".',
+    );
+  });
+
+  test("throws when a site has no reasoning choice", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "claude", reasoning: "High" },
+    ]);
+
+    await expect(loadAskManyTasks([taskList])).rejects.toThrow(
+      "Claude ask does not take --reasoning.",
+    );
   });
 
   test("throws when a task has no prompt", async () => {
@@ -145,10 +270,11 @@ describe("loadAskManyTasks", () => {
 
 function createAskManyTask(prompt: string): AskManyTask {
   return {
+    label: null,
     prompt,
     provider: "chatgpt",
-    conversation: null,
-    filePaths: null,
+    startNew: false,
+    target: {},
   };
 }
 
