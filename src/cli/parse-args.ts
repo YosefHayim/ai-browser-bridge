@@ -12,6 +12,7 @@ export type CliCommandName =
   | "conversations"
   | "thread"
   | "retry"
+  | "wait"
   | "projects"
   | "tasks"
   | "download"
@@ -57,6 +58,10 @@ export interface CliOptionValues {
   path?: string;
   confirm?: boolean;
   allowSecretFile?: boolean;
+  detach?: boolean;
+  onDone?: string;
+  webhook?: string;
+  webhookAnswer?: boolean;
 }
 
 export interface ParsedCliInvocation {
@@ -74,6 +79,7 @@ const commandNames: CliCommandName[] = [
   "conversations",
   "thread",
   "retry",
+  "wait",
   "projects",
   "tasks",
   "download",
@@ -178,6 +184,10 @@ function parseBridgeFlags(argv: string[]) {
       path: { type: "string" },
       confirm: { type: "boolean" },
       "allow-secret-file": { type: "boolean" },
+      detach: { type: "boolean" },
+      "on-done": { type: "string" },
+      webhook: { type: "string" },
+      "webhook-answer": { type: "boolean" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -227,6 +237,10 @@ function pickFlags(parsedValues: {
   path?: string;
   confirm?: boolean;
   "allow-secret-file"?: boolean;
+  detach?: boolean;
+  "on-done"?: string;
+  webhook?: string;
+  "webhook-answer"?: boolean;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -244,6 +258,8 @@ function pickFlags(parsedValues: {
     project: parsedValues.project ?? false,
     confirm: parsedValues.confirm ?? false,
     allowSecretFile: parsedValues["allow-secret-file"] ?? false,
+    detach: parsedValues.detach ?? false,
+    webhookAnswer: parsedValues["webhook-answer"] ?? false,
   };
   setStringFlag(flags, "repo", parsedValues.repo);
   setStringFlag(flags, "provider", parsedValues.provider);
@@ -262,6 +278,8 @@ function pickFlags(parsedValues: {
   setStringFlag(flags, "template", parsedValues.template);
   setStringFlag(flags, "out", parsedValues.out);
   setStringFlag(flags, "path", parsedValues.path);
+  setStringFlag(flags, "onDone", parsedValues["on-done"]);
+  setStringFlag(flags, "webhook", parsedValues.webhook);
 
   return flags;
 }
@@ -282,7 +300,9 @@ type StringFlagName =
   | "effort"
   | "template"
   | "out"
-  | "path";
+  | "path"
+  | "onDone"
+  | "webhook";
 
 function setFileFlag(
   flags: CliOptionValues,

@@ -122,19 +122,25 @@ function createConversationPage(
       return "https://chatgpt.com/c/kept";
     },
     async evaluate(browserFunction, argument) {
-      if (browserFunction.name == "sendChatGptHttp") {
+      if (browserFunction.name == "sendChatGptAttempt") {
         const apiPath = pickApiPath(argument);
 
         calls.push(apiPath);
 
         if (apiPath.includes("/files/download/")) {
           return {
-            status: 200,
-            bodyText: '{"download_url":"https://files.example/file-abc.png"}',
+            kind: "answered",
+            http: {
+              status: 200,
+              bodyText: '{"download_url":"https://files.example/file-abc.png"}',
+            },
           } as never;
         }
 
-        return { status: 200, bodyText: conversationReply } as never;
+        return {
+          kind: "answered",
+          http: { status: 200, bodyText: conversationReply },
+        } as never;
       }
 
       if (browserFunction.name == "fetchConversationFile") {

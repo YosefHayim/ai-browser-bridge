@@ -18,6 +18,14 @@ interface GatheredAnswer {
   isReplying: boolean;
 }
 
+// The newest reply on the shown branch: still on its way, or over with the
+// words it shows. A finished reply that was only tool work has no words.
+// no-prompt: ChatGPT saved the chat before its first prompt.
+export type NewestReply =
+  | { kind: "waiting"; prompt: string }
+  | { kind: "done"; answer: string }
+  | { kind: "no-prompt" };
+
 // A real chat stays far below this, so a longer chain means a broken copy.
 const longestMessageChain = 100_000;
 
@@ -98,11 +106,7 @@ export function pickSavedTurns(
     openAnswer.isReplying = isAnswerStillComing(message);
 
     // A hidden message still says whether ChatGPT is working, but its words stay out.
-    if (isHidden) continue;
-    if (role != "assistant") continue;
-    if (isShownAnswerPart(message) == false) continue;
-
-    const answerPart = pickMessageWording(message);
+    const answerPart = pickShownAnswerWords(message);
     const hasAnswerPart = answerPart.length > 0;
 
     if (hasAnswerPart) openAnswer.parts.push(answerPart);
@@ -111,6 +115,71 @@ export function pickSavedTurns(
   addAnswerTurn(turns, openAnswer);
 
   return turns;
+}
+
+// Reads where the newest prompt stands from the saved copy alone. Only the
+// newest message says whether ChatGPT is still working, as in pickSavedTurns.
+export function pickNewestReply(
+  conversationFields: Record<string, unknown>,
+): NewestReply {
+  let newestPrompt: string | undefined;
+  let answerMessages: object[] = [];
+
+  for (const message of listBranchMessages(conversationFields)) {
+    const role = pickRole(message);
+
+    if (role == "system") continue;
+
+    if (role == "user") {
+      if (isHiddenMessage(message)) continue;
+
+      newestPrompt = pickMessageWording(message);
+      answerMessages = [];
+
+      continue;
+    }
+
+    answerMessages.push(message);
+  }
+
+  if (newestPrompt == null) return { kind: "no-prompt" };
+
+  const newestMessage = answerMessages.at(-1);
+  const isWaiting = newestMessage == null || isAnswerStillComing(newestMessage);
+
+  if (isWaiting) return { kind: "waiting", prompt: newestPrompt };
+
+  const answerParts: string[] = [];
+
+  for (const message of answerMessages) {
+    const answerPart = pickShownAnswerWords(message);
+    const hasAnswerPart = answerPart.length > 0;
+
+    if (hasAnswerPart) answerParts.push(answerPart);
+  }
+
+  return { kind: "done", answer: answerParts.join("\n\n") };
+}
+
+// The ids of the prompts the page shows on the current branch. A detached ask
+// compares them before and after sending to prove ChatGPT saved the new one.
+export function listVisiblePromptIds(
+  conversationFields: Record<string, unknown>,
+): string[] {
+  const promptIds: string[] = [];
+
+  for (const message of listBranchMessages(conversationFields)) {
+    const isVisiblePrompt =
+      pickRole(message) == "user" && isHiddenMessage(message) == false;
+
+    if (isVisiblePrompt == false) continue;
+
+    const promptId = pickStringField(Reflect.get(message, "id"));
+
+    if (promptId != null) promptIds.push(promptId);
+  }
+
+  return promptIds;
 }
 
 export async function findSavedConversationId(
@@ -265,6 +334,19 @@ function isStepBeforeAnswer(message: object): boolean {
     wordingKind == "thoughts" || wordingKind == "reasoning_recap";
 
   return isToolOutput || isSentToTool || isCommentary || isThinking;
+}
+
+// The words a message adds to the answer the page shows. A hidden message,
+// a prompt, a tool message, and thinking add none.
+function pickShownAnswerWords(message: object): string {
+  const isShownWords =
+    pickRole(message) == "assistant" &&
+    isHiddenMessage(message) == false &&
+    isShownAnswerPart(message);
+
+  if (isShownWords == false) return "";
+
+  return pickMessageWording(message);
 }
 
 // The answer is what ChatGPT says to the person. Messages sent to a tool,

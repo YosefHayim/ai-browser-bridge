@@ -54,6 +54,10 @@ class OpenTabsChrome implements AttachedChrome {
     throw new Error("The test Chrome opens no tabs.");
   }
 
+  async openSeparatePage(): Promise<ChromeTab> {
+    throw new Error("The test Chrome opens no tabs.");
+  }
+
   onDisconnected(): void {}
 
   async disconnect(): Promise<void> {}

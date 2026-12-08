@@ -11,6 +11,8 @@ export interface AskLimits {
   startNew: boolean;
   timeoutMs?: number;
   conversationId?: string;
+  // Detach only: send the prompt, prove ChatGPT took it, and return at once.
+  detach?: boolean;
   cdpUrl?: string;
   debugPort?: number;
 }
@@ -36,7 +38,8 @@ export interface HoldCall {
     | "desk"
     | "flow"
     | "design"
-    | "retry";
+    | "retry"
+    | "reply-status";
   address: HoldAddress;
   ask?: HeldAsk;
   query?: string;

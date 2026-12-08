@@ -24,6 +24,9 @@ export interface AttachedChrome {
     isWantedUrl: (url: string) => boolean,
   ): Promise<ChromeTab | null>;
   openPage(url: string): Promise<ChromeTab>;
+  // Opens a tab that no later command reuses or closes, so a reply can keep
+  // going there after the command that started it has ended.
+  openSeparatePage(url: string): Promise<ChromeTab>;
   onDisconnected(listener: () => void): void;
   disconnect(): Promise<void>;
 }
@@ -156,6 +159,14 @@ export class PlaywrightChromeController implements AttachedChrome {
     // The next command reads the tab this bridge opened, not an older chat.
     this.bridgePages.set(site, page);
     this.lastPage = page;
+
+    return new PlaywrightTab(page);
+  }
+
+  async openSeparatePage(url: string): Promise<ChromeTab> {
+    const page = await this.signedInProfile.newPage();
+
+    await page.goto(url, { waitUntil: "domcontentloaded" });
 
     return new PlaywrightTab(page);
   }
