@@ -85,6 +85,13 @@ export const claude = new BrowserChat({
     getNames: getListedModelNames,
     clickName: clickListedModel,
   },
+  effortMenu: {
+    openSelectors: ['[data-testid="model-selector-dropdown"]'],
+    selectedSelector: '[data-testid="model-selector-dropdown"]',
+    submenuItemSelector: '[role="menuitem"][aria-haspopup="menu"]',
+    submenuName: "Effort",
+    levelSelector: "[data-effort-id]",
+  },
   search: {
     openSelector: 'nav button[data-action="search"]',
     queryInputSelector: "#command-palette-input",

@@ -17,6 +17,10 @@ import {
   tidyAnswerWords,
 } from "@/providers/shared-page/answer-words-reader.ts";
 import {
+  chooseEffortLevel,
+  type EffortMenu,
+} from "@/providers/shared-page/choose-effort.ts";
+import {
   openChatAddress,
   pickPathSegment,
 } from "@/providers/shared-page/conversation-url.ts";
@@ -139,6 +143,7 @@ export interface BrowserChatDescription {
   reading: BrowserChatReading;
   tools?: BrowserChatTools;
   modelMenu?: ListedChoiceMenu;
+  effortMenu?: EffortMenu;
   search?: BrowserChatSearch;
 }
 
@@ -165,6 +170,7 @@ export class BrowserChat implements ChatSite {
   private readonly reading: BrowserChatReading;
   private readonly tools: BrowserChatTools | undefined;
   private readonly modelMenu: ListedChoiceMenu | undefined;
+  private readonly effortMenu: EffortMenu | undefined;
   private readonly search: BrowserChatSearch | undefined;
 
   constructor(browserChat: BrowserChatDescription) {
@@ -177,6 +183,7 @@ export class BrowserChat implements ChatSite {
     this.reading = browserChat.reading;
     this.tools = browserChat.tools;
     this.modelMenu = browserChat.modelMenu;
+    this.effortMenu = browserChat.effortMenu;
     this.search = browserChat.search;
   }
 
@@ -427,6 +434,16 @@ export class BrowserChat implements ChatSite {
     }
 
     await chooseListedModel(page, modelMenu, this.label, choiceName);
+  }
+
+  async chooseReasoning(page: ChromeTab, levelName: string): Promise<void> {
+    const effortMenu = this.effortMenu;
+
+    if (effortMenu == null) {
+      throw new Error(`${this.label} ask does not take --reasoning.`);
+    }
+
+    await chooseEffortLevel(page, effortMenu, this.label, levelName);
   }
 
   async stopReply(page: ChromeTab): Promise<void> {

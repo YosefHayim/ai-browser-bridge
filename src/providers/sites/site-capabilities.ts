@@ -15,7 +15,7 @@ export type SiteAskFlag =
 
 export function canSiteUseAskFlag(id: SiteId, flag: SiteAskFlag): boolean {
   if (flag == "model") return id != "deepseek";
-  if (flag == "reasoning") return id == "chatgpt";
+  if (flag == "reasoning") return id == "chatgpt" || id == "claude";
 
   if (flag == "stop") return true;
 

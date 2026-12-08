@@ -29,7 +29,7 @@ bridge ask --json "reply as JSON lines"
 ```
 
 - `--provider` takes chatgpt (default), claude, gemini, grok, perplexity, deepseek, duck, or arena.
-- `--model` and `--reasoning` pick a choice shown on the ChatGPT page. Arena also takes `--model`.
+- `--model` and `--reasoning` pick a choice shown on the ChatGPT page. Arena also takes `--model`. Claude takes `--reasoning` too: it picks the Effort level (Low, Medium, High, Extra, Max), and an unknown level lists the shown ones. The level stays set on the account for later chats.
 - `--search`, `--image`, and `--research` turn on a site's tool when that site has it.
 - Send only the new instruction. A prompt that mostly repeats the open thread is refused.
 

@@ -29,7 +29,7 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
       "  --file <path>         attach a file (repeat for more)",
       "  --allow-secret-file   send a file that looks like a key or credentials file",
       "  --model <name>        pick a model shown on the page (ChatGPT, Arena)",
-      "  --reasoning <name>    pick a reasoning level shown on the page (ChatGPT)",
+      "  --reasoning <name>    pick a reasoning level shown on the page (ChatGPT, Claude Effort; it stays set on the account)",
       "  --search, --image, --research   turn on a site tool",
       "  --timeout <ms>        how long to wait for the reply",
       "  --json                print JSON",

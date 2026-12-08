@@ -46,6 +46,7 @@ export interface ChatSite {
   ): Promise<string>;
   getThread(page: ChromeTab): Promise<PageTurn[]>;
   chooseModel?(page: ChromeTab, choiceName: string): Promise<void>;
+  chooseReasoning?(page: ChromeTab, levelName: string): Promise<void>;
   stopReply?(page: ChromeTab): Promise<void>;
   openMode?(page: ChromeTab, modeName: string): Promise<void>;
 }

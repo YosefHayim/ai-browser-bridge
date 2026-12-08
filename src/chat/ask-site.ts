@@ -118,6 +118,18 @@ export async function askSite(
     await chooseModel.call(askServices.provider, page, requestedModel);
   }
 
+  const requestedReasoning = target?.reasoning;
+
+  if (requestedReasoning != null && requestedReasoning.length > 0) {
+    const chooseReasoning = askServices.provider.chooseReasoning;
+
+    if (chooseReasoning == null) {
+      throw new Error(`${label} ask does not take --reasoning.`);
+    }
+
+    await chooseReasoning.call(askServices.provider, page, requestedReasoning);
+  }
+
   if (askServices.provider.id == "arena") {
     await prepareArenaComposer(page, target?.tools);
   }

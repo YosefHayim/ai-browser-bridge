@@ -343,12 +343,22 @@ describe("loadAskManyTasks", () => {
 
   test("throws when a site has no reasoning choice", async () => {
     const taskList = JSON.stringify([
-      { prompt: "hi", provider: "claude", reasoning: "High" },
+      { prompt: "hi", provider: "gemini", reasoning: "High" },
     ]);
 
     await expect(loadAskManyTasks([taskList])).rejects.toThrow(
-      "Claude ask does not take --reasoning.",
+      "Gemini ask does not take --reasoning.",
     );
+  });
+
+  test("keeps the reasoning level of a Claude task", async () => {
+    const taskList = JSON.stringify([
+      { prompt: "hi", provider: "claude", reasoning: "High" },
+    ]);
+
+    const tasks = await loadAskManyTasks([taskList]);
+
+    expect(tasks[0]?.target?.reasoning).toBe("High");
   });
 
   test("throws when a task has no prompt", async () => {

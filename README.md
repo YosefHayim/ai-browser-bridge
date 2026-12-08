@@ -73,7 +73,7 @@ Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` fo
 | Provider          | `--provider` | Ask flags                                                               |
 | ----------------- | ------------ | ----------------------------------------------------------------------- |
 | ChatGPT (default) | `chatgpt`    | `--model`, `--reasoning`, `--file`, `--search`, `--image`, `--research` |
-| Claude            | `claude`     | `--file`                                                                |
+| Claude            | `claude`     | `--model`, `--reasoning` (Effort), `--file`                             |
 | Gemini            | `gemini`     | `--file`, `--search`, `--image`                                         |
 | Grok              | `grok`       | `--file`, `--image`                                                     |
 | Perplexity        | `perplexity` | `--file`, `--search`, `--research`                                      |
@@ -81,7 +81,7 @@ Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` fo
 | Duck.ai           | `duck`       | `--file` (image or PDF), `--search` or `--image`                        |
 | Arena (Chat)      | `arena`      | `--model`, `--file` (png, jpg, webp), `--search` or `--image`           |
 
-`--model` and `--reasoning` take a name shown on the page. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
+`--model` and `--reasoning` take a name shown on the page. On Claude, `--reasoning` picks the Effort level (Low, Medium, High, Extra, Max); the level stays set on the account until you change it. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
 
 Replies and thread turns keep the shape the page shows: line breaks, list items on their own lines, and each code block inside a ``` fence with its language. Nothing else is turned into markdown. A reply never contains the code block's language label or Copy button text.
 
