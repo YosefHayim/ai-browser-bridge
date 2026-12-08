@@ -38,14 +38,15 @@ describe("waitForReply while Claude writes a code block", () => {
     let frameIndex = 0;
     let isStopButtonShown = true;
     const page = createIdleTab({
-      async count() {
-        if (isStopButtonShown) return 1;
-
-        return 0;
-      },
       async evaluate(browserFunction) {
         if (browserFunction.name == "installAnswerWordsReader") {
           return undefined as never;
+        }
+
+        if (browserFunction.name == "countVisibleStopButtons") {
+          if (isStopButtonShown) return 1 as never;
+
+          return 0 as never;
         }
 
         const lastFrameIndex = pageFrames.length - 1;
