@@ -152,6 +152,8 @@ const SEARCH_BOX_WAIT_MILLISECONDS = 3_000;
 const SEARCH_FIRST_WAIT_MILLISECONDS = 1_200;
 const SEARCH_SETTLE_WAIT_MILLISECONDS = 5_000;
 const SEARCH_SETTLE_PAUSE_MILLISECONDS = 400;
+// A page that just opened draws its sidebar a moment after it loads.
+const SIDEBAR_WAIT_MILLISECONDS = 6_000;
 
 export class BrowserChat implements ChatSite {
   readonly homeUrl: string;
@@ -191,10 +193,7 @@ export class BrowserChat implements ChatSite {
       return this.pickConversationsFromLinks(foundLinks);
     }
 
-    const links = await page.evaluate(
-      getSidebarLinks,
-      this.address.sidebarSelector,
-    );
+    const links = await waitForSidebarLinks(page, this.address.sidebarSelector);
     const conversations = this.pickConversationsFromLinks(links);
 
     return rankConversations(conversations, query);
@@ -1152,6 +1151,39 @@ async function waitForSearchBox(
 
     await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
   }
+}
+
+// Reading the sidebar right after the page opens finds no chats, so wait for the
+// first chat link, then until the list stops growing.
+async function waitForSidebarLinks(
+  page: ChromeTab,
+  sidebarSelector: string,
+): Promise<SidebarLink[]> {
+  const deadline = Date.now() + SIDEBAR_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    const chatLinkCount = await page.count(sidebarSelector);
+    const isSidebarDrawn = chatLinkCount > 0;
+
+    if (isSidebarDrawn) break;
+
+    await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
+  }
+
+  let links = await page.evaluate(getSidebarLinks, sidebarSelector);
+
+  while (Date.now() < deadline) {
+    await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
+
+    const nextLinks = await page.evaluate(getSidebarLinks, sidebarSelector);
+    const isSettled = nextLinks.length == links.length;
+
+    links = nextLinks;
+
+    if (isSettled) break;
+  }
+
+  return links;
 }
 
 async function waitForSettledLinks(
