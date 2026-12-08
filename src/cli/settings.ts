@@ -6,6 +6,10 @@ import { realpath } from "node:fs/promises";
 import { resolve } from "node:path";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 
+// The background wait gets the webhook address here, not on its command
+// line, because other users of the computer can read command lines.
+export const webhookUrlVariable = "BRIDGE_WEBHOOK_URL";
+
 // git answers at once; a stuck repo hook or network folder should not hang the command.
 const gitRootTimeoutMilliseconds = 5000;
 
@@ -19,6 +23,15 @@ export interface UnparsedCliSettings {
   repo?: string;
   debugPort?: string;
   cdpUrl?: string;
+}
+
+export function getWebhookUrlSetting(): string | undefined {
+  const webhookUrl = process.env[webhookUrlVariable];
+  const hasWebhookUrl = webhookUrl != null && webhookUrl.length > 0;
+
+  if (hasWebhookUrl == false) return undefined;
+
+  return webhookUrl;
 }
 
 export async function findRepoRoot(directory: string): Promise<string> {

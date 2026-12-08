@@ -51,6 +51,7 @@ Run `bridge --help` for every command, or `bridge <command> --help` for one.
 
 - `bridge ask-many <list.json>`: send several prompts, up to four sites at once. Each answer has `ok`; a failed one has `error` and the exit code is 1.
 - `bridge ask-series <list.json>`: ChatGPT prompts in order, in one conversation, for image batches. A rerun continues where it stopped; `--new` starts over; `--image --out <dir>` saves each image as `<label>.png`; a `project` field files the chat at the end.
+- `bridge ask --new --detach --json "<prompt>"` sends a ChatGPT prompt and prints `{ conversation, url }` at once. `bridge wait <conversation> --out answer.md` waits for that reply: exit 0 done, 2 failed, 124 timed out (run it again). Keep the chat open in Chrome so a failed reply can be seen. Put a secret webhook address in `BRIDGE_WEBHOOK_URL`, not `--webhook`.
 - `bridge projects file`: Ctrl+C pauses after the chat being moved; run it again to continue.
 - `bridge chrome stop`: close the bridge Chrome.
 - `bridge cache prune`: show the cache size; add `--confirm` to delete it after `bridge chrome stop`.

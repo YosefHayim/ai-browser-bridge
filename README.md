@@ -28,17 +28,36 @@ bridge thread "bridge notes"
 bridge thread "bridge notes" --last --out answer.md   # newest answer, as markdown
 ```
 
+For a long reply, send it and wait for it later:
+
+```bash
+id=$(bridge ask --new --reasoning High --detach --json "research ..." | jq -r .conversation)
+bridge wait "$id" --timeout 1800000 --out answer.md
+```
+
+`bridge wait` takes `--on-done <program>` (run with `BRIDGE_CONVERSATION`, `BRIDGE_STATUS` and `BRIDGE_ANSWER_PATH`, no shell) and `--webhook <https url>` (POSTs `{ conversation, status, answerPath }`; `--webhook-answer` adds the answer). Pass the same flags to `ask --detach` to wait in the background.
+
+Notes on `wait`:
+
+- Put a secret webhook address in `BRIDGE_WEBHOOK_URL` instead of `--webhook`, so it never shows on a command line. The Chrome hold and the `--on-done` program do not get it.
+- The webhook gets `answerPath`, the full path of the saved answer on this computer.
+- Give `--on-done` a full path. It gets SIGTERM after 5 minutes and SIGKILL 5 seconds later. Only the program itself is stopped; programs it starts are not.
+- A background wait writes to `~/.ai-browser-bridge/wait-logs/`, readable only by you. A log keeps the answer text and is never deleted for you.
+- If the hold cannot be reached, `wait` tries again; 5 failed reads in a row end it with exit 1. HTTP 401 means signed out, 403 and other refusals (of the chat or of the sign-in check) end it with exit 1, and 408, 429 and 5xx are tried again.
+- A failed reply is found from ChatGPT's error wording on the open tab. Keep the chat open in Chrome, or a failed reply looks slow until the timeout. A tab opened before the newest prompt was sent does not count; reload it.
+
 ## Commands
 
 | Command                                    | What it does                                                                                                                                                                      |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `doctor`, `status`                         | Check Chrome and its debugging port. `status page` says whether the open ChatGPT page is still replying.                                                                          |
-| `ask`                                      | Send a prompt and print the newest reply. A failed reply exits non-zero with the page's message.                                                                                  |
+| `ask`                                      | Send a prompt and print the newest reply. A failed reply exits non-zero with the page's message. `--detach` (ChatGPT) sends it and prints `{ conversation, url }`.                |
 | `ask-many <list.json>`                     | Ask a list of `{ prompt, provider, conversation }` tasks, up to four sites at once. Prints `{ provider, ok, reply or error }` in list order.                                      |
 | `ask-series <list.json>`                   | Ask a list of `{ label, prompt }` ChatGPT prompts in order, in one conversation. A rerun continues after the last finished prompt; `--out` saves images as `<label>.png`.         |
 | `conversations`                            | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                                                                |
 | `thread [id or title]`                     | Print the turns of a conversation. `--last` prints only the newest ChatGPT answer as markdown; `--out <file>` saves it.                                                           |
 | `retry <conversation>`                     | Click Retry on a failed ChatGPT reply in its open tab, then wait for the new answer like `ask`.                                                                                   |
+| `wait <conversation>`                      | Wait for a reply sent with `ask --detach`. Exits 0 when done, 2 when ChatGPT failed to reply, 124 on timeout (run it again), 1 for other errors.                                  |
 | `projects`                                 | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. Ctrl+C pauses filing after the current chat. |
 | `tasks`, `download`, `rewind`, `connector` | ChatGPT scheduled tasks, generated files, rewinding a turn, and connectors.                                                                                                       |
 | `flow ...`                                 | Google Flow: projects, clips, generate, extend, download.                                                                                                                         |

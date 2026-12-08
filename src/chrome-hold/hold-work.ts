@@ -11,7 +11,7 @@ import {
   defaultReplyTimeoutMilliseconds,
 } from "@/chat/ask-chatgpt.ts";
 import { askSite } from "@/chat/ask-site.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { sendDetachedChatGptPrompt } from "@/chat/detached-ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   type ConversationSearchRequest,
@@ -23,6 +23,10 @@ import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversat
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
+import {
+  getReplyStatus,
+  isChatGptConversationTab,
+} from "@/providers/chatgpt/reply-status.ts";
 import { retryFailedReply } from "@/providers/chatgpt/retry-failed-reply.ts";
 import {
   findSavedConversationId,
@@ -111,7 +115,19 @@ export async function runHoldWork(
     );
 
     if (provider.id != "chatgpt") {
+      if (call.ask.limits.detach == true) {
+        throw new Error("--detach stays on ChatGPT.");
+      }
+
       return await askSite({ browser, provider }, ask, call.ask.target);
+    }
+
+    if (call.ask.limits.detach == true) {
+      return await sendDetachedChatGptPrompt(
+        { browser, provider: chatgpt },
+        ask,
+        call.ask.target,
+      );
     }
 
     return await askChatGpt(
@@ -125,6 +141,18 @@ export async function runHoldWork(
     if (provider.id != "chatgpt") throw new Error("Retry stays on ChatGPT.");
 
     return await retryOpenConversation(browser, call, listener, pauseSignal);
+  }
+
+  if (call.kind == "reply-status") {
+    if (provider.id != "chatgpt") throw new Error("Wait stays on ChatGPT.");
+
+    const conversationId = call.query;
+
+    if (conversationId == null) {
+      throw new Error("Chrome hold received a wait without a conversation id.");
+    }
+
+    return await getReplyStatus(browser, conversationId);
   }
 
   if (provider.id != "chatgpt" && call.kind == "projects") {
@@ -235,25 +263,6 @@ async function getChatGptThread(
   }
 
   return await chatgpt.getThread(chatTab);
-}
-
-// A tab counts only on ChatGPT itself, so a page elsewhere whose address
-// ends in the same id is never read or clicked as this conversation.
-// The id is read from the path alone, so "?q=/c/<id>" or "#/c/<id>" names no conversation.
-function isChatGptConversationTab(
-  tabUrl: string,
-  conversationId: string,
-): boolean {
-  const canReadUrl = URL.canParse(tabUrl);
-
-  if (canReadUrl == false) return false;
-
-  const tabAddress = new URL(tabUrl);
-  const isChatGptOrigin = tabAddress.origin == new URL(chatgpt.homeUrl).origin;
-
-  if (isChatGptOrigin == false) return false;
-
-  return pickConversationIdFromUrl(tabAddress.pathname) == conversationId;
 }
 
 async function waitForOpenedThread(

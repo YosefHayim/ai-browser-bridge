@@ -14,15 +14,27 @@ import {
 import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
+import {
+  type DetachedAsk,
+  pickDetachedAsk,
+} from "@/chat/detached-ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { webhookUrlVariable } from "@/cli/settings.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
-import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
+import {
+  isExactConversationId,
+  unsavedConversationPrefix,
+} from "@/providers/chatgpt/chatgpt-conversations.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
   type FileChats,
   type ProjectAction,
   type ProjectEdit,
 } from "@/providers/chatgpt/project-list.ts";
+import {
+  pickReplyStatus,
+  type ReplyStatus,
+} from "@/providers/chatgpt/reply-status.ts";
 import {
   type DesignActionExtras,
   pickDesignAction,
@@ -192,6 +204,15 @@ export function parseHeldAsk(askLine: string): HeldAsk {
   if (cdpUrl != null) heldAsk.limits.cdpUrl = cdpUrl;
   if (debugPort != null) heldAsk.limits.debugPort = debugPort;
 
+  const detach = limits["detach"];
+  const isDetachUnreadable = detach != null && typeof detach != "boolean";
+
+  if (isDetachUnreadable) {
+    throw new Error("Chrome hold received an ask it could not read.");
+  }
+
+  if (detach == true) heldAsk.limits.detach = true;
+
   return heldAsk;
 }
 
@@ -221,6 +242,25 @@ export async function askThroughChromeHold(
   };
 }
 
+export async function askDetachedThroughChromeHold(
+  request: HeldAsk,
+): Promise<DetachedAsk> {
+  const address: HoldAddress = { provider: "chatgpt" };
+
+  if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
+  if (request.limits.debugPort != null) {
+    address.debugPort = request.limits.debugPort;
+  }
+
+  const holdAnswer = await callThroughChromeHold({
+    kind: "ask",
+    address,
+    ask: request,
+  });
+
+  return pickDetachedAsk(holdAnswer.heldMessage);
+}
+
 export async function retryThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
@@ -233,10 +273,24 @@ export async function retryThroughChromeHold(
   };
 }
 
+// The stop signal closes the hold socket, so a wait that ran out of time can
+// end while the hold is still busy with an earlier call.
+export async function getReplyStatusThroughChromeHold(
+  call: HoldCall,
+  stopSignal: AbortSignal,
+): Promise<ReplyStatus> {
+  const holdAnswer = await callThroughChromeHold(call, undefined, stopSignal);
+
+  return pickReplyStatus(holdAnswer.heldMessage);
+}
+
 export async function callThroughChromeHold(
   call: HoldCall,
   listener?: ReplyListener,
+  stopSignal?: AbortSignal,
 ): Promise<HoldAnswer> {
+  stopSignal?.throwIfAborted();
+
   const holdLocation = await getChromeHoldLocation();
   let socket = await openCheckedHoldSocket(holdLocation);
   let openedHold = false;
@@ -247,9 +301,23 @@ export async function callThroughChromeHold(
     socket = await waitForHoldSocket(holdLocation);
   }
 
-  const holdReply = await sendHoldCall(socket, call, listener);
+  const openSocket = socket;
 
-  return { openedHold, heldMessage: holdReply };
+  function closeStoppedSocket(): void {
+    openSocket.destroy(new Error("Stopped waiting for the Chrome hold."));
+  }
+
+  stopSignal?.addEventListener("abort", closeStoppedSocket, { once: true });
+
+  if (stopSignal?.aborted == true) closeStoppedSocket();
+
+  try {
+    const holdReply = await sendHoldCall(openSocket, call, listener);
+
+    return { openedHold, heldMessage: holdReply };
+  } finally {
+    stopSignal?.removeEventListener("abort", closeStoppedSocket);
+  }
 }
 
 export async function sendHoldCall(
@@ -277,6 +345,7 @@ export function startDetachedChromeHold(): void {
       detached: true,
       stdio: "ignore",
       cwd: packageRoot,
+      env: createChromeHoldEnvironment(process.env),
     });
 
     typeScriptHold.unref();
@@ -289,9 +358,22 @@ export function startDetachedChromeHold(): void {
   const builtHold = spawn(process.execPath, [builtHoldScript], {
     detached: true,
     stdio: "ignore",
+    env: createChromeHoldEnvironment(process.env),
   });
 
   builtHold.unref();
+}
+
+// The hold lives on after this command and never sends webhooks, so it does not
+// keep a webhook address that may hold a secret.
+export function createChromeHoldEnvironment(
+  commandEnvironment: NodeJS.ProcessEnv,
+): NodeJS.ProcessEnv {
+  const holdEnvironment = { ...commandEnvironment };
+
+  delete holdEnvironment[webhookUrlVariable];
+
+  return holdEnvironment;
 }
 
 export async function openHoldSocket(
@@ -515,6 +597,10 @@ export function parseHoldCall(callLine: string): HoldCall {
 
   if (callKind == "retry") return pickRetryCall(address, callFields);
 
+  if (callKind == "reply-status") {
+    return pickReplyStatusCall(address, callFields);
+  }
+
   if (callKind == "projects") {
     return {
       kind: "projects",
@@ -581,6 +667,24 @@ function pickRetryCall(
   if (replyTimeoutMs != null) retryCall.replyTimeoutMs = replyTimeoutMs;
 
   return retryCall;
+}
+
+// Wait reads only saved chats, so an id the page made up before saving is refused.
+function pickReplyStatusCall(
+  address: HoldAddress,
+  fields: Record<string, unknown>,
+): HoldCall {
+  const conversationId = fields["query"];
+  const isSavedConversationId =
+    typeof conversationId == "string" &&
+    isExactConversationId(conversationId) &&
+    conversationId.startsWith(unsavedConversationPrefix) == false;
+
+  if (isSavedConversationId == false) {
+    throw new Error("Chrome hold received a wait without a conversation id.");
+  }
+
+  return { kind: "reply-status", address, query: conversationId };
 }
 
 function pickWordList(fields: Record<string, unknown>, key: string): string[] {

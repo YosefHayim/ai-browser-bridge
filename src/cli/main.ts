@@ -27,6 +27,7 @@ import { runRetry } from "./commands/retry.ts";
 import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
 import { runThread } from "./commands/thread.ts";
+import { runWait } from "./commands/wait.ts";
 import { parseCli, pickHelpTopic, pickPromptInvocation } from "./parse-args.ts";
 
 let readlineInterface: Interface | undefined;
@@ -93,6 +94,9 @@ async function main(): Promise<void> {
       return;
     case "retry":
       await runRetry(invocation.flags, invocation.positionals);
+      return;
+    case "wait":
+      await runWait(invocation.flags, invocation.positionals);
       return;
     case "projects":
       await runProjects(invocation.flags, invocation.positionals);

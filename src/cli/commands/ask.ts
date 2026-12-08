@@ -3,17 +3,33 @@
 
 import type { Interface } from "node:readline/promises";
 import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
+import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
 import {
   type AskLimits,
+  askDetachedThroughChromeHold,
   askThroughChromeHold,
   type HeldAsk,
 } from "@/chrome-hold/chrome-hold.ts";
+import {
+  type BackgroundWaitRequest,
+  startBackgroundWait,
+} from "@/cli/background-wait.ts";
+import {
+  hasReplyNoticeTarget,
+  pickAnswerPath,
+  pickReplyNoticeTargets,
+} from "@/cli/reply-notice.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { pickErrorReason } from "@/common/error-reason.ts";
+import { removeTerminalControls } from "@/common/terminal-controls.ts";
+import {
+  openNamedSite,
+  requireChatGptCommand,
+} from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
@@ -46,6 +62,14 @@ export async function runAsk(
 ): Promise<void> {
   const timeoutMs = pickTimeout(flags.timeout);
   const providedPrompt = pickProvidedPrompt(prompt);
+
+  if (flags.detach) {
+    await runDetachedAsk(flags, providedPrompt, timeoutMs);
+    return;
+  }
+
+  refuseWaitFlagsWithoutDetach(flags);
+
   const isAskMissingPrompt = isHeadlessWithoutPrompt(
     providedPrompt,
     flags.asJson,
@@ -97,6 +121,122 @@ export async function runAsk(
     conversationChoice,
     flags,
   );
+}
+
+// Sends the prompt, prints the saved chat's id, and leaves the reply to
+// bridge wait. A background wait starts only when something must happen when
+// the reply ends: --out, --on-done, or a webhook.
+async function runDetachedAsk(
+  flags: CliOptionValues,
+  prompt: string | undefined,
+  timeoutMs: number | undefined,
+): Promise<void> {
+  requireChatGptCommand("ask --detach", flags.provider);
+
+  if (prompt == null) throw new Error("ask --detach needs a prompt.");
+
+  const conversationChoice = pickAskConversation(flags);
+  const hasConversation = conversationChoice.conversationId != null;
+  const hasChosenChat = conversationChoice.startNew || hasConversation;
+
+  if (hasChosenChat == false) {
+    throw new Error(
+      "ask --detach needs --new or --conversation <id>, so the reply goes to a chat you can wait for.",
+    );
+  }
+
+  refuseExtraAskFlags(flags);
+
+  if (flags.image == true) {
+    throw new Error(
+      "ask --detach cannot make images. bridge wait reads text replies.",
+    );
+  }
+
+  const noticeTargets = await pickReplyNoticeTargets(flags);
+  let answerPath: string | undefined;
+
+  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+
+  const startsBackgroundWait =
+    answerPath != null || hasReplyNoticeTarget(noticeTargets);
+
+  if (timeoutMs != null && startsBackgroundWait == false) {
+    throw new Error(
+      "ask --detach does not wait, so --timeout has nothing to limit. Pass it to bridge wait <id>.",
+    );
+  }
+
+  const settings = await getSettings(flags);
+  const heldAsk = createHeldAsk(
+    settings,
+    prompt,
+    undefined,
+    undefined,
+    pickAskTarget(flags, conversationChoice),
+    conversationChoice.startNew,
+  );
+
+  heldAsk.limits.detach = true;
+
+  const waitingDots = new WaitingDots();
+  let detachedAsk: DetachedAsk;
+
+  waitingDots.start();
+
+  try {
+    detachedAsk = await askDetachedThroughChromeHold(heldAsk);
+  } finally {
+    waitingDots.stop();
+  }
+
+  if (startsBackgroundWait == false) {
+    console.log(JSON.stringify(detachedAsk, null, 2));
+    return;
+  }
+
+  let waitLog: string;
+
+  try {
+    const waitRequest: BackgroundWaitRequest = {
+      conversation: detachedAsk.conversation,
+      noticeTargets,
+      settings,
+    };
+
+    if (timeoutMs != null) waitRequest.timeoutMs = timeoutMs;
+    if (answerPath != null) waitRequest.answerPath = answerPath;
+
+    waitLog = await startBackgroundWait(waitRequest);
+  } catch (error: unknown) {
+    // The prompt is already sent, so its id is printed before the error.
+    console.log(JSON.stringify(detachedAsk, null, 2));
+
+    const reason = removeTerminalControls(pickErrorReason(error));
+
+    throw new Error(
+      `The prompt was sent, but the background wait did not start (${reason}). Run bridge wait ${detachedAsk.conversation}.`,
+      { cause: error },
+    );
+  }
+
+  console.log(JSON.stringify({ ...detachedAsk, waitLog }, null, 2));
+}
+
+// These flags act when a reply ends, so only a detached ask or bridge wait
+// can use them.
+function refuseWaitFlagsWithoutDetach(flags: CliOptionValues): void {
+  const hasWaitFlag =
+    flags.out != null ||
+    flags.onDone != null ||
+    flags.webhook != null ||
+    flags.webhookAnswer == true;
+
+  if (hasWaitFlag) {
+    throw new Error(
+      "--out, --on-done and --webhook work with ask --detach or bridge wait.",
+    );
+  }
 }
 
 async function runInteractiveAsk(

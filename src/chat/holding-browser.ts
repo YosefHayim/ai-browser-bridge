@@ -35,6 +35,10 @@ export class HoldingBrowser implements AttachedChrome {
     return this.page;
   }
 
+  async openSeparatePage(url: string): Promise<ChromeTab> {
+    return await this.openPage(url);
+  }
+
   onDisconnected(): void {}
 
   async disconnect(): Promise<void> {}

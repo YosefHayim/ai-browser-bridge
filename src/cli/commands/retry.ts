@@ -20,7 +20,7 @@ export async function runRetry(
 ): Promise<void> {
   requireChatGptCommand("retry", flags.provider);
 
-  const conversationId = pickRetryConversationId(positionals);
+  const conversationId = pickExactConversationId("retry", positionals);
   const timeoutMs = pickTimeout(flags.timeout);
   const settings = await getSettings(flags);
   const call: HoldCall = {
@@ -44,9 +44,10 @@ export async function runRetry(
   }
 }
 
-// Takes the id or the conversation address. A title is refused, because a
-// retry clicks on the page and must reach exactly one conversation.
-export function pickRetryConversationId(
+// Takes the id or the conversation address. A title is refused, because retry
+// and wait must reach exactly one conversation, never the best title match.
+export function pickExactConversationId(
+  command: "retry" | "wait",
   positionals: readonly string[],
 ): string {
   const typedConversation = positionals[0]?.trim();
@@ -56,7 +57,9 @@ export function pickRetryConversationId(
     typedConversation.length > 0;
 
   if (hasOneConversation == false) {
-    throw new Error("Pass one conversation id or address: bridge retry <id>.");
+    throw new Error(
+      `Pass one conversation id or address: bridge ${command} <id>.`,
+    );
   }
 
   let conversationId = typedConversation;

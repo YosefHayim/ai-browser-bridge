@@ -62,17 +62,85 @@ export interface AskTarget {
   tools?: AskTools;
 }
 
+// The tab ready for a prompt: the right conversation, model, tools and files.
+export interface ReadyAskTab {
+  page: ChromeTab;
+  conversationId?: string;
+}
+
 export async function askChatGpt(
   askServices: ChatAskSetup,
   askRequest: ChatAsk,
   target?: AskTarget,
 ): Promise<ChatReply> {
   const startNew = askRequest.startNew == true;
+  const readyTab = await openReadyAskTab(
+    askServices,
+    askRequest,
+    target,
+    false,
+  );
+  const page = readyTab.page;
+
+  const previousReplies = await askServices.provider.getReplies(page);
+  let imagesBefore = 0;
+
+  if (target?.tools?.image) imagesBefore = await countLargeImages(page);
+
+  await askServices.provider.sendPrompt(page, askRequest.prompt);
+
+  var timeoutMs = defaultReplyTimeoutMilliseconds;
+
+  if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
+
+  let reply = "";
+
+  if (target?.tools?.image) {
+    reply = await waitForImageReply(
+      page,
+      askServices.provider,
+      previousReplies,
+      imagesBefore,
+      timeoutMs,
+    );
+  } else {
+    reply = await askServices.provider.waitForReply(
+      page,
+      previousReplies,
+      timeoutMs,
+      askRequest.listener,
+    );
+  }
+
+  const conversationUrl = page.url();
+
+  if (startNew) {
+    await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
+  }
+
+  return {
+    provider: "chatgpt",
+    reply,
+    conversationUrl,
+  };
+}
+
+// Opens the conversation and sets the composer up, without sending anything.
+// A separate tab is one no later command reuses, so a reply can keep going there.
+export async function openReadyAskTab(
+  askServices: ChatAskSetup,
+  askRequest: ChatAsk,
+  target: AskTarget | undefined,
+  usesSeparateTab: boolean,
+): Promise<ReadyAskTab> {
+  const startNew = askRequest.startNew == true;
   const homeUrl = askServices.provider.homeUrl;
   var page: ChromeTab;
 
   // A new ask gets its own tab, so an open conversation is not where the prompt lands.
-  if (startNew) {
+  if (usesSeparateTab) {
+    page = await askServices.browser.openSeparatePage(homeUrl);
+  } else if (startNew) {
     page = await askServices.browser.openPage(homeUrl);
   } else {
     page = await askServices.browser.findOrOpenPage(homeUrl);
@@ -125,47 +193,11 @@ export async function askChatGpt(
     await askServices.provider.stopReply(page);
   }
 
-  const previousReplies = await askServices.provider.getReplies(page);
-  let imagesBefore = 0;
+  const readyTab: ReadyAskTab = { page };
 
-  if (target?.tools?.image) imagesBefore = await countLargeImages(page);
+  if (conversationId != null) readyTab.conversationId = conversationId;
 
-  await askServices.provider.sendPrompt(page, askRequest.prompt);
-
-  var timeoutMs = defaultReplyTimeoutMilliseconds;
-
-  if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
-
-  let reply = "";
-
-  if (target?.tools?.image) {
-    reply = await waitForImageReply(
-      page,
-      askServices.provider,
-      previousReplies,
-      imagesBefore,
-      timeoutMs,
-    );
-  } else {
-    reply = await askServices.provider.waitForReply(
-      page,
-      previousReplies,
-      timeoutMs,
-      askRequest.listener,
-    );
-  }
-
-  const conversationUrl = page.url();
-
-  if (startNew) {
-    await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
-  }
-
-  return {
-    provider: "chatgpt",
-    reply,
-    conversationUrl,
-  };
+  return readyTab;
 }
 
 export function createChatAsk(
@@ -207,7 +239,7 @@ async function requireBlankChat(
   }
 }
 
-async function requirePromptOnPage(
+export async function requirePromptOnPage(
   provider: ChatGptPage,
   page: ChromeTab,
   prompt: string,

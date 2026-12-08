@@ -240,7 +240,7 @@ function createChatGptReplyTab(
 
       if (httpReply == null) throw new Error("No scripted ChatGPT reply.");
 
-      return httpReply as never;
+      return { kind: "answered", http: httpReply } as never;
     },
   });
 

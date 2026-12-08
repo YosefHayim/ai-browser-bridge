@@ -8,11 +8,14 @@ import type { PageTurn } from "./chatgpt-page-thread.ts";
 import {
   findSavedConversationId,
   getSavedThread,
+  listVisiblePromptIds,
   pickLastAnswer,
+  pickNewestReply,
   pickSavedTurns,
 } from "./saved-conversation.ts";
 
 interface SavedMessage {
+  id?: string;
   role: string;
   parts: string[];
   contentType?: string;
@@ -310,6 +313,75 @@ describe("pickSavedTurns", () => {
   });
 });
 
+describe("pickNewestReply", () => {
+  test("joins every answer part after the newest prompt", () => {
+    const savedChat = createSavedChat([
+      { role: "system", parts: [""] },
+      { role: "user", parts: ["Old question"] },
+      { role: "assistant", parts: ["Old answer"] },
+      { role: "user", parts: ["New question"] },
+      { role: "assistant", parts: ["First part"] },
+      { role: "assistant", parts: ["Second part"] },
+    ]);
+
+    expect(pickNewestReply(savedChat)).toEqual({
+      kind: "done",
+      answer: "First part\n\nSecond part",
+    });
+  });
+
+  test("waits while the newest answer is still coming or not there yet", () => {
+    const comingChat = createSavedChat([
+      { role: "user", parts: ["New question"] },
+      { role: "assistant", parts: ["Half an"], status: "in_progress" },
+    ]);
+    const unansweredChat = createSavedChat([
+      { role: "user", parts: ["Old question"] },
+      { role: "assistant", parts: ["Old answer"] },
+      { role: "user", parts: ["New question"] },
+    ]);
+
+    expect(pickNewestReply(comingChat)).toEqual({
+      kind: "waiting",
+      prompt: "New question",
+    });
+    expect(pickNewestReply(unansweredChat)).toEqual({
+      kind: "waiting",
+      prompt: "New question",
+    });
+  });
+
+  test("skips a hidden prompt and refuses a chat with no prompt", () => {
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Shown question"] },
+      { role: "user", parts: ["Hidden setup"], hidden: true },
+      { role: "assistant", parts: ["Answer"] },
+    ]);
+
+    expect(pickNewestReply(savedChat)).toEqual({
+      kind: "done",
+      answer: "Answer",
+    });
+    expect(
+      pickNewestReply(createSavedChat([{ role: "system", parts: [""] }])),
+    ).toEqual({ kind: "no-prompt" });
+  });
+});
+
+describe("listVisiblePromptIds", () => {
+  test("lists the shown prompts on the current branch, oldest first", () => {
+    const savedChat = createSavedChat([
+      { id: "system-1", role: "system", parts: [""] },
+      { id: "prompt-1", role: "user", parts: ["First"] },
+      { id: "answer-1", role: "assistant", parts: ["One"] },
+      { id: "hidden-1", role: "user", parts: ["Setup"], hidden: true },
+      { id: "prompt-2", role: "user", parts: ["Second"] },
+    ]);
+
+    expect(listVisiblePromptIds(savedChat)).toEqual(["prompt-1", "prompt-2"]);
+  });
+});
+
 describe("pickLastAnswer", () => {
   test("returns the newest answer", () => {
     const lastAnswer = pickLastAnswer([
@@ -510,6 +582,8 @@ function createMessage(message: SavedMessage): Record<string, unknown> {
   };
   const hasEndTurn = message.endTurn !== undefined;
 
+  if (message.id != null) savedMessage["id"] = message.id;
+
   // Older chats have no end_turn at all, so it is left out unless a test sets it.
   if (hasEndTurn) savedMessage["end_turn"] = message.endTurn;
 
@@ -551,7 +625,7 @@ function createSavedChatTab(
 
       if (httpReply == null) throw new Error("No scripted ChatGPT reply.");
 
-      return httpReply as never;
+      return { kind: "answered", http: httpReply } as never;
     },
   });
 

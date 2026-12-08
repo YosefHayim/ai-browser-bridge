@@ -240,7 +240,7 @@ function createAcceptedMove(calls: string[]): ChromeTab["evaluate"] {
       bodyText: JSON.stringify({ conversation_template_id: "g-p-bridge" }),
     };
 
-    return http as never;
+    return { kind: "answered", http } as never;
   };
 }
 
@@ -250,7 +250,7 @@ function createRateLimitedMove(calls: string[]): ChromeTab["evaluate"] {
 
     const http = { status: 429, bodyText: "" };
 
-    return http as never;
+    return { kind: "answered", http } as never;
   };
 }
 

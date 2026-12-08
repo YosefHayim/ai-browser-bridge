@@ -6,6 +6,7 @@ import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   chooseHoldEndpoint,
+  createChromeHoldEnvironment,
   openHoldSocket,
   parseHeldAsk,
   parseHoldCall,
@@ -291,5 +292,58 @@ describe("parseHoldCall retry", () => {
         "Chrome hold received a retry without a conversation id.",
       );
     }
+  });
+});
+
+describe("parseHoldCall reply-status", () => {
+  const savedChatId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
+
+  test("reads the conversation id of a wait", () => {
+    const waitCall = parseHoldCall(
+      JSON.stringify({ kind: "reply-status", address: {}, query: savedChatId }),
+    );
+
+    expect(waitCall.kind).toBe("reply-status");
+    expect(waitCall.query).toBe(savedChatId);
+  });
+
+  test("refuses a wait without one whole conversation id", () => {
+    const refusedQueries = [
+      "",
+      "  ",
+      "local-chatgpt",
+      "../x",
+      savedChatId.toUpperCase(),
+      42,
+      null,
+    ];
+
+    for (const refusedQuery of refusedQueries) {
+      const waitLine = JSON.stringify({
+        kind: "reply-status",
+        address: {},
+        query: refusedQuery,
+      });
+
+      expect(() => parseHoldCall(waitLine)).toThrow(
+        "Chrome hold received a wait without a conversation id.",
+      );
+    }
+  });
+});
+
+describe("createChromeHoldEnvironment", () => {
+  test("drops the webhook address and keeps the rest", () => {
+    const commandEnvironment = {
+      PATH: "/usr/bin",
+      BRIDGE_WEBHOOK_URL: "https://hooks.example.com/secret",
+    };
+
+    expect(createChromeHoldEnvironment(commandEnvironment)).toEqual({
+      PATH: "/usr/bin",
+    });
+    expect(commandEnvironment.BRIDGE_WEBHOOK_URL).toBe(
+      "https://hooks.example.com/secret",
+    );
   });
 });
