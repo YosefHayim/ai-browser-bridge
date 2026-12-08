@@ -63,7 +63,8 @@ export function createIdleTab(
 
 // Plays back what the page shows: each read returns the next frame, then repeats
 // the last one. Each counted navigation first fails one read, as a reload does.
-// The page shows no failed reply, so the failed-reply checks use no frame.
+// The page shows no failed reply and no Stop button, so those checks use no
+// frame.
 export function createPageFramesTab(
   pageFrames: string[][],
   navigationCount = 0,
@@ -78,6 +79,17 @@ export function createPageFramesTab(
         browserFunction.name == "markShownAlerts";
 
       if (isFailedReplyCheck) return null as never;
+
+      const isStopButtonCheck = browserFunction.name == "getLivePageSnapshot";
+
+      if (isStopButtonCheck) {
+        return {
+          streaming: false,
+          imagesInProgress: 0,
+          assistantLine: "",
+          noticeLines: [],
+        } as never;
+      }
 
       const isNavigating = remainingNavigation > 0;
 

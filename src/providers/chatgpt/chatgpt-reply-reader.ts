@@ -6,6 +6,7 @@ import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { refuseFailedReply } from "./failed-reply.ts";
+import { getLivePageStatus } from "./live-page-status.ts";
 import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
 export async function getReplies(page: ChromeTab): Promise<string[]> {
@@ -117,6 +118,20 @@ export async function waitForReply(
         continue;
       }
 
+      // The saved copy can refuse to answer, for example with "Too many
+      // requests" while ChatGPT searches the web. The page then shows only the
+      // short opening line, so its Stop button decides whether more is coming.
+      const isSavedCopyUnread = savedAnswerProgress == "unknown";
+
+      if (isSavedCopyUnread) {
+        const isPageStillReplying = await isStopButtonShown(page);
+
+        if (isPageStillReplying) {
+          await setTimeout(savedCopyDelayMilliseconds);
+          continue;
+        }
+      }
+
       // A reply cut off by a failure stops growing too, so it is not an answer.
       await refuseFailedReply(page);
 
@@ -129,6 +144,19 @@ export async function waitForReply(
   throw new Error(
     `Timed out waiting for a new ChatGPT reply after ${timeoutMs}ms`,
   );
+}
+
+// While the page navigates it cannot show a finished reply, so keep waiting.
+async function isStopButtonShown(page: ChromeTab): Promise<boolean> {
+  try {
+    const liveStatus = await getLivePageStatus(page);
+
+    return liveStatus.streaming;
+  } catch (error) {
+    if (isNavigationError(error) == false) throw error;
+
+    return true;
+  }
 }
 
 // The replies on the page, or undefined while the page navigates.

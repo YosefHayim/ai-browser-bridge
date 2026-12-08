@@ -3,7 +3,6 @@
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { collapseSpaces } from "@/common/text-characters.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
 import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
@@ -17,6 +16,7 @@ import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
 import { chooseSiteTools } from "./choose-site-tools.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
+import { requirePromptOnPage } from "./shown-prompt.ts";
 
 export interface SiteAskSetup {
   browser: AttachedChrome;
@@ -249,28 +249,4 @@ function getConversationMarker(id: SiteId): string | undefined {
   if (id == "arena") return "/c/";
 
   return undefined;
-}
-
-async function requirePromptOnPage(
-  provider: ChatSite,
-  page: ChromeTab,
-  prompt: string,
-): Promise<void> {
-  // The page shows a line break in the prompt as a space.
-  const sentPrompt = collapseSpaces(prompt);
-  const turns = await provider.getThread(page);
-
-  for (const turn of turns) {
-    if (turn.speaker != "You") continue;
-
-    const shownPrompt = collapseSpaces(turn.text);
-
-    if (shownPrompt.includes(sentPrompt) == false) continue;
-
-    return;
-  }
-
-  throw new Error(
-    "This reply is from another conversation. Nothing was accepted.",
-  );
 }

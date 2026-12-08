@@ -111,6 +111,16 @@ describe("waitForReply", () => {
           return { kind: "unreachable", reason: "offline" } as never;
         }
 
+        // The cut-off reply has stopped, so the page shows no Stop button.
+        if (browserFunction.name == "getLivePageSnapshot") {
+          return {
+            streaming: false,
+            imagesInProgress: 0,
+            assistantLine: "",
+            noticeLines: [],
+          } as never;
+        }
+
         return ["older", "Hel"] as never;
       },
     });
@@ -130,6 +140,7 @@ describe("waitForReply", () => {
     const savedAnswerStatuses = ["in_progress", "finished_successfully"];
     const page = createSavedChatTab(
       pageFrames,
+      [],
       function pickSavedChatAttempt() {
         const answerStatus = savedAnswerStatuses.shift();
 
@@ -146,13 +157,14 @@ describe("waitForReply", () => {
     expect(savedAnswerStatuses).toEqual([]);
   });
 
-  test("returns the page reply when the saved copy cannot be read", async () => {
+  test("returns the page reply when the saved copy cannot be read and Stop is gone", async () => {
     const pageFrames = [
       ["older", "Hi"],
       ["older", "Hi"],
     ];
     const page = createSavedChatTab(
       pageFrames,
+      [],
       function pickSavedChatAttempt() {
         return { kind: "answered", http: { status: 500, bodyText: "" } };
       },
@@ -162,6 +174,33 @@ describe("waitForReply", () => {
 
     expect(reply).toBe("Hi");
   });
+
+  test("keeps waiting past the opening line while the saved copy is rate-limited and Stop shows", async () => {
+    // A search answer first shows a short opening line, then pauses while
+    // ChatGPT searches. Meanwhile the saved copy answers "Too many requests".
+    const pageFrames = [
+      ["older", "Let me search the web."],
+      ["older", "Let me search the web."],
+      ["older", "Let me search the web.", "Grass is green."],
+      ["older", "Let me search the web.", "Grass is green."],
+    ];
+    const stopButtonChecks = [true, false];
+    const page = createSavedChatTab(
+      pageFrames,
+      stopButtonChecks,
+      function pickSavedChatAttempt() {
+        return {
+          kind: "answered",
+          http: { status: 429, bodyText: '{"detail":"Too many requests"}' },
+        };
+      },
+    );
+
+    const reply = await waitForReply(page, ["older"], 10_000);
+
+    expect(reply).toBe("Grass is green.");
+    expect(stopButtonChecks).toEqual([]);
+  }, 15_000);
 
   test("fails when no new reply arrives", async () => {
     const page = createPageFramesTab([[]]);
@@ -187,9 +226,12 @@ describe("getSettledReplies", () => {
 });
 
 // A tab on a saved chat. The page shows the frames in order and keeps the
-// last one; each read of the saved copy asks pickSavedChatAttempt.
+// last one; each read of the saved copy asks pickSavedChatAttempt. Each look
+// for the Stop button takes the next answer from stopButtonChecks; once they
+// run out, the Stop button is gone.
 function createSavedChatTab(
   pageFrames: readonly string[][],
+  stopButtonChecks: boolean[],
   pickSavedChatAttempt: () => unknown,
 ) {
   let frameIndex = 0;
@@ -205,14 +247,28 @@ function createSavedChatTab(
           return null as never;
         case "sendChatGptAttempt":
           return pickSavedChatAttempt() as never;
+        case "getLivePageSnapshot": {
+          const isStopShown = stopButtonChecks.shift() == true;
+
+          return {
+            streaming: isStopShown,
+            imagesInProgress: 0,
+            assistantLine: "",
+            noticeLines: [],
+          } as never;
+        }
+        case "getAssistantReplies": {
+          const lastFrameIndex = pageFrames.length - 1;
+          const pageFrame = pageFrames[Math.min(frameIndex, lastFrameIndex)];
+
+          frameIndex += 1;
+
+          return pageFrame as never;
+        }
       }
 
-      const lastFrameIndex = pageFrames.length - 1;
-      const pageFrame = pageFrames[Math.min(frameIndex, lastFrameIndex)];
-
-      frameIndex += 1;
-
-      return pageFrame as never;
+      // A renamed page read would otherwise fall through and skip its check.
+      throw new Error(`The test tab does not answer ${browserFunction.name}.`);
     },
   });
 }
