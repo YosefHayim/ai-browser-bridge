@@ -2,7 +2,7 @@
 // One prompt prints the reply as JSON, and an open terminal keeps the same conversation while the reply grows.
 
 import type { Interface } from "node:readline/promises";
-import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
+import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
   type RememberedConversation,
@@ -25,7 +25,11 @@ import {
 } from "@/cli/reply-notice.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { pickErrorReason } from "@/common/error-reason.ts";
-import { removeTerminalControls } from "@/common/terminal-controls.ts";
+import { writePrivateFile } from "@/common/private-file.ts";
+import {
+  removeControlCharacters,
+  removeTerminalControls,
+} from "@/common/terminal-controls.ts";
 import {
   openNamedSite,
   requireChatGptCommand,
@@ -72,6 +76,15 @@ export async function runAsk(
 
   refuseWaitFlagsWithoutDetach(flags);
 
+  const hasAnswerFile = flags.out != null;
+  const isAnswerFileMissingPrompt = hasAnswerFile && providedPrompt == null;
+
+  if (isAnswerFileMissingPrompt) {
+    throw new Error(
+      "ask --out saves one reply, so it needs a prompt. The interactive chat does not take it.",
+    );
+  }
+
   const isAskMissingPrompt = isHeadlessWithoutPrompt(
     providedPrompt,
     flags.asJson,
@@ -84,6 +97,10 @@ export async function runAsk(
   }
 
   const conversationChoice = pickAskConversation(flags);
+  let answerPath: string | undefined;
+
+  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+
   const settings = await getSettings(flags);
   const hasProvidedPrompt = providedPrompt != null;
 
@@ -108,7 +125,11 @@ export async function runAsk(
         flags.provider,
       );
 
-      console.log(JSON.stringify(holdAnswer.reply, null, 2));
+      if (answerPath == null) {
+        console.log(JSON.stringify(holdAnswer.reply, null, 2));
+      } else {
+        await saveAskReply(holdAnswer.reply, answerPath);
+      }
     } finally {
       waitingDots.stop();
     }
@@ -225,18 +246,46 @@ async function runDetachedAsk(
   console.log(JSON.stringify({ ...detachedAsk, waitLog }, null, 2));
 }
 
+// Saves the reply as it came, with its line breaks and code fences, and prints
+// only where it went. When the file cannot be saved, the reply is printed so it
+// is never lost.
+export async function saveAskReply(
+  reply: ChatReply,
+  answerPath: string,
+): Promise<void> {
+  try {
+    await writePrivateFile(answerPath, removeControlCharacters(reply.reply));
+  } catch (error: unknown) {
+    console.log(JSON.stringify(reply, null, 2));
+
+    throw new Error(
+      `The reply is printed above, but it could not be saved to ${answerPath} (${pickErrorReason(error)}).`,
+      { cause: error },
+    );
+  }
+
+  const savedReply: Omit<ChatReply, "reply"> & { file: string } = {
+    provider: reply.provider,
+    file: answerPath,
+    conversationUrl: reply.conversationUrl,
+  };
+
+  if (reply.choices != null) savedReply.choices = reply.choices;
+
+  console.log(JSON.stringify(savedReply));
+}
+
 // These flags act when a reply ends, so only a detached ask or bridge wait
-// can use them.
+// can use them. --out is the exception: a plain ask saves its reply there.
 function refuseWaitFlagsWithoutDetach(flags: CliOptionValues): void {
   const hasWaitFlag =
-    flags.out != null ||
     flags.onDone != null ||
     flags.webhook != null ||
     flags.webhookAnswer == true;
 
   if (hasWaitFlag) {
     throw new Error(
-      "--out, --on-done and --webhook work with ask --detach or bridge wait.",
+      "--on-done and --webhook work with ask --detach or bridge wait.",
     );
   }
 }
