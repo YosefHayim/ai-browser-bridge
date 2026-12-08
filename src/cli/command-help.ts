@@ -26,6 +26,7 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     summary: "Send a prompt and print the newest reply.",
     usageLines: [
       "bridge ask [--provider <name>] [--new | --conversation <id or title>] <prompt>",
+      "bridge ask --dot <prompt>",
       "  --file <path>         attach a file (repeat for more)",
       "  --allow-secret-file   send a file that looks like a key or credentials file",
       "  --model <name>        pick a model shown on the page (ChatGPT, Arena)",
@@ -33,6 +34,9 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
       "  --search, --image, --research   turn on a site tool",
       "  --timeout <ms>        how long to wait for the reply",
       "  --json                print JSON",
+      "  --dot                 ChatGPT only: send to Dot's own page (it never starts a new chat),",
+      '                        wait past its "checking…" bubble, print the full answer and its',
+      "                        reply chips as choices. Not with --new, --conversation or --detach.",
       "  --detach              ChatGPT only, with --new or --conversation: send the",
       "                        prompt, check ChatGPT saved it, print { conversation, url }",
       "                        and return. Then run bridge wait <conversation>.",

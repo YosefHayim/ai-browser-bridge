@@ -50,6 +50,8 @@ export interface ChatReply {
     | "arena";
   reply: string;
   conversationUrl: string;
+  // Dot only: the suggested reply chips under its answer.
+  choices?: string[];
 }
 
 export interface AskTools {
@@ -65,6 +67,8 @@ export interface AskTarget {
   reasoning?: string;
   stop?: boolean;
   mode?: string;
+  // ChatGPT only: send to Dot's own page, never a new or chosen chat.
+  dot?: boolean;
   tools?: AskTools;
 }
 

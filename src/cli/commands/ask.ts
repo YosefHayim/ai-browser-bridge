@@ -63,6 +63,8 @@ export async function runAsk(
   const timeoutMs = pickTimeout(flags.timeout);
   const providedPrompt = pickProvidedPrompt(prompt);
 
+  refuseDotFlags(flags, providedPrompt);
+
   if (flags.detach) {
     await runDetachedAsk(flags, providedPrompt, timeoutMs);
     return;
@@ -356,6 +358,52 @@ export function createHeldAsk(
   };
 }
 
+// Dot is one ongoing thread on ChatGPT's own page. It has no new chat, no chosen
+// chat, no model or tool menu, and no detached reply yet.
+export function refuseDotFlags(
+  flags: CliOptionValues,
+  prompt: string | undefined,
+): void {
+  if (flags.dot != true) return;
+
+  const isOtherSite = flags.provider != null && flags.provider != "chatgpt";
+
+  if (isOtherSite) throw new Error("--dot stays on ChatGPT.");
+
+  const hasConversation =
+    flags.conversation != null && flags.conversation.length > 0;
+
+  if (flags.startNew || hasConversation) {
+    throw new Error(
+      "--dot opens Dot's own page, so it does not take --new or --conversation.",
+    );
+  }
+
+  if (flags.detach) throw new Error("--dot does not work with --detach yet.");
+
+  if (prompt == null) throw new Error("ask --dot needs a prompt.");
+
+  const refusedFlags: string[] = [];
+
+  if (flags.model != null && flags.model.length > 0)
+    refusedFlags.push("--model");
+  if (flags.reasoning != null && flags.reasoning.length > 0) {
+    refusedFlags.push("--reasoning");
+  }
+  if (flags.mode != null && flags.mode.length > 0) refusedFlags.push("--mode");
+  if (flags.stop == true) refusedFlags.push("--stop");
+  if (flags.file != null && flags.file.length > 0) refusedFlags.push("--file");
+  if (flags.search == true) refusedFlags.push("--search");
+  if (flags.image == true) refusedFlags.push("--image");
+  if (flags.research == true) refusedFlags.push("--research");
+
+  const hasRefusedFlag = refusedFlags.length > 0;
+
+  if (hasRefusedFlag) {
+    throw new Error(`--dot does not take ${refusedFlags.join(", ")}.`);
+  }
+}
+
 export function refuseExtraAskFlags(flags: CliOptionValues): void {
   const site = openNamedSite(flags.provider);
   const requestedModel = flags.model;
@@ -388,6 +436,8 @@ function pickAskTarget(
   conversationChoice: AskConversationChoice,
 ): AskTarget {
   const target: AskTarget = {};
+
+  if (flags.dot == true) target.dot = true;
 
   if (flags.model != null && flags.model.length > 0) {
     target.model = flags.model;

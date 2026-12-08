@@ -548,14 +548,45 @@ function pickChatReply(message: Record<string, unknown>): ChatReply {
     providerName == "duck" ||
     providerName == "arena"
   ) {
-    return {
+    const chatReply: ChatReply = {
       provider: providerName,
       reply: pickRequiredString(message, "reply"),
       conversationUrl: pickRequiredString(message, "conversationUrl"),
     };
+    const choices = pickOptionalWords(message, "choices");
+
+    if (choices != null) chatReply.choices = choices;
+
+    return chatReply;
   }
 
   throw new Error("Chrome hold sent a reply from an unknown provider.");
+}
+
+// Reads a list of strings the hold sent, such as Dot's reply chips.
+function pickOptionalWords(
+  fields: Record<string, unknown>,
+  key: string,
+): string[] | undefined {
+  const listedWords = fields[key];
+
+  if (listedWords == null) return undefined;
+
+  if (Array.isArray(listedWords) == false) {
+    throw new Error("Chrome hold sent a reply it could not read.");
+  }
+
+  const words: string[] = [];
+
+  for (const word of listedWords) {
+    if (typeof word != "string") {
+      throw new Error("Chrome hold sent a reply it could not read.");
+    }
+
+    words.push(word);
+  }
+
+  return words;
 }
 
 function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
@@ -565,12 +596,14 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const reasoning = pickOptionalString(askTargetFields, "reasoning");
   const mode = pickOptionalString(askTargetFields, "mode");
   const stop = askTargetFields["stop"] == true;
+  const dot = askTargetFields["dot"] == true;
 
   if (query != null) target.query = query;
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
   if (mode != null && mode.length > 0) target.mode = mode;
   if (stop) target.stop = true;
+  if (dot) target.dot = true;
 
   const tools = pickAskTools(askTargetFields["tools"]);
 
