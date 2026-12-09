@@ -2,7 +2,7 @@
 // real live status listener. Only the Dot page and the clock are scripted.
 
 import { readdirSync, readFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
@@ -570,8 +570,7 @@ describe("DotQueueRunner with two holds", () => {
     );
     expect(await getStatus(secondRunner, "0123456789ab")).toEqual({
       kind: "busy",
-      reason:
-        "Another Chrome hold is running the Dot queue. Try again in a moment.",
+      reason: `Another Chrome hold is running the Dot queue. Try again in a moment. If no other hold runs, remove this lock file: ${join(queueFolder, "runner.lock")}`,
     });
 
     await firstRunner.waitForIdle();
@@ -596,5 +595,96 @@ describe("DotQueueRunner with two holds", () => {
     await expect(
       firstRunner.answerDotCall({ name: "list" }, {}),
     ).rejects.toThrow("Another Chrome hold");
+  });
+});
+
+describe("DotQueueRunner retire and failures to open", () => {
+  async function isLockFileThere(): Promise<boolean> {
+    try {
+      await stat(join(queueFolder, "runner.lock"));
+
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  test("finishes a call that is in flight before it lets go of the lock", async () => {
+    const world = createIdleWorld();
+    let openedSessionCount = 0;
+    const runner = createRunner(world, {
+      async openSession() {
+        openedSessionCount += 1;
+
+        return world.createSession();
+      },
+    });
+
+    // The add is still taking the lock when the retire starts.
+    const adding = addTask(runner);
+    const retiring = runner.retire();
+
+    await expect(adding).resolves.toMatch(/^[0-9a-f]{12}$/);
+    await retiring;
+
+    expect(await isLockFileThere()).toBe(false);
+    expect(readTaskStatuses()).toEqual(["queued"]);
+    // A hold that is leaving sends nothing.
+    expect(openedSessionCount).toBe(0);
+    expect(runner.isBusy()).toBe(false);
+  });
+
+  test("tells a call that comes after the retire started that the queue is busy", async () => {
+    const world = createIdleWorld();
+    const runner = createRunner(world);
+
+    await runner.answerDotCall({ name: "list" }, {});
+
+    const retiring = runner.retire();
+
+    await expect(addTask(runner)).rejects.toThrow("Another Chrome hold");
+    await retiring;
+    expect(readTaskStatuses()).toEqual([]);
+  });
+
+  test("lets go of the lock when the queue cannot be opened", async () => {
+    const world = createIdleWorld();
+    const runner = createRunner(world);
+
+    // A leftover save that is a folder cannot be removed, so opening fails.
+    await mkdir(join(queueFolder, "task.partial"), { recursive: true });
+
+    await expect(runner.answerDotCall({ name: "list" }, {})).rejects.toThrow();
+
+    expect(await isLockFileThere()).toBe(false);
+  });
+
+  test("opens no page for a status call while the queue is paused", async () => {
+    const world = createIdleWorld();
+    const queue = await DotQueue.open(queueFolder, world.clock);
+    const task = (await queue.addTask(prompt, {})).task;
+
+    await queue.markSending(task);
+    await queue.markWorking(task, "message-1");
+    await queue.pause("Dot task failed earlier.");
+    await queue.waitForSaves();
+
+    let openedSessionCount = 0;
+    const runner = createRunner(world, {
+      async openSession() {
+        openedSessionCount += 1;
+
+        return world.createSession();
+      },
+    });
+
+    expect(await getStatus(runner, task)).toMatchObject({
+      kind: "task",
+      status: "working",
+      queuePaused: true,
+    });
+    await runner.waitForIdle();
+
+    expect(openedSessionCount).toBe(0);
   });
 });

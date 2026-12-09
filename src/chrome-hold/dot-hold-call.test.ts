@@ -74,6 +74,12 @@ describe("the answers the hold gives", () => {
       position: 2,
     });
     expect(() => pickAddedDotTaskAnswer({ task: 5 })).toThrow("could not read");
+    expect(() =>
+      pickAddedDotTaskAnswer({ task: "../../etc/passwd", position: 1 }),
+    ).toThrow("could not read");
+    expect(() =>
+      pickAddedDotTaskAnswer({ task: "ABCDEF123456", position: 1 }),
+    ).toThrow("could not read");
   });
 
   test("reads each kind of status", () => {

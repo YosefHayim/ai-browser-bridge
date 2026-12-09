@@ -39,15 +39,23 @@ import {
   type DotTaskStatus,
   prepareDotQueueFolder,
 } from "./dot-queue.ts";
-import { type DotRunnerLock, takeDotRunnerLock } from "./dot-runner-lock.ts";
+import {
+  type DotRunnerLock,
+  getDotRunnerLockPath,
+  takeDotRunnerLock,
+} from "./dot-runner-lock.ts";
 import type { HoldAddress } from "./hold-call.ts";
 
 const shortestPacingMilliseconds = 3 * 60_000;
 const longestPacingMilliseconds = 10 * 60_000;
 const PACING_CHECK_MILLISECONDS = 5_000;
 const largestPromptStartCharacters = 80;
-const queueBusyReason =
-  "Another Chrome hold is running the Dot queue. Try again in a moment.";
+
+function createQueueBusyReason(folder: string): string {
+  const lockPath = getDotRunnerLockPath(folder);
+
+  return `Another Chrome hold is running the Dot queue. Try again in a moment. If no other hold runs, remove this lock file: ${lockPath}`;
+}
 
 export interface DotRunnerTools {
   clock: ReplyClock;
@@ -74,6 +82,10 @@ export class DotQueueRunner {
   private session: DotSession | null = null;
   private isRunning = false;
   private isRetired = false;
+  // True from the moment a retire starts. A new call is told the queue is busy,
+  // and the calls that already run are waited for.
+  private isRetiring = false;
+  private readonly callsInFlight = new Set<Promise<unknown>>();
   // False after a start, until a command adds a task, resumes, or waits.
   private canSendNew = false;
   private runningLoop: Promise<void> = Promise.resolve();
@@ -100,8 +112,16 @@ export class DotQueueRunner {
   }
 
   // Lets go of the lock so a newer hold can run the queue. It is called only
-  // when the runner is not busy.
+  // when the runner is not busy. A call that is in flight, such as an add that
+  // is still taking the lock, ends first. Otherwise it would save a task after
+  // the lock was given away.
   async retire(): Promise<void> {
+    this.isRetiring = true;
+
+    while (this.callsInFlight.size > 0 || this.openingQueue != null) {
+      await Promise.allSettled([...this.callsInFlight, this.openingQueue]);
+    }
+
     this.isRetired = true;
     this.queue = null;
 
@@ -130,9 +150,26 @@ export class DotQueueRunner {
     action: DotHoldAction,
     address: HoldAddress,
   ): Promise<unknown> {
+    const call = this.answerOpenDotCall(action, address);
+
+    this.callsInFlight.add(call);
+
+    try {
+      return await call;
+    } finally {
+      this.callsInFlight.delete(call);
+    }
+  }
+
+  private async answerOpenDotCall(
+    action: DotHoldAction,
+    address: HoldAddress,
+  ): Promise<unknown> {
     const queue = await this.openQueue();
 
     if (queue == null) {
+      const queueBusyReason = createQueueBusyReason(this.folder);
+
       if (action.name == "status") {
         const busyAnswer: DotStatusAnswer = {
           kind: "busy",
@@ -147,6 +184,9 @@ export class DotQueueRunner {
 
     switch (action.name) {
       case "add": {
+        // A hold that gave the lock away must not save a task.
+        if (this.isRetired) throw new Error(createQueueBusyReason(this.folder));
+
         const addedTask: AddedDotTaskAnswer = await queue.addTask(
           action.prompt,
           address,
@@ -184,7 +224,7 @@ export class DotQueueRunner {
   // The lock is taken with the queue. A queue that cannot be opened because a
   // live hold has the lock is null, and the call says the queue is busy.
   private openQueue(): Promise<DotQueue | null> {
-    if (this.isRetired) return Promise.resolve(null);
+    if (this.isRetired || this.isRetiring) return Promise.resolve(null);
     if (this.queue != null) return Promise.resolve(this.queue);
 
     if (this.openingQueue == null) {
@@ -203,7 +243,16 @@ export class DotQueueRunner {
       if (lock == null) return null;
 
       this.lock = lock;
-      this.queue = await DotQueue.open(this.folder, this.tools.clock);
+
+      try {
+        this.queue = await DotQueue.open(this.folder, this.tools.clock);
+      } catch (error: unknown) {
+        // A hold that holds the lock and has no queue would block every other
+        // hold until it exits.
+        this.lock = null;
+        await lock.release();
+        throw error;
+      }
 
       return this.queue;
     } finally {
@@ -214,7 +263,7 @@ export class DotQueueRunner {
   private kick(): void {
     const queue = this.queue;
 
-    if (queue == null || this.isRunning) return;
+    if (queue == null || this.isRunning || this.isRetiring) return;
 
     const runner = this;
 
@@ -263,6 +312,10 @@ export class DotQueueRunner {
   }
 
   private async finishWorkingTask(queue: DotQueue): Promise<void> {
+    // A paused queue touches nothing, so a status call on it opens no page.
+    // Resume watches the working task again.
+    if (queue.getSettings().isPaused) return;
+
     const task = queue.findWorkingTask();
 
     if (task == null) return;

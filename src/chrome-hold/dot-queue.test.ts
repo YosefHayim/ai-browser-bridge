@@ -114,16 +114,32 @@ describe("DotQueue.addTask", () => {
     ).resolves.toBeDefined();
   });
 
-  // Every save is flushed to disk, and 50 saves take a few seconds.
-  test("refuses a task when 50 are already waiting, and counts only waiting ones", {
-    timeout: 60_000,
-  }, async () => {
-    const queue = await openQueue();
+  test("refuses a task when 50 are already waiting, and counts only waiting ones", async () => {
+    // The 50 files are made directly. Saving 50 tasks one by one flushes each
+    // to disk and takes seconds, and the save is tested elsewhere.
+    await mkdir(queueFolder, { recursive: true });
+
     const addedTasks: string[] = [];
 
     for (let count = 0; count < largestWaitingTaskCount; count += 1) {
-      addedTasks.push((await queue.addTask(`prompt ${count}`, {})).task);
+      const taskId = count.toString(16).padStart(12, "0");
+
+      addedTasks.push(taskId);
+      await writeFile(
+        join(queueFolder, `${taskId}.json`),
+        JSON.stringify({
+          id: taskId,
+          prompt: `prompt ${count}`,
+          status: "queued",
+          times: { createdAt: 1_000 + count },
+          progress: {},
+        }),
+      );
     }
+
+    const queue = await openQueue();
+
+    expect(queue.countWaitingTasks()).toBe(largestWaitingTaskCount);
 
     await expect(queue.addTask("one more", {})).rejects.toThrow(
       "already has 50 waiting tasks",
@@ -285,7 +301,37 @@ describe("DotQueue pause", () => {
       }),
     );
 
-    expect((await openQueue()).getSettings().address).toEqual({});
+    const reopenedSettings = (await openQueue()).getSettings();
+
+    expect(reopenedSettings.address).toEqual({});
+    expect(reopenedSettings.isPaused).toBe(true);
+    expect(reopenedSettings.pauseReason).toContain(
+      "queue settings file unreadable",
+    );
+  });
+
+  test("opens paused, with no pacing, when the settings file is cut short", async () => {
+    const queue = await openQueue();
+
+    await queue.pause("x");
+    await queue.setNextSendAt(9_999_999);
+    await queue.waitForSaves();
+    await writeFile(join(queueFolder, "queue.json"), '{"isPaused":fal');
+
+    const reopenedSettings = (await openQueue()).getSettings();
+
+    expect(reopenedSettings.isPaused).toBe(true);
+    expect(reopenedSettings.pauseReason).toContain(
+      "queue settings file unreadable",
+    );
+    expect(reopenedSettings.nextSendAt).toBeNull();
+  });
+
+  test("opens unpaused when no settings file was ever saved", async () => {
+    const settings = (await openQueue()).getSettings();
+
+    expect(settings.isPaused).toBe(false);
+    expect(settings.pauseReason).toBeNull();
   });
 });
 

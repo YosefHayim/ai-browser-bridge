@@ -100,7 +100,9 @@ export function pickAddedDotTaskAnswer(
   const task = pickOwnField(heldMessage, "task");
   const position = pickOwnField(heldMessage, "position");
 
-  if (typeof task != "string" || typeof position != "number") {
+  const isTaskId = typeof task == "string" && dotTaskIdPattern.test(task);
+
+  if (isTaskId == false || typeof position != "number") {
     throw new Error("Chrome hold sent a Dot task it could not read.");
   }
 

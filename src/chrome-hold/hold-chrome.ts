@@ -4,6 +4,7 @@
 import { once } from "node:events";
 import { chmod, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
+import { pickTaskError } from "@/chat/dot-task.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   ChromeHold,
@@ -71,7 +72,14 @@ if (!isNamedPipe) await chmod(socketPath, ownerOnlySocketMode);
 
 // A task that was working when the last hold stopped is watched again. Nothing
 // new is sent until a command adds a task, resumes the queue, or waits.
-void hold.dotQueue.resumeWatching().catch(function keepHoldRunning() {});
+void hold.dotQueue.resumeWatching().catch(function reportWatchingFailure(
+  error: unknown,
+) {
+  // The hold keeps running. The reason is printed, never a prompt or an answer.
+  console.error(
+    `Dot queue: could not watch the working task: ${pickTaskError(error)}`,
+  );
+});
 
 function acceptHeldAsk(socket: Socket): void {
   activeCallCount += 1;

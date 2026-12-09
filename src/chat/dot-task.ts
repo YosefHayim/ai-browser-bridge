@@ -15,7 +15,6 @@
 // "Done" means Dot went idle after our message. Dot's own posts in that window
 // can be in the answer.
 
-import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createAnswer, type DotAnswer } from "@/chat/dot-answer.ts";
@@ -224,7 +223,7 @@ export async function openDotSession(
   const tab = await browser.openSeparatePage(chatgpt.homeUrl);
 
   try {
-    const dotPageId = await waitForDotPageId(tab);
+    const dotPageId = await waitForDotPageId(tab, clock);
     const room = await findDotRoom(tab, dotPageId);
     const pageUrl = `${DOT_PAGE_ADDRESS}${dotPageId}`;
     const watcher = new DotLiveWatcher(tab, room.roomId, clock);
@@ -261,17 +260,18 @@ export async function closeDotSession(session: DotSession): Promise<void> {
 
 export async function waitForDotPageId(
   page: ChromeTab,
+  clock: ReplyClock,
   waitMilliseconds: number = DOT_SIDEBAR_WAIT_MILLISECONDS,
 ): Promise<string> {
-  const deadline = Date.now() + waitMilliseconds;
+  const deadline = clock.now() + waitMilliseconds;
 
-  while (Date.now() < deadline) {
+  while (clock.now() < deadline) {
     const dotPageId = await page.evaluate(getDotPageId);
     const hasDotPageId = dotPageIdPattern.test(dotPageId);
 
     if (hasDotPageId) return dotPageId;
 
-    await setTimeout(DOT_POLL_MILLISECONDS);
+    await clock.pause(DOT_POLL_MILLISECONDS);
   }
 
   await requireNoHumanCheck(page);

@@ -7,7 +7,11 @@ import { randomBytes } from "node:crypto";
 import { lstat, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
-import type { DotAnswer } from "@/chat/dot-answer.ts";
+import {
+  type DotAnswer,
+  largestChoiceCount,
+  largestMessageCount,
+} from "@/chat/dot-answer.ts";
 import { pickOwnField } from "@/common/own-field.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { createBridgeFolder } from "@/common/private-folder.ts";
@@ -24,9 +28,9 @@ export const largestWaitingTaskCount = 50;
 // adds stay well below it.
 const largestTaskFileBytes = 8 * 1024 * 1024;
 const largestErrorCharacters = 500;
-const largestChoiceCount = 10;
-const largestMessageCount = 1_000;
 const settingsFileName = "queue.json";
+const unreadableSettingsReason =
+  "Dot queue paused: queue settings file unreadable. Run bridge dot resume to start again.";
 const interruptedSendError =
   "The Chrome hold stopped while this task was being sent. It may or may not have reached Dot, so it was not sent again.";
 
@@ -347,14 +351,23 @@ export class DotQueue {
     if (task != null) this.tasks.set(task.id, task);
   }
 
+  // A settings file that cannot be read may have held a pause or a pacing
+  // time. The queue then starts paused, so nothing is sent until a person
+  // looks at it and resumes.
   private async loadSettings(filePath: string): Promise<void> {
     const fileWords = await readTrustedFile(filePath);
+    let savedSettings: DotQueueSettings | null = null;
 
-    if (fileWords == null) return;
+    if (fileWords != null) savedSettings = parseDotQueueSettings(fileWords);
 
-    const savedSettings = parseDotQueueSettings(fileWords);
+    if (savedSettings == null) {
+      this.settings.isPaused = true;
+      this.settings.pauseReason = unreadableSettingsReason;
 
-    if (savedSettings != null) this.settings = savedSettings;
+      return;
+    }
+
+    this.settings = savedSettings;
   }
 
   private saveTask(task: DotTask): Promise<void> {

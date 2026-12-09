@@ -1,8 +1,16 @@
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { writeFileSync } from "node:fs";
+import {
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { takeDotRunnerLock } from "./dot-runner-lock.ts";
+import { getDotRunnerLockPath, takeDotRunnerLock } from "./dot-runner-lock.ts";
 
 let testFolder = "";
 
@@ -90,5 +98,63 @@ describe("takeDotRunnerLock", () => {
     expect(await readFile(join(testFolder, "runner.lock"), "utf8")).toBe(
       "999999",
     );
+  });
+
+  test("takes over a lock made before the last boot, even when its process id is alive", async () => {
+    const lockPath = join(testFolder, "runner.lock");
+    const longAgo = new Date("2020-01-01T00:00:00Z");
+
+    // The process id is ours, so it is alive. Only the age shows it is stale.
+    await writeFile(lockPath, String(process.pid));
+    await utimes(lockPath, longAgo, longAgo);
+
+    const lock = await takeDotRunnerLock(testFolder);
+
+    expect(lock).not.toBeNull();
+    expect((await stat(lockPath)).mtimeMs).toBeGreaterThan(longAgo.getTime());
+  });
+
+  test("keeps a fresh lock of a live process", async () => {
+    await writeFile(join(testFolder, "runner.lock"), String(process.pid));
+
+    await expect(takeDotRunnerLock(testFolder)).resolves.toBeNull();
+  });
+
+  test("does not take a lock whose file was just made and is still empty", async () => {
+    await writeFile(join(testFolder, "runner.lock"), "");
+
+    await expect(
+      takeDotRunnerLock(testFolder, isNoProcessAlive),
+    ).resolves.toBeNull();
+  });
+
+  test("does not delete a lock that a faster hold made while this one looked", async () => {
+    const lockPath = join(testFolder, "runner.lock");
+
+    await writeFile(lockPath, "999999");
+
+    // The faster hold takes over the stale lock while the slower one checks
+    // whether the process is alive.
+    function checkWhileFasterHoldTakesOver(processId: number): boolean {
+      const isStaleHolder = processId == 999999;
+
+      if (isStaleHolder == false) return true;
+
+      writeFileSync(lockPath, "123456");
+
+      return false;
+    }
+
+    const slowerLock = await takeDotRunnerLock(
+      testFolder,
+      checkWhileFasterHoldTakesOver,
+    );
+
+    expect(slowerLock).toBeNull();
+    expect(await readFile(lockPath, "utf8")).toBe("123456");
+  });
+
+  test("names the lock file's path", () => {
+    expect(getDotRunnerLockPath("/queue")).toBe(join("/queue", "runner.lock"));
   });
 });

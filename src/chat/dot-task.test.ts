@@ -22,7 +22,11 @@ import {
 } from "@/chat/dot-task.ts";
 import { isDotSignedOutError } from "@/providers/chatgpt/dot-room.ts";
 import { createLiveErrorFrame } from "@/providers/chatgpt/dot-test-frames.ts";
-import { ScriptedDotWorld, testStartTime } from "./scripted-dot-world.ts";
+import {
+  ScriptedDotWorld,
+  SteppedDotClock,
+  testStartTime,
+} from "./scripted-dot-world.ts";
 
 const prompt = "Check whether the invoice was paid.";
 const minuteMilliseconds = 60_000;
@@ -989,9 +993,9 @@ describe("waitForDotPageId", () => {
       evaluate: createSidebarReader(""),
     });
 
-    await expect(waitForDotPageId(page, 30)).rejects.toThrow(
-      "This ChatGPT account has no Dot.",
-    );
+    await expect(
+      waitForDotPageId(page, new SteppedDotClock(), 30),
+    ).rejects.toThrow("This ChatGPT account has no Dot.");
   });
 
   test.each([
@@ -1007,9 +1011,9 @@ describe("waitForDotPageId", () => {
       evaluate: createSidebarReader(badId),
     });
 
-    await expect(waitForDotPageId(page, 30)).rejects.toThrow(
-      "This ChatGPT account has no Dot.",
-    );
+    await expect(
+      waitForDotPageId(page, new SteppedDotClock(), 30),
+    ).rejects.toThrow("This ChatGPT account has no Dot.");
   });
 
   test("returns the id from the sidebar", async () => {
@@ -1017,7 +1021,9 @@ describe("waitForDotPageId", () => {
       evaluate: createSidebarReader("abc~def"),
     });
 
-    await expect(waitForDotPageId(page, 30)).resolves.toBe("abc~def");
+    await expect(
+      waitForDotPageId(page, new SteppedDotClock(), 30),
+    ).resolves.toBe("abc~def");
   });
 });
 
@@ -1036,6 +1042,24 @@ describe("createAnswer", () => {
     expect(Buffer.byteLength(answer.words)).toBeLessThanOrEqual(1024 * 1024);
     expect(answer.words.includes("�")).toBe(false);
     expect(answer.choices).toEqual(["Thanks"]);
+  });
+
+  test("keeps the lists of ids and chips within the limits a saved answer loads", () => {
+    const manyMessages = Array.from({ length: 1_200 }, (_unused, index) => ({
+      id: `message-${index}`,
+      createdAt: index,
+      isOurs: false,
+      words: "Part.",
+      choices: Array.from(
+        { length: 15 },
+        (_chip, chipNumber) => `${chipNumber}`,
+      ),
+    }));
+    const answer = createAnswer(manyMessages, "https://chatgpt.com/dots/x");
+
+    expect(answer.messageIds).toHaveLength(1_000);
+    expect(answer.choices).toHaveLength(10);
+    expect(answer.words.split("\n\n")).toHaveLength(1_200);
   });
 
   test("keeps a small answer whole, with the chips of the last message", () => {

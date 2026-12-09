@@ -3,6 +3,9 @@
 import type { DotRoomMessage } from "@/providers/chatgpt/dot-room.ts";
 
 export const largestAnswerBytes = 1024 * 1024;
+// A saved answer with more of either is not loaded again, so none is made.
+export const largestChoiceCount = 10;
+export const largestMessageCount = 1_000;
 
 export interface DotAnswer {
   words: string;
@@ -23,7 +26,7 @@ export function createAnswer(
   const messageIds: string[] = [];
 
   for (const dotMessage of dotMessages) {
-    messageIds.push(dotMessage.id);
+    if (messageIds.length < largestMessageCount) messageIds.push(dotMessage.id);
 
     const hasWords = dotMessage.words.trim().length > 0;
 
@@ -34,7 +37,9 @@ export function createAnswer(
   const lastMessage = dotMessages[dotMessages.length - 1];
   let choices: string[] = [];
 
-  if (lastMessage != null) choices = [...lastMessage.choices];
+  if (lastMessage != null) {
+    choices = lastMessage.choices.slice(0, largestChoiceCount);
+  }
 
   const wordBytes = Buffer.byteLength(joinedWords);
   const isAnswerTooLarge = wordBytes > largestAnswerBytes;
