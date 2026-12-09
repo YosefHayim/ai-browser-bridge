@@ -13,6 +13,7 @@ export type CliCommandName =
   | "thread"
   | "retry"
   | "wait"
+  | "dot"
   | "projects"
   | "tasks"
   | "download"
@@ -81,6 +82,7 @@ const commandNames: CliCommandName[] = [
   "thread",
   "retry",
   "wait",
+  "dot",
   "projects",
   "tasks",
   "download",
