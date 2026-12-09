@@ -1,15 +1,25 @@
-// Saves image files from the open ChatGPT conversation into a directory the caller passes.
+// Saves image files from one ChatGPT conversation into a directory the caller passes.
 // Each image id comes from the conversation. The bytes come from ChatGPT's download link.
 // A separate wait counts generated images on the page until the requested number is showing.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
 import { getChatGpt, pickHttpKind } from "./chatgpt-api.ts";
 import { getConversationFields } from "./conversation-http.ts";
-import { parseMessageFields, pickStringField } from "./message-fields.ts";
+import {
+  isImageAssetPart,
+  parseMessageFields,
+  pickStringField,
+} from "./message-fields.ts";
+
+// Which chat to read, where to save, and, when given, which images only.
+export interface ConversationFilesRequest {
+  conversationId: string;
+  directory: string;
+  attachmentIds?: readonly string[];
+}
 
 export interface SavedConversationFile {
   id: string;
@@ -39,16 +49,10 @@ const generatedImagePollMilliseconds = 250;
 
 export async function downloadConversationFiles(
   page: ChromeTab,
-  directory: string,
-  attachmentIds?: readonly string[],
+  filesRequest: ConversationFilesRequest,
 ): Promise<SavedConversationFile[]> {
-  const conversationId = pickConversationIdFromUrl(page.url());
-
-  if (conversationId == null) {
-    throw new Error("No ChatGPT conversation is open.");
-  }
-
-  const folder = directory.trim();
+  const conversationId = filesRequest.conversationId;
+  const folder = filesRequest.directory.trim();
 
   if (folder.length == 0) {
     throw new Error("Conversation files need a directory.");
@@ -61,7 +65,7 @@ export async function downloadConversationFiles(
   );
   const chosen = chooseConversationFiles(
     listConversationFiles(conversationFields),
-    attachmentIds,
+    filesRequest.attachmentIds,
   );
 
   if (chosen.length == 0) return [];
@@ -372,17 +376,8 @@ function pickSpeaker(messageFields: object): string {
 }
 
 function pickImageFileId(partFields: unknown): string | undefined {
-  if (
-    typeof partFields != "object" ||
-    partFields == null ||
-    Array.isArray(partFields)
-  ) {
-    return undefined;
-  }
-
-  const partKind = pickStringField(Reflect.get(partFields, "content_type"));
-
-  if (partKind != "image_asset_pointer") return undefined;
+  if (typeof partFields != "object" || partFields == null) return undefined;
+  if (isImageAssetPart(partFields) == false) return undefined;
 
   const assetPointer = pickStringField(
     Reflect.get(partFields, "asset_pointer"),

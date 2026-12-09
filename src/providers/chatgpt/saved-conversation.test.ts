@@ -25,6 +25,8 @@ interface SavedMessage {
   channel?: string;
   hidden?: boolean;
   endTurn?: unknown;
+  // Image pointers that follow the words, as ChatGPT saves a made or attached image.
+  imageCount?: number;
 }
 
 describe("pickSavedTurns", () => {
@@ -143,6 +145,47 @@ describe("pickSavedTurns", () => {
       { speaker: "You", text: "Hello" },
       { speaker: "You", text: "Again" },
       { speaker: "ChatGPT", text: "Hi", status: "done" },
+    ]);
+  });
+
+  test("keeps a finished answer that is only images and names them", () => {
+    // The shape of a finished ChatGPT image answer: the picture comes from the
+    // image tool, and the closing assistant message has no words.
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Draw a harbor"], imageCount: 1 },
+      {
+        role: "tool",
+        parts: [],
+        contentType: "multimodal_text",
+        imageCount: 2,
+      },
+      { role: "assistant", parts: [""], endTurn: true },
+    ]);
+
+    expect(pickSavedTurns(savedChat)).toEqual([
+      { speaker: "You", text: "Draw a harbor" },
+      { speaker: "ChatGPT", text: "[2 images]", status: "done" },
+    ]);
+    expect(pickLastAnswer(pickSavedTurns(savedChat), "ChatGPT").text).toBe(
+      "[2 images]",
+    );
+  });
+
+  test("keeps the words of an answer that also has an image", () => {
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Draw a harbor"] },
+      {
+        role: "tool",
+        parts: [],
+        contentType: "multimodal_text",
+        imageCount: 1,
+      },
+      { role: "assistant", parts: ["Here is the harbor."], endTurn: true },
+    ]);
+
+    expect(pickSavedTurns(savedChat)).toEqual([
+      { speaker: "You", text: "Draw a harbor" },
+      { speaker: "ChatGPT", text: "Here is the harbor.", status: "done" },
     ]);
   });
 
@@ -350,6 +393,25 @@ describe("pickNewestReply", () => {
     expect(pickNewestReply(unansweredChat)).toEqual({
       kind: "waiting",
       prompt: "New question",
+    });
+  });
+
+  test("names the images of a finished answer that has no words", () => {
+    const savedChat = createSavedChat([
+      { role: "user", parts: ["Draw a harbor"] },
+      {
+        role: "tool",
+        parts: [],
+        contentType: "multimodal_text",
+        imageCount: 1,
+      },
+      { role: "assistant", parts: [""], endTurn: true },
+    ]);
+
+    expect(pickNewestReply(savedChat)).toEqual({
+      kind: "done",
+      prompt: "Draw a harbor",
+      answer: "[1 image]",
     });
   });
 
@@ -633,7 +695,7 @@ function createMessage(message: SavedMessage): Record<string, unknown> {
     author: { role: message.role },
     content: {
       content_type: message.contentType ?? "text",
-      parts: message.parts,
+      parts: listMessageParts(message),
     },
     status: message.status ?? "finished_successfully",
     recipient: message.recipient ?? "all",
@@ -648,6 +710,20 @@ function createMessage(message: SavedMessage): Record<string, unknown> {
   if (hasEndTurn) savedMessage["end_turn"] = message.endTurn;
 
   return savedMessage;
+}
+
+function listMessageParts(message: SavedMessage): unknown[] {
+  const parts: unknown[] = [...message.parts];
+  const imageCount = message.imageCount ?? 0;
+
+  for (let imageIndex = 0; imageIndex < imageCount; imageIndex += 1) {
+    parts.push({
+      content_type: "image_asset_pointer",
+      asset_pointer: `sediment://file_${imageIndex}`,
+    });
+  }
+
+  return parts;
 }
 
 // Answers each ChatGPT call with the next scripted reply and records what was asked.

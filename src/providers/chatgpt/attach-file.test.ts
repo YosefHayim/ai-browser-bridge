@@ -1,10 +1,14 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab } from "../../browser/idle-tab.ts";
 import { attachAskFile, clearComposerFiles } from "./attach-file.ts";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("attachAskFile", () => {
   test("sets the file on the page input", async () => {
@@ -98,7 +102,110 @@ describe("attachAskFile", () => {
 
     expect(attached).toEqual([[firstPath], [secondPath]]);
   });
+
+  test("accepts an image that ChatGPT shows as a new tile under another name", async () => {
+    const filePath = await writePictureFile("page.png");
+    const composer = stubComposerPage("");
+
+    await attachAskFile(createComposerTab(composer), [filePath]);
+
+    expect(composer.tileCount).toBe(1);
+  });
+
+  test("waits for a tile that paints a moment late and attaches once", async () => {
+    const filePath = await writePictureFile("page.png");
+    const composer = stubComposerPage("");
+    let attachCount = 0;
+    let checkCount = 0;
+    const page = createIdleTab({
+      async setInputFiles() {
+        attachCount += 1;
+
+        return true;
+      },
+      async evaluate(browserFunction, argument) {
+        checkCount += 1;
+
+        // The tile shows on the fourth look after the file is set.
+        if (checkCount == 4) composer.tileCount = 1;
+
+        return browserFunction(argument as never) as never;
+      },
+    });
+
+    await attachAskFile(page, [filePath]);
+
+    expect(attachCount).toBe(1);
+  });
+
+  test("does not count a file name an earlier message shows while tiles exist", async () => {
+    const filePath = await writePictureFile("page.png");
+    const composer = stubComposerPage("You sent page.png earlier");
+
+    composer.tileCount = 1;
+    composer.addsTileOnAttach = false;
+
+    await expect(
+      attachAskFile(createComposerTab(composer), [filePath]),
+    ).rejects.toThrow("ChatGPT did not show the attached file.");
+  });
+
+  test("refuses a file when no new tile and no file name appear", async () => {
+    const filePath = await writePictureFile("page.png");
+    const composer = stubComposerPage("");
+
+    composer.addsTileOnAttach = false;
+
+    await expect(
+      attachAskFile(createComposerTab(composer), [filePath]),
+    ).rejects.toThrow("ChatGPT did not show the attached file.");
+  });
 });
+
+interface ComposerPage {
+  tileCount: number;
+  addsTileOnAttach: boolean;
+}
+
+async function writePictureFile(fileName: string): Promise<string> {
+  const directory = await mkdtemp(join(tmpdir(), "bridge-picture-"));
+  const filePath = join(directory, fileName);
+
+  await writeFile(filePath, "picture\n");
+
+  return filePath;
+}
+
+// Stands in for the page document, so the real page checks run in this test.
+function stubComposerPage(shownWords: string): ComposerPage {
+  const composer: ComposerPage = { tileCount: 0, addsTileOnAttach: true };
+
+  vi.stubGlobal("document", {
+    body: { innerText: shownWords },
+    querySelectorAll(selector: string) {
+      const isTileQuery = selector.includes("group/composer-attachment");
+
+      if (isTileQuery) return { length: composer.tileCount };
+
+      return [];
+    },
+  });
+
+  return composer;
+}
+
+function createComposerTab(composer: ComposerPage): ChromeTab {
+  return createIdleTab({
+    async setInputFiles() {
+      if (composer.addsTileOnAttach) composer.tileCount += 1;
+
+      return true;
+    },
+    async evaluate(browserFunction, argument) {
+      return browserFunction(argument as never) as never;
+    },
+  });
+}
 
 describe("clearComposerFiles", () => {
   test("hovers a tile and clicks remove until the tile is gone", async () => {

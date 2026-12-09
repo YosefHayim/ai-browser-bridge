@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 import { pickChatDeskAction } from "./chat-desk.ts";
 
 const unknownDeskVerb =
-  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
+  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, download-conversation-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
 describe("pickChatDeskAction", () => {
   test("picks every desk verb", () => {
@@ -52,6 +52,19 @@ describe("pickChatDeskAction", () => {
       name: "download-files",
       directory: "/tmp/chat",
       attachmentIds: ["file-1", "file-2"],
+    });
+    expect(
+      pickChatDeskAction([
+        "download-conversation-files",
+        "Harbor ads",
+        "/tmp/chat",
+        "image-2",
+      ]),
+    ).toEqual({
+      name: "download-files",
+      directory: "/tmp/chat",
+      attachmentIds: ["image-2"],
+      conversation: "Harbor ads",
     });
     expect(pickChatDeskAction(["wait-images", "3"])).toEqual({
       name: "wait-images",
@@ -233,6 +246,12 @@ describe("pickChatDeskAction", () => {
     );
     expect(() =>
       pickChatDeskAction(["download-files", "/tmp/chat", "   "]),
+    ).toThrow("Pass the directory for the conversation files.");
+    expect(() =>
+      pickChatDeskAction(["download-conversation-files", "   ", "/tmp/chat"]),
+    ).toThrow("Pass the conversation id or title.");
+    expect(() =>
+      pickChatDeskAction(["download-conversation-files", "chat-1"]),
     ).toThrow("Pass the directory for the conversation files.");
     expect(() => pickChatDeskAction(["wait-images"])).toThrow(
       "Pass how many images to wait for.",

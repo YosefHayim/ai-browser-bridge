@@ -13,6 +13,7 @@ import {
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import {
   countLargeImages,
+  defaultImageReplyTimeoutMilliseconds,
   waitForImageReply,
 } from "@/providers/shared-page/large-image.ts";
 import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
@@ -109,6 +110,7 @@ export async function askChatGpt(
 
   var timeoutMs = defaultReplyTimeoutMilliseconds;
 
+  if (target?.tools?.image) timeoutMs = defaultImageReplyTimeoutMilliseconds;
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 
   let reply = "";

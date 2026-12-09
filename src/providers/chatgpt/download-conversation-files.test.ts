@@ -4,11 +4,15 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
+import { pickChatDeskAction, runChatDesk } from "./chat-desk.ts";
 import {
   downloadConversationFiles,
   pickFileExtension,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
+
+const namedConversationId = "11111111-2222-4333-8444-555555555555";
+const dotPageUrl = "https://chatgpt.com/dots/dot-1";
 
 const conversationMessage = JSON.stringify({
   mapping: {
@@ -53,8 +57,7 @@ describe("downloadConversationFiles", () => {
     try {
       const saved = await downloadConversationFiles(
         createConversationPage(calls, conversationMessage),
-        directory,
-        ["image-1"],
+        { conversationId: "kept", directory, attachmentIds: ["image-1"] },
       );
 
       expect(calls).toEqual([
@@ -79,17 +82,52 @@ describe("downloadConversationFiles", () => {
     await expect(
       downloadConversationFiles(
         createConversationPage(calls, conversationMessage),
-        tmpdir(),
-        ["user-image-9"],
+        {
+          conversationId: "kept",
+          directory: tmpdir(),
+          attachmentIds: ["user-image-9"],
+        },
       ),
     ).rejects.toThrow("Attachment not found: user-image-9");
     expect(calls).toEqual(["/backend-api/conversation/kept"]);
   });
+});
 
-  test("throws when no conversation is open", async () => {
+describe("download desk action", () => {
+  test("saves the images of a named chat while the tab shows another page", async () => {
+    const calls: string[] = [];
+    const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));
+
+    try {
+      const saved = await runChatDesk(
+        createConversationPage(calls, conversationMessage, dotPageUrl),
+        pickChatDeskAction([
+          "download-conversation-files",
+          namedConversationId,
+          directory,
+          "image-1",
+        ]),
+      );
+
+      expect(calls[0]).toBe(`/backend-api/conversation/${namedConversationId}`);
+      expect(saved).toEqual([
+        { id: "image-1", filePath: join(directory, "image-1.webp") },
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("asks for the conversation when the tab shows none and none is named", async () => {
+    const calls: string[] = [];
+
     await expect(
-      downloadConversationFiles(createIdleTab(), tmpdir()),
-    ).rejects.toThrow("No ChatGPT conversation is open.");
+      runChatDesk(
+        createConversationPage(calls, conversationMessage, dotPageUrl),
+        pickChatDeskAction(["download-files", tmpdir()]),
+      ),
+    ).rejects.toThrow("Open a conversation or pass its id.");
+    expect(calls).toEqual([]);
   });
 });
 
@@ -116,12 +154,16 @@ describe("waitForGeneratedImages", () => {
 function createConversationPage(
   calls: string[],
   conversationReply: string,
+  pageUrl = "https://chatgpt.com/c/kept",
 ): ChromeTab {
   return createIdleTab({
     url() {
-      return "https://chatgpt.com/c/kept";
+      return pageUrl;
     },
     async evaluate(browserFunction, argument) {
+      // An empty sidebar: a chat id is used as typed.
+      if (browserFunction.name == "getConversationLinks") return [] as never;
+
       if (browserFunction.name == "sendChatGptAttempt") {
         const apiPath = pickApiPath(argument);
 

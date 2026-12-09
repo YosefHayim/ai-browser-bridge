@@ -9,6 +9,7 @@ import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
 import { pickPathSegment } from "@/providers/shared-page/conversation-url.ts";
 import {
   countLargeImages,
+  defaultImageReplyTimeoutMilliseconds,
   waitForImageReply,
 } from "@/providers/shared-page/large-image.ts";
 import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
@@ -156,6 +157,7 @@ export async function askSite(
 
   var timeoutMs = 300_000;
 
+  if (target?.tools?.image) timeoutMs = defaultImageReplyTimeoutMilliseconds;
   if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
 
   let reply = "";

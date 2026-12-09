@@ -3,12 +3,15 @@
 
 import { access } from "node:fs/promises";
 import { basename } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 const fileFieldSelector = 'input[type="file"]';
 const attachmentTileSelector = 'form [class~="group/composer-attachment"]';
 const removeButtonSelector = 'form button[aria-label^="Remove "]';
 const removeLimit = 20;
+const attachedFileWaitMilliseconds = 1_500;
+const attachedFilePollMilliseconds = 100;
 
 export async function attachAskFile(
   page: ChromeTab,
@@ -60,11 +63,15 @@ async function attachOneAskFile(
     throw new Error(`ChatGPT file was not found: ${filePath}`);
   }
 
-  const fileName = basename(filePath);
+  const fileCheck: AttachedFileCheck = {
+    fileName: basename(filePath),
+    tilesBefore: await countAttachmentTiles(page),
+    tileSelector: attachmentTileSelector,
+  };
   const attached = await page.setInputFiles(fileFieldSelector, [filePath]);
 
   if (attached) {
-    const shown = await page.evaluate(getAttachedFile, fileName);
+    const shown = await waitForAttachedFile(page, fileCheck);
 
     if (shown == "shown") return;
   }
@@ -81,22 +88,65 @@ async function attachOneAskFile(
 
   if (retried == false) throw new Error("ChatGPT file input was not found.");
 
-  const shown = await page.evaluate(getAttachedFile, fileName);
+  const shown = await waitForAttachedFile(page, fileCheck);
 
   if (shown != "shown") {
     throw new Error(`ChatGPT did not show the attached file. ${shown}`);
   }
 }
 
-function getAttachedFile(fileName: string): string {
+// What proves one file reached the composer: one more attachment tile than
+// before. ChatGPT shows an image as a picture and can rename it (page.png
+// became page(2).webp), so its name is not on the page. The name counts only
+// when the page shows no tiles at all, as when ChatGPT renames the tile class;
+// otherwise an earlier message that names the same file would count.
+interface AttachedFileCheck {
+  fileName: string;
+  tilesBefore: number;
+  tileSelector: string;
+}
+
+async function countAttachmentTiles(page: ChromeTab): Promise<number> {
+  const tileCount = await page.evaluate(countComposerAttachments);
+
+  if (typeof tileCount != "number") return 0;
+
+  return tileCount;
+}
+
+// The tile can paint a moment after the file is set. Retrying sooner would
+// attach the same file twice.
+async function waitForAttachedFile(
+  page: ChromeTab,
+  fileCheck: AttachedFileCheck,
+): Promise<string> {
+  const deadline = Date.now() + attachedFileWaitMilliseconds;
+  let shown = await page.evaluate(getAttachedFile, fileCheck);
+
+  while (shown != "shown" && Date.now() < deadline) {
+    await setTimeout(attachedFilePollMilliseconds);
+    shown = await page.evaluate(getAttachedFile, fileCheck);
+  }
+
+  return shown;
+}
+
+function getAttachedFile(fileCheck: AttachedFileCheck): string {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  const tileCount = document.querySelectorAll(fileCheck.tileSelector).length;
+  const hasNewTile = tileCount > fileCheck.tilesBefore;
+
+  if (hasNewTile) return "shown";
+
+  const hasNoTiles = tileCount == 0;
   const pageElement = document.body;
   var pageCopy = "";
 
   if (pageElement != null) pageCopy = pageElement.innerText;
-  if (pageCopy.includes(fileName)) return "shown";
+  if (hasNoTiles && pageCopy.includes(fileCheck.fileName)) return "shown";
 
   const inputs = document.querySelectorAll('input[type="file"]');
-  var report = `inputs ${inputs.length}`;
+  var report = `tiles ${tileCount} | inputs ${inputs.length}`;
   var index = 0;
   var mark = "";
   var parent: Element | null = null;

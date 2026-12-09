@@ -22,6 +22,7 @@ import {
   getComposerMenu,
 } from "./composer-menu.ts";
 import { markShownFailedReplies } from "./failed-reply.ts";
+import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
 const chatGptStopControl = [
   'button[aria-label="Stop generating"]',
@@ -61,6 +62,8 @@ export interface ChatGptPage {
     timeoutMs: number,
     listener?: ReplyListener,
   ): Promise<string>;
+  // Whether ChatGPT's saved copy says the newest answer is finished.
+  isAnswerOver?(page: ChromeTab): Promise<boolean>;
 }
 
 export class ChatGptProvider implements ChatGptPage {
@@ -107,6 +110,12 @@ export class ChatGptProvider implements ChatGptPage {
     // An error already on the page belongs to an older prompt, so the reply wait skips it.
     await markShownFailedReplies(page);
     await sendPrompt(page, prompt);
+  }
+
+  async isAnswerOver(page: ChromeTab): Promise<boolean> {
+    const answerProgress = await getSavedAnswerProgress(page);
+
+    return answerProgress == "over";
   }
 
   async stopReply(page: ChromeTab): Promise<void> {
