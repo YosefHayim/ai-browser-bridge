@@ -25,6 +25,7 @@ import type { ReplyClock } from "@/common/wait-clock.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import {
   DOT_SOCKET_HOST,
+  type DotFrameHearing,
   type DotLiveTurn,
   type DotTurnStatus,
   parseDotFrame,
@@ -153,10 +154,12 @@ export class DotLiveWatcher {
     this.lastFrameAt = this.clock.now();
     this.frameCount += 1;
 
-    const hearing = parseDotFrame(frame, this.roomId);
+    for (const hearing of parseDotFrame(frame, this.roomId)) {
+      this.hearEvent(hearing);
+    }
+  }
 
-    if (hearing == null) return;
-
+  private hearEvent(hearing: DotFrameHearing): void {
     this.sequence += 1;
 
     if (hearing.kind == "heartbeat") {

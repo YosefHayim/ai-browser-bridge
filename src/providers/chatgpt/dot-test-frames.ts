@@ -49,23 +49,30 @@ export function createLiveFrame(frame: TestLiveFrame): string {
     };
   });
 
-  return JSON.stringify({
-    type: "message",
-    topic_id: "topic-test",
-    payload: {
-      type: "calpico-room-live",
+  return createFrame([
+    {
+      type: "message",
+      topic_id: `calpico-room-live:${frame.roomId ?? testDotIds.roomId}`,
       payload: {
-        type: "calpico-room-live-state",
-        version: 1,
-        room_id: frame.roomId ?? testDotIds.roomId,
-        threads,
-        activity_revision: 0,
-        subscription_id: "subscription-test",
-        revision: frame.revision ?? 1,
+        type: "calpico-room-live",
+        payload: {
+          type: "calpico-room-live-state",
+          version: 1,
+          room_id: frame.roomId ?? testDotIds.roomId,
+          threads,
+          activity_revision: 0,
+          subscription_id: "subscription-test",
+          revision: frame.revision ?? 1,
+        },
       },
       metadata: null,
     },
-  });
+  ]);
+}
+
+// The page's websocket delivers a JSON array of events in each frame.
+export function createFrame(events: unknown[]): string {
+  return JSON.stringify(events);
 }
 
 export function createInProgressFrame(revision = 1): string {
@@ -92,47 +99,55 @@ export function createAttachingFrame(revision = 1): string {
 
 // The live feed says it is not available. The idle page gets this every cycle.
 export function createLiveErrorFrame(revision = 1): string {
-  return JSON.stringify({
-    type: "message",
-    topic_id: "topic-test",
-    payload: {
-      type: "calpico-room-live",
+  return createFrame([
+    {
+      type: "message",
+      topic_id: `calpico-room-live:${testDotIds.roomId}`,
       payload: {
-        type: "calpico-room-live-error",
-        version: 1,
-        room_id: testDotIds.roomId,
-        code: "temporarily_unavailable",
-        subscription_id: "subscription-test",
-        revision,
+        type: "calpico-room-live",
+        payload: {
+          type: "calpico-room-live-error",
+          version: 1,
+          room_id: testDotIds.roomId,
+          code: "temporarily_unavailable",
+          subscription_id: "subscription-test",
+          revision,
+        },
       },
       metadata: null,
     },
-  });
+  ]);
 }
 
 // The page's socket sends this every couple of seconds while Dot works.
 export function createHeartbeatFrame(): string {
-  return JSON.stringify({
+  return createFrame([createHeartbeatEvent(testDotIds.roomId)]);
+}
+
+export function createHeartbeatEvent(roomId: string): unknown {
+  return {
     type: "message",
     topic_id: "calpico-chatgpt-messaging",
     payload: {
       type: "calpico-is-responding-heartbeat",
-      payload: { room_id: testDotIds.roomId, typing: false, progress: {} },
+      payload: { room_id: roomId, typing: false, progress: {} },
       metadata: null,
     },
-  });
+  };
 }
 
 // The usage frame carries the account's email. It must never be parsed.
 export function createUsageFrame(): string {
-  return JSON.stringify({
-    type: "message",
-    topic_id: "usage-topic",
-    payload: {
-      type: "usage.snapshot",
-      payload: { email: "someone@example.test", limit_reached: false },
+  return createFrame([
+    {
+      type: "message",
+      topic_id: "usage-topic",
+      payload: {
+        type: "usage.snapshot",
+        payload: { email: "someone@example.test", limit_reached: false },
+      },
     },
-  });
+  ]);
 }
 
 export interface TestApiMessage {

@@ -7,7 +7,9 @@
 //     seconds. It counts as no turn, never as unknown.
 //   - "calpico-is-responding-heartbeat" comes about every 2 seconds for as long
 //     as Dot works, and stops when the work ends. Only its kind and room are read.
-// A frame that is too large, not JSON, or not about Dot's room gives null.
+// A frame is a JSON array of events. Each event of Dot's room is heard, in
+// order. A frame that is too large, not JSON, or not about Dot's room gives
+// no hearing.
 
 import type { WebSocketFrame } from "@/browser/playwright-tab.ts";
 import { pickOwnField } from "@/common/own-field.ts";
@@ -44,28 +46,48 @@ export type DotFrameHearing =
 export function parseDotFrame(
   frame: WebSocketFrame,
   roomId: string,
-): DotFrameHearing | null {
+): DotFrameHearing[] {
   const frameBytes = getFrameBytes(frame);
   const isFrameTooLarge = frameBytes > largestFrameBytes;
 
-  if (isFrameTooLarge) return null;
+  if (isFrameTooLarge) return [];
 
   const frameWords = String(frame);
   const isLiveRoomFrame = frameWords.includes(liveRoomMarker);
   const isHeartbeatFrame = frameWords.includes(heartbeatMarker);
   const isFrameWeRead = isLiveRoomFrame || isHeartbeatFrame;
 
-  if (isFrameWeRead == false) return null;
+  if (isFrameWeRead == false) return [];
 
   let frameFields: unknown;
 
   try {
     frameFields = JSON.parse(frameWords);
   } catch {
-    return null;
+    return [];
   }
 
-  const roomMessage = pickOwnField(frameFields, "payload");
+  // The page sends an array of events. A single event is read the same way.
+  let frameEvents: unknown[] = [frameFields];
+
+  if (Array.isArray(frameFields)) frameEvents = frameFields;
+
+  const hearings: DotFrameHearing[] = [];
+
+  for (const frameEvent of frameEvents) {
+    const hearing = parseDotEvent(frameEvent, roomId);
+
+    if (hearing != null) hearings.push(hearing);
+  }
+
+  return hearings;
+}
+
+function parseDotEvent(
+  frameEvent: unknown,
+  roomId: string,
+): DotFrameHearing | null {
+  const roomMessage = pickOwnField(frameEvent, "payload");
   const messageType = pickOwnField(roomMessage, "type");
 
   if (messageType == heartbeatMarker) {
