@@ -21,7 +21,10 @@ import {
   watchDotTask,
 } from "@/chat/dot-task.ts";
 import { isDotSignedOutError } from "@/providers/chatgpt/dot-room.ts";
-import { createLiveErrorFrame } from "@/providers/chatgpt/dot-test-frames.ts";
+import {
+  createAttachingFrame,
+  createLiveErrorFrame,
+} from "@/providers/chatgpt/dot-test-frames.ts";
 import {
   ScriptedDotWorld,
   SteppedDotClock,
@@ -298,6 +301,8 @@ describe("runDotTask", () => {
     world.onSend = function playTimeline(page, sentPrompt) {
       page.addOurMessage(sentPrompt);
       page.after(500, () => page.addDotMessage("Dot posted this on its own."));
+      // The page subscribes again: no turn first, then the old completed.
+      page.after(800, () => page.sendFrame(createAttachingFrame()));
       page.after(1_000, () => page.sendCompleted());
       page.after(30_000, () => page.sendInProgress());
       page.keepSocketAlive(3 * minuteMilliseconds);
@@ -670,7 +675,7 @@ describe("waitUntilDotIdle", () => {
     );
   });
 
-  test("is idle when only a live error was heard", async () => {
+  test("is idle when the page only cycles live errors, with no turn in them", async () => {
     const world = new ScriptedDotWorld();
     const session = world.createSession();
 
