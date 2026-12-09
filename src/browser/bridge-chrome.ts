@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { createPrivateFolder } from "@/common/private-folder.ts";
+import { createBridgeFolder } from "@/common/private-folder.ts";
 import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 
 // The everyday Chrome already listens on 9222 in inspect mode, and that mode
@@ -87,7 +87,7 @@ export async function openBridgeChrome(
 ): Promise<string> {
   const endpoint = `http://127.0.0.1:${launch.port}`;
   // A profile from an older version may be open to other users, even while Chrome runs.
-  await createPrivateFolder(launch.profileRoot);
+  await createBridgeFolder(launch.profileRoot);
 
   const alreadyOpen = await launch.isVersionReady(endpoint);
 

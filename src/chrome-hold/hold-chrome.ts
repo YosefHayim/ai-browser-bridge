@@ -1,6 +1,7 @@
 // Holds the bridge Chrome connection after the first command.
 // Later commands talk to this process over a local socket.
 
+import { once } from "node:events";
 import { chmod, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { ReplyListener } from "@/chat/reply-listener.ts";
@@ -12,6 +13,10 @@ import {
 import { getHoldLine, sendHoldAnswer } from "@/chrome-hold/hold-line.ts";
 import { getChromeHoldLocation } from "@/chrome-hold/hold-location.ts";
 import { sendHoldProof } from "@/chrome-hold/hold-proof.ts";
+import {
+  getInstalledPackageVersion,
+  isHoldOutdated,
+} from "@/chrome-hold/hold-version.ts";
 
 // An ask with its prompt and file paths fits well inside this.
 const largestRequestCharacters = 4 * 1024 * 1024;
@@ -44,22 +49,18 @@ if (existingHold != null) {
   process.exit(0);
 }
 
-// A socket file left by a hold that crashed blocks listen. Windows removes a
-// named pipe when its process ends, so there is nothing to clean up there.
-if (!isNamedPipe) await rm(socketPath, { force: true });
-
 const hold = new ChromeHold();
+const startedVersion = await getInstalledPackageVersion();
+let activeCallCount = 0;
+let isRetiring = false;
 const server = createServer(acceptHeldAsk);
 
 try {
   await listen(server, socketPath);
 } catch (error) {
-  const isAlreadyHeld =
-    error instanceof Error && "code" in error && error.code == "EADDRINUSE";
+  if (!isAddressTaken(error)) throw error;
 
-  if (isAlreadyHeld) process.exit(0);
-
-  throw error;
+  await listenOverCrashedHold();
 }
 
 // The private folder is what keeps other users out; the socket mode backs it
@@ -68,7 +69,28 @@ try {
 if (!isNamedPipe) await chmod(socketPath, ownerOnlySocketMode);
 
 function acceptHeldAsk(socket: Socket): void {
-  void answerHeldAsk(socket);
+  activeCallCount += 1;
+  void answerHeldAsk(socket).finally(finishCall);
+}
+
+function finishCall(): void {
+  activeCallCount -= 1;
+
+  const isRetiredAndIdle = isRetiring && activeCallCount == 0;
+
+  if (isRetiredAndIdle) process.exit(0);
+}
+
+// After an upgrade this hold would keep running old code. It stops taking new
+// connections, frees its socket for the new hold, and leaves when its calls end.
+async function retireHold(): Promise<void> {
+  // A second outdated call must not remove the socket the new hold now listens on.
+  if (isRetiring) return;
+
+  isRetiring = true;
+  server.close();
+
+  if (!isNamedPipe) await rm(socketPath, { force: true });
 }
 
 async function answerHeldAsk(socket: Socket): Promise<void> {
@@ -92,6 +114,17 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
       largestLineCharacters: largestRequestCharacters,
       lineWaitMilliseconds: requestWaitMilliseconds,
     });
+    const installedVersion = await getInstalledPackageVersion();
+
+    if (isHoldOutdated(startedVersion, installedVersion)) {
+      await retireHold();
+      sendHoldAnswer(socket, { holdOutdated: true });
+      // Leaving before the socket closes could drop the answer.
+      if (!socket.destroyed) await once(socket, "close");
+
+      return;
+    }
+
     const request = parseHoldCall(requestLine);
     const forwarder = new HoldReplyForwarder(socket);
     const reply = await hold.runHoldCall(request, forwarder, pause.signal);
@@ -114,6 +147,36 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
   }
 
   sendHoldAnswer(socket, answer);
+}
+
+// The address is taken. Several holds can start at once after an upgrade, so
+// a socket file is removed only when no hold answers on it: a hold that
+// crashed left it behind. Windows removes a named pipe when its process ends.
+async function listenOverCrashedHold(): Promise<void> {
+  const runningHold = await openCheckedHoldSocket(holdLocation);
+
+  if (runningHold != null) {
+    runningHold.end();
+    process.exit(0);
+  }
+
+  if (isNamedPipe) process.exit(0);
+
+  await rm(socketPath, { force: true });
+
+  try {
+    await listen(server, socketPath);
+  } catch (error) {
+    if (isAddressTaken(error)) process.exit(0);
+
+    throw error;
+  }
+}
+
+function isAddressTaken(error: unknown): boolean {
+  return (
+    error instanceof Error && "code" in error && error.code == "EADDRINUSE"
+  );
 }
 
 function listen(server: Server, path: string): Promise<void> {

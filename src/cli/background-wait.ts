@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ReplyNoticeTargets } from "@/cli/reply-notice.ts";
 import { type ResolvedSettings, webhookUrlVariable } from "@/cli/settings.ts";
-import { createPrivateFolder } from "@/common/private-folder.ts";
+import { createBridgeFolder } from "@/common/private-folder.ts";
 
 const ownerOnlyFileMode = 0o600;
 
@@ -29,7 +29,7 @@ export async function startBackgroundWait(
 ): Promise<string> {
   const logFolder = join(homedir(), ".ai-browser-bridge", "wait-logs");
 
-  await createPrivateFolder(logFolder);
+  await createBridgeFolder(logFolder);
 
   const logPath = join(logFolder, `wait-${randomBytes(8).toString("hex")}.log`);
   // wx: a file already at this path is never reused or followed.

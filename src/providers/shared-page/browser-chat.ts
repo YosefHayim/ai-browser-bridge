@@ -13,6 +13,14 @@ import type { AskTools } from "@/chat/ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
+import {
+  chooseEffortLevel,
+  type EffortMenu,
+} from "@/providers/shared-page/choose-effort.ts";
+import {
   openChatAddress,
   pickPathSegment,
 } from "@/providers/shared-page/conversation-url.ts";
@@ -135,6 +143,7 @@ export interface BrowserChatDescription {
   reading: BrowserChatReading;
   tools?: BrowserChatTools;
   modelMenu?: ListedChoiceMenu;
+  effortMenu?: EffortMenu;
   search?: BrowserChatSearch;
 }
 
@@ -148,6 +157,8 @@ const SEARCH_BOX_WAIT_MILLISECONDS = 3_000;
 const SEARCH_FIRST_WAIT_MILLISECONDS = 1_200;
 const SEARCH_SETTLE_WAIT_MILLISECONDS = 5_000;
 const SEARCH_SETTLE_PAUSE_MILLISECONDS = 400;
+// A page that just opened draws its sidebar a moment after it loads.
+const SIDEBAR_WAIT_MILLISECONDS = 6_000;
 
 export class BrowserChat implements ChatSite {
   readonly homeUrl: string;
@@ -159,6 +170,7 @@ export class BrowserChat implements ChatSite {
   private readonly reading: BrowserChatReading;
   private readonly tools: BrowserChatTools | undefined;
   private readonly modelMenu: ListedChoiceMenu | undefined;
+  private readonly effortMenu: EffortMenu | undefined;
   private readonly search: BrowserChatSearch | undefined;
 
   constructor(browserChat: BrowserChatDescription) {
@@ -171,6 +183,7 @@ export class BrowserChat implements ChatSite {
     this.reading = browserChat.reading;
     this.tools = browserChat.tools;
     this.modelMenu = browserChat.modelMenu;
+    this.effortMenu = browserChat.effortMenu;
     this.search = browserChat.search;
   }
 
@@ -187,10 +200,7 @@ export class BrowserChat implements ChatSite {
       return this.pickConversationsFromLinks(foundLinks);
     }
 
-    const links = await page.evaluate(
-      getSidebarLinks,
-      this.address.sidebarSelector,
-    );
+    const links = await waitForSidebarLinks(page, this.address.sidebarSelector);
     const conversations = this.pickConversationsFromLinks(links);
 
     return rankConversations(conversations, query);
@@ -395,20 +405,22 @@ export class BrowserChat implements ChatSite {
       timeoutMs,
       listener,
       this.label,
+      undefined,
+      this.composer.stopSelectors,
     );
   }
 
   async getThread(page: ChromeTab): Promise<PageTurn[]> {
-    const listedTurns = await page.evaluate(this.reading.turns);
+    const listedTurns = await getAnswerWordsFromPage(page, this.reading.turns);
     const turns: PageTurn[] = [];
 
     for (const turn of listedTurns) {
-      const collapsedTurn = collapsePageWords(turn.text);
-      const isEmpty = collapsedTurn.length == 0;
+      const tidyTurn = tidyAnswerWords(turn.text);
+      const isEmpty = tidyTurn.length == 0;
 
       if (isEmpty) continue;
 
-      turns.push({ speaker: turn.speaker, text: collapsedTurn });
+      turns.push({ speaker: turn.speaker, text: tidyTurn });
     }
 
     return turns;
@@ -422,6 +434,16 @@ export class BrowserChat implements ChatSite {
     }
 
     await chooseListedModel(page, modelMenu, this.label, choiceName);
+  }
+
+  async chooseReasoning(page: ChromeTab, levelName: string): Promise<void> {
+    const effortMenu = this.effortMenu;
+
+    if (effortMenu == null) {
+      throw new Error(`${this.label} ask does not take --reasoning.`);
+    }
+
+    await chooseEffortLevel(page, effortMenu, this.label, levelName);
   }
 
   async stopReply(page: ChromeTab): Promise<void> {
@@ -1146,6 +1168,39 @@ async function waitForSearchBox(
 
     await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
   }
+}
+
+// Reading the sidebar right after the page opens finds no chats, so wait for the
+// first chat link, then until the list stops growing.
+async function waitForSidebarLinks(
+  page: ChromeTab,
+  sidebarSelector: string,
+): Promise<SidebarLink[]> {
+  const deadline = Date.now() + SIDEBAR_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    const chatLinkCount = await page.count(sidebarSelector);
+    const isSidebarDrawn = chatLinkCount > 0;
+
+    if (isSidebarDrawn) break;
+
+    await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
+  }
+
+  let links = await page.evaluate(getSidebarLinks, sidebarSelector);
+
+  while (Date.now() < deadline) {
+    await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
+
+    const nextLinks = await page.evaluate(getSidebarLinks, sidebarSelector);
+    const isSettled = nextLinks.length == links.length;
+
+    links = nextLinks;
+
+    if (isSettled) break;
+  }
+
+  return links;
 }
 
 async function waitForSettledLinks(

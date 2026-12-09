@@ -1,6 +1,7 @@
-// Prints the turns of a ChatGPT conversation.
+// Prints the turns of a conversation on any site.
 // Pass a conversation id or title to open that thread first.
-// --last, --markdown, --out, and --json on ChatGPT read the saved markdown copy instead of the page.
+// --last and --out work on every site, from the turns the page shows.
+// --markdown, and --last, --out, and --json on ChatGPT, read ChatGPT's saved markdown copy instead of the page.
 
 import { resolve } from "node:path";
 import {
@@ -34,11 +35,8 @@ export async function runThread(
   const isSavedCopyAsked =
     flags.last == true || flags.markdown == true || flags.out != null;
 
-  if (isSavedCopyAsked) {
-    requireChatGptCommand(
-      "thread --last, --markdown, and --out",
-      flags.provider,
-    );
+  if (flags.markdown == true) {
+    requireChatGptCommand("thread --markdown", flags.provider);
   }
 
   const call: HoldCall = {
@@ -48,14 +46,16 @@ export async function runThread(
 
   if (query.length > 0) call.query = query;
 
-  const isChatGptThread = openNamedSite(flags.provider).id == "chatgpt";
+  const site = openNamedSite(flags.provider);
+  const isChatGptThread = site.id == "chatgpt";
   const isChatGptJson = flags.asJson && isChatGptThread;
+  const isChatGptSavedCopy = isSavedCopyAsked && isChatGptThread;
 
-  if (isSavedCopyAsked || isChatGptJson) call.readsSavedCopy = true;
+  if (isChatGptSavedCopy || isChatGptJson) call.readsSavedCopy = true;
 
   const holdAnswer = await callThroughChromeHold(call);
   const turns = pickPageTurns(holdAnswer.heldMessage);
-  const threadWords = describeAskedTurns(flags, turns);
+  const threadWords = describeAskedTurns(flags, turns, site.label);
 
   if (flags.out != null) {
     const filePath = resolve(flags.out);
@@ -78,9 +78,10 @@ export async function runThread(
 function describeAskedTurns(
   flags: CliOptionValues,
   turns: readonly PageTurn[],
+  siteLabel: string,
 ): string {
   if (flags.last == true) {
-    const lastAnswer = pickLastAnswer(turns);
+    const lastAnswer = pickLastAnswer(turns, siteLabel);
 
     if (flags.asJson) return `${JSON.stringify(lastAnswer, null, 2)}\n`;
 
@@ -88,7 +89,7 @@ function describeAskedTurns(
 
     if (isStillReplying) {
       throw new Error(
-        "ChatGPT is still replying. Run this again when it is done.",
+        `${siteLabel} is still replying. Run this again when it is done.`,
       );
     }
 

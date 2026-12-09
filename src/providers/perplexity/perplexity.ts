@@ -33,7 +33,6 @@ export const perplexity = new BrowserChat({
       const replies: string[] = [];
       const answerNodes = document.querySelectorAll(".prose");
       var reply = "";
-      var wasPreviousSpace = false;
       var ancestor: Element | null = null;
 
       for (const answerNode of answerNodes) {
@@ -44,24 +43,7 @@ export const perplexity = new BrowserChat({
 
         if (ancestor != null && ancestor.closest(".prose") != null) continue;
 
-        const spacedReply = answerNode.textContent ?? "";
-
-        reply = "";
-        wasPreviousSpace = false;
-
-        for (const character of spacedReply) {
-          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-          if (isSpace) {
-            wasPreviousSpace = reply.length > 0;
-            continue;
-          }
-
-          if (wasPreviousSpace) reply += " ";
-
-          wasPreviousSpace = false;
-          reply += character;
-        }
+        reply = window.bridgeReadAnswerWords(answerNode);
 
         const isReplyBlank = reply.length == 0;
 
@@ -114,7 +96,7 @@ export const perplexity = new BrowserChat({
 
         if (isUser) speaker = "You";
 
-        turns.push({ speaker, text: turnNode.textContent ?? "" });
+        turns.push({ speaker, text: window.bridgeReadAnswerWords(turnNode) });
       }
 
       return turns;

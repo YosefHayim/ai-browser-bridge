@@ -78,7 +78,6 @@ export const deepseek = new BrowserChat({
       const replies: string[] = [];
       const answerNodes = document.querySelectorAll(".ds-markdown");
       var reply = "";
-      var wasPreviousSpace = false;
 
       for (const answerNode of answerNodes) {
         if (answerNode.closest(".ds-think-content") != null) continue;
@@ -87,24 +86,7 @@ export const deepseek = new BrowserChat({
 
         if (parent != null && parent.closest(".ds-markdown") != null) continue;
 
-        const spacedReply = answerNode.textContent ?? "";
-
-        reply = "";
-        wasPreviousSpace = false;
-
-        for (const character of spacedReply) {
-          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-          if (isSpace) {
-            wasPreviousSpace = reply.length > 0;
-            continue;
-          }
-
-          if (wasPreviousSpace) reply += " ";
-
-          wasPreviousSpace = false;
-          reply += character;
-        }
+        reply = window.bridgeReadAnswerWords(answerNode);
 
         const isReplyBlank = reply.length == 0;
 
@@ -148,11 +130,11 @@ export const deepseek = new BrowserChat({
         }
 
         speaker = "You";
-        turnWords = message.textContent ?? "";
+        turnWords = window.bridgeReadAnswerWords(message);
 
         if (answer != null) {
           speaker = "DeepSeek";
-          turnWords = answer.textContent ?? "";
+          turnWords = window.bridgeReadAnswerWords(answer);
         }
 
         turns.push({ speaker, text: turnWords });

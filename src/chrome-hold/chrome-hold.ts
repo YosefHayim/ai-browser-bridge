@@ -54,6 +54,7 @@ import {
   getChromeHoldLocation,
 } from "./hold-location.ts";
 import { checkHoldProof } from "./hold-proof.ts";
+import { holdOutdatedMessage } from "./hold-version.ts";
 import { runHoldWork } from "./hold-work.ts";
 import { SiteLanes } from "./site-lanes.ts";
 
@@ -321,10 +322,20 @@ export async function callThroughChromeHold(
     socket = await waitForHoldSocket(holdLocation);
   }
 
-  const openSocket = socket;
+  let openSocket = socket;
 
   function closeStoppedSocket(): void {
     openSocket.destroy(new Error("Stopped waiting for the Chrome hold."));
+  }
+
+  async function openFreshHoldSocket(): Promise<Socket> {
+    startDetachedChromeHold();
+    openedHold = true;
+    openSocket = await waitForHoldSocket(holdLocation);
+
+    if (stopSignal?.aborted == true) closeStoppedSocket();
+
+    return openSocket;
   }
 
   stopSignal?.addEventListener("abort", closeStoppedSocket, { once: true });
@@ -332,12 +343,39 @@ export async function callThroughChromeHold(
   if (stopSignal?.aborted == true) closeStoppedSocket();
 
   try {
-    const holdReply = await sendHoldCall(openSocket, call, listener);
+    const holdReply = await sendHoldCallToCurrentHold(
+      openSocket,
+      call,
+      listener,
+      openFreshHoldSocket,
+    );
 
     return { openedHold, heldMessage: holdReply };
   } finally {
     stopSignal?.removeEventListener("abort", closeStoppedSocket);
   }
+}
+
+// A hold that finds a newer package on disk answers that it is out of date
+// and runs nothing. The call goes once more, to a hold started from the new files.
+export async function sendHoldCallToCurrentHold(
+  socket: Socket,
+  call: unknown,
+  listener: ReplyListener | undefined,
+  openFreshHoldSocket: () => Promise<Socket>,
+): Promise<unknown> {
+  try {
+    return await sendHoldCall(socket, call, listener);
+  } catch (error) {
+    const isHoldOutdated =
+      error instanceof Error && error.message == holdOutdatedMessage;
+
+    if (!isHoldOutdated) throw error;
+  }
+
+  const freshSocket = await openFreshHoldSocket();
+
+  return await sendHoldCall(freshSocket, call, listener);
 }
 
 export async function sendHoldCall(
@@ -513,6 +551,8 @@ function applyHoldLine(
 
   if (typeof error == "string") throw new Error(error);
 
+  if (message["holdOutdated"] == true) throw new Error(holdOutdatedMessage);
+
   if (typeof progress == "string") {
     if (listener != null) void listener.receive(progress);
 
@@ -548,14 +588,45 @@ function pickChatReply(message: Record<string, unknown>): ChatReply {
     providerName == "duck" ||
     providerName == "arena"
   ) {
-    return {
+    const chatReply: ChatReply = {
       provider: providerName,
       reply: pickRequiredString(message, "reply"),
       conversationUrl: pickRequiredString(message, "conversationUrl"),
     };
+    const choices = pickOptionalWords(message, "choices");
+
+    if (choices != null) chatReply.choices = choices;
+
+    return chatReply;
   }
 
   throw new Error("Chrome hold sent a reply from an unknown provider.");
+}
+
+// Reads a list of strings the hold sent, such as Dot's reply chips.
+function pickOptionalWords(
+  fields: Record<string, unknown>,
+  key: string,
+): string[] | undefined {
+  const listedWords = fields[key];
+
+  if (listedWords == null) return undefined;
+
+  if (Array.isArray(listedWords) == false) {
+    throw new Error("Chrome hold sent a reply it could not read.");
+  }
+
+  const words: string[] = [];
+
+  for (const word of listedWords) {
+    if (typeof word != "string") {
+      throw new Error("Chrome hold sent a reply it could not read.");
+    }
+
+    words.push(word);
+  }
+
+  return words;
 }
 
 function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
@@ -565,12 +636,14 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const reasoning = pickOptionalString(askTargetFields, "reasoning");
   const mode = pickOptionalString(askTargetFields, "mode");
   const stop = askTargetFields["stop"] == true;
+  const dot = askTargetFields["dot"] == true;
 
   if (query != null) target.query = query;
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
   if (mode != null && mode.length > 0) target.mode = mode;
   if (stop) target.stop = true;
+  if (dot) target.dot = true;
 
   const tools = pickAskTools(askTargetFields["tools"]);
 

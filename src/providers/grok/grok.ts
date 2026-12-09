@@ -39,8 +39,6 @@ export const grok = new BrowserChat({
         '[data-testid="assistant-message"]',
       );
       var reply = "";
-      var wasPreviousSpace = false;
-      var spacedReply = "";
       var messageChildTestId = "";
       var replyLabel = "";
 
@@ -53,7 +51,7 @@ export const grok = new BrowserChat({
           continue;
         }
 
-        spacedReply = "";
+        reply = "";
 
         // The heading is the speaker name, glued to the answer with no space.
         for (const messageChild of messageNode.children) {
@@ -63,29 +61,14 @@ export const grok = new BrowserChat({
           if (messageChildTestId == "conversation-trace-slot") continue;
           if (messageChildTestId == "response-footer-actions") continue;
 
-          const hasReplyWords = spacedReply.length > 0;
+          const hasReplyWords = reply.length > 0;
 
-          if (hasReplyWords) spacedReply += "\n";
+          if (hasReplyWords) reply += "\n";
 
-          spacedReply += messageChild.textContent ?? "";
+          reply += window.bridgeReadAnswerWords(messageChild);
         }
 
-        reply = "";
-        wasPreviousSpace = false;
-
-        for (const character of spacedReply) {
-          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-          if (isSpace) {
-            wasPreviousSpace = reply.length > 0;
-            continue;
-          }
-
-          if (wasPreviousSpace) reply += " ";
-
-          wasPreviousSpace = false;
-          reply += character;
-        }
+        reply = reply.trim();
 
         const isReplyBlank = reply.length == 0;
 
@@ -145,7 +128,7 @@ export const grok = new BrowserChat({
 
           if (hasTurnWords) turnWords += "\n";
 
-          turnWords += messageChild.textContent ?? "";
+          turnWords += window.bridgeReadAnswerWords(messageChild);
         }
 
         speaker = "Grok";

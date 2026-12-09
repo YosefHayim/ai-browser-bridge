@@ -25,11 +25,16 @@ bridge ask --conversation "<id or title>" "continue"
 bridge ask --provider claude --new "review this plan"
 bridge ask --file ./notes.txt "read this file"
 bridge ask --search "what changed today?"
-bridge ask --json "reply as JSON lines"
+bridge ask --new "list three colors" | jq -r .reply  # the reply text only
+bridge ask --new --out answer.md "write the long report"
 ```
 
+`ask` prints one JSON object: `{ provider, reply, conversationUrl }`. Read the reply with `jq -r .reply`; never parse the text by hand. Replies keep their line breaks, and a code block comes as a ``` fence with its language. This holds for `ask`, `ask --out`, `ask-many --out` files, `thread` and `wait --out`.
+
+Never print a long answer into your context. Save it: `ask --out <file>` (prints only `{ provider, file, conversationUrl }`), `ask-many --out <folder>`, or `thread --last --out <file>`. Then read the file in parts.
+
 - `--provider` takes chatgpt (default), claude, gemini, grok, perplexity, deepseek, duck, or arena.
-- `--model` and `--reasoning` pick a choice shown on the ChatGPT page. Arena also takes `--model`.
+- `--model` and `--reasoning` pick a choice shown on the ChatGPT page. Arena also takes `--model`. Claude takes `--reasoning` too: it picks the Effort level (Low, Medium, High, Extra, Max), and an unknown level lists the shown ones. The level stays set on the account, so a later ask without `--reasoning` uses it too.
 - `--search`, `--image`, and `--research` turn on a site's tool when that site has it.
 - Send only the new instruction. A prompt that mostly repeats the open thread is refused.
 
@@ -38,24 +43,26 @@ bridge ask --json "reply as JSON lines"
 ```bash
 bridge conversations --fuzzy "bridge"        # list or search
 bridge thread "<id or title>"                # print the turns
-bridge thread "<id>" --last --out answer.md  # save the newest answer as markdown
+bridge thread "<id>" --last --out answer.md --provider claude  # save the newest answer; the id needs its site
 bridge projects                              # ChatGPT projects
 bridge projects file --dry-run               # preview moving loose chats
 ```
 
-Each command takes `--provider` except `projects`.
+Each command takes `--provider` except `projects`. `thread --last` and `--out` work on every site; `--markdown` is ChatGPT only.
 
 ## More commands
 
 Run `bridge --help` for every command, or `bridge <command> --help` for one.
 
-- `bridge ask-many <list.json>`: send several prompts, up to four at once. A task is `{ label, prompt, provider, new, conversation, model, reasoning, filePaths, search, research }`; an unknown field stops the list, and a tool the site does not have (as in `ask`) is refused. ChatGPT tasks with `"new": true` each get their own tab, so up to three reply at once. Each answer has `ok`; a failed one has `error` and the exit code is 1. `--detach` only sends ChatGPT tasks and prints `{ label, conversation, url }` for `bridge wait`.
+- `bridge ask-many <list.json>`: send several prompts, up to four at once. A task is `{ label, prompt, provider, new, conversation, model, reasoning, filePaths, search, research }`; an unknown field stops the list, and a tool the site does not have (as in `ask`) is refused. ChatGPT tasks with `"new": true` each get their own tab, so up to three reply at once. Each answer has `ok`; a failed one has `error` and the exit code is 1. `--out <folder>` saves each reply as `<folder>/<label>.md` and prints only a short summary per task (`label`, `provider`, `ok`, `file`, `conversationUrl`, `error`), so a long reply never floods the terminal; every task then needs its own safe `label` (letters, digits, spaces, - and _), and an existing file with that name is overwritten. `--detach` only sends ChatGPT tasks and prints `{ label, conversation, url }` for `bridge wait`.
 - `bridge ask-series <list.json>`: ChatGPT prompts in order, in one conversation, for image batches. A rerun continues where it stopped; `--new` starts over; `--image --out <dir>` saves each image as `<label>.png`; a `project` field files the chat at the end.
+- `bridge ask --dot "<prompt>"` talks to ChatGPT's Dot (an always-on assistant with mail and apps, for Pro accounts). It opens Dot's own page in the bridge tab, never a new chat. It refuses `--new`, `--conversation`, `--detach`, `--model`, `--reasoning`, `--mode`, `--stop`, `--file`, `--search`, `--image`, `--research` and every other site. It takes the last Dot message after yours once Dot has been quiet for 8 seconds, so a slow second bubble can be missed. It prints `{ provider, reply, conversationUrl, choices }`; `choices` lists the suggested reply chips. An account with no Dot gets a clear error. Dot is for real work such as mail, so send short, clear requests.
 - `bridge ask --new --detach --json "<prompt>"` sends a ChatGPT prompt and prints `{ conversation, url }` at once. `bridge wait <conversation> --out answer.md` waits for that reply: exit 0 done, 2 failed, 124 timed out (run it again). Keep the chat open in Chrome so a failed reply can be seen. Put a secret webhook address in `BRIDGE_WEBHOOK_URL`, not `--webhook`.
 - `bridge projects file`: Ctrl+C pauses after the chat being moved; run it again to continue.
 - `bridge chrome stop`: close the bridge Chrome.
 - `bridge cache prune`: show the cache size; add `--confirm` to delete it after `bridge chrome stop`.
 - `bridge flow ...` and `bridge design ...`: Google Flow and Claude Design.
+
 ## Safety
 
 - Every prompt and every `--file` goes to a third-party chat site. Never attach keys, tokens, `.env` files, or private data the user did not ask to share.

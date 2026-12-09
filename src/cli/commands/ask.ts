@@ -2,7 +2,7 @@
 // One prompt prints the reply as JSON, and an open terminal keeps the same conversation while the reply grows.
 
 import type { Interface } from "node:readline/promises";
-import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
+import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
   type RememberedConversation,
@@ -25,7 +25,11 @@ import {
 } from "@/cli/reply-notice.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { pickErrorReason } from "@/common/error-reason.ts";
-import { removeTerminalControls } from "@/common/terminal-controls.ts";
+import { writePrivateFile } from "@/common/private-file.ts";
+import {
+  removeControlCharacters,
+  removeTerminalControls,
+} from "@/common/terminal-controls.ts";
 import {
   openNamedSite,
   requireChatGptCommand,
@@ -63,12 +67,23 @@ export async function runAsk(
   const timeoutMs = pickTimeout(flags.timeout);
   const providedPrompt = pickProvidedPrompt(prompt);
 
+  refuseDotFlags(flags, providedPrompt);
+
   if (flags.detach) {
     await runDetachedAsk(flags, providedPrompt, timeoutMs);
     return;
   }
 
   refuseWaitFlagsWithoutDetach(flags);
+
+  const hasAnswerFile = flags.out != null;
+  const isAnswerFileMissingPrompt = hasAnswerFile && providedPrompt == null;
+
+  if (isAnswerFileMissingPrompt) {
+    throw new Error(
+      "ask --out saves one reply, so it needs a prompt. The interactive chat does not take it.",
+    );
+  }
 
   const isAskMissingPrompt = isHeadlessWithoutPrompt(
     providedPrompt,
@@ -82,6 +97,10 @@ export async function runAsk(
   }
 
   const conversationChoice = pickAskConversation(flags);
+  let answerPath: string | undefined;
+
+  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+
   const settings = await getSettings(flags);
   const hasProvidedPrompt = providedPrompt != null;
 
@@ -106,7 +125,11 @@ export async function runAsk(
         flags.provider,
       );
 
-      console.log(JSON.stringify(holdAnswer.reply, null, 2));
+      if (answerPath == null) {
+        console.log(JSON.stringify(holdAnswer.reply, null, 2));
+      } else {
+        await saveAskReply(holdAnswer.reply, answerPath);
+      }
     } finally {
       waitingDots.stop();
     }
@@ -223,18 +246,46 @@ async function runDetachedAsk(
   console.log(JSON.stringify({ ...detachedAsk, waitLog }, null, 2));
 }
 
+// Saves the reply as it came, with its line breaks and code fences, and prints
+// only where it went. When the file cannot be saved, the reply is printed so it
+// is never lost.
+export async function saveAskReply(
+  reply: ChatReply,
+  answerPath: string,
+): Promise<void> {
+  try {
+    await writePrivateFile(answerPath, removeControlCharacters(reply.reply));
+  } catch (error: unknown) {
+    console.log(JSON.stringify(reply, null, 2));
+
+    throw new Error(
+      `The reply is printed above, but it could not be saved to ${answerPath} (${pickErrorReason(error)}).`,
+      { cause: error },
+    );
+  }
+
+  const savedReply: Omit<ChatReply, "reply"> & { file: string } = {
+    provider: reply.provider,
+    file: answerPath,
+    conversationUrl: reply.conversationUrl,
+  };
+
+  if (reply.choices != null) savedReply.choices = reply.choices;
+
+  console.log(JSON.stringify(savedReply));
+}
+
 // These flags act when a reply ends, so only a detached ask or bridge wait
-// can use them.
+// can use them. --out is the exception: a plain ask saves its reply there.
 function refuseWaitFlagsWithoutDetach(flags: CliOptionValues): void {
   const hasWaitFlag =
-    flags.out != null ||
     flags.onDone != null ||
     flags.webhook != null ||
     flags.webhookAnswer == true;
 
   if (hasWaitFlag) {
     throw new Error(
-      "--out, --on-done and --webhook work with ask --detach or bridge wait.",
+      "--on-done and --webhook work with ask --detach or bridge wait.",
     );
   }
 }
@@ -356,6 +407,52 @@ export function createHeldAsk(
   };
 }
 
+// Dot is one ongoing thread on ChatGPT's own page. It has no new chat, no chosen
+// chat, no model or tool menu, and no detached reply yet.
+export function refuseDotFlags(
+  flags: CliOptionValues,
+  prompt: string | undefined,
+): void {
+  if (flags.dot != true) return;
+
+  const isOtherSite = flags.provider != null && flags.provider != "chatgpt";
+
+  if (isOtherSite) throw new Error("--dot stays on ChatGPT.");
+
+  const hasConversation =
+    flags.conversation != null && flags.conversation.length > 0;
+
+  if (flags.startNew || hasConversation) {
+    throw new Error(
+      "--dot opens Dot's own page, so it does not take --new or --conversation.",
+    );
+  }
+
+  if (flags.detach) throw new Error("--dot does not work with --detach yet.");
+
+  if (prompt == null) throw new Error("ask --dot needs a prompt.");
+
+  const refusedFlags: string[] = [];
+
+  if (flags.model != null && flags.model.length > 0)
+    refusedFlags.push("--model");
+  if (flags.reasoning != null && flags.reasoning.length > 0) {
+    refusedFlags.push("--reasoning");
+  }
+  if (flags.mode != null && flags.mode.length > 0) refusedFlags.push("--mode");
+  if (flags.stop == true) refusedFlags.push("--stop");
+  if (flags.file != null && flags.file.length > 0) refusedFlags.push("--file");
+  if (flags.search == true) refusedFlags.push("--search");
+  if (flags.image == true) refusedFlags.push("--image");
+  if (flags.research == true) refusedFlags.push("--research");
+
+  const hasRefusedFlag = refusedFlags.length > 0;
+
+  if (hasRefusedFlag) {
+    throw new Error(`--dot does not take ${refusedFlags.join(", ")}.`);
+  }
+}
+
 export function refuseExtraAskFlags(flags: CliOptionValues): void {
   const site = openNamedSite(flags.provider);
   const requestedModel = flags.model;
@@ -388,6 +485,8 @@ function pickAskTarget(
   conversationChoice: AskConversationChoice,
 ): AskTarget {
   const target: AskTarget = {};
+
+  if (flags.dot == true) target.dot = true;
 
   if (flags.model != null && flags.model.length > 0) {
     target.model = flags.model;

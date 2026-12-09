@@ -37,33 +37,13 @@ export const claude = new BrowserChat({
       // Keep every helper inline so no nested named function is rewritten during bundling.
       const replies: string[] = [];
       const answerNodes = document.querySelectorAll(".standard-markdown");
-      var reply = "";
-      var wasPreviousSpace = false;
 
       for (const answerNode of answerNodes) {
         const insideUser = answerNode.closest('[data-testid="user-message"]');
 
         if (insideUser != null) continue;
 
-        const spacedReply = answerNode.textContent ?? "";
-
-        reply = "";
-        wasPreviousSpace = false;
-
-        for (const character of spacedReply) {
-          const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-          if (isSpace) {
-            wasPreviousSpace = reply.length > 0;
-            continue;
-          }
-
-          if (wasPreviousSpace) reply += " ";
-
-          wasPreviousSpace = false;
-          reply += character;
-        }
-
+        const reply = window.bridgeReadAnswerWords(answerNode);
         const isReplyBlank = reply.length == 0;
 
         if (isReplyBlank) continue;
@@ -92,7 +72,7 @@ export const claude = new BrowserChat({
 
         if (isUser) speaker = "You";
 
-        turns.push({ speaker, text: turnNode.textContent ?? "" });
+        turns.push({ speaker, text: window.bridgeReadAnswerWords(turnNode) });
       }
 
       return turns;
@@ -104,6 +84,13 @@ export const claude = new BrowserChat({
     choiceSelector: '[role="menuitem"], [role="menuitemradio"]',
     getNames: getListedModelNames,
     clickName: clickListedModel,
+  },
+  effortMenu: {
+    openSelectors: ['[data-testid="model-selector-dropdown"]'],
+    selectedSelector: '[data-testid="model-selector-dropdown"]',
+    submenuItemSelector: '[role="menuitem"][aria-haspopup="menu"]',
+    submenuName: "Effort",
+    levelSelector: "[data-effort-id]",
   },
   search: {
     openSelector: 'nav button[data-action="search"]',

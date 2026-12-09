@@ -4,13 +4,17 @@
 import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import {
+  getAnswerWordsFromPage,
+  tidyAnswerWords,
+} from "@/providers/shared-page/answer-words-reader.ts";
 
 export async function getUniqueReplies(
   page: ChromeTab,
   getInPage: () => string[],
 ): Promise<string[]> {
-  const replies = await page.evaluate(getInPage);
-  const uniqueReplies = new Set(replies);
+  const replies = await getAnswerWordsFromPage(page, getInPage);
+  const uniqueReplies = new Set(replies.map(tidyAnswerWords));
 
   return [...uniqueReplies];
 }
@@ -58,6 +62,7 @@ export async function waitForSettledReply(
   listener: ReplyListener | undefined,
   siteLabel: string,
   getFailureInPage?: () => string | null,
+  stopSelectors: readonly string[] = [],
 ): Promise<string> {
   // Let streaming text finish before comparing replies; poll more often while waiting.
   const settleDelayMilliseconds = 300;
@@ -117,7 +122,13 @@ export async function waitForSettledReply(
 
     const isSettled = settledReply == newestReply;
 
-    if (isSettled) return settledReply;
+    if (isSettled) {
+      // A site can pause for longer than the settle wait, for example before a
+      // long code block. Its Stop button shows the reply is not over yet.
+      const isStreaming = await isStopButtonShown(page, stopSelectors);
+
+      if (isStreaming == false) return settledReply;
+    }
 
     await setTimeout(pollDelayMilliseconds);
   }
@@ -125,6 +136,48 @@ export async function waitForSettledReply(
   throw new Error(
     `Timed out waiting for a new ${siteLabel} reply after ${timeoutMs}ms`,
   );
+}
+
+// Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+// Keep every helper inline so no nested named function is rewritten during bundling.
+// A hidden leftover Stop node is not a reply that is still streaming.
+export function countVisibleStopButtons(
+  stopSelectors: readonly string[],
+): number {
+  let visibleCount = 0;
+
+  for (const stopSelector of stopSelectors) {
+    const stopButtons = document.querySelectorAll(stopSelector);
+
+    for (const stopButton of stopButtons) {
+      const isVisible = stopButton.checkVisibility({
+        checkVisibilityCSS: true,
+      });
+
+      if (isVisible) visibleCount += 1;
+    }
+  }
+
+  return visibleCount;
+}
+
+async function isStopButtonShown(
+  page: ChromeTab,
+  stopSelectors: readonly string[],
+): Promise<boolean> {
+  try {
+    const stopButtonCount = await page.evaluate(
+      countVisibleStopButtons,
+      stopSelectors,
+    );
+
+    return stopButtonCount > 0;
+  } catch (error) {
+    // While the page navigates it cannot show a finished reply.
+    if (isNavigationError(error) == false) throw error;
+
+    return true;
+  }
 }
 
 async function getPageFailure(

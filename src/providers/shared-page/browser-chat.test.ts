@@ -311,6 +311,9 @@ describe("listConversations with the site search", () => {
 
   test("reads the sidebar when there is no query", async () => {
     const page = createIdleTab({
+      async count() {
+        return 1;
+      },
       async evaluate(browserFunction) {
         if (browserFunction.name == "getSidebarLinks") {
           return [
@@ -325,6 +328,35 @@ describe("listConversations with the site search", () => {
     const conversations = await claude.listConversations(page);
 
     expect(conversations.map(pickConversationId)).toEqual(["only-id"]);
+  });
+
+  test("waits for a sidebar that the page draws after it opens", async () => {
+    // A page that just opened has no chat links yet. They appear on the third check.
+    let sidebarCheckCount = 0;
+    const page = createIdleTab({
+      async count() {
+        sidebarCheckCount += 1;
+
+        if (sidebarCheckCount < 3) return 0;
+
+        return 1;
+      },
+      async evaluate(browserFunction) {
+        const isSidebarDrawn = sidebarCheckCount >= 3;
+
+        if (browserFunction.name == "getSidebarLinks" && isSidebarDrawn) {
+          return [
+            { href: "https://claude.ai/chat/late-id", title: "Trip plan" },
+          ] as never;
+        }
+
+        return [] as never;
+      },
+    });
+
+    const conversations = await claude.listConversations(page);
+
+    expect(conversations.map(pickConversationId)).toEqual(["late-id"]);
   });
 });
 

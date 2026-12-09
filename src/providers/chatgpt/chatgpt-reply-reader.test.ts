@@ -245,6 +245,8 @@ function createSavedChatTab(
         case "getFailedReplyBanner":
         case "markShownAlerts":
           return null as never;
+        case "installAnswerWordsReader":
+          return undefined as never;
         case "sendChatGptAttempt":
           return pickSavedChatAttempt() as never;
         case "getLivePageSnapshot": {

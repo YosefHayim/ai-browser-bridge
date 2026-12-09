@@ -60,17 +60,22 @@ export async function getSavedThread(
   return turns;
 }
 
-export function pickLastAnswer(turns: readonly PageTurn[]): PageTurn {
+export function pickLastAnswer(
+  turns: readonly PageTurn[],
+  siteLabel: string,
+): PageTurn {
   const lastTurn = turns.at(-1);
-  const isAnswerMissing = lastTurn == null || lastTurn.speaker != "ChatGPT";
+  const isAnswerMissing = lastTurn == null || lastTurn.speaker == "You";
 
   if (isAnswerMissing) {
-    throw new Error("ChatGPT has not answered the last prompt yet.");
+    throw new Error(`${siteLabel} has not answered the last prompt yet.`);
   }
 
   const isFailed = lastTurn.status == "failed";
 
-  if (isFailed) throw new Error(`ChatGPT failed to reply: ${lastTurn.error}`);
+  if (isFailed) {
+    throw new Error(`${siteLabel} failed to reply: ${lastTurn.error}`);
+  }
 
   return lastTurn;
 }

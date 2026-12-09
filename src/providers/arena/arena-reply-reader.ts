@@ -50,7 +50,6 @@ function getArenaReplies(): string[] {
   const replies: string[] = [];
   const proseNodes = document.querySelectorAll(".prose");
   var reply = "";
-  var wasPreviousSpace = false;
 
   for (const proseNode of proseNodes) {
     if (proseNode.closest(".self-end") != null) continue;
@@ -68,24 +67,7 @@ function getArenaReplies(): string[] {
 
     if (isBoxHidden) continue;
 
-    const spacedReply = proseNode.textContent ?? "";
-
-    reply = "";
-    wasPreviousSpace = false;
-
-    for (const character of spacedReply) {
-      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (isSpace) {
-        wasPreviousSpace = reply.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) reply += " ";
-
-      wasPreviousSpace = false;
-      reply += character;
-    }
+    reply = window.bridgeReadAnswerWords(proseNode);
 
     const isReplyBlank = reply.length == 0;
 
