@@ -25,6 +25,17 @@ export function createLiveFrame(frame: TestLiveFrame): string {
     { turnStatus: "in_progress", isActive: true },
   ];
   const threads = listedThreads.map(function createThread(thread, index) {
+    // A thread that has no turn is attaching, as Dot's page shows while idle.
+    if (thread.turnStatus == null) {
+      return {
+        thread_id: `thread-test-${index}`,
+        stream_state: "attaching",
+        turn_id: null,
+        turn_status: null,
+        is_active: null,
+      };
+    }
+
     return {
       thread_id: `thread-test-${index}`,
       stream_state: "attached",
@@ -68,6 +79,34 @@ export function createCompletedFrame(revision = 1): string {
   return createLiveFrame({
     revision,
     threads: [{ turnStatus: "completed", isActive: false }],
+  });
+}
+
+// What Dot's page shows while Dot is idle: a status with no turn yet.
+export function createAttachingFrame(revision = 1): string {
+  return createLiveFrame({
+    revision,
+    threads: [{ turnStatus: null, isActive: null }],
+  });
+}
+
+// The live feed says it is not available. The idle page gets this every cycle.
+export function createLiveErrorFrame(revision = 1): string {
+  return JSON.stringify({
+    type: "message",
+    topic_id: "topic-test",
+    payload: {
+      type: "calpico-room-live",
+      payload: {
+        type: "calpico-room-live-error",
+        version: 1,
+        room_id: testDotIds.roomId,
+        code: "temporarily_unavailable",
+        subscription_id: "subscription-test",
+        revision,
+      },
+      metadata: null,
+    },
   });
 }
 

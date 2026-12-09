@@ -8,10 +8,10 @@ import { lstat, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { DotAnswer } from "@/chat/dot-answer.ts";
+import { pickOwnField } from "@/common/own-field.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { createBridgeFolder } from "@/common/private-folder.ts";
 import type { ReplyClock } from "@/common/wait-clock.ts";
-import { pickOwnField } from "@/providers/chatgpt/own-field.ts";
 import type { HoldAddress } from "./hold-call.ts";
 
 // A task id is 12 hex characters. It is checked wherever one arrives, and a

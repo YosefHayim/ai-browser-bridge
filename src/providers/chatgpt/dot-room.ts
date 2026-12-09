@@ -3,12 +3,12 @@
 // needs are copied out. Ids of accounts, emails and member lists are dropped.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { pickOwnField } from "@/common/own-field.ts";
 import {
   type ChatGptAttempt,
   pickHttpKind,
   tryGetChatGpt,
 } from "@/providers/chatgpt/chatgpt-api.ts";
-import { pickOwnField } from "@/providers/chatgpt/own-field.ts";
 
 export interface DotRoom {
   dotId: string;

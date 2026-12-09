@@ -205,11 +205,20 @@ describe("DotQueueRunner", () => {
     const world = createIdleWorld();
     const runner = createRunner(world);
     let releaseGate = function startGate() {};
-
-    world.clock.pauseGate = new Promise<void>(function holdPauses(resolve) {
+    const gate = new Promise<void>(function holdPauses(resolve) {
       releaseGate = resolve;
     });
+
     playWork(world, "Answer.");
+
+    // The runner first waits a minute for a quiet Dot. The gate holds its
+    // pauses only from the moment the task is sent.
+    const playWorkAfterSend = world.onSend;
+
+    world.onSend = function holdPausesAfterSend(page, sentPrompt) {
+      playWorkAfterSend(page, sentPrompt);
+      world.clock.pauseGate = gate;
+    };
 
     const task = await addTask(runner);
 
@@ -303,7 +312,7 @@ describe("DotQueueRunner", () => {
     expect(JSON.stringify(status)).not.toContain("invoice");
   });
 
-  test("fails a task that Dot does not finish in time, and a late completed status does not change it", async () => {
+  test("fails a task that Dot does not finish in time, and stops listening to the page", async () => {
     const world = createIdleWorld();
     const runner = createRunner(world, { timeoutMs: 10 * minuteMilliseconds });
 
@@ -317,9 +326,9 @@ describe("DotQueueRunner", () => {
     const task = await addTask(runner);
 
     await runner.waitForIdle();
-    world.sendCompleted();
-    await world.clock.pause(5 * minuteMilliseconds);
 
+    // A frame that comes later has no one to hear it.
+    expect(world.activeListeners.size).toBe(0);
     expect(await getStatus(runner, task)).toMatchObject({
       kind: "task",
       status: "failed",

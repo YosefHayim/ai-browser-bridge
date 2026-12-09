@@ -21,6 +21,7 @@ import {
   watchDotTask,
 } from "@/chat/dot-task.ts";
 import { isDotSignedOutError } from "@/providers/chatgpt/dot-room.ts";
+import { createLiveErrorFrame } from "@/providers/chatgpt/dot-test-frames.ts";
 import { ScriptedDotWorld, testStartTime } from "./scripted-dot-world.ts";
 
 const prompt = "Check whether the invoice was paid.";
@@ -210,6 +211,103 @@ describe("runDotTask", () => {
 
     expectDone(ending);
     expect(ending.answer.words).toBe("New answer.");
+  });
+
+  test('is not done at "On it." while heartbeats go on, even with no status frame at all', async () => {
+    const world = createIdleWorld();
+
+    world.onSend = function playWork(page, sentPrompt) {
+      page.addOurMessage(sentPrompt);
+      page.after(1_000, () => page.addDotMessage("On it."));
+      page.sendHeartbeats(2_000, 15 * minuteMilliseconds);
+    };
+
+    const { ending } = await runTask(world, 3 * minuteMilliseconds);
+
+    expect(ending).toEqual({
+      kind: "failed",
+      error:
+        "Dot did not finish within 3 minutes. The task was not sent again.",
+    });
+  });
+
+  test("is done when the only end signal is that the heartbeats stop", async () => {
+    const world = createIdleWorld();
+
+    world.onSend = function playWork(page, sentPrompt) {
+      page.addOurMessage(sentPrompt);
+      page.after(1_000, () => page.addDotMessage("On it."));
+      page.after(50_000, () => page.addDotMessage("The invoice was paid."));
+      page.sendHeartbeats(2_000, 60_000);
+      page.keepSocketAlive(10 * minuteMilliseconds);
+    };
+
+    const { ending } = await runTask(world);
+
+    expectDone(ending);
+    expect(ending.answer.words).toBe("On it.\n\nThe invoice was paid.");
+    // The last heartbeat came at about 60 s. The end waits a minute after it.
+    expect(world.clock.now()).toBeGreaterThanOrEqual(
+      testStartTime + 2 * minuteMilliseconds - 12_000,
+    );
+  });
+
+  test('returns the whole answer when heartbeats run across a long gap after "On it."', async () => {
+    const world = createIdleWorld();
+
+    world.onSend = function playWork(page, sentPrompt) {
+      page.addOurMessage(sentPrompt);
+      page.after(24_000, () => page.addDotMessage("On it."));
+      page.sendHeartbeats(2_000, 281_000);
+      page.after(270_000, () => page.addDotMessage("The whole answer."));
+    };
+
+    const { ending } = await runTask(world);
+
+    expectDone(ending);
+    expect(ending.answer.words).toBe("On it.\n\nThe whole answer.");
+    expect(world.clock.now()).toBeGreaterThanOrEqual(
+      testStartTime + 281_000 + minuteMilliseconds - 12_000,
+    );
+  });
+
+  test("is done at a completed status that follows heartbeats, without waiting a minute", async () => {
+    const world = createIdleWorld();
+
+    world.onSend = function playWork(page, sentPrompt) {
+      page.addOurMessage(sentPrompt);
+      page.after(1_000, () => page.addDotMessage("Done early."));
+      page.sendHeartbeats(2_000, 20_000);
+      page.after(21_000, () => page.sendCompleted());
+      page.keepSocketAlive(5 * minuteMilliseconds);
+    };
+
+    const { ending } = await runTask(world);
+
+    expectDone(ending);
+    expect(world.clock.now()).toBeLessThan(testStartTime + 60_000);
+  });
+
+  test("does not end early when an old completed is replayed after a Dot message, and Dot's turn starts later", async () => {
+    const world = createIdleWorld();
+
+    world.onSend = function playTimeline(page, sentPrompt) {
+      page.addOurMessage(sentPrompt);
+      page.after(500, () => page.addDotMessage("Dot posted this on its own."));
+      page.after(1_000, () => page.sendCompleted());
+      page.after(30_000, () => page.sendInProgress());
+      page.keepSocketAlive(3 * minuteMilliseconds);
+      page.after(100_000, () => page.addDotMessage("The full answer."));
+      page.after(140_000, () => page.sendCompleted());
+    };
+
+    const { ending } = await runTask(world);
+
+    expectDone(ending);
+    expect(ending.answer.words).toBe(
+      "Dot posted this on its own.\n\nThe full answer.",
+    );
+    expect(world.clock.now()).toBeGreaterThanOrEqual(testStartTime + 140_000);
   });
 
   test("saves sending before the send and the message id after it", async () => {
@@ -481,6 +579,30 @@ describe("watchDotTask", () => {
     expect(ending.answer.words).toBe("On it.\n\nThe answer.");
   });
 
+  test("ends from the completed status the page replays at the subscribe, well before the socket goes silent", async () => {
+    const world = new ScriptedDotWorld();
+    const ours = world.addOurMessage(prompt, testStartTime - 600_000);
+
+    world.addDotMessage("On it.", testStartTime - 590_000);
+    world.addDotMessage("The answer.", testStartTime - 300_000);
+    world.sendCompleted();
+
+    // Other frames keep the socket alive for fifteen minutes.
+    world.keepSocketAlive(15 * minuteMilliseconds);
+
+    const ending = await watchDotTask(
+      world.createSession(),
+      prompt,
+      { ourMessageId: ours.id },
+      { clock: world.clock, timeoutMs: 30 * minuteMilliseconds },
+    );
+
+    expectDone(ending);
+    expect(world.clock.now()).toBeLessThan(
+      testStartTime + 3 * minuteMilliseconds,
+    );
+  });
+
   test("finds the message by its prompt and send time when its id was not saved", async () => {
     const world = new ScriptedDotWorld();
 
@@ -521,12 +643,59 @@ describe("watchDotTask", () => {
 });
 
 describe("waitUntilDotIdle", () => {
-  test("is idle when Dot's last turn is over", async () => {
+  test("is idle when Dot's last turn is over and no heartbeat comes for a minute", async () => {
     const world = createIdleWorld();
 
     await expect(
       waitUntilDotIdle(world.createSession(), world.clock),
     ).resolves.toBe("idle");
+    expect(world.clock.now()).toBeGreaterThanOrEqual(
+      testStartTime + minuteMilliseconds,
+    );
+  });
+
+  test("is idle while the page cycles between no turn and a live error", async () => {
+    const world = new ScriptedDotWorld();
+    const session = world.createSession();
+
+    world.cycleIdlePage(5 * minuteMilliseconds);
+
+    await expect(waitUntilDotIdle(session, world.clock)).resolves.toBe("idle");
+    expect(world.clock.now()).toBeLessThan(
+      testStartTime + 2 * minuteMilliseconds,
+    );
+  });
+
+  test("is idle when only a live error was heard", async () => {
+    const world = new ScriptedDotWorld();
+    const session = world.createSession();
+
+    world.after(1_000, () => world.sendFrame(createLiveErrorFrame()));
+
+    await expect(waitUntilDotIdle(session, world.clock)).resolves.toBe("idle");
+  });
+
+  test("says busy while a heartbeat comes within a minute, even without a turn in progress", async () => {
+    const world = new ScriptedDotWorld();
+    const session = world.createSession();
+
+    world.cycleIdlePage(15 * minuteMilliseconds);
+    world.sendHeartbeats(1_000, 15 * minuteMilliseconds);
+
+    await expect(waitUntilDotIdle(session, world.clock)).resolves.toBe("busy");
+  });
+
+  test("is idle a minute after the heartbeats stop", async () => {
+    const world = new ScriptedDotWorld();
+    const session = world.createSession();
+
+    world.cycleIdlePage(10 * minuteMilliseconds);
+    world.sendHeartbeats(1_000, 100_000);
+
+    await expect(waitUntilDotIdle(session, world.clock)).resolves.toBe("idle");
+    expect(world.clock.now()).toBeGreaterThanOrEqual(
+      testStartTime + 100_000 + minuteMilliseconds - 11_000,
+    );
   });
 
   test("says busy when Dot never goes idle", async () => {
@@ -539,8 +708,10 @@ describe("waitUntilDotIdle", () => {
     await expect(waitUntilDotIdle(session, world.clock)).resolves.toBe("busy");
   });
 
-  test("says unknown when no live status is ever heard", async () => {
+  test("says unknown when no frame of a known kind is ever heard", async () => {
     const world = new ScriptedDotWorld();
+
+    world.keepSocketAlive(15 * minuteMilliseconds);
 
     await expect(
       waitUntilDotIdle(world.createSession(), world.clock),
@@ -554,48 +725,132 @@ describe("findTurnEnding", () => {
     isActive: false,
     revision: 1,
   } as const;
+  const inProgressTurn = {
+    turnStatus: "in_progress",
+    isActive: true,
+    revision: 1,
+  } as const;
+  const noHeartbeat = { lastHeartbeatAt: null, listeningSince: 0 };
 
-  test("is working before any status after the send", () => {
+  test("is working before any signal after the send", () => {
     expect(
       findTurnEnding(
         {
-          changes: [{ sequence: 1, turnStatus: "completed" }],
+          changes: [{ sequence: 1, at: 0, signal: "completed" }],
           sequence: 1,
           latestTurn: completedTurn,
+          ...noHeartbeat,
         },
         1,
         false,
+        10 * minuteMilliseconds,
       ),
     ).toBe("working");
   });
 
-  test("has ended only after in progress and then completed", () => {
+  test("has ended after in progress and then completed", () => {
     expect(
       findTurnEnding(
         {
           changes: [
-            { sequence: 1, turnStatus: "completed" },
-            { sequence: 2, turnStatus: "in_progress" },
-            { sequence: 3, turnStatus: "completed" },
+            { sequence: 1, at: 0, signal: "completed" },
+            { sequence: 2, at: 1_000, signal: "in_progress" },
+            { sequence: 3, at: 2_000, signal: "completed" },
           ],
           sequence: 3,
           latestTurn: completedTurn,
+          ...noHeartbeat,
         },
         1,
         false,
+        3_000,
       ),
     ).toBe("ended");
   });
 
-  test("does not accept a completed status without a start, unless a start can be missed", () => {
-    const watcher = {
-      changes: [{ sequence: 2, turnStatus: "completed" as const }],
-      sequence: 2,
-      latestTurn: completedTurn,
+  test("has ended after a heartbeat and then completed", () => {
+    expect(
+      findTurnEnding(
+        {
+          changes: [
+            { sequence: 2, at: 1_000, signal: "heartbeat" },
+            { sequence: 3, at: 2_000, signal: "completed" },
+          ],
+          sequence: 3,
+          latestTurn: completedTurn,
+          lastHeartbeatAt: 1_000,
+          listeningSince: 0,
+        },
+        1,
+        false,
+        3_000,
+      ),
+    ).toBe("ended");
+  });
+
+  test("does not take a completed status that came before the work", () => {
+    expect(
+      findTurnEnding(
+        {
+          changes: [
+            { sequence: 2, at: 1_000, signal: "completed" },
+            { sequence: 3, at: 2_000, signal: "heartbeat" },
+          ],
+          sequence: 3,
+          latestTurn: completedTurn,
+          lastHeartbeatAt: 2_000,
+          listeningSince: 0,
+        },
+        1,
+        false,
+        3_000,
+      ),
+    ).toBe("working");
+  });
+
+  test("is working while heartbeats come, and has ended a minute after the last one", () => {
+    const heardWork = {
+      changes: [
+        { sequence: 2, at: 1_000, signal: "heartbeat" as const },
+        { sequence: 3, at: 2_000, signal: "none" as const },
+      ],
+      sequence: 3,
+      latestTurn: { turnStatus: "none", isActive: null, revision: 1 } as const,
+      lastHeartbeatAt: 50_000,
+      listeningSince: 0,
     };
 
-    expect(findTurnEnding(watcher, 1, false)).toBe("working");
-    expect(findTurnEnding(watcher, 1, true)).toBe("maybe-ended");
+    expect(findTurnEnding(heardWork, 1, false, 100_000)).toBe("working");
+    expect(findTurnEnding(heardWork, 1, false, 110_000)).toBe("ended");
+  });
+
+  test("is working while the latest turn is in progress, however quiet the heartbeats are", () => {
+    expect(
+      findTurnEnding(
+        {
+          changes: [{ sequence: 2, at: 1_000, signal: "in_progress" }],
+          sequence: 2,
+          latestTurn: inProgressTurn,
+          lastHeartbeatAt: null,
+          listeningSince: 0,
+        },
+        1,
+        false,
+        30 * minuteMilliseconds,
+      ),
+    ).toBe("working");
+  });
+
+  test("does not accept a completed status without work, unless a start can be missed", () => {
+    const watcher = {
+      changes: [{ sequence: 2, at: 1_000, signal: "completed" as const }],
+      sequence: 2,
+      latestTurn: completedTurn,
+      ...noHeartbeat,
+    };
+
+    expect(findTurnEnding(watcher, 1, false, 2_000)).toBe("working");
+    expect(findTurnEnding(watcher, 1, true, 2_000)).toBe("maybe-ended");
   });
 });
 

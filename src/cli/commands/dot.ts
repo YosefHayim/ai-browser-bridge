@@ -9,12 +9,12 @@ import type { DotAnswer } from "@/chat/dot-answer.ts";
 import { callDotThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import {
   type DotStatusAnswer,
+  dotTaskIdPattern,
   pickAddedDotTaskAnswer,
   pickDotCount,
   pickDotListAnswer,
   pickDotStatusAnswer,
 } from "@/chrome-hold/dot-hold-call.ts";
-import { dotTaskIdPattern } from "@/chrome-hold/dot-queue.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import type { HoldAddress } from "@/chrome-hold/hold-call.ts";
 import {

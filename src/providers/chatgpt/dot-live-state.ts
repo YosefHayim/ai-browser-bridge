@@ -1,22 +1,33 @@
 // Reads one frame of the websocket that Dot's page keeps open to ChatGPT.
-// Among many other frames, the page gets "calpico-room-live-state" frames. They
-// say whether Dot's one thread is working on a turn or has finished it.
+// Three kinds of frame matter:
+//   - "calpico-room-live-state" says whether Dot's one thread works on a turn.
+//     A thread that is still attaching has no turn yet, and counts as no turn.
+//   - "calpico-room-live-error" says the live feed is not available now. While
+//     Dot is idle the page cycles between a state and this error every few
+//     seconds. It counts as no turn, never as unknown.
+//   - "calpico-is-responding-heartbeat" comes about every 2 seconds for as long
+//     as Dot works, and stops when the work ends. Only its kind and room are read.
 // A frame that is too large, not JSON, or not about Dot's room gives null.
 
 import type { WebSocketFrame } from "@/browser/playwright-tab.ts";
-import { pickOwnField } from "@/providers/chatgpt/own-field.ts";
+import { pickOwnField } from "@/common/own-field.ts";
 
 // The host of the page's own websocket. Frames from any other host are ignored.
 export const DOT_SOCKET_HOST = "ws.chatgpt.com";
 // Live frames are small. A larger frame is never parsed.
 const largestFrameBytes = 256 * 1024;
-// Only a frame that names the live room is parsed. The others, such as the
-// usage frame that holds the account's email, are dropped without a look.
+// Only a frame that names a live room or a heartbeat is parsed. The others,
+// such as the usage frame that holds the account's email, are dropped without
+// a look.
 const liveRoomMarker = "calpico-room-live";
+const heartbeatMarker = "calpico-is-responding-heartbeat";
 const liveRoomType = "calpico-room-live";
 const liveStatusType = "calpico-room-live-state";
+const liveErrorType = "calpico-room-live-error";
 
-export type DotTurnStatus = "in_progress" | "completed" | "other";
+// "none" is a turn that has not started, as when the thread is attaching or
+// the live feed gave an error.
+export type DotTurnStatus = "in_progress" | "completed" | "none" | "other";
 
 export interface DotLiveTurn {
   turnStatus: DotTurnStatus;
@@ -26,10 +37,14 @@ export interface DotLiveTurn {
   revision: number | null;
 }
 
-export function parseDotLiveFrame(
+export type DotFrameHearing =
+  | { kind: "turn"; turn: DotLiveTurn }
+  | { kind: "heartbeat" };
+
+export function parseDotFrame(
   frame: WebSocketFrame,
   roomId: string,
-): DotLiveTurn | null {
+): DotFrameHearing | null {
   const frameBytes = getFrameBytes(frame);
   const isFrameTooLarge = frameBytes > largestFrameBytes;
 
@@ -37,8 +52,10 @@ export function parseDotLiveFrame(
 
   const frameWords = String(frame);
   const isLiveRoomFrame = frameWords.includes(liveRoomMarker);
+  const isHeartbeatFrame = frameWords.includes(heartbeatMarker);
+  const isFrameWeRead = isLiveRoomFrame || isHeartbeatFrame;
 
-  if (isLiveRoomFrame == false) return null;
+  if (isFrameWeRead == false) return null;
 
   let frameFields: unknown;
 
@@ -49,18 +66,30 @@ export function parseDotLiveFrame(
   }
 
   const roomMessage = pickOwnField(frameFields, "payload");
-  const isLiveRoomMessage = pickOwnField(roomMessage, "type") == liveRoomType;
+  const messageType = pickOwnField(roomMessage, "type");
 
-  if (isLiveRoomMessage == false) return null;
+  if (messageType == heartbeatMarker) {
+    return pickHeartbeat(roomMessage, roomId);
+  }
+
+  if (messageType != liveRoomType) return null;
 
   const liveStatus = pickOwnField(roomMessage, "payload");
-  const isLiveStatus = pickOwnField(liveStatus, "type") == liveStatusType;
-
-  if (isLiveStatus == false) return null;
-
+  const statusType = pickOwnField(liveStatus, "type");
   const isDotRoom = pickOwnField(liveStatus, "room_id") == roomId;
 
   if (isDotRoom == false) return null;
+
+  const revision = pickWholeNumber(pickOwnField(liveStatus, "revision"));
+
+  if (statusType == liveErrorType) {
+    return {
+      kind: "turn",
+      turn: { turnStatus: "none", isActive: null, revision },
+    };
+  }
+
+  if (statusType != liveStatusType) return null;
 
   // Dot has one thread. Only the first one is read, so a later thread of the
   // room can never end a turn that is not Dot's.
@@ -73,13 +102,34 @@ export function parseDotLiveFrame(
   const turnStatusWords = pickOwnField(firstThread, "turn_status");
 
   // A thread that is still attaching has no turn status yet.
-  if (typeof turnStatusWords != "string") return null;
+  if (typeof turnStatusWords != "string") {
+    return {
+      kind: "turn",
+      turn: { turnStatus: "none", isActive: null, revision },
+    };
+  }
 
   return {
-    turnStatus: pickTurnStatus(turnStatusWords),
-    isActive: pickBoolean(pickOwnField(firstThread, "is_active")),
-    revision: pickWholeNumber(pickOwnField(liveStatus, "revision")),
+    kind: "turn",
+    turn: {
+      turnStatus: pickTurnStatus(turnStatusWords),
+      isActive: pickBoolean(pickOwnField(firstThread, "is_active")),
+      revision,
+    },
   };
+}
+
+// The heartbeat holds the room in its own payload. Nothing else of it is read.
+function pickHeartbeat(
+  roomMessage: unknown,
+  roomId: string,
+): DotFrameHearing | null {
+  const heartbeatFields = pickOwnField(roomMessage, "payload");
+  const isDotRoom = pickOwnField(heartbeatFields, "room_id") == roomId;
+
+  if (isDotRoom == false) return null;
+
+  return { kind: "heartbeat" };
 }
 
 function getFrameBytes(frame: WebSocketFrame): number {

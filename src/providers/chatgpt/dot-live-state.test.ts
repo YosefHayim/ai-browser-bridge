@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { parseDotLiveFrame } from "./dot-live-state.ts";
+import { type DotFrameHearing, parseDotFrame } from "./dot-live-state.ts";
 import {
+  createAttachingFrame,
   createCompletedFrame,
   createHeartbeatFrame,
   createInProgressFrame,
+  createLiveErrorFrame,
   createLiveFrame,
   createUsageFrame,
   testDotIds,
@@ -11,39 +13,63 @@ import {
 
 const roomId = testDotIds.roomId;
 
+function pickTurnStatus(hearing: DotFrameHearing | null): string | null {
+  if (hearing == null || hearing.kind != "turn") return null;
+
+  return hearing.turn.turnStatus;
+}
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("parseDotLiveFrame", () => {
+describe("parseDotFrame", () => {
   test("reads a turn that is in progress", () => {
-    expect(parseDotLiveFrame(createInProgressFrame(5), roomId)).toEqual({
-      turnStatus: "in_progress",
-      isActive: true,
-      revision: 5,
+    expect(parseDotFrame(createInProgressFrame(5), roomId)).toEqual({
+      kind: "turn",
+      turn: { turnStatus: "in_progress", isActive: true, revision: 5 },
     });
   });
 
   test("reads a turn that is completed", () => {
-    expect(parseDotLiveFrame(createCompletedFrame(9), roomId)).toEqual({
-      turnStatus: "completed",
-      isActive: false,
-      revision: 9,
+    expect(parseDotFrame(createCompletedFrame(9), roomId)).toEqual({
+      kind: "turn",
+      turn: { turnStatus: "completed", isActive: false, revision: 9 },
     });
   });
 
   test("reads a frame the page received as bytes", () => {
     const frameBytes = Buffer.from(createCompletedFrame(2));
 
-    expect(parseDotLiveFrame(frameBytes, roomId)?.turnStatus).toBe("completed");
+    expect(pickTurnStatus(parseDotFrame(frameBytes, roomId))).toBe("completed");
   });
 
-  test("gives nothing for a thread that is still attaching", () => {
-    const attachingFrame = createLiveFrame({
-      threads: [{ turnStatus: null, isActive: null }],
+  test("reads a thread that is still attaching as no turn", () => {
+    expect(parseDotFrame(createAttachingFrame(4), roomId)).toEqual({
+      kind: "turn",
+      turn: { turnStatus: "none", isActive: null, revision: 4 },
     });
+  });
 
-    expect(parseDotLiveFrame(attachingFrame, roomId)).toBeNull();
+  test("reads a live error of Dot's room as no turn, not as unknown", () => {
+    expect(parseDotFrame(createLiveErrorFrame(6), roomId)).toEqual({
+      kind: "turn",
+      turn: { turnStatus: "none", isActive: null, revision: 6 },
+    });
+  });
+
+  test("reads a heartbeat of Dot's room by its kind only", () => {
+    expect(parseDotFrame(createHeartbeatFrame(), roomId)).toEqual({
+      kind: "heartbeat",
+    });
+  });
+
+  test("ignores a heartbeat of another room", () => {
+    expect(parseDotFrame(createHeartbeatFrame(), "some-other-room")).toBeNull();
+  });
+
+  test("ignores a live error of another room", () => {
+    expect(parseDotFrame(createLiveErrorFrame(), "some-other-room")).toBeNull();
   });
 
   test("calls a status it does not know other", () => {
@@ -51,13 +77,13 @@ describe("parseDotLiveFrame", () => {
       threads: [{ turnStatus: "interrupted", isActive: false }],
     });
 
-    expect(parseDotLiveFrame(unknownFrame, roomId)?.turnStatus).toBe("other");
+    expect(pickTurnStatus(parseDotFrame(unknownFrame, roomId))).toBe("other");
   });
 
   test("ignores a frame about another room", () => {
     const foreignFrame = createLiveFrame({ roomId: "some-other-room" });
 
-    expect(parseDotLiveFrame(foreignFrame, roomId)).toBeNull();
+    expect(parseDotFrame(foreignFrame, roomId)).toBeNull();
   });
 
   test("reads only the first thread of the room", () => {
@@ -68,7 +94,7 @@ describe("parseDotLiveFrame", () => {
       ],
     });
 
-    expect(parseDotLiveFrame(twoThreadsFrame, roomId)?.turnStatus).toBe(
+    expect(pickTurnStatus(parseDotFrame(twoThreadsFrame, roomId))).toBe(
       "in_progress",
     );
   });
@@ -80,14 +106,13 @@ describe("parseDotLiveFrame", () => {
     ["a frame with the wrong shape", '{"payload":"calpico-room-live"}'],
     ["a frame with no threads", createLiveFrame({ threads: [] })],
   ])("gives nothing for %s", (_caseName, garbageFrame) => {
-    expect(parseDotLiveFrame(garbageFrame, roomId)).toBeNull();
+    expect(parseDotFrame(garbageFrame, roomId)).toBeNull();
   });
 
   test("gives nothing for the other frames of the socket, and never reads them", () => {
     const parsing = vi.spyOn(JSON, "parse");
 
-    expect(parseDotLiveFrame(createHeartbeatFrame(), roomId)).toBeNull();
-    expect(parseDotLiveFrame(createUsageFrame(), roomId)).toBeNull();
+    expect(parseDotFrame(createUsageFrame(), roomId)).toBeNull();
     // The usage frame holds the account's email, so it is dropped before a parse.
     expect(parsing).not.toHaveBeenCalled();
   });
@@ -95,21 +120,22 @@ describe("parseDotLiveFrame", () => {
   test("gives nothing for a frame above the size limit", () => {
     const largeFrame = `${createCompletedFrame()}${" ".repeat(300 * 1024)}`;
 
-    expect(parseDotLiveFrame(largeFrame, roomId)).toBeNull();
-    expect(parseDotLiveFrame(Buffer.from(largeFrame), roomId)).toBeNull();
+    expect(parseDotFrame(largeFrame, roomId)).toBeNull();
+    expect(parseDotFrame(Buffer.from(largeFrame), roomId)).toBeNull();
   });
 
   test("never follows a __proto__ field of the frame", () => {
     const polluted = `{"payload":{"type":"calpico-room-live","payload":{"type":"calpico-room-live-state","room_id":"${roomId}","revision":1,"threads":[{"__proto__":{"turn_status":"completed"}}]}}}`;
 
-    expect(parseDotLiveFrame(polluted, roomId)).toBeNull();
+    // The inherited "completed" is never followed: the thread has no turn.
+    expect(pickTurnStatus(parseDotFrame(polluted, roomId))).toBe("none");
     expect(Object.hasOwn(Object.prototype, "turn_status")).toBe(false);
   });
 
   test("never follows a field of the prototype chain", () => {
     const inheritedStatus = `{"payload":{"payload":{"threads":[{}]}}}`;
 
-    expect(parseDotLiveFrame(inheritedStatus, roomId)).toBeNull();
+    expect(parseDotFrame(inheritedStatus, roomId)).toBeNull();
   });
 
   test("writes nothing to the console or stderr, even for garbage", () => {
@@ -119,8 +145,8 @@ describe("parseDotLiveFrame", () => {
       .mockImplementation(() => {});
     const stderrWrite = vi.spyOn(process.stderr, "write");
 
-    parseDotLiveFrame("calpico-room-live {", roomId);
-    parseDotLiveFrame(createUsageFrame(), roomId);
+    parseDotFrame("calpico-room-live {", roomId);
+    parseDotFrame(createUsageFrame(), roomId);
 
     expect(consoleLog).not.toHaveBeenCalled();
     expect(consoleError).not.toHaveBeenCalled();

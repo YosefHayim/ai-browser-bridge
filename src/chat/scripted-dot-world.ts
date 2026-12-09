@@ -19,9 +19,12 @@ import type {
 } from "@/providers/chatgpt/chatgpt-api.ts";
 import {
   createApiMessage,
+  createAttachingFrame,
   createCompletedFrame,
   createHeartbeatFrame,
   createInProgressFrame,
+  createLiveErrorFrame,
+  createUsageFrame,
   type TestApiMessage,
   testDotIds,
 } from "@/providers/chatgpt/dot-test-frames.ts";
@@ -186,16 +189,37 @@ export class ScriptedDotWorld {
     this.sendFrame(this.serverFrame);
   }
 
-  // The page's socket sends a heartbeat now and then while Dot works.
-  keepSocketAlive(untilMilliseconds: number): void {
-    const heartbeatGap = 30_000;
+  // The page's socket sends a heartbeat every few seconds while Dot works.
+  // The frames stop when Dot's work ends, so the end is the time to stop at.
+  sendHeartbeats(fromMilliseconds: number, untilMilliseconds: number): void {
+    const heartbeatGap = 10_000;
 
     for (
-      let gap = heartbeatGap;
+      let gap = fromMilliseconds;
       gap <= untilMilliseconds;
       gap += heartbeatGap
     ) {
       this.after(gap, () => this.sendFrame(createHeartbeatFrame()));
+    }
+  }
+
+  // Frames of another kind arrive now and then, and prove the socket is alive.
+  keepSocketAlive(untilMilliseconds: number): void {
+    const frameGap = 30_000;
+
+    for (let gap = frameGap; gap <= untilMilliseconds; gap += frameGap) {
+      this.after(gap, () => this.sendFrame(createUsageFrame()));
+    }
+  }
+
+  // Dot is idle: the page cycles between a status with no turn and a live
+  // error, every fifteen seconds.
+  cycleIdlePage(untilMilliseconds: number): void {
+    const cycleGap = 15_000;
+
+    for (let gap = 0; gap <= untilMilliseconds; gap += cycleGap) {
+      this.after(gap, () => this.sendFrame(createAttachingFrame()));
+      this.after(gap + 2_000, () => this.sendFrame(createLiveErrorFrame()));
     }
   }
 

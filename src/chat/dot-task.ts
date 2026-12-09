@@ -2,11 +2,16 @@
 // Dot is one ongoing thread that never starts a new chat. It posts on its own,
 // and it may answer "On it." first and the full answer many minutes later.
 //
+// Dot's page tells two things over its websocket: a live status of the turn,
+// and a heartbeat every couple of seconds for as long as Dot works. While Dot
+// is idle the page only cycles between an "attaching" status and a live error.
+//
 // A task is done when all of these hold:
 //   a) our message is in Dot's room, with a new id and our prompt in it,
-//   b) Dot's live status turned "in_progress" after we sent, and then
-//      "completed" after that,
-//   c) at least one Dot message is after ours.
+//   b) we saw Dot work after we sent: a heartbeat, or a status "in_progress",
+//   c) at least one Dot message is after ours,
+//   d) either the status turned "completed" after the working signal, or no
+//      heartbeat came for a minute and the latest status is not "in_progress".
 // "Done" means Dot went idle after our message. Dot's own posts in that window
 // can be in the answer.
 
@@ -23,7 +28,7 @@ import {
   DOT_SOCKET_HOST,
   type DotLiveTurn,
   type DotTurnStatus,
-  parseDotLiveFrame,
+  parseDotFrame,
 } from "@/providers/chatgpt/dot-live-state.ts";
 import {
   type DotRoom,
@@ -55,8 +60,12 @@ const WAIT_POLL_MILLISECONDS = 2_000;
 // long means the socket is dead, and a reload makes the page subscribe again.
 const SILENT_SOCKET_MILLISECONDS = 3 * 60_000;
 const largestReloadCount = 3;
-// Frames flow but none of them is a live status: the site changed its format.
+// Frames flow but none of them is a status, an error or a heartbeat: the site
+// changed its format.
 const NO_LIVE_STATUS_MILLISECONDS = 10 * 60_000;
+// A heartbeat comes every couple of seconds while Dot works. A minute without
+// one means Dot does not work.
+const QUIET_HEARTBEAT_MILLISECONDS = 60_000;
 // After a reload the "in_progress" frame may have been missed. A "completed"
 // is then accepted only when Dot's newest message is this old.
 const MISSED_START_GRACE_MILLISECONDS = 60_000;
@@ -70,19 +79,23 @@ const LIST_RETRY_MILLISECONDS = 5_000;
 export const sendNotConfirmedError =
   "The task was not confirmed in Dot's room. It may or may not have reached Dot, so it was not sent again.";
 
-// What the page's websocket said about Dot's turn, as the changes of the
-// status only. A number counts every live status heard, so "after we sent" is
-// a number that is higher than the one at the moment of sending.
+// One thing the page's websocket said about Dot, kept in order: a turn status
+// or a heartbeat. The same signal twice in a row is kept once. A number counts
+// every status and heartbeat heard, so "after we sent" is a number that is
+// higher than the one at the moment of sending.
+export type DotSignal = DotTurnStatus | "heartbeat";
+
 export interface DotStatusChange {
   sequence: number;
-  turnStatus: DotTurnStatus;
+  at: number;
+  signal: DotSignal;
 }
 
 const largestChangeCount = 1_000;
 
-// Listens to the page's websocket for the live status of Dot's room. Frames
-// of any kind prove the socket is alive. Only live status frames change the
-// status.
+// Listens to the page's websocket for Dot's room. Frames of any kind prove the
+// socket is alive. Only statuses, live errors and heartbeats of the room are
+// signals.
 export class DotLiveWatcher {
   private readonly tab: ChromeTab;
   private readonly roomId: string;
@@ -91,6 +104,8 @@ export class DotLiveWatcher {
   sequence = 0;
   frameCount = 0;
   lastFrameAt: number;
+  listeningSince: number;
+  lastHeartbeatAt: number | null = null;
   latestTurn: DotLiveTurn | null = null;
   readonly changes: DotStatusChange[] = [];
 
@@ -99,6 +114,7 @@ export class DotLiveWatcher {
     this.roomId = roomId;
     this.clock = clock;
     this.lastFrameAt = clock.now();
+    this.listeningSince = clock.now();
   }
 
   // Call it before the page opens its sockets.
@@ -112,6 +128,7 @@ export class DotLiveWatcher {
     const watcher = this;
 
     this.lastFrameAt = this.clock.now();
+    this.listeningSince = this.clock.now();
     this.stopListening = tab.onWebSocketFrame(
       DOT_SOCKET_HOST,
       function hearFrame(frame) {
@@ -133,26 +150,37 @@ export class DotLiveWatcher {
     this.start();
   }
 
-  private hearFrame(frame: Parameters<typeof parseDotLiveFrame>[0]): void {
+  private hearFrame(frame: Parameters<typeof parseDotFrame>[0]): void {
     this.lastFrameAt = this.clock.now();
     this.frameCount += 1;
 
-    const liveTurn = parseDotLiveFrame(frame, this.roomId);
+    const hearing = parseDotFrame(frame, this.roomId);
 
-    if (liveTurn == null) return;
+    if (hearing == null) return;
 
     this.sequence += 1;
-    this.latestTurn = liveTurn;
 
+    if (hearing.kind == "heartbeat") {
+      this.lastHeartbeatAt = this.clock.now();
+      this.keepSignal("heartbeat");
+
+      return;
+    }
+
+    this.latestTurn = hearing.turn;
+    this.keepSignal(hearing.turn.turnStatus);
+  }
+
+  private keepSignal(signal: DotSignal): void {
     const lastChange = this.changes[this.changes.length - 1];
-    const isNewStatus =
-      lastChange == null || lastChange.turnStatus != liveTurn.turnStatus;
+    const isNewSignal = lastChange == null || lastChange.signal != signal;
 
-    if (isNewStatus == false) return;
+    if (isNewSignal == false) return;
 
     this.changes.push({
       sequence: this.sequence,
-      turnStatus: liveTurn.turnStatus,
+      at: this.clock.now(),
+      signal,
     });
 
     if (this.changes.length > largestChangeCount) this.changes.shift();
@@ -293,23 +321,33 @@ async function requireNoHumanCheck(page: ChromeTab): Promise<void> {
   }
 }
 
-// Waits until Dot's live status says its turn is over, so a task is never sent
-// while Dot works on something else. "unknown" means no status was heard.
+// Waits until Dot is free, so a task is never sent while Dot works on something
+// else. Dot is free when no heartbeat came for a minute and its latest status
+// is not a turn in progress. A status that is still attaching, and a live
+// error, mean no turn. "unknown" means no frame of a known kind was heard for
+// the whole wait.
 export async function waitUntilDotIdle(
   session: DotSession,
   clock: ReplyClock,
 ): Promise<"idle" | "busy" | "unknown"> {
   const startedAt = clock.now();
   const deadline = startedAt + IDLE_WAIT_MILLISECONDS;
+  const watcher = session.watcher;
   let reloadCount = 0;
 
   while (clock.now() < deadline) {
-    const latestTurn = session.watcher.latestTurn;
-    const hasLiveTurn = latestTurn != null;
+    const hasHeardKnownFrame = watcher.sequence > 0;
+    const latestTurn = watcher.latestTurn;
+    const isTurnInProgress = latestTurn != null && isTurnRunning(latestTurn);
+    const quietSince = pickQuietSince(watcher);
+    const isQuietLongEnough =
+      clock.now() - quietSince >= QUIET_HEARTBEAT_MILLISECONDS;
 
-    if (hasLiveTurn && isTurnOver(latestTurn)) return "idle";
+    if (hasHeardKnownFrame && isTurnInProgress == false && isQuietLongEnough) {
+      return "idle";
+    }
 
-    const silentFor = clock.now() - session.watcher.lastFrameAt;
+    const silentFor = clock.now() - watcher.lastFrameAt;
     const isSocketSilent = silentFor >= SILENT_SOCKET_MILLISECONDS;
     const canReload = reloadCount < largestReloadCount;
 
@@ -321,9 +359,23 @@ export async function waitUntilDotIdle(
     await clock.pause(WAIT_POLL_MILLISECONDS);
   }
 
-  if (session.watcher.latestTurn == null) return "unknown";
+  if (watcher.sequence == 0) return "unknown";
 
   return "busy";
+}
+
+// The moment of the last heartbeat, or when we began to listen if none came.
+function pickQuietSince(
+  watcher: Pick<DotLiveWatcher, "lastHeartbeatAt" | "listeningSince">,
+): number {
+  return Math.max(watcher.lastHeartbeatAt ?? 0, watcher.listeningSince);
+}
+
+function isTurnRunning(liveTurn: DotLiveTurn): boolean {
+  const isInProgress = liveTurn.turnStatus == "in_progress";
+  const isFlaggedActive = liveTurn.isActive == true;
+
+  return isInProgress || isFlaggedActive;
 }
 
 function isTurnOver(liveTurn: DotLiveTurn): boolean {
@@ -462,7 +514,9 @@ export async function watchDotTask(
     session,
     {
       ourMessageId: ourMessage.id,
-      sentSequence: session.watcher.sequence,
+      // Nothing is skipped: a "completed" replayed when the page subscribed
+      // may be the end. The age of Dot's newest message guards it.
+      sentSequence: 0,
       sentAt: settings.clock.now(),
       mayMissStart: true,
     },
@@ -555,12 +609,12 @@ async function waitForDotTurnEnd(
       await reloadDotPage(session);
     }
 
-    const hasHeardNoStatus =
+    const hasHeardNoSignal =
       watcher.sequence == watched.sentSequence &&
       watcher.frameCount > framesAtStart;
     const noStatusFor = clock.now() - watched.sentAt;
     const isStatusMissingTooLong =
-      hasHeardNoStatus && noStatusFor >= NO_LIVE_STATUS_MILLISECONDS;
+      hasHeardNoSignal && noStatusFor >= NO_LIVE_STATUS_MILLISECONDS;
 
     if (isStatusMissingTooLong) {
       return {
@@ -574,6 +628,7 @@ async function waitForDotTurnEnd(
       watcher,
       watched.sentSequence,
       mayMissStart,
+      clock.now(),
     );
     const mustCheckMessages =
       turnEnding != "working" && clock.now() >= nextMessageCheckAt;
@@ -595,41 +650,56 @@ async function waitForDotTurnEnd(
   }
 }
 
-// "ended": Dot's status went "in_progress" after the send and then "completed".
-// "maybe-ended": the start was missed, so the newest "completed" counts only
-// when the messages show Dot has been quiet for a while.
+// "ended": after the send we saw Dot work (a heartbeat or a turn in progress),
+// and then either the status turned "completed", or no heartbeat came for a
+// minute while the latest status is not a turn in progress.
+// "maybe-ended": no work was seen (the start can be missed after a reload or
+// restart), but the newest status is "completed". It counts only when the
+// messages show Dot has been quiet for a while.
 // "working": no end yet.
 export type DotTurnEnding = "ended" | "maybe-ended" | "working";
 
 export function findTurnEnding(
-  watcher: Pick<DotLiveWatcher, "changes" | "sequence" | "latestTurn">,
+  watcher: Pick<
+    DotLiveWatcher,
+    "changes" | "sequence" | "latestTurn" | "lastHeartbeatAt" | "listeningSince"
+  >,
   sentSequence: number,
   mayMissStart: boolean,
+  now: number,
 ): DotTurnEnding {
   const changesAfterSend = watcher.changes.filter(function isAfterSend(change) {
     return change.sequence > sentSequence;
   });
-  const startIndex = changesAfterSend.findIndex(function isStart(change) {
-    return change.turnStatus == "in_progress";
+  const workIndex = changesAfterSend.findIndex(function isWorkSignal(change) {
+    return change.signal == "in_progress" || change.signal == "heartbeat";
   });
-  const hasStarted = startIndex != -1;
+  const hasSeenWork = workIndex != -1;
 
-  if (hasStarted) {
-    const laterChanges = changesAfterSend.slice(startIndex + 1);
+  if (hasSeenWork) {
+    const laterChanges = changesAfterSend.slice(workIndex + 1);
     const hasCompleted = laterChanges.some(function isCompleted(change) {
-      return change.turnStatus == "completed";
+      return change.signal == "completed";
     });
 
     if (hasCompleted) return "ended";
+
+    const latestTurn = watcher.latestTurn;
+    const isTurnInProgress = latestTurn != null && isTurnRunning(latestTurn);
+    const firstWorkAt = changesAfterSend[workIndex]?.at ?? now;
+    const quietSince = Math.max(firstWorkAt, watcher.lastHeartbeatAt ?? 0);
+    const isHeartbeatQuiet = now - quietSince >= QUIET_HEARTBEAT_MILLISECONDS;
+
+    if (isTurnInProgress == false && isHeartbeatQuiet) return "ended";
 
     return "working";
   }
 
   const latestTurn = watcher.latestTurn;
   const isLatestOver = latestTurn != null && isTurnOver(latestTurn);
-  const hasHeardStatusAfterSend = watcher.sequence > sentSequence;
+  const hasHeardSignalAfterSend = watcher.sequence > sentSequence;
   const canAcceptMissedStart =
-    mayMissStart && isLatestOver && hasHeardStatusAfterSend;
+    mayMissStart && isLatestOver && hasHeardSignalAfterSend;
 
   if (canAcceptMissedStart) return "maybe-ended";
 

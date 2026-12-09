@@ -3,12 +3,16 @@
 // never opens Chrome for one, so a command that waits can ask as often as it likes.
 
 import type { DotAnswer } from "@/chat/dot-answer.ts";
-import { pickOwnField } from "@/providers/chatgpt/own-field.ts";
+import { pickOwnField } from "@/common/own-field.ts";
 import {
   type DotTaskStatus,
   dotTaskIdPattern,
   dotTaskStatusNames,
 } from "./dot-queue.ts";
+
+// The command line checks a task id with the same pattern, and takes it from
+// this file, the one place that names the calls it may send to the hold.
+export { dotTaskIdPattern };
 
 export type DotHoldAction =
   | { name: "add"; prompt: string }
