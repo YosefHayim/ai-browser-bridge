@@ -147,4 +147,15 @@ describe.skipIf(hasChrome == false)("bridgeReadAnswerWords in Chrome", () => {
       await page.close();
     }
   });
+
+  test("never takes a Copy button in another language as the code language", async () => {
+    const frenchCodeBlock = `
+  <div data-code-block="true">
+    <div><div><button aria-label="Copier le code">Copier</button></div><div>json</div></div>
+    <div><pre><code>[1, 2]</code></pre></div>
+  </div>`;
+    const words = await readAnswer(`<p>Voici:</p>${frenchCodeBlock}`);
+
+    expect(words).toBe("Voici:\n\n```json\n[1, 2]\n```");
+  });
 });

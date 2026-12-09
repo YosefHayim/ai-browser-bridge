@@ -177,15 +177,23 @@ export function installAnswerWordsReader(): void {
       }
 
       const chromeLines: string[] = [];
+      // A button's words, in any page language, are never the code's language.
+      const buttonLines: string[] = [];
 
       for (const chromeNode of wrapper.querySelectorAll("div, span, button")) {
         if (chromeNode.closest(blockSelector)) continue;
         if (chromeNode.querySelector(blockSelector)) continue;
 
         // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
-        const chromeWords = (chromeNode as HTMLElement).innerText ?? "";
+        const shownChromeWords = (chromeNode as HTMLElement).innerText ?? "";
+        const chromeWords = shownChromeWords.trim();
 
-        chromeLines.push(chromeWords.trim());
+        chromeLines.push(chromeWords);
+
+        const isInsideButton =
+          chromeNode.closest('button, [role="button"]') != null;
+
+        if (isInsideButton) buttonLines.push(chromeWords);
       }
 
       // The lines right above the code belong to the block when they are that
@@ -219,9 +227,11 @@ export function installAnswerWordsReader(): void {
         );
         // ChatGPT labels a block with no language "Code".
         const isGenericLabel = lineWords.toLowerCase() == "code";
+        const isButtonLine = buttonLines.includes(lineWords);
         const isLabelLanguage =
           isLanguageWord &&
           isButtonWord == false &&
+          isButtonLine == false &&
           isGenericLabel == false &&
           language.length == 0;
 

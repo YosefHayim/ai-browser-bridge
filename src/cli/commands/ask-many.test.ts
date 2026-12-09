@@ -465,6 +465,21 @@ describe("checkAnswerLabels", () => {
       );
     },
   );
+
+  test("refuses a reserved Windows name written with a superscript digit", () => {
+    expect(() => checkAnswerLabels([createLabeledTask("COM¹")])).toThrow(
+      "is a name Windows reserves",
+    );
+  });
+
+  test("refuses a label whose file name would pass 200 bytes", () => {
+    // Each of these letters takes 3 bytes, so 100 of them make 300 bytes.
+    const longChineseLabel = "字".repeat(100);
+
+    expect(() =>
+      checkAnswerLabels([createLabeledTask(longChineseLabel)]),
+    ).toThrow("at most 200 bytes");
+  });
 });
 
 describe("prepareAnswerFolder", () => {

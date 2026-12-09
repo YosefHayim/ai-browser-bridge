@@ -221,6 +221,9 @@ export async function prepareAnswerFolder(
 const answerLabelPattern = /^[\p{L}\p{M}\p{N} _-]{1,100}$/u;
 // Windows cannot create a file with one of these names, with or without ".md".
 const windowsReservedNamePattern = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/;
+// Most disks allow 255 bytes in a file name. This leaves room for ".md" and the
+// temporary ".<id>.partial" ending the private-file helper adds while it writes.
+const largestLabelBytes = 200;
 
 // The file name a label makes: <label>.md, without the spaces around the label.
 export function getAnswerFileName(label: string): string {
@@ -246,16 +249,22 @@ export function checkAnswerLabels(tasks: readonly AskManyTask[]): void {
     const trimmedLabel = label.trim();
     const isAllowedLabel = answerLabelPattern.test(trimmedLabel);
 
-    if (!isAllowedLabel) {
+    const labelBytes = new TextEncoder().encode(trimmedLabel).length;
+    const isLabelTooLong = labelBytes > largestLabelBytes;
+
+    if (!isAllowedLabel || isLabelTooLong) {
       throw new Error(
-        `ask-many --out label "${label}" on task ${taskNumber} cannot be a file name. Use 1 to 100 letters, digits, spaces, - or _. Nothing was sent.`,
+        `ask-many --out label "${label}" on task ${taskNumber} cannot be a file name. Use 1 to 100 letters, digits, spaces, - or _, at most ${largestLabelBytes} bytes. Nothing was sent.`,
       );
     }
 
     // A case-insensitive disk keeps "A.md" and "a.md" as one file, and some
     // disks store the same letter in two Unicode forms.
     const labelKey = trimmedLabel.normalize("NFC").toLowerCase();
-    const isReservedName = windowsReservedNamePattern.test(labelKey);
+    // Windows also reserves "COM¹" and the like, which NFKC turns into "com1".
+    const isReservedName = windowsReservedNamePattern.test(
+      labelKey.normalize("NFKC"),
+    );
 
     if (isReservedName) {
       throw new Error(
