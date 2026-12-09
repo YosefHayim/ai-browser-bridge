@@ -792,9 +792,30 @@ describe("findTurnEnding", () => {
         },
         1,
         false,
-        3_000,
+        12_000,
       ),
     ).toBe("ended");
+  });
+
+  test("keeps working on a completed status while heartbeats still come", () => {
+    expect(
+      findTurnEnding(
+        {
+          changes: [
+            { sequence: 2, at: 1_000, signal: "heartbeat" },
+            { sequence: 3, at: 2_000, signal: "completed" },
+            { sequence: 4, at: 3_000, signal: "heartbeat" },
+          ],
+          sequence: 9,
+          latestTurn: completedTurn,
+          lastHeartbeatAt: 9_000,
+          listeningSince: 0,
+        },
+        1,
+        false,
+        10_000,
+      ),
+    ).toBe("working");
   });
 
   test("does not take a completed status that came before the work", () => {

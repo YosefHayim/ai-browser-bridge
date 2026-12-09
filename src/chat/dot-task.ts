@@ -66,6 +66,9 @@ const NO_LIVE_STATUS_MILLISECONDS = 10 * 60_000;
 // A heartbeat comes every couple of seconds while Dot works. A minute without
 // one means Dot does not work.
 const QUIET_HEARTBEAT_MILLISECONDS = 60_000;
+// A completed status that comes while heartbeats still come may be an older
+// turn's status sent again on a resubscribe, so it counts only once they pause.
+const RECENT_HEARTBEAT_MILLISECONDS = 10_000;
 // After a reload the "in_progress" frame may have been missed. A "completed"
 // is then accepted only when Dot's newest message is this old.
 const MISSED_START_GRACE_MILLISECONDS = 60_000;
@@ -685,7 +688,12 @@ export function findTurnEnding(
       return change.signal == "completed";
     });
 
-    if (hasCompleted) return "ended";
+    const lastHeartbeatAt = watcher.lastHeartbeatAt;
+    const isHeartbeatRecent =
+      lastHeartbeatAt != null &&
+      now - lastHeartbeatAt < RECENT_HEARTBEAT_MILLISECONDS;
+
+    if (hasCompleted && isHeartbeatRecent == false) return "ended";
 
     const latestTurn = watcher.latestTurn;
     const isTurnInProgress = latestTurn != null && isTurnRunning(latestTurn);
