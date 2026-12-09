@@ -26,6 +26,15 @@ export function parseMessageFields(
   return copiedFields;
 }
 
+// ChatGPT saves each image in a message, made or uploaded, as one part of this kind.
+export function isImageAssetPart(part: unknown): boolean {
+  if (typeof part != "object" || part == null || Array.isArray(part)) {
+    return false;
+  }
+
+  return Reflect.get(part, "content_type") == "image_asset_pointer";
+}
+
 export function pickStringField(field: unknown): string | undefined {
   if (typeof field != "string") return undefined;
 

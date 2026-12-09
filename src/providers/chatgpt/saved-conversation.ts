@@ -19,10 +19,15 @@ import {
   getConversationFields,
 } from "./conversation-http.ts";
 import { getFailedReply } from "./failed-reply.ts";
-import { parseMessageFields, pickStringField } from "./message-fields.ts";
+import {
+  isImageAssetPart,
+  parseMessageFields,
+  pickStringField,
+} from "./message-fields.ts";
 
 interface GatheredAnswer {
   parts: string[];
+  imageCount: number;
   isReplying: boolean;
 }
 
@@ -112,7 +117,9 @@ export function pickSavedTurns(
       continue;
     }
 
-    if (openAnswer == null) openAnswer = { parts: [], isReplying: false };
+    if (openAnswer == null) {
+      openAnswer = { parts: [], imageCount: 0, isReplying: false };
+    }
 
     // Only the newest message counts: a finished answer can still hold an
     // older tool call that ChatGPT left marked in progress.
@@ -123,6 +130,8 @@ export function pickSavedTurns(
     const hasAnswerPart = answerPart.length > 0;
 
     if (hasAnswerPart) openAnswer.parts.push(answerPart);
+
+    openAnswer.imageCount += countShownImages(message);
   }
 
   addAnswerTurn(turns, openAnswer);
@@ -163,13 +172,20 @@ export function pickNewestReply(
   if (isWaiting) return { kind: "waiting", prompt: newestPrompt };
 
   const answerParts: string[] = [];
+  let imageCount = 0;
 
   for (const message of answerMessages) {
     const answerPart = pickShownAnswerWords(message);
     const hasAnswerPart = answerPart.length > 0;
 
     if (hasAnswerPart) answerParts.push(answerPart);
+
+    imageCount += countShownImages(message);
   }
+
+  const isImageOnlyAnswer = answerParts.length == 0 && imageCount > 0;
+
+  if (isImageOnlyAnswer) answerParts.push(describeImageAnswer(imageCount));
 
   return {
     kind: "done",
@@ -284,19 +300,58 @@ function addAnswerTurn(
   if (openAnswer == null) return;
 
   const isAnswerEmpty = openAnswer.parts.length == 0;
+  const hasImages = openAnswer.imageCount > 0;
 
-  // A finished answer with no words was only tool work, so nothing shows.
-  if (isAnswerEmpty && openAnswer.isReplying == false) return;
+  // A finished answer with no words and no image was only tool work, so nothing shows.
+  if (isAnswerEmpty && hasImages == false && openAnswer.isReplying == false) {
+    return;
+  }
+
+  const answerParts = [...openAnswer.parts];
+
+  // An image answer often has no words, so it names its images instead.
+  if (isAnswerEmpty && hasImages) {
+    answerParts.push(describeImageAnswer(openAnswer.imageCount));
+  }
 
   const answerTurn: PageTurn = {
     speaker: "ChatGPT",
-    text: openAnswer.parts.join("\n\n"),
+    text: answerParts.join("\n\n"),
     status: "done",
   };
 
   if (openAnswer.isReplying) answerTurn.status = "replying";
 
   turns.push(answerTurn);
+}
+
+// The images ChatGPT made in this message. A prompt's own pictures and a
+// hidden message's parts are not part of the answer.
+function countShownImages(message: object): number {
+  const isAnswerMessage =
+    pickRole(message) != "user" && isHiddenMessage(message) == false;
+
+  if (isAnswerMessage == false) return 0;
+
+  const messageWording: unknown = Reflect.get(message, "content");
+
+  if (typeof messageWording != "object" || messageWording == null) return 0;
+
+  const parts: unknown = Reflect.get(messageWording, "parts");
+
+  if (Array.isArray(parts) == false) return 0;
+
+  const filteringImageParts = parts.filter(isImageAssetPart);
+
+  return filteringImageParts.length;
+}
+
+// Stands in for the words of an answer that is only images. The images
+// themselves are saved with bridge download.
+function describeImageAnswer(imageCount: number): string {
+  if (imageCount == 1) return "[1 image]";
+
+  return `[${imageCount} images]`;
 }
 
 function pickRole(message: object): string | undefined {

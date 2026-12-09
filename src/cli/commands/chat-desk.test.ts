@@ -50,6 +50,15 @@ describe("chat desk command words", () => {
       "download-files",
       "/tmp/clips",
     ]);
+    expect(pickDownloadWords(["/tmp/clips", "image-1"], "chat-1")).toEqual([
+      "download-conversation-files",
+      "chat-1",
+      "/tmp/clips",
+      "image-1",
+    ]);
+    expect(() => pickDownloadWords(["wait", "2"], "chat-1")).toThrow(
+      "--conversation works only with bridge download <folder>.",
+    );
     expect(pickDownloadWords(["wait", "2"])).toEqual(["wait-images", "2"]);
     expect(pickDownloadWords(["clear"])).toEqual(["clear-files"]);
     expect(() => pickDownloadWords(["clear", "extra"])).toThrow(

@@ -32,7 +32,7 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
       "  --model <name>        pick a model shown on the page (ChatGPT, Arena)",
       "  --reasoning <name>    pick a reasoning level shown on the page (ChatGPT, Claude Effort; it stays set on the account, so a later ask without it uses it too)",
       "  --search, --image, --research   turn on a site tool",
-      "  --timeout <ms>        how long to wait for the reply",
+      "  --timeout <ms>        how long to wait for the reply (default 5 minutes, 20 minutes with --image)",
       "  --out <file>          save the reply text as it is (line breaks and code fences)",
       '                        and print only { "provider", "file", "conversationUrl" }',
       '                        (plus "choices" for --dot). Not with the interactive chat.',
@@ -69,9 +69,10 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     summary: "Ask a list of ChatGPT prompts in order, in one conversation.",
     usageLines: [
       "bridge ask-series <list.json> [--new | --conversation <id or title>]",
-      "bridge ask-series <list.json> --image --out <folder>",
+      "bridge ask-series <list.json> --image --out <folder> [--timeout <ms>]",
       'The list is [{ "label", "prompt", "filePaths", "images" }] or { "project", "intro", "prompts" }.',
       "A rerun continues after the last finished prompt. --new starts over.",
+      "--image waits up to 20 minutes per image unless --timeout says otherwise.",
     ],
   },
   conversations: {
@@ -161,9 +162,10 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     usageLines: ["bridge tasks [list]", "bridge tasks create <words>"],
   },
   download: {
-    summary: "Save the images of the open ChatGPT conversation.",
+    summary:
+      "Save the images of a ChatGPT conversation: the one --conversation names, or the open one.",
     usageLines: [
-      "bridge download <folder> [image ids...]",
+      "bridge download <folder> [image ids...] [--conversation <id or title>]",
       "bridge download wait <count>",
       "bridge download clear",
     ],

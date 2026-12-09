@@ -13,11 +13,13 @@ import {
 import { deleteProject } from "./change-project.ts";
 import { turnOnChatConnector } from "./chat-connector.ts";
 import {
+  type ConversationFilesRequest,
   downloadConversationFiles,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 import { rewindLastPrompt } from "./rewind-last-prompt.ts";
+import { findSavedConversationId } from "./saved-conversation.ts";
 import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
 
 export type ChatDeskAction =
@@ -41,6 +43,8 @@ export type ChatDeskAction =
       name: "download-files";
       directory: string;
       attachmentIds?: readonly string[];
+      // The id or title of the chat; without it, the chat open on the page.
+      conversation?: string;
     }
   | { name: "wait-images"; imageCount: number }
   | { name: "rewind"; replacement?: string }
@@ -50,7 +54,7 @@ export type ChatDeskAction =
   | { name: "clear-files" };
 
 const unknownDeskVerb =
-  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
+  "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, download-conversation-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
 export function pickChatDeskAction(
   positionals: readonly string[],
@@ -149,31 +153,19 @@ export function pickChatDeskAction(
   }
 
   if (verb == "download-files") {
-    const directory = pickDeskWord(positionals[1]);
-    const isDirectoryBlank = directory == null;
+    return pickDownloadFilesAction(positionals.slice(1));
+  }
 
-    if (isDirectoryBlank) {
-      throw new Error("Pass the directory for the conversation files.");
+  if (verb == "download-conversation-files") {
+    const conversation = pickDeskWord(positionals[1]);
+
+    if (conversation == null) {
+      throw new Error("Pass the conversation id or title.");
     }
 
-    const attachmentIds: string[] = [];
+    const download = pickDownloadFilesAction(positionals.slice(2));
 
-    for (const word of positionals.slice(2)) {
-      const attachmentId = word.trim();
-      const isAttachmentIdBlank = attachmentId.length == 0;
-
-      if (isAttachmentIdBlank) {
-        throw new Error("Pass the directory for the conversation files.");
-      }
-
-      attachmentIds.push(attachmentId);
-    }
-
-    if (attachmentIds.length > 0) {
-      return { name: "download-files", directory, attachmentIds };
-    }
-
-    return { name: "download-files", directory };
+    return { ...download, conversation };
   }
 
   if (verb == "wait-images") {
@@ -251,6 +243,37 @@ export function pickChatDeskAction(
   throw new Error(unknownDeskVerb);
 }
 
+// The words after the verb: the directory, then the image ids to save.
+function pickDownloadFilesAction(
+  downloadWords: readonly string[],
+): Extract<ChatDeskAction, { name: "download-files" }> {
+  const directory = pickDeskWord(downloadWords[0]);
+  const isDirectoryBlank = directory == null;
+
+  if (isDirectoryBlank) {
+    throw new Error("Pass the directory for the conversation files.");
+  }
+
+  const attachmentIds: string[] = [];
+
+  for (const word of downloadWords.slice(1)) {
+    const attachmentId = word.trim();
+    const isAttachmentIdBlank = attachmentId.length == 0;
+
+    if (isAttachmentIdBlank) {
+      throw new Error("Pass the directory for the conversation files.");
+    }
+
+    attachmentIds.push(attachmentId);
+  }
+
+  if (attachmentIds.length > 0) {
+    return { name: "download-files", directory, attachmentIds };
+  }
+
+  return { name: "download-files", directory };
+}
+
 export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
   switch (action.name) {
     case "delete-project":
@@ -283,19 +306,21 @@ export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
         action.when,
       );
     case "download-files": {
-      const attachmentIds = action.attachmentIds;
-      const hasAttachmentIds =
-        attachmentIds != null && attachmentIds.length > 0;
+      // Any ChatGPT tab can read a named chat, so the open tab does not have to show it.
+      const conversationId = await findSavedConversationId(
+        page,
+        action.conversation,
+      );
+      const filesRequest: ConversationFilesRequest = {
+        conversationId,
+        directory: action.directory,
+      };
 
-      if (hasAttachmentIds) {
-        return await downloadConversationFiles(
-          page,
-          action.directory,
-          attachmentIds,
-        );
+      if (action.attachmentIds != null) {
+        filesRequest.attachmentIds = action.attachmentIds;
       }
 
-      return await downloadConversationFiles(page, action.directory);
+      return await downloadConversationFiles(page, filesRequest);
     }
     case "wait-images":
       return await waitForGeneratedImages(page, action.imageCount);

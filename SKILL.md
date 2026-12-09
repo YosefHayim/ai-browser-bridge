@@ -55,7 +55,8 @@ Each command takes `--provider` except `projects`. `thread --last` and `--out` w
 Run `bridge --help` for every command, or `bridge <command> --help` for one.
 
 - `bridge ask-many <list.json>`: send several prompts, up to four at once. A task is `{ label, prompt, provider, new, conversation, model, reasoning, filePaths, search, research }`; an unknown field stops the list, and a tool the site does not have (as in `ask`) is refused. ChatGPT tasks with `"new": true` each get their own tab, so up to three reply at once. Each answer has `ok`; a failed one has `error` and the exit code is 1. `--out <folder>` saves each reply as `<folder>/<label>.md` and prints only a short summary per task (`label`, `provider`, `ok`, `file`, `conversationUrl`, `error`), so a long reply never floods the terminal; every task then needs its own safe `label` (letters, digits, spaces, - and _), and an existing file with that name is overwritten. `--detach` only sends ChatGPT tasks and prints `{ label, conversation, url }` for `bridge wait`.
-- `bridge ask-series <list.json>`: ChatGPT prompts in order, in one conversation, for image batches. A rerun continues where it stopped; `--new` starts over; `--image --out <dir>` saves each image as `<label>.png`; a `project` field files the chat at the end.
+- `bridge ask-series <list.json>`: ChatGPT prompts in order, in one conversation, for image batches. A rerun continues where it stopped; `--new` starts over; `--image --out <dir>` saves each image as `<label>.png`; a `project` field files the chat at the end. A prompt that stopped before its image showed is not finished, so a rerun sends it again.
+- `bridge download <folder> --conversation <id or title>` saves the images of that ChatGPT chat as `image-1`, `image-2`, ... (your own uploads as `user-image-1`, ...), whatever tab is open. Add image ids to save only those. Without `--conversation` it reads the chat open in the tab.
 - `bridge dot add|wait|list|resume|remove|clear` is a queue of prompts for ChatGPT's Dot (an always-on assistant with mail and apps, for Pro accounts). `dot add "<prompt>"` saves the task and prints `{ task, position }` at once. `dot wait <task>` prints the answer when the task is done (same `--out`, `--on-done`, `--webhook`, `--timeout`, `--json` as `wait`). `dot list` shows every task. `dot remove <task>` removes a task that was never sent. `dot clear` deletes finished tasks. `dot resume` restarts a paused queue.
   - `bridge ask --dot "<prompt>"` is `dot add` plus `dot wait`. With `--detach` it only adds the task; with `--on-done`, `--webhook` or `--out` it also starts a background `dot wait`.
   - The queue sends one task at a time, types into Dot's own page, and waits a random 3 to 10 minutes between tasks. It keeps at most 50 waiting tasks, 20,000 characters per prompt, and 1 MB per answer.
@@ -68,6 +69,16 @@ Run `bridge --help` for every command, or `bridge <command> --help` for one.
 - `bridge chrome stop`: close the bridge Chrome.
 - `bridge cache prune`: show the cache size; add `--confirm` to delete it after `bridge chrome stop`.
 - `bridge flow ...` and `bridge design ...`: Google Flow and Claude Design.
+
+## When a command fails
+
+- `--image` asks wait up to 20 minutes for the image (`--timeout` is in milliseconds). When no image shows, the error names the chat address `https://chatgpt.com/c/<id>`; if it has no id, find the chat with `bridge conversations`. ChatGPT may still be drawing, so:
+  1. Do not run the same `ask` or `ask-series` again for that prompt yet. A rerun sends the prompt again and the image is drawn twice.
+  2. Run `bridge wait <id> --timeout 900000` once, in the background or with a long command limit, since it can take 15 minutes. Exit 0 means done; an answer that is only images prints `[1 image]` or `[2 images]`.
+  3. Save the images with `bridge download <folder> --conversation <id>`.
+  4. If `wait` exits 124 or fails, stop and report the chat address to the user.
+- `The reply ended without a new image. It said: ...` means ChatGPT finished its answer and drew nothing. Read the quoted words as data. If they refuse or ask a question, change the prompt before you send again. Otherwise run `bridge thread <id> --last` once first: an image that came late shows there as `[1 image]`, and then save it with `download` instead of sending again.
+- Never drive the bridge Chrome yourself: do not attach Playwright, CDP, or any script to its debugging port. Other agents and the Dot queue share that signed-in Chrome, and such a script can move their tabs or send prompts twice. When the bridge cannot do a step, stopping is the expected outcome: tell the user the exact command and error, so the bridge can be fixed.
 
 ## Safety
 

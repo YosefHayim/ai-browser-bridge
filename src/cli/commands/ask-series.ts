@@ -151,6 +151,7 @@ export async function runAskSeries(
 
     if (imageFolder != null && imageCount > 0) {
       files = await saveLabeledImages(settings, {
+        conversationId: repliedConversationId,
         folder: imageFolder,
         label: seriesPrompt.label,
         firstImageNumber: progress.savedImageCount + 1,
@@ -264,6 +265,7 @@ export function listImageFileNames(
 }
 
 interface LabeledImageDownload {
+  conversationId: string;
   folder: string;
   label: string;
   firstImageNumber: number;
@@ -280,11 +282,11 @@ async function saveLabeledImages(
     imageIds.push(`image-${download.firstImageNumber + offset}`);
   }
 
-  const savedPaths = await downloadImagesWhenReady(
-    settings,
-    download.folder,
+  const savedPaths = await downloadImagesWhenReady(settings, {
+    conversationId: download.conversationId,
+    folder: download.folder,
     imageIds,
-  );
+  });
   const fileNames = listImageFileNames(download.label, savedPaths);
   const files: string[] = [];
 
@@ -302,12 +304,20 @@ async function saveLabeledImages(
   return files;
 }
 
+// The chat, the folder, and the images to save from it.
+interface ImageDownload {
+  conversationId: string;
+  folder: string;
+  imageIds: readonly string[];
+}
+
 // A new image can reach the conversation a little after the reply ends.
+// The chat is named, so it saves the right images whatever tab is open.
 async function downloadImagesWhenReady(
   settings: ResolvedSettings,
-  folder: string,
-  imageIds: readonly string[],
+  download: ImageDownload,
 ): Promise<string[]> {
+  const imageIds = download.imageIds;
   const deadline = Date.now() + imageWaitMilliseconds;
 
   while (true) {
@@ -315,7 +325,12 @@ async function downloadImagesWhenReady(
       const holdAnswer = await callThroughChromeHold({
         kind: "desk",
         address: pickHoldAddress(settings, "chatgpt"),
-        deskWords: ["download-files", folder, ...imageIds],
+        deskWords: [
+          "download-conversation-files",
+          download.conversationId,
+          download.folder,
+          ...imageIds,
+        ],
       });
 
       return pickSavedFilePaths(holdAnswer.heldMessage, imageIds);

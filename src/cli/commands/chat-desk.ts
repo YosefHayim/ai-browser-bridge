@@ -20,7 +20,7 @@ export async function runDownload(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runDesk(flags, pickDownloadWords(positionals));
+  await runDesk(flags, pickDownloadWords(positionals, flags.conversation));
 }
 
 export async function runRewind(
@@ -136,9 +136,20 @@ export function pickTasksWords(
   throw new Error("Use list or create.");
 }
 
+// conversation names the chat to save from, so the open tab does not have to show it.
 export function pickDownloadWords(
   positionals: readonly string[],
+  conversation?: string,
 ): readonly string[] {
+  const hasConversation = conversation != null;
+  const isPageWork = positionals[0] == "wait" || positionals[0] == "clear";
+
+  if (hasConversation && isPageWork) {
+    throw new Error(
+      "--conversation works only with bridge download <folder>. wait and clear use the open tab.",
+    );
+  }
+
   if (positionals[0] == "wait") {
     return ["wait-images", ...positionals.slice(1)];
   }
@@ -149,6 +160,10 @@ export function pickDownloadWords(
     }
 
     return ["clear-files"];
+  }
+
+  if (hasConversation) {
+    return ["download-conversation-files", conversation, ...positionals];
   }
 
   return ["download-files", ...positionals];
