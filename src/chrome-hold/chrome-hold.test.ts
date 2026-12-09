@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
+  ChromeHold,
   chooseHoldEndpoint,
   createChromeHoldEnvironment,
   openHoldSocket,
@@ -12,6 +13,7 @@ import {
   parseHoldCall,
   sendHoldCall,
 } from "./chrome-hold.ts";
+import { DotQueueRunner } from "./dot-queue-runner.ts";
 
 class HeardProgress extends ReplyListener {
   readonly lines: string[] = [];
@@ -381,5 +383,77 @@ describe("createChromeHoldEnvironment", () => {
     expect(commandEnvironment.BRIDGE_WEBHOOK_URL).toBe(
       "https://hooks.example.com/secret",
     );
+  });
+});
+
+describe("parseHoldCall dot", () => {
+  test("reads a Dot queue call with the Chrome address", () => {
+    const dotCall = parseHoldCall(
+      JSON.stringify({
+        kind: "dot",
+        address: { debugPort: 9333, provider: "chatgpt" },
+        dot: { name: "add", prompt: "Check the mail." },
+      }),
+    );
+
+    expect(dotCall.kind).toBe("dot");
+    expect(dotCall.address).toEqual({ debugPort: 9333, provider: "chatgpt" });
+    expect(dotCall.dot).toEqual({ name: "add", prompt: "Check the mail." });
+  });
+
+  test.each([
+    ["a path as the task id", { name: "status", task: "../../x" }],
+    ["no action", undefined],
+    ["an unknown action", { name: "explode" }],
+  ])("refuses a Dot call with %s", (_caseName, badAction) => {
+    const dotLine = JSON.stringify({
+      kind: "dot",
+      address: {},
+      dot: badAction,
+    });
+
+    expect(() => parseHoldCall(dotLine)).toThrow();
+  });
+
+  test("refuses a Dot call that names a Chrome that is not on this computer", () => {
+    const dotLine = JSON.stringify({
+      kind: "dot",
+      address: { cdpUrl: "http://example.com:9333" },
+      dot: { name: "list" },
+    });
+
+    expect(() => parseHoldCall(dotLine)).toThrow("not on this computer");
+  });
+});
+
+describe("ChromeHold dot calls", () => {
+  test("answers a Dot call from the queue without opening Chrome", async () => {
+    const askedActions: string[] = [];
+    const queue = Object.create(DotQueueRunner.prototype) as DotQueueRunner;
+
+    queue.answerDotCall = async function answerFromMemory(action) {
+      askedActions.push(action.name);
+
+      return { tasks: [] };
+    };
+
+    const hold = new ChromeHold(queue);
+    // No Chrome listens on this port, so a call that opened one would fail.
+    const answer = await hold.runHoldCall({
+      kind: "dot",
+      address: { debugPort: 1 },
+      dot: { name: "list" },
+    });
+
+    expect(answer).toEqual({ tasks: [] });
+    expect(askedActions).toEqual(["list"]);
+  });
+
+  test("refuses a Dot call that has no action", async () => {
+    const hold = new ChromeHold(Object.create(DotQueueRunner.prototype));
+
+    await expect(
+      hold.runHoldCall({ kind: "dot", address: {} }),
+    ).rejects.toThrow("Dot call it could not read");
   });
 });

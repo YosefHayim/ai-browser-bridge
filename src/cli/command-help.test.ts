@@ -30,3 +30,18 @@ describe("getCommandHelp thread", () => {
     expect(help).toContain("--markdown");
   });
 });
+
+describe("getCommandHelp dot", () => {
+  test("lists every dot action and the ask --dot flags", () => {
+    const dotHelp = getCommandHelp("dot");
+    const askHelp = getCommandHelp("ask");
+
+    for (const action of ["add", "wait", "list", "resume", "remove", "clear"]) {
+      expect(dotHelp).toContain(`bridge dot ${action}`);
+    }
+
+    expect(askHelp).toContain("--dot");
+    expect(askHelp).not.toContain("8 seconds");
+    expect(askHelp).not.toContain("quiet");
+  });
+});

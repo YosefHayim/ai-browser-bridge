@@ -67,8 +67,6 @@ export interface AskTarget {
   reasoning?: string;
   stop?: boolean;
   mode?: string;
-  // ChatGPT only: send to Dot's own page, never a new or chosen chat.
-  dot?: boolean;
   tools?: AskTools;
 }
 

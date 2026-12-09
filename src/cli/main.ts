@@ -22,6 +22,7 @@ import { runAskMany } from "./commands/ask-many.ts";
 import { runAskSeries } from "./commands/ask-series.ts";
 import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
 import { runDoctor } from "./commands/doctor.ts";
+import { runDot, runDotAsk } from "./commands/dot.ts";
 import { runProjects } from "./commands/projects.ts";
 import { runRetry } from "./commands/retry.ts";
 import { runSkill } from "./commands/skill.ts";
@@ -74,6 +75,12 @@ async function main(): Promise<void> {
       return;
     }
     case "ask":
+      // ask --dot is dot add and dot wait in one call.
+      if (invocation.flags.dot == true) {
+        await runDotAsk(invocation.flags, pickPromptInvocation(invocation));
+        return;
+      }
+
       await runAsk(
         invocation.flags,
         pickPromptInvocation(invocation),
@@ -97,6 +104,9 @@ async function main(): Promise<void> {
       return;
     case "wait":
       await runWait(invocation.flags, invocation.positionals);
+      return;
+    case "dot":
+      await runDot(invocation.flags, invocation.positionals);
       return;
     case "projects":
       await runProjects(invocation.flags, invocation.positionals);

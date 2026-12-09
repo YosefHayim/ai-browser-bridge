@@ -1,7 +1,13 @@
 // Defines a Chrome tab and wraps one Playwright page as that tab.
 // The rest of the bridge uses this tab and never talks to Playwright directly.
 
-import type { Locator, Page } from "playwright-core";
+import type { Locator, Page, WebSocket } from "playwright-core";
+
+// One frame the page received on a websocket. Playwright gives a string for a
+// text frame and a Buffer for a binary one.
+export type WebSocketFrame = string | Buffer;
+
+export type StopListening = () => void;
 
 export interface ChromeTab {
   url(): string;
@@ -19,6 +25,15 @@ export interface ChromeTab {
     clickSelectors: readonly string[],
     paths: readonly string[],
   ): Promise<boolean>;
+  // Brings the tab to the front, so a click on it is not held back.
+  bringToFront?(): Promise<void>;
+  // Hears every frame the page receives on a wss websocket of this host, also
+  // on sockets the page opens later. Call it before the page opens its sockets.
+  // The returned function stops the listening.
+  onWebSocketFrame?(
+    socketHost: string,
+    listener: (frame: WebSocketFrame) => void,
+  ): StopListening;
   evaluate<Argument, Expected>(
     browserFunction: (argument: Argument) => Expected | Promise<Expected>,
     argument?: Argument,
@@ -195,6 +210,55 @@ export class PlaywrightTab implements ChromeTab {
     return await evaluate(browserFunction, argument);
   }
 
+  async bringToFront(): Promise<void> {
+    await this.page.bringToFront();
+  }
+
+  // Playwright's page fires "websocket" for each socket, and each socket fires
+  // "framereceived" for each frame. See https://playwright.dev/docs/api/class-websocket
+  onWebSocketFrame(
+    socketHost: string,
+    listener: (frame: WebSocketFrame) => void,
+  ): StopListening {
+    const page = this.page;
+    const listenedSockets = new Map<
+      WebSocket,
+      (frame: { payload: WebSocketFrame }) => void
+    >();
+    let hasStopped = false;
+
+    function listenToSocket(socket: WebSocket): void {
+      const isWantedSocket = isSecureSocketOfHost(socket.url(), socketHost);
+
+      if (isWantedSocket == false) return;
+
+      function passFrame(frame: { payload: WebSocketFrame }): void {
+        if (hasStopped) return;
+
+        listener(frame.payload);
+      }
+
+      listenedSockets.set(socket, passFrame);
+      socket.on("framereceived", passFrame);
+      socket.once("close", function forgetClosedSocket() {
+        listenedSockets.delete(socket);
+      });
+    }
+
+    page.on("websocket", listenToSocket);
+
+    return function stopListening(): void {
+      hasStopped = true;
+      page.off("websocket", listenToSocket);
+
+      for (const [socket, passFrame] of listenedSockets) {
+        socket.off("framereceived", passFrame);
+      }
+
+      listenedSockets.clear();
+    };
+  }
+
   async close(): Promise<void> {
     await this.page.close();
   }
@@ -246,6 +310,22 @@ export class PlaywrightTab implements ChromeTab {
 
     return undefined;
   }
+}
+
+// The address is read as an address, so a name that only contains the host,
+// such as "ws.chatgpt.com.example.net", is never taken for it.
+export function isSecureSocketOfHost(
+  socketUrl: string,
+  socketHost: string,
+): boolean {
+  const canReadUrl = URL.canParse(socketUrl);
+
+  if (canReadUrl == false) return false;
+
+  const parsedUrl = new URL(socketUrl);
+  const isSecureSocket = parsedUrl.protocol == "wss:";
+
+  return isSecureSocket && parsedUrl.hostname == socketHost;
 }
 
 // Playwright throws this when the page navigates during an evaluate call.

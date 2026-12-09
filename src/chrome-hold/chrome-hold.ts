@@ -19,8 +19,13 @@ import {
   type DetachedAsk,
   pickDetachedAsk,
 } from "@/chat/detached-ask-chatgpt.ts";
+import {
+  defaultDotTaskTimeoutMilliseconds,
+  openDotSession,
+} from "@/chat/dot-task.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { webhookUrlVariable } from "@/cli/settings.ts";
+import { realReplyClock } from "@/common/wait-clock.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import {
   isExactConversationId,
@@ -42,6 +47,12 @@ import {
 } from "@/providers/design/design-action.ts";
 import { pickFlowAction } from "@/providers/flow/flow-action.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { type DotHoldAction, pickDotHoldAction } from "./dot-hold-call.ts";
+import {
+  DotQueueRunner,
+  getDotQueueFolder,
+  pickDotPacingMilliseconds,
+} from "./dot-queue-runner.ts";
 import type {
   AskLimits,
   HeldAsk,
@@ -72,12 +83,28 @@ const askTabLimit = 3;
 export class ChromeHold {
   private connectingBrowser: Promise<AttachedChrome> | undefined;
   private readonly siteLanes = new SiteLanes(askTabLimit);
+  readonly dotQueue: DotQueueRunner;
+
+  // The Dot queue runs in this hold. A test passes a runner of its own.
+  constructor(dotQueue?: DotQueueRunner) {
+    this.dotQueue = dotQueue ?? this.createDotQueue();
+  }
 
   async runHoldCall(
     call: HoldCall,
     listener?: ReplyListener,
     pauseSignal?: AbortSignal,
   ): Promise<unknown> {
+    // Queue calls are answered from memory and the queue's files. They take no
+    // lane and open no Chrome, so a waiting command never queues behind a task.
+    if (call.kind == "dot") {
+      if (call.dot == null) {
+        throw new Error("Chrome hold received a Dot call it could not read.");
+      }
+
+      return await this.dotQueue.answerDotCall(call.dot, call.address);
+    }
+
     const usesSeparateTab =
       call.kind == "ask" && call.ask?.limits.separateTab == true;
     const turn = await this.siteLanes.takeTurn(
@@ -98,6 +125,35 @@ export class ChromeHold {
     } finally {
       turn.finish();
     }
+  }
+
+  // The queue sends one task at a time. Its typing takes the ChatGPT lane for
+  // that short step only, and the long wait for Dot holds no lane.
+  private createDotQueue(): DotQueueRunner {
+    const hold = this;
+
+    async function sendInChatGptLane(
+      sendWork: () => Promise<void>,
+    ): Promise<void> {
+      const turn = await hold.siteLanes.takeTurn("chatgpt", false);
+
+      try {
+        await sendWork();
+      } finally {
+        turn.finish();
+      }
+    }
+
+    return new DotQueueRunner(getDotQueueFolder(), {
+      clock: realReplyClock,
+      timeoutMs: defaultDotTaskTimeoutMilliseconds,
+      pickPacingMilliseconds: pickDotPacingMilliseconds,
+      async openSession(address) {
+        const browser = await hold.openBrowser(address);
+
+        return await openDotSession(browser, sendInChatGptLane, realReplyClock);
+      },
+    });
   }
 
   // Calls that arrive together share one connect, so Chrome opens once.
@@ -303,6 +359,22 @@ export async function getReplyStatusThroughChromeHold(
   const holdAnswer = await callThroughChromeHold(call, undefined, stopSignal);
 
   return pickReplyStatus(holdAnswer.heldMessage);
+}
+
+// Dot queue calls are answered by the hold from memory, so the stop signal is
+// all they need besides the action.
+export async function callDotThroughChromeHold(
+  address: HoldAddress,
+  dotAction: DotHoldAction,
+  stopSignal?: AbortSignal,
+): Promise<unknown> {
+  const holdAnswer = await callThroughChromeHold(
+    { kind: "dot", address, dot: dotAction },
+    undefined,
+    stopSignal,
+  );
+
+  return holdAnswer.heldMessage;
 }
 
 export async function callThroughChromeHold(
@@ -636,14 +708,12 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const reasoning = pickOptionalString(askTargetFields, "reasoning");
   const mode = pickOptionalString(askTargetFields, "mode");
   const stop = askTargetFields["stop"] == true;
-  const dot = askTargetFields["dot"] == true;
 
   if (query != null) target.query = query;
   if (model != null) target.model = model;
   if (reasoning != null) target.reasoning = reasoning;
   if (mode != null && mode.length > 0) target.mode = mode;
   if (stop) target.stop = true;
-  if (dot) target.dot = true;
 
   const tools = pickAskTools(askTargetFields["tools"]);
 
@@ -700,6 +770,10 @@ export function parseHoldCall(callLine: string): HoldCall {
       address,
       action: pickProjectAction(callFields["action"]),
     };
+  }
+
+  if (callKind == "dot") {
+    return { kind: "dot", address, dot: pickDotHoldAction(callFields["dot"]) };
   }
 
   if (callKind == "desk") {

@@ -5,7 +5,6 @@ import { describe, expect, test, vi } from "vitest";
 import type { CliOptionValues } from "../parse-args.ts";
 import {
   pickAskConversation,
-  refuseDotFlags,
   refuseExtraAskFlags,
   saveAskReply,
 } from "./ask.ts";
@@ -112,57 +111,6 @@ describe("pickAskConversation", () => {
         createAskFlags({ conversation: "kept", startNew: true }),
       ),
     ).toThrow("either --new or --conversation");
-  });
-});
-
-describe("refuseDotFlags", () => {
-  test("lets a plain Dot ask through", () => {
-    expect(() =>
-      refuseDotFlags(createAskFlags({ dot: true }), "Hello"),
-    ).not.toThrow();
-    expect(() =>
-      refuseDotFlags(
-        createAskFlags({ dot: true, provider: "chatgpt" }),
-        "Hello",
-      ),
-    ).not.toThrow();
-  });
-
-  test("does nothing when --dot is not set", () => {
-    expect(() =>
-      refuseDotFlags(
-        createAskFlags({ provider: "claude", startNew: true }),
-        "Hi",
-      ),
-    ).not.toThrow();
-  });
-
-  test.each([
-    [{ provider: "claude" }, "--dot stays on ChatGPT."],
-    [
-      { startNew: true },
-      "--dot opens Dot's own page, so it does not take --new or --conversation.",
-    ],
-    [
-      { conversation: "abc" },
-      "--dot opens Dot's own page, so it does not take --new or --conversation.",
-    ],
-    [{ detach: true }, "--dot does not work with --detach yet."],
-    [{ model: "GPT" }, "--dot does not take --model."],
-    [
-      { search: true, file: ["a.txt"] },
-      "--dot does not take --file, --search.",
-    ],
-  ])("refuses --dot with %j", (extraFlags, message) => {
-    expect(() =>
-      refuseDotFlags(createAskFlags({ dot: true, ...extraFlags }), "Hello"),
-    ).toThrow(message);
-  });
-
-  test("refuses --dot with no prompt", () => {
-    expect(() =>
-      refuseDotFlags(createAskFlags({ dot: true }), undefined),
-    ).toThrow("ask --dot needs a prompt.");
   });
 });
 

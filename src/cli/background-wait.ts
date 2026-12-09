@@ -17,6 +17,8 @@ const ownerOnlyFileMode = 0o600;
 
 export interface BackgroundWaitRequest {
   conversation: string;
+  // The words after "bridge" that start the wait. A Dot task uses ["dot", "wait"].
+  commandWords?: readonly string[];
   timeoutMs?: number;
   answerPath?: string;
   noticeTargets: ReplyNoticeTargets;
@@ -62,8 +64,11 @@ export async function startBackgroundWait(
   return logPath;
 }
 
-function listWaitArguments(waitRequest: BackgroundWaitRequest): string[] {
-  const waitArguments = [...listBridgeEntry(), "wait"];
+export function listWaitArguments(
+  waitRequest: BackgroundWaitRequest,
+): string[] {
+  const commandWords = waitRequest.commandWords ?? ["wait"];
+  const waitArguments = [...listBridgeEntry(), ...commandWords];
   const { timeoutMs, answerPath, noticeTargets, settings } = waitRequest;
 
   if (timeoutMs != null) waitArguments.push(`--timeout=${timeoutMs}`);

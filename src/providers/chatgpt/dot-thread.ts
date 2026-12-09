@@ -1,14 +1,8 @@
 // Reads Dot's page. Dot is ChatGPT's one ongoing thread, shown at /dots/<id>.
-// Each message is an article with a data-message-id. Our messages carry the
-// "self" class. Dot's own carry data-dot-message. A Dot message may end with reply chips.
-
-export interface DotMessage {
-  // The page's own id for this message, "" when the page gives none.
-  id: string;
-  isOurs: boolean;
-  text: string;
-  choices: string[];
-}
+// The messages and the end of a turn come from ChatGPT's backend in dot-room.ts
+// and dot-live-state.ts. This file keeps what only the page can tell: the id in
+// the sidebar, the message box and Send button the bridge types into, and a
+// human check that stops the page.
 
 export const DOT_COMPOSER_SELECTOR =
   'div[contenteditable="true"][aria-label="Message"]';
@@ -31,100 +25,15 @@ export function getDotPageId(): string {
 
 // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
 // Keep every helper inline so no nested named function is rewritten during bundling.
-export function isDotWorking(): boolean {
-  const typingIndicator = document.querySelector(
-    '.typing-indicator[data-visible="true"]',
+// A "Just a moment" page or a challenge frame means the site wants a person to
+// pass a check. The bridge never tries to pass it.
+export function isHumanCheckShown(): boolean {
+  const pageTitle = document.title.toLowerCase();
+  const hasCheckTitle = pageTitle.includes("just a moment");
+  const checkFrame = document.querySelector(
+    'iframe[src*="challenges.cloudflare.com"]',
   );
+  const hasCheckFrame = checkFrame != null;
 
-  return typingIndicator != null;
-}
-
-// Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-// Keep every helper inline so no nested named function is rewritten during bundling.
-// The text keeps one line per paragraph or list item. Chip labels sit inside the
-// message too, so the text comes from the markdown blocks and not from the whole bubble.
-export function getDotMessages(): DotMessage[] {
-  const messages: DotMessage[] = [];
-  const messageNodes = document.querySelectorAll("article.message-row");
-  const blockSelector = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr";
-
-  for (const messageNode of messageNodes) {
-    const contentNode = messageNode.querySelector(".message-content");
-
-    if (contentNode == null) continue;
-
-    const id = messageNode.getAttribute("data-message-id") ?? "";
-    const isOurs = messageNode.classList.contains("self");
-    const lines: string[] = [];
-    const markdownNodes = contentNode.querySelectorAll(
-      "[data-markdown-text-style]",
-    );
-
-    for (const markdownNode of markdownNodes) {
-      const outerMarkdown = markdownNode.parentElement?.closest(
-        "[data-markdown-text-style]",
-      );
-
-      if (outerMarkdown != null) continue;
-
-      const blockNodes = markdownNode.querySelectorAll(blockSelector);
-      let leafBlockCount = 0;
-
-      for (const blockNode of blockNodes) {
-        if (blockNode.querySelector(blockSelector) != null) continue;
-
-        const blockText = (blockNode.textContent ?? "").trim();
-
-        if (blockText.length == 0) continue;
-
-        lines.push(blockText);
-        leafBlockCount += 1;
-      }
-
-      const hasNoBlocks = leafBlockCount == 0;
-
-      if (hasNoBlocks) lines.push((markdownNode.textContent ?? "").trim());
-    }
-
-    const hasNoMarkdown = markdownNodes.length == 0;
-
-    if (hasNoMarkdown) lines.push((contentNode.textContent ?? "").trim());
-
-    const choices: string[] = [];
-    const chipNodes = contentNode.querySelectorAll(
-      "button[data-option-picker-choice]",
-    );
-
-    for (const chipNode of chipNodes) {
-      const labelNode = chipNode.querySelector(".message-bubble-label");
-      let chipText = chipNode.textContent ?? "";
-
-      if (labelNode != null) chipText = labelNode.textContent ?? "";
-
-      choices.push(chipText.trim());
-    }
-
-    messages.push({ id, isOurs, text: lines.join("\n"), choices });
-  }
-
-  return messages;
-}
-
-// Dot may post several bubbles for one prompt: a short "checking…" line, then
-// the full answer. The answer is the last Dot bubble after our message. Bubbles
-// before our message are Dot's own posts and are never the answer.
-export function pickDotAnswer(
-  messages: readonly DotMessage[],
-  promptIndex: number,
-): DotMessage | null {
-  for (let index = messages.length - 1; index > promptIndex; index -= 1) {
-    const message = messages[index];
-
-    if (message == null) continue;
-    if (message.isOurs) continue;
-
-    return message;
-  }
-
-  return null;
+  return hasCheckTitle || hasCheckFrame;
 }

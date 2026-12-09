@@ -10,7 +10,6 @@ import {
   createChatAsk,
   defaultReplyTimeoutMilliseconds,
 } from "@/chat/ask-chatgpt.ts";
-import { askDot } from "@/chat/ask-dot.ts";
 import { askSite } from "@/chat/ask-site.ts";
 import { sendDetachedChatGptPrompt } from "@/chat/detached-ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
@@ -73,6 +72,12 @@ export async function runHoldWork(
     return await runDesignAction(page, call.designAction);
   }
 
+  if (call.kind == "dot") {
+    throw new Error(
+      "The Dot queue answers its own calls. Chrome work never runs one.",
+    );
+  }
+
   const provider = openNamedSite(call.address.provider);
 
   if (call.kind == "desk" && call.desk?.name == "setup-connector") {
@@ -115,16 +120,6 @@ export async function runHoldWork(
       call.ask.limits.timeoutMs,
       listener,
     );
-
-    if (call.ask.target.dot == true) {
-      if (provider.id != "chatgpt") throw new Error("--dot stays on ChatGPT.");
-
-      if (call.ask.limits.detach == true) {
-        throw new Error("--dot does not work with --detach.");
-      }
-
-      return await askDot(browser, ask);
-    }
 
     if (provider.id != "chatgpt") {
       if (call.ask.limits.detach == true) {
