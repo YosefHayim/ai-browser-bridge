@@ -191,3 +191,19 @@ describe("runHoldWork thread of an unsaved chat", () => {
     expect(browser.calledTabMethods).toEqual(["findOpenPage"]);
   });
 });
+
+describe("runHoldWork dot", () => {
+  test("never runs a Dot queue call as Chrome work", async () => {
+    const browser = new OpenTabsChrome([]);
+    const dotCall: HoldCall = {
+      kind: "dot",
+      address: {},
+      dot: { name: "list" },
+    };
+
+    await expect(runHoldWork(browser, dotCall, undefined)).rejects.toThrow(
+      "The Dot queue answers its own calls.",
+    );
+    expect(browser.calledTabMethods).toEqual([]);
+  });
+});

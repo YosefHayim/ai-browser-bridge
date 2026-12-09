@@ -51,6 +51,7 @@ if (existingHold != null) {
 
 const hold = new ChromeHold();
 const startedVersion = await getInstalledPackageVersion();
+hold.dotQueue.onIdle(leaveWhenRetiredAndIdle);
 let activeCallCount = 0;
 let isRetiring = false;
 const server = createServer(acceptHeldAsk);
@@ -68,6 +69,10 @@ try {
 // user, administrators, and the system connect to it to send requests.
 if (!isNamedPipe) await chmod(socketPath, ownerOnlySocketMode);
 
+// A task that was working when the last hold stopped is watched again. Nothing
+// new is sent until a command adds a task, resumes the queue, or waits.
+void hold.dotQueue.resumeWatching().catch(function keepHoldRunning() {});
+
 function acceptHeldAsk(socket: Socket): void {
   activeCallCount += 1;
   void answerHeldAsk(socket).finally(finishCall);
@@ -75,8 +80,15 @@ function acceptHeldAsk(socket: Socket): void {
 
 function finishCall(): void {
   activeCallCount -= 1;
+  leaveWhenRetiredAndIdle();
+}
 
-  const isRetiredAndIdle = isRetiring && activeCallCount == 0;
+// The Dot queue is not a socket call, but it is work too: a hold that sends a
+// task to Dot never leaves in the middle of it.
+function leaveWhenRetiredAndIdle(): void {
+  const isQueueBusy = hold.dotQueue.isBusy();
+  const isRetiredAndIdle =
+    isRetiring && activeCallCount == 0 && isQueueBusy == false;
 
   if (isRetiredAndIdle) process.exit(0);
 }
@@ -89,6 +101,8 @@ async function retireHold(): Promise<void> {
 
   isRetiring = true;
   server.close();
+  // A newer hold takes over the queue, so the lock is freed here.
+  await hold.dotQueue.retire();
 
   if (!isNamedPipe) await rm(socketPath, { force: true });
 }
@@ -116,7 +130,13 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
     });
     const installedVersion = await getInstalledPackageVersion();
 
-    if (isHoldOutdated(startedVersion, installedVersion)) {
+    // A hold that sends or watches a Dot task keeps running its old code until
+    // the task ends, so the task is not cut off.
+    const mustRetire =
+      isHoldOutdated(startedVersion, installedVersion) &&
+      hold.dotQueue.isBusy() == false;
+
+    if (mustRetire) {
       await retireHold();
       sendHoldAnswer(socket, { holdOutdated: true });
       // Leaving before the socket closes could drop the answer.
