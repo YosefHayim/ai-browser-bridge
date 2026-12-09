@@ -4,9 +4,9 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import type { ReplyClock } from "@/common/wait-clock.ts";
 import type { ReplyStatus } from "@/providers/chatgpt/reply-status.ts";
 import {
-  type ReplyClock,
   type ReplyStatusReader,
   reportWaitEnding,
   waitForReply,
@@ -333,5 +333,21 @@ describe("reportWaitEnding", () => {
       canSeeFailure: false,
     });
     expect(process.exitCode).toBe(124);
+  });
+
+  test("tells a Dot task to run bridge dot wait again after a timeout", async () => {
+    const warnings = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await reportWaitEnding(
+      "0123456789ab",
+      { kind: "timeout", canSeeFailure: true },
+      undefined,
+      false,
+      "bridge dot wait",
+    );
+
+    expect(String(warnings.mock.calls[0]?.[0])).toContain(
+      "Run bridge dot wait 0123456789ab again.",
+    );
   });
 });

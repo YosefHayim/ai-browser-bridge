@@ -55,6 +55,12 @@ export function createIdleTab(
   if (replacements.setInputFiles != null) {
     tab.setInputFiles = replacements.setInputFiles;
   }
+  if (replacements.bringToFront != null) {
+    tab.bringToFront = replacements.bringToFront;
+  }
+  if (replacements.onWebSocketFrame != null) {
+    tab.onWebSocketFrame = replacements.onWebSocketFrame;
+  }
   if (replacements.evaluate != null) tab.evaluate = replacements.evaluate;
   if (replacements.close != null) tab.close = replacements.close;
 

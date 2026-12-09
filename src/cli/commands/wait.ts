@@ -1,7 +1,6 @@
 // Runs the wait command: asks the Chrome hold again and again where a ChatGPT
 // reply stands, and ends when the reply is done, has failed, or time runs out.
 
-import { setTimeout as pauseFor } from "node:timers/promises";
 import {
   getReplyStatusThroughChromeHold,
   type HoldCall,
@@ -20,6 +19,7 @@ import {
   removeControlCharacters,
   removeTerminalControls,
 } from "@/common/terminal-controls.ts";
+import { type ReplyClock, realReplyClock } from "@/common/wait-clock.ts";
 import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ReplyStatus } from "@/providers/chatgpt/reply-status.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
@@ -42,25 +42,6 @@ const longestReadFailureStreak = 5;
 const failedReplyExitCode = 2;
 // The exit code the timeout command uses, so scripts can tell a timeout apart.
 const timeoutExitCode = 124;
-
-export interface ReplyClock {
-  now(): number;
-  pause(milliseconds: number, stopSignal?: AbortSignal): Promise<void>;
-}
-
-export const realReplyClock: ReplyClock = {
-  now() {
-    return Date.now();
-  },
-  async pause(milliseconds, stopSignal) {
-    if (stopSignal == null) {
-      await pauseFor(milliseconds);
-      return;
-    }
-
-    await pauseFor(milliseconds, undefined, { signal: stopSignal });
-  },
-};
 
 // canSeeFailure on a timeout says whether a tab of the chat was open the last
 // time the reply was seen on its way. Without one a failed reply looks slow.
@@ -269,6 +250,7 @@ export async function reportWaitEnding(
   waitEnding: WaitEnding,
   answerPath: string | undefined,
   asJson: boolean,
+  rerunCommand = "bridge wait",
 ): Promise<FinishedReply> {
   const finishedReply: FinishedReply = {
     conversation: conversationId,
@@ -336,7 +318,7 @@ export async function reportWaitEnding(
     case "timeout": {
       process.exitCode = timeoutExitCode;
 
-      let timeoutNotice = `Timed out waiting for ${conversationId}. Run bridge wait ${conversationId} again.`;
+      let timeoutNotice = `Timed out waiting for ${conversationId}. Run ${rerunCommand} ${conversationId} again.`;
 
       if (waitEnding.canSeeFailure == false) {
         timeoutNotice +=
