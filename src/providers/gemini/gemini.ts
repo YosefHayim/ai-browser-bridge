@@ -4,8 +4,7 @@
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   BrowserChat,
-  clickListedModel,
-  getListedModelNames,
+  type ListedModelClick,
 } from "@/providers/shared-page/browser-chat.ts";
 
 export const gemini = new BrowserChat({
@@ -54,6 +53,16 @@ export const gemini = new BrowserChat({
         }
 
         if (answerNode.closest(userSelector) != null) continue;
+
+        // The action row (Copy, Good response) arrives when the answer is finished.
+        const responseNode = answerNode.closest("model-response");
+
+        if (responseNode == null) continue;
+
+        const hasActionRow =
+          responseNode.querySelector("message-actions") != null;
+
+        if (hasActionRow == false) continue;
 
         reply = window.bridgeReadAnswerWords(answerNode);
 
@@ -209,21 +218,71 @@ export const gemini = new BrowserChat({
     },
     fileSelector: 'input[type="file"]',
   },
+  // The mode picker is the model menu. The page has other menus, such as
+  // Upload files, so the choices are read only inside the mode menu.
   modelMenu: {
-    selectedSelector: 'button[aria-label*="model" i]',
-    openSelectors: [
-      'button[aria-label^="Open mode picker"]',
-      'button[aria-label*="model" i]',
-      'button[aria-label*="Model" i]',
-      '[data-test-id="model-selector"]',
-      'button:has-text("Gemini")',
-      'button:has-text("Flash")',
-      'button:has-text("Pro")',
-    ],
-    // The commas are the selector the Gemini page already uses.
-    choiceSelector:
-      '[role="menu"], [role="listbox"], mat-menu-panel [role="menuitem"], [role="menu"], [role="listbox"], mat-menu-panel [role="option"]',
-    getNames: getListedModelNames,
-    clickName: clickListedModel,
+    selectedSelector: 'button[aria-label^="Open mode picker"]',
+    openSelectors: ['button[aria-label^="Open mode picker"]'],
+    choiceSelector: '[data-test-id="gem-mode-menu"] [role="menuitemradio"]',
+    getNames: getGeminiModeNames,
+    clickName: clickGeminiMode,
   },
 });
+
+// Each mode shows its name, then a short line under it, as "Auto" and
+// "Adapts to your needs". A mode this account cannot use shows a lock and
+// opens an upgrade offer, so its name says "(locked)".
+function getGeminiModeNames(choiceSelector: string): string[] {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const names: string[] = [];
+  const modeNodes = document.querySelectorAll(choiceSelector);
+  var modeName = "";
+
+  for (const modeNode of modeNodes) {
+    const nameNode = modeNode.querySelector("gem-menu-item-content span");
+
+    if (nameNode == null) continue;
+
+    modeName = (nameNode.textContent ?? "").trim();
+
+    const isModeNameBlank = modeName.length == 0;
+
+    if (isModeNameBlank) continue;
+
+    const isLocked =
+      modeNode.querySelector('mat-icon[fonticon="lock"]') != null;
+
+    if (isLocked) modeName += " (locked)";
+
+    names.push(modeName);
+  }
+
+  return names;
+}
+
+function clickGeminiMode(listedClick: ListedModelClick): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const modeNodes = document.querySelectorAll(listedClick.choiceSelector);
+  var modeName = "";
+
+  for (const modeNode of modeNodes) {
+    const nameNode = modeNode.querySelector("gem-menu-item-content span");
+
+    if (nameNode == null) continue;
+
+    modeName = (nameNode.textContent ?? "").trim();
+
+    // A locked mode is listed as "<name> (locked)", so its bare name never
+    // matches here. chooseListedModel refuses it before any click.
+    if (modeName != listedClick.choiceName) continue;
+    if (modeNode instanceof HTMLElement == false) continue;
+
+    modeNode.click();
+
+    return true;
+  }
+
+  return false;
+}

@@ -785,6 +785,10 @@ export class BrowserChat implements ChatSite {
 }
 
 const MODEL_LIST_PAUSE_MILLISECONDS = 300;
+// A site's getNames adds this to a choice the account cannot use, such as a
+// Gemini mode behind an upgrade. Its page functions repeat the words, because
+// Playwright runs them in the page, where this file is not loaded.
+const LOCKED_CHOICE_SUFFIX = " (locked)";
 
 // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
 // Keep every helper inline so no nested named function is rewritten during bundling.
@@ -953,28 +957,57 @@ export async function chooseListedModel(
     throw new Error(`Could not open the ${label} model list.`);
   }
 
-  // The menu paints after the click. Reading immediately sees an empty list.
+  // The menu paints after the click, and Gemini adds its other rows a moment
+  // after the first one. Read until the asked name shows, or the wait ends.
   const readDeadline = Date.now() + 2_000;
+  const lockedChoiceName = `${choiceName.trim()}${LOCKED_CHOICE_SUFFIX}`;
   var names = await page.evaluate(menu.getNames, menu.choiceSelector);
   var choices = pickMenuNames(names);
+  var chosenName = pickListedMenuName(choices, choiceName);
+  var lockedName = pickListedMenuName(choices, lockedChoiceName);
 
-  while (choices.length == 0 && Date.now() < readDeadline) {
+  while (Date.now() < readDeadline) {
+    const isAskedNameShown = chosenName != null || lockedName != null;
+
+    if (isAskedNameShown) break;
+
     await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
     names = await page.evaluate(menu.getNames, menu.choiceSelector);
     choices = pickMenuNames(names);
+    chosenName = pickListedMenuName(choices, choiceName);
+    lockedName = pickListedMenuName(choices, lockedChoiceName);
   }
 
-  const chosenName = pickListedMenuName(choices, choiceName);
   const isChoiceListEmpty = choices.length == 0;
 
   if (isChoiceListEmpty) {
     throw new Error(`Could not read the model list on this ${label} page.`);
   }
 
-  if (chosenName == null) {
+  const available = choices.join(", ");
+  var isLockedChoice = lockedName != null;
+
+  if (chosenName != null && chosenName.endsWith(LOCKED_CHOICE_SUFFIX)) {
+    isLockedChoice = true;
+  }
+
+  // Clicking a locked choice opens an upgrade offer instead of switching.
+  if (isLockedChoice) {
     await page.clickFirst(menu.openSelectors);
 
-    const available = choices.join(", ");
+    const lockedChoice = lockedName ?? chosenName ?? choiceName;
+    const lockedChoiceTitle = lockedChoice.slice(
+      0,
+      -LOCKED_CHOICE_SUFFIX.length,
+    );
+
+    throw new Error(
+      `${lockedChoiceTitle} is locked on this ${label} account. Pick a choice without "(locked)". Available models: ${available}.`,
+    );
+  }
+
+  if (chosenName == null) {
+    await page.clickFirst(menu.openSelectors);
 
     throw new Error(
       `Could not choose ${choiceName} on this ${label} page. Available models: ${available}.`,
@@ -987,6 +1020,9 @@ export async function chooseListedModel(
   });
 
   if (clicked == false) {
+    // An open menu would catch the prompt the next step types.
+    await page.clickFirst(menu.openSelectors);
+
     throw new Error(`Could not choose ${chosenName} on this ${label} page.`);
   }
 

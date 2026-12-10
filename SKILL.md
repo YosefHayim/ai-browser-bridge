@@ -34,7 +34,9 @@ bridge ask --new --out answer.md "write the long report"
 Never print a long answer into your context. Save it: `ask --out <file>` (prints only `{ provider, file, conversationUrl }`), `ask-many --out <folder>`, or `thread --last --out <file>`. Then read the file in parts.
 
 - `--provider` takes chatgpt (default), claude, gemini, grok, perplexity, deepseek, duck, or arena.
-- `--model` and `--reasoning` pick a choice shown on the ChatGPT page. Arena also takes `--model`. Claude takes `--reasoning` too: it picks the Effort level (Low, Medium, High, Extra, Max), and an unknown level lists the shown ones. The level stays set on the account, so a later ask without `--reasoning` uses it too.
+- `--model` works on every site but DeepSeek and takes a name shown on that page; an unknown name lists the shown ones. On Grok it picks the mode, such as Auto, Fast, Expert or Heavy. On Gemini it picks a choice in the mode picker; a choice listed with "(locked)" cannot be used on this account, so pick another. An ask-many task takes the same name in its "model" field.
+- `--mode` is Arena only: direct (the default), battle, side-by-side or agent. Battle and side-by-side show the Compare page with two answers.
+- `--reasoning` picks a choice shown on the ChatGPT page. Claude takes `--reasoning` too: it picks the Effort level (Low, Medium, High, Extra, Max), and an unknown level lists the shown ones. The level stays set on the account, so a later ask without `--reasoning` uses it too.
 - `--search`, `--image`, and `--research` turn on a site's tool when that site has it.
 - Send only the new instruction. A prompt that mostly repeats the open thread is refused.
 

@@ -74,14 +74,14 @@ Notes on `wait`:
 | ----------------- | ------------ | ----------------------------------------------------------------------- |
 | ChatGPT (default) | `chatgpt`    | `--model`, `--reasoning`, `--file`, `--search`, `--image`, `--research` |
 | Claude            | `claude`     | `--model`, `--reasoning` (Effort), `--file`                             |
-| Gemini            | `gemini`     | `--file`, `--search`, `--image`                                         |
-| Grok              | `grok`       | `--file`, `--image`                                                     |
-| Perplexity        | `perplexity` | `--file`, `--search`, `--research`                                      |
+| Gemini            | `gemini`     | `--model` (mode picker), `--file`, `--search`, `--image`                |
+| Grok              | `grok`       | `--model` (mode, such as Fast or Expert), `--file`, `--image`           |
+| Perplexity        | `perplexity` | `--model`, `--file`, `--search`, `--research`                           |
 | DeepSeek          | `deepseek`   | `--file`, `--search`, `--research` (DeepThink)                          |
-| Duck.ai           | `duck`       | `--file` (image or PDF), `--search` or `--image`                        |
-| Arena (Chat)      | `arena`      | `--model`, `--file` (png, jpg, webp), `--search` or `--image`           |
+| Duck.ai           | `duck`       | `--model`, `--file` (image or PDF), `--search` or `--image`             |
+| Arena             | `arena`      | `--model`, `--mode`, `--file` (png, jpg, webp), `--search` or `--image` |
 
-`--model` and `--reasoning` take a name shown on the page. On Claude, `--reasoning` picks the Effort level (Low, Medium, High, Extra, Max); the level stays set on the account until you change it. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
+`--model` and `--reasoning` take a name shown on the page; an unknown name lists the shown ones. On Grok, `--model` picks the mode, such as Auto, Fast, Expert or Heavy. On Gemini it picks a choice in the mode picker; a choice listed with "(locked)" cannot be used on this account. `--mode` is Arena only: direct (the default), battle, side-by-side or agent. On Claude, `--reasoning` picks the Effort level (Low, Medium, High, Extra, Max); the level stays set on the account until you change it. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
 
 Replies and thread turns keep the shape the page shows: line breaks, list items on their own lines, and each code block inside a ``` fence with its language. Nothing else is turned into markdown. A reply never contains the code block's language label or Copy button text.
 

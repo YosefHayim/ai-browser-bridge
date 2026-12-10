@@ -1,13 +1,13 @@
-// Sets Arena Chat and modality before the prompt is sent.
+// Sets the Arena modality before the prompt is sent.
 // Web Search and Image are separate modalities, so one ask uses one of them.
-// The model is chosen earlier, by the shared model list.
+// The model is chosen earlier, by the shared model list. The address picks
+// the mode (Direct, Compare, or Agent); the Mode menu only switches to Agent.
 
 import { extname } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { AskTools } from "@/chat/ask-chatgpt.ts";
 
-const modeButton = 'button[aria-label="Mode"]';
 const modalityButton = 'button[aria-label^="Modality"]';
 const imageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
 
@@ -25,7 +25,6 @@ export async function prepareArenaComposer(
 
   const modality = pickArenaModality(tools);
 
-  await chooseArenaChatMode(page);
   await chooseArenaModality(page, modality);
 }
 
@@ -53,25 +52,6 @@ function requireArenaImageFile(filePath: string): void {
   throw new Error("Arena file control accepts a png, jpg, or webp image.");
 }
 
-async function chooseArenaChatMode(page: ChromeTab): Promise<void> {
-  const mode = await page.evaluate(getArenaMode);
-
-  // Agent has no Chat row. Switching it would leave the agent page.
-  if (mode == "Chat" || mode == "Agent") return;
-
-  const opened = await page.clickFirst([modeButton]);
-
-  if (opened == false) throw new Error("Could not open Arena mode.");
-
-  await setTimeout(300);
-
-  const clicked = await page.evaluate(clickArenaChoice, "Chat");
-
-  if (clicked == false) {
-    throw new Error("Could not choose Chat on this Arena page.");
-  }
-}
-
 async function chooseArenaModality(
   page: ChromeTab,
   modality: string,
@@ -88,7 +68,9 @@ async function chooseArenaModality(
     // Agent has no Text, Image, or Web Search switch.
     if (mode == "Agent" && modality == "Text") return;
 
-    throw new Error("Could not open Arena modality.");
+    throw new Error(
+      'Could not find the Arena Modality button (aria-label "Modality: ...").',
+    );
   }
 
   const choiceDeadline = Date.now() + 2_000;
@@ -192,50 +174,6 @@ function clickArenaModality(modalityName: string): boolean {
     if (button instanceof HTMLElement == false) continue;
 
     button.click();
-
-    return true;
-  }
-
-  return false;
-}
-
-function clickArenaChoice(wantedChoice: string): boolean {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  const choiceNodes = document.querySelectorAll(
-    "[role='option'], [role='menuitem'], [role='dialog'] button",
-  );
-  var choiceName = "";
-  var wasPreviousSpace = false;
-
-  for (const choiceNode of choiceNodes) {
-    const title = choiceNode.querySelector("p");
-    const spacedChoiceName =
-      title == null
-        ? (choiceNode.textContent ?? "")
-        : (title.textContent ?? "");
-
-    choiceName = "";
-    wasPreviousSpace = false;
-
-    for (const character of spacedChoiceName) {
-      const isSpace = " \n\r\t\f\v\u00a0".includes(character);
-
-      if (isSpace) {
-        wasPreviousSpace = choiceName.length > 0;
-        continue;
-      }
-
-      if (wasPreviousSpace) choiceName += " ";
-
-      wasPreviousSpace = false;
-      choiceName += character;
-    }
-
-    if (choiceName != wantedChoice) continue;
-    if (choiceNode instanceof HTMLElement == false) continue;
-
-    choiceNode.click();
 
     return true;
   }
