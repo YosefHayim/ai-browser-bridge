@@ -10,11 +10,11 @@ const searchTools: AskTools = {
 };
 
 describe("prepareArenaComposer", () => {
-  test("leaves Chat and Text alone", async () => {
+  test("leaves a Direct page on Text alone", async () => {
     var clicks = 0;
     const page = createIdleTab({
       async evaluate(browserFunction) {
-        if (browserFunction.name == "getArenaMode") return "Chat" as never;
+        if (browserFunction.name == "getArenaMode") return "Direct" as never;
         if (browserFunction.name == "getArenaModality") return "Text" as never;
 
         return "" as never;
@@ -31,13 +31,50 @@ describe("prepareArenaComposer", () => {
     expect(clicks).toBe(0);
   });
 
+  // The Mode menu shows only the page's own mode and Agent, so a Compare
+  // page from --mode battle stays Compare.
+  test("keeps the Compare mode the address opened", async () => {
+    var clicks = 0;
+    const page = createIdleTab({
+      async evaluate(browserFunction) {
+        if (browserFunction.name == "getArenaMode") return "Compare" as never;
+        if (browserFunction.name == "getArenaModality") return "Text" as never;
+
+        return "" as never;
+      },
+      async clickFirst() {
+        clicks += 1;
+
+        return true;
+      },
+    });
+
+    await prepareArenaComposer(page, undefined);
+
+    expect(clicks).toBe(0);
+  });
+
+  test("names the Modality button when the page has none", async () => {
+    const page = createIdleTab({
+      async evaluate(browserFunction) {
+        if (browserFunction.name == "getArenaMode") return "Direct" as never;
+
+        return "" as never;
+      },
+    });
+
+    await expect(prepareArenaComposer(page, undefined)).rejects.toThrow(
+      'Could not find the Arena Modality button (aria-label "Modality: ...").',
+    );
+  });
+
   test("opens modality and chooses Web Search", async () => {
     var opened = 0;
     var chosen = 0;
     var reads = 0;
     const page = createIdleTab({
       async evaluate(browserFunction) {
-        if (browserFunction.name == "getArenaMode") return "Chat" as never;
+        if (browserFunction.name == "getArenaMode") return "Direct" as never;
 
         if (browserFunction.name == "getArenaModality") {
           reads += 1;

@@ -9,6 +9,10 @@ import {
   tidyAnswerWords,
 } from "@/providers/shared-page/answer-words-reader.ts";
 
+// A site can pause between parts of one answer with no Stop button for a moment.
+// A reply counts as finished only when it is still the same after this wait.
+const FINISHED_REPLY_RECHECK_MILLISECONDS = 1_500;
+
 export async function getUniqueReplies(
   page: ChromeTab,
   getInPage: () => string[],
@@ -127,15 +131,56 @@ export async function waitForSettledReply(
       // long code block. Its Stop button shows the reply is not over yet.
       const isStreaming = await isStopButtonShown(page, stopSelectors);
 
-      if (isStreaming == false) return settledReply;
+      if (isStreaming == false) {
+        const isStillFinished = await isReplyStillFinished(
+          page,
+          getInPage,
+          previousReplies,
+          settledReply,
+          stopSelectors,
+        );
+
+        if (isStillFinished) return settledReply;
+      }
     }
 
     await setTimeout(pollDelayMilliseconds);
   }
 
-  throw new Error(
-    `Timed out waiting for a new ${siteLabel} reply after ${timeoutMs}ms`,
-  );
+  const timeoutMessage = `Timed out waiting for a new ${siteLabel} reply after ${timeoutMs}ms`;
+  const hasUnfinishedReply = announcedReply.length > 0;
+
+  // A cut reply is an error, so the caller never saves it as a full answer.
+  if (hasUnfinishedReply) {
+    throw new Error(
+      `${timeoutMessage}. The reply was not finished: ${announcedReply.length} characters so far.`,
+    );
+  }
+
+  throw new Error(timeoutMessage);
+}
+
+async function isReplyStillFinished(
+  page: ChromeTab,
+  getInPage: () => string[],
+  previousReplies: readonly string[],
+  finishedReply: string,
+  stopSelectors: readonly string[],
+): Promise<boolean> {
+  await setTimeout(FINISHED_REPLY_RECHECK_MILLISECONDS);
+
+  const laterReplies = await getReplySnapshot(page, getInPage);
+
+  if (laterReplies == null) return false;
+
+  const laterReply = pickExtendedReply(laterReplies, previousReplies);
+  const isSameReply = laterReply == finishedReply;
+
+  if (isSameReply == false) return false;
+
+  const isStreaming = await isStopButtonShown(page, stopSelectors);
+
+  return isStreaming == false;
 }
 
 // Playwright serializes this function into the page, where tsx's __name helper is unavailable.

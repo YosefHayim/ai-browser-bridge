@@ -24,6 +24,27 @@ function showStopNodes(stopNodes: readonly StopNode[]): void {
   });
 }
 
+// The Stop button is gone on the first check and back on every later one.
+function showStopButtonComingBack(): void {
+  let stopCheckCount = 0;
+
+  vi.stubGlobal("document", {
+    querySelectorAll() {
+      stopCheckCount += 1;
+
+      const isStopShown = stopCheckCount > 1;
+
+      return [
+        {
+          checkVisibility() {
+            return isStopShown;
+          },
+        },
+      ];
+    },
+  });
+}
+
 // A page whose page functions run in this process, one by one.
 function createReplyPage() {
   return createIdleTab({
@@ -40,6 +61,21 @@ function createReplyPage() {
 
 function getFinishedReplies(): string[] {
   return ["Done."];
+}
+
+// The page pauses after its first part with no Stop button, then writes more.
+function createPausingReplies(): () => string[] {
+  const shownReplies = [["Part one."], ["Part one."], ["Part one. Part two."]];
+  let readCount = 0;
+
+  return function getPausingReplies(): string[] {
+    const lastIndex = shownReplies.length - 1;
+    const shownReply = shownReplies[Math.min(readCount, lastIndex)] ?? [];
+
+    readCount += 1;
+
+    return shownReply;
+  };
 }
 
 afterEach(() => {
@@ -92,6 +128,42 @@ describe("waitForSettledReply", () => {
         undefined,
         ['button[aria-label="Stop"]'],
       ),
-    ).rejects.toThrow("Timed out waiting for a new Claude reply");
+    ).rejects.toThrow(
+      "Timed out waiting for a new Claude reply after 1500ms. The reply was not finished: 5 characters so far.",
+    );
   });
+
+  test("keeps waiting when the reply grows again after it looked finished", async () => {
+    showStopNodes([]);
+
+    const reply = await waitForSettledReply(
+      createReplyPage(),
+      createPausingReplies(),
+      [],
+      10_000,
+      undefined,
+      "Gemini",
+      undefined,
+      ['button[aria-label="Stop response"]'],
+    );
+
+    expect(reply).toBe("Part one. Part two.");
+  }, 15_000);
+
+  test("keeps waiting when the Stop button comes back during the recheck", async () => {
+    showStopButtonComingBack();
+
+    await expect(
+      waitForSettledReply(
+        createReplyPage(),
+        getFinishedReplies,
+        [],
+        3_000,
+        undefined,
+        "Grok",
+        undefined,
+        ['button[aria-label="Stop"]'],
+      ),
+    ).rejects.toThrow("The reply was not finished: 5 characters so far.");
+  }, 15_000);
 });

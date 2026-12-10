@@ -56,5 +56,14 @@ export function refuseSiteTool(
   if (enabled == false) return;
   if (canSiteUseAskFlag(id, flag)) return;
 
+  // A site with a model menu keeps its modes there, such as Grok's Fast and Expert.
+  const canPickModel = flag == "mode" && canSiteUseAskFlag(id, "model");
+
+  if (canPickModel) {
+    throw new Error(
+      `${label} ask does not take --mode. Pick a choice from the page's model menu with --model.`,
+    );
+  }
+
   throw new Error(`${label} ask does not take --${flag}.`);
 }
