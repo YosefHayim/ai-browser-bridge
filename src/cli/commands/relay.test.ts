@@ -1,5 +1,10 @@
-import { describe, expect, test } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
+import { askThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { SiteId } from "@/providers/sites/chat-site.ts";
 import {
   createAnsweringPrompt,
@@ -12,8 +17,17 @@ import {
   type RelayPlan,
   refuseOneSiteRelay,
   relayConversation,
+  runRelay,
   type SideAsk,
 } from "./relay.ts";
+
+// The Chrome hold is the boundary to the real browser tabs. Every other export
+// of the module stays real.
+vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
+  const chromeHoldModule = await importOriginal();
+
+  return { ...chromeHoldModule, askThroughChromeHold: vi.fn() };
+});
 
 // Stands in for the browser: each site answers from its own list of replies,
 // always from the same chat address, and every message it was sent is kept.
@@ -396,5 +410,184 @@ describe("relay settings", () => {
       label: "Claude",
       firstTarget: { model: "Haiku", reasoning: "Low" },
     });
+  });
+});
+
+describe("runRelay", () => {
+  const heldAsk = vi.mocked(askThroughChromeHold);
+  const chatBySite = new Map<string, { site: SiteId; conversationUrl: string }>(
+    [
+      [
+        "chatgpt",
+        { site: "chatgpt", conversationUrl: "https://chatgpt.com/c/gpt-chat" },
+      ],
+      [
+        "claude",
+        {
+          site: "claude",
+          conversationUrl: "https://claude.ai/chat/claude-chat",
+        },
+      ],
+    ],
+  );
+  let transcriptFolder: string;
+  let exitCodeBefore: typeof process.exitCode;
+
+  beforeEach(async () => {
+    transcriptFolder = await mkdtemp(join(tmpdir(), "bridge-relay-"));
+    exitCodeBefore = process.exitCode;
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    heldAsk.mockReset();
+    process.exitCode = exitCodeBefore;
+    await rm(transcriptFolder, { recursive: true, force: true });
+  });
+
+  function createRelayFlags(): CliOptionValues {
+    return { asJson: false, startNew: false, to: "claude" };
+  }
+
+  // Each site answers from its own list, from one fixed chat address.
+  function answerFromScript(repliesBySite: Map<string, string[]>) {
+    return async function answerAsScripted(
+      _request: Parameters<typeof askThroughChromeHold>[0],
+      _listener: Parameters<typeof askThroughChromeHold>[1],
+      provider: Parameters<typeof askThroughChromeHold>[2],
+    ) {
+      const siteName = provider ?? "none";
+      const reply = repliesBySite.get(siteName)?.shift();
+      const siteChat = chatBySite.get(siteName);
+
+      if (reply == null || siteChat == null) {
+        throw new Error(`${siteName} is not signed in.`);
+      }
+
+      return {
+        reply: {
+          provider: siteChat.site,
+          reply,
+          conversationUrl: siteChat.conversationUrl,
+        },
+        openedHold: false,
+      };
+    };
+  }
+
+  async function readSavedTranscript(transcriptPath: string) {
+    try {
+      return await readFile(transcriptPath, "utf8");
+    } catch {
+      return null;
+    }
+  }
+
+  test("starts a new chat on each side with its own settings, continues it, and saves after every reply", async () => {
+    const transcriptPath = join(transcriptFolder, "talk.md");
+    const savedRoundsBeforeEachAsk: number[] = [];
+    const answerAsScripted = answerFromScript(
+      new Map([
+        ["chatgpt", ["Tabs.\u001b[2J", "Still tabs."]],
+        ["claude", ["Spaces.", "Still spaces."]],
+      ]),
+    );
+    const printed = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    heldAsk.mockImplementation(async (request, listener, provider) => {
+      const savedTranscript = await readSavedTranscript(transcriptPath);
+      let savedRounds = 0;
+
+      if (savedTranscript != null) {
+        savedRounds = savedTranscript.split("## Round ").length - 1;
+      }
+
+      savedRoundsBeforeEachAsk.push(savedRounds);
+
+      return answerAsScripted(request, listener, provider);
+    });
+
+    await runRelay(
+      {
+        ...createRelayFlags(),
+        turns: "2",
+        out: transcriptPath,
+        fromReasoning: "Light",
+        toModel: "Haiku",
+      },
+      ["Tabs or spaces?"],
+    );
+
+    const sentAsks = heldAsk.mock.calls.map(function pickSentAsk(call) {
+      const [request, , provider] = call;
+
+      return {
+        provider,
+        startNew: request.limits.startNew,
+        conversationId: request.limits.conversationId,
+        target: request.target,
+      };
+    });
+
+    expect(sentAsks).toEqual([
+      { provider: "chatgpt", startNew: true, target: { reasoning: "Light" } },
+      { provider: "claude", startNew: true, target: { model: "Haiku" } },
+      {
+        provider: "chatgpt",
+        startNew: false,
+        conversationId: "gpt-chat",
+        target: {},
+      },
+      {
+        provider: "claude",
+        startNew: false,
+        conversationId: "claude-chat",
+        target: {},
+      },
+    ]);
+    expect(savedRoundsBeforeEachAsk).toEqual([0, 1, 2, 3]);
+
+    const savedTranscript = await readFile(transcriptPath, "utf8");
+
+    expect(savedTranscript).toContain("## Round 2: Claude\n\nStill spaces.");
+    expect(savedTranscript).toContain(
+      "Stopped at the round limit (2) without agreement.",
+    );
+    expect(savedTranscript).not.toContain("\u001b");
+    expect(JSON.parse(String(printed.mock.calls[0]?.[0]))).toMatchObject({
+      stopReason: "round-limit",
+      rounds: 2,
+      file: transcriptPath,
+    });
+    expect(process.exitCode).toBe(exitCodeBefore);
+  });
+
+  test("prints the talk without terminal controls and exits 1 when a side fails", async () => {
+    const printedParts: string[] = [];
+
+    vi.spyOn(process.stdout, "write").mockImplementation((printedPart) => {
+      printedParts.push(String(printedPart));
+
+      return true;
+    });
+    heldAsk.mockImplementation(
+      answerFromScript(
+        new Map([["chatgpt", ["Tabs.\u202e\u001b]0;title\u0007"]]]),
+      ),
+    );
+
+    await runRelay(createRelayFlags(), ["Tabs or spaces?"]);
+
+    const printedTalk = printedParts.join("");
+
+    expect(printedTalk).toContain("\n\nTabs.]0;title\n\n## Ended");
+    expect(printedTalk).toContain(
+      "Error: Claude failed in round 1: claude is not signed in.",
+    );
+    expect(printedTalk).not.toContain("\u001b");
+    expect(printedTalk).not.toContain("\u0007");
+    expect(printedTalk).not.toContain("\u202e");
+    expect(process.exitCode).toBe(1);
   });
 });
