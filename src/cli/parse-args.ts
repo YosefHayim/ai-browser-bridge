@@ -9,6 +9,7 @@ export type CliCommandName =
   | "ask"
   | "ask-many"
   | "ask-series"
+  | "relay"
   | "conversations"
   | "thread"
   | "retry"
@@ -64,6 +65,13 @@ export interface CliOptionValues {
   onDone?: string;
   webhook?: string;
   webhookAnswer?: boolean;
+  from?: string;
+  to?: string;
+  turns?: string;
+  fromModel?: string;
+  fromReasoning?: string;
+  toModel?: string;
+  toReasoning?: string;
 }
 
 export interface ParsedCliInvocation {
@@ -78,6 +86,7 @@ const commandNames: CliCommandName[] = [
   "ask",
   "ask-many",
   "ask-series",
+  "relay",
   "conversations",
   "thread",
   "retry",
@@ -192,6 +201,13 @@ function parseBridgeFlags(argv: string[]) {
       "on-done": { type: "string" },
       webhook: { type: "string" },
       "webhook-answer": { type: "boolean" },
+      from: { type: "string" },
+      to: { type: "string" },
+      turns: { type: "string" },
+      "from-model": { type: "string" },
+      "from-reasoning": { type: "string" },
+      "to-model": { type: "string" },
+      "to-reasoning": { type: "string" },
       help: { type: "boolean", short: "h" },
     },
   });
@@ -246,6 +262,13 @@ function pickFlags(parsedValues: {
   "on-done"?: string;
   webhook?: string;
   "webhook-answer"?: boolean;
+  from?: string;
+  to?: string;
+  turns?: string;
+  "from-model"?: string;
+  "from-reasoning"?: string;
+  "to-model"?: string;
+  "to-reasoning"?: string;
 }): CliOptionValues {
   const flags: CliOptionValues = {
     asJson: parsedValues.json ?? false,
@@ -286,6 +309,13 @@ function pickFlags(parsedValues: {
   setStringFlag(flags, "path", parsedValues.path);
   setStringFlag(flags, "onDone", parsedValues["on-done"]);
   setStringFlag(flags, "webhook", parsedValues.webhook);
+  setStringFlag(flags, "from", parsedValues.from);
+  setStringFlag(flags, "to", parsedValues.to);
+  setStringFlag(flags, "turns", parsedValues.turns);
+  setStringFlag(flags, "fromModel", parsedValues["from-model"]);
+  setStringFlag(flags, "fromReasoning", parsedValues["from-reasoning"]);
+  setStringFlag(flags, "toModel", parsedValues["to-model"]);
+  setStringFlag(flags, "toReasoning", parsedValues["to-reasoning"]);
 
   return flags;
 }
@@ -308,7 +338,14 @@ type StringFlagName =
   | "out"
   | "path"
   | "onDone"
-  | "webhook";
+  | "webhook"
+  | "from"
+  | "to"
+  | "turns"
+  | "fromModel"
+  | "fromReasoning"
+  | "toModel"
+  | "toReasoning";
 
 function setFileFlag(
   flags: CliOptionValues,

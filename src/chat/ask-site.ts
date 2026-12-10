@@ -233,7 +233,22 @@ function pickSiteConversationId(
 
   if (isAddressBlank) return undefined;
 
+  const conversationId = findSiteConversationId(id, pageAddress);
+
+  if (conversationId != null) return conversationId;
+
   // Duck.ai keeps the chat on this device. The home address has no id.
+  if (id == "duck") return undefined;
+
+  return pageAddress;
+}
+
+// The chat id in a site's page address, or nothing when the address names no
+// chat yet, such as the site's home page.
+export function findSiteConversationId(
+  id: SiteId,
+  pageAddress: string,
+): string | undefined {
   if (id == "duck") return pickDuckConversationId(pageAddress);
 
   // A new Perplexity chat uses /session/. Older chats still use /search/.
@@ -245,13 +260,9 @@ function pickSiteConversationId(
 
   const marker = getConversationMarker(id);
 
-  if (marker == null) return pageAddress;
+  if (marker == null) return undefined;
 
-  const fromUrl = pickPathSegment(pageAddress, marker);
-
-  if (fromUrl != null) return fromUrl;
-
-  return pageAddress;
+  return pickPathSegment(pageAddress, marker);
 }
 
 function getConversationMarker(id: SiteId): string | undefined {
