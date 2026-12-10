@@ -24,6 +24,7 @@ import { runCacheCommand, runChromeCommand } from "./commands/bridge-chrome.ts";
 import { runDoctor } from "./commands/doctor.ts";
 import { runDot, runDotAsk } from "./commands/dot.ts";
 import { runProjects } from "./commands/projects.ts";
+import { runRelay } from "./commands/relay.ts";
 import { runRetry } from "./commands/retry.ts";
 import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
@@ -92,6 +93,9 @@ async function main(): Promise<void> {
       return;
     case "ask-series":
       await runAskSeries(invocation.flags, invocation.positionals);
+      return;
+    case "relay":
+      await runRelay(invocation.flags, invocation.positionals);
       return;
     case "conversations":
       await runConversations(invocation.flags, invocation.positionals);
