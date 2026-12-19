@@ -62,6 +62,7 @@ export interface CliOptionValues {
   allowSecretFile?: boolean;
   detach?: boolean;
   dot?: boolean;
+  show?: boolean;
   onDone?: string;
   webhook?: string;
   webhookAnswer?: boolean;
@@ -198,6 +199,7 @@ function parseBridgeFlags(argv: string[]) {
       "allow-secret-file": { type: "boolean" },
       detach: { type: "boolean" },
       dot: { type: "boolean" },
+      show: { type: "boolean" },
       "on-done": { type: "string" },
       webhook: { type: "string" },
       "webhook-answer": { type: "boolean" },
@@ -259,6 +261,7 @@ function pickFlags(parsedValues: {
   "allow-secret-file"?: boolean;
   detach?: boolean;
   dot?: boolean;
+  show?: boolean;
   "on-done"?: string;
   webhook?: string;
   "webhook-answer"?: boolean;
@@ -288,6 +291,7 @@ function pickFlags(parsedValues: {
     allowSecretFile: parsedValues["allow-secret-file"] ?? false,
     detach: parsedValues.detach ?? false,
     dot: parsedValues.dot ?? false,
+    show: parsedValues.show ?? false,
     webhookAnswer: parsedValues["webhook-answer"] ?? false,
   };
   setStringFlag(flags, "repo", parsedValues.repo);

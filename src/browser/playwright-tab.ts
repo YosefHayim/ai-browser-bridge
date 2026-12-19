@@ -2,6 +2,7 @@
 // The rest of the bridge uses this tab and never talks to Playwright directly.
 
 import type { Locator, Page, WebSocket } from "playwright-core";
+import { isBridgeChromeShown } from "./bridge-chrome.ts";
 
 // One frame the page received on a websocket. Playwright gives a string for a
 // text frame and a Buffer for a binary one.
@@ -210,7 +211,10 @@ export class PlaywrightTab implements ChromeTab {
     return await evaluate(browserFunction, argument);
   }
 
+  // A hidden bridge Chrome stays hidden; raising it would take the user's focus.
   async bringToFront(): Promise<void> {
+    if (isBridgeChromeShown() == false) return;
+
     await this.page.bringToFront();
   }
 
