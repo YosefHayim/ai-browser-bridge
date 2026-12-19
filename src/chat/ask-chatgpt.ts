@@ -138,6 +138,9 @@ export async function askChatGpt(
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
   }
 
+  // No later command reuses a separate tab, so it closes once its reply is read.
+  if (usesSeparateTab) await page.close();
+
   return {
     provider: "chatgpt",
     reply,

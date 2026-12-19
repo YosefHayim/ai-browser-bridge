@@ -109,6 +109,39 @@ describe("askChatGpt", () => {
     expect(answer.conversationUrl).toBe("https://chatgpt.com/c/fresh");
   });
 
+  test("closes its own tab once the reply is read, so tabs do not pile up", async () => {
+    const chat = new ScriptedChat();
+    const browser = new HoldingBrowser();
+
+    chat.shownSentPrompt = "hello";
+    chat.addressAfterSend = "https://chatgpt.com/c/fresh";
+
+    const answer = await askChatGpt(
+      { browser, provider: chat },
+      createChatAsk("hello", undefined, true, undefined, undefined),
+      undefined,
+      function passTurn() {},
+    );
+
+    expect(answer.conversationUrl).toBe("https://chatgpt.com/c/fresh");
+    expect(browser.page.wasClosed).toBe(true);
+  });
+
+  test("keeps the shared tab open after an ask in it", async () => {
+    const chat = new ScriptedChat();
+    const browser = new HoldingBrowser();
+
+    chat.shownSentPrompt = "hello";
+    chat.addressAfterSend = "https://chatgpt.com/c/fresh";
+
+    await askChatGpt(
+      { browser, provider: chat },
+      createChatAsk("hello", undefined, true, undefined, undefined),
+    );
+
+    expect(browser.page.wasClosed).toBe(false);
+  });
+
   test("passes the turn only once ChatGPT saved the new chat", async () => {
     const chat = new ScriptedChat();
     const passedAddresses: string[] = [];

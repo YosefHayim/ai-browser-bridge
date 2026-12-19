@@ -6,6 +6,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 export class HoldingPage implements ChromeTab {
   private currentUrl: string;
   private filledText = "";
+  wasClosed = false;
 
   constructor(url: string) {
     this.currentUrl = url;
@@ -69,5 +70,7 @@ export class HoldingPage implements ChromeTab {
     return [] as Expected;
   }
 
-  async close(): Promise<void> {}
+  async close(): Promise<void> {
+    this.wasClosed = true;
+  }
 }

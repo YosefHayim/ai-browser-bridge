@@ -84,10 +84,7 @@ export class PlaywrightChromeController implements AttachedChrome {
     var home: Page | undefined;
 
     for (const page of this.signedInProfile.pages()) {
-      const url = page.url();
-      const isHome = url == urlPrefix || url.startsWith(`${urlPrefix}?`);
-
-      if (isHome) home = page;
+      if (isHomeAddress(page.url(), urlPrefix)) home = page;
     }
 
     if (home == null) return await this.openPage(urlPrefix);
@@ -149,11 +146,11 @@ export class PlaywrightChromeController implements AttachedChrome {
     const site = new URL(url).origin;
     const previous = this.bridgePages.get(site);
 
-    if (previous != null && previous.isClosed() == false) {
-      await previous.close();
-    }
+    const page = await this.takeIdleHomeTab(url);
+    const isPreviousStillOpen =
+      previous != null && previous != page && previous.isClosed() == false;
 
-    const page = await openTab(this.browser, this.signedInProfile);
+    if (isPreviousStillOpen) await previous.close();
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
     // The next command reads the tab this bridge opened, not an older chat.
@@ -164,11 +161,28 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 
   async openSeparatePage(url: string): Promise<ChromeTab> {
-    const page = await openTab(this.browser, this.signedInProfile);
+    const page = await this.takeIdleHomeTab(url);
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
 
     return new PlaywrightTab(page);
+  }
+
+  // A tab still on the site's home page holds no chat, so a new ask reuses it
+  // instead of opening one more window. Extra idle home tabs close.
+  private async takeIdleHomeTab(homeUrl: string): Promise<Page> {
+    const idleHomeTabs = this.signedInProfile
+      .pages()
+      .filter(function isIdleHomeTab(page) {
+        return isHomeAddress(page.url(), homeUrl);
+      });
+    const [reusedTab, ...extraTabs] = idleHomeTabs;
+
+    for (const extraTab of extraTabs) await extraTab.close();
+
+    if (reusedTab != null) return reusedTab;
+
+    return await openTab(this.browser, this.signedInProfile);
   }
 
   onDisconnected(listener: () => void): void {
@@ -200,6 +214,10 @@ async function openTab(
   await browserSession.detach();
 
   return await openedPage;
+}
+
+function isHomeAddress(tabUrl: string, homeUrl: string): boolean {
+  return tabUrl == homeUrl || tabUrl.startsWith(`${homeUrl}?`);
 }
 
 async function bringTabToFront(page: Page): Promise<ChromeTab> {
