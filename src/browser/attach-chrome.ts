@@ -181,8 +181,8 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 }
 
-// A plain new tab makes Chrome the front app on macOS. A background tab does
-// not, and the launch flags keep its animation frames running for clicks.
+// A plain new tab makes Chrome the front app on macOS. A background window
+// does not, and its only tab stays the shown one, so the site keeps replying.
 async function openTab(
   browser: Browser,
   signedInProfile: BrowserContext,
@@ -194,6 +194,7 @@ async function openTab(
 
   await browserSession.send("Target.createTarget", {
     url: "about:blank",
+    newWindow: true,
     background: true,
   });
   await browserSession.detach();
