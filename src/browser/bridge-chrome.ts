@@ -43,6 +43,8 @@ export function listBridgeChromeArguments(
   return [
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profileRoot}`,
+    // Without it Chrome opens the profile used last, which may not be signed in.
+    "--profile-directory=Default",
     "--no-first-run",
     "--no-default-browser-check",
     "--disable-extensions",

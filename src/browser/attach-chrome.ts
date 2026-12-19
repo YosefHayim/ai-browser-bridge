@@ -163,9 +163,20 @@ export class PlaywrightChromeController implements AttachedChrome {
   async openSeparatePage(url: string): Promise<ChromeTab> {
     const page = await this.takeIdleHomeTab(url);
 
+    // A separate tab belongs to its own ask, so no later command reuses or closes it.
+    this.forgetBridgeTab(page);
+
     await page.goto(url, { waitUntil: "domcontentloaded" });
 
     return new PlaywrightTab(page);
+  }
+
+  private forgetBridgeTab(page: Page): void {
+    if (this.lastPage == page) this.lastPage = undefined;
+
+    for (const [site, bridgePage] of this.bridgePages) {
+      if (bridgePage == page) this.bridgePages.delete(site);
+    }
   }
 
   // A tab still on the site's home page holds no chat, so a new ask reuses it

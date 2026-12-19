@@ -30,6 +30,15 @@ describe("listBridgeChromeArguments", () => {
     expect(chromeArguments).toContain(`--user-data-dir=${profileRoot}`);
     expect(chromeArguments.join(" ")).not.toContain("Application Support");
   });
+
+  test("always opens the signed-in Default profile, never the last one used", () => {
+    const chromeArguments = listBridgeChromeArguments(
+      "/Users/ada/.ai-browser-bridge/chrome-profile",
+      BRIDGE_DEBUG_PORT,
+    );
+
+    expect(chromeArguments).toContain("--profile-directory=Default");
+  });
 });
 
 describe("getBridgeChromeCommand", () => {
