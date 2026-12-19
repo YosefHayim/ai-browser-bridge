@@ -24,6 +24,7 @@ import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
 import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
 import {
+  closeFinishedChatTab,
   getReplyStatus,
   isChatGptConversationTab,
 } from "@/providers/chatgpt/reply-status.ts";
@@ -168,7 +169,13 @@ export async function runHoldWork(
       throw new Error("Chrome hold received a wait without a conversation id.");
     }
 
-    return await getReplyStatus(browser, conversationId);
+    const replyStatus = await getReplyStatus(browser, conversationId);
+
+    if (replyStatus.kind == "done") {
+      await closeFinishedChatTab(browser, conversationId);
+    }
+
+    return replyStatus;
   }
 
   if (provider.id != "chatgpt" && call.kind == "projects") {

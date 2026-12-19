@@ -80,6 +80,21 @@ export async function getReplyStatus(
   }
 }
 
+// A detached ask leaves its tab open for bridge wait. Once the reply is read,
+// nothing needs that tab, so it closes instead of piling up.
+export async function closeFinishedChatTab(
+  browser: AttachedChrome,
+  conversationId: string,
+): Promise<void> {
+  const chatTab = await browser.findOpenPage(
+    function isFinishedChatTab(tabUrl) {
+      return isChatGptConversationTab(tabUrl, conversationId);
+    },
+  );
+
+  await chatTab?.close();
+}
+
 // A tab counts only on ChatGPT itself, so a page elsewhere whose address
 // ends in the same id is never read or clicked as this conversation.
 // The id is read from the path alone, so "?q=/c/<id>" or "#/c/<id>" names no conversation.
