@@ -1186,6 +1186,16 @@ export function pickListedMenuName(
     if (choice.toLocaleLowerCase() == wanted) return choice;
   }
 
+  // "Sonnet" means "Sonnet 5.5" when the page shows no other Sonnet.
+  const choicesStartingWithName = choices.filter(
+    function isNamedByShortName(choice) {
+      return choice.toLocaleLowerCase().startsWith(`${wanted} `);
+    },
+  );
+  const isOneChoiceNamed = choicesStartingWithName.length == 1;
+
+  if (isOneChoiceNamed) return choicesStartingWithName[0];
+
   return undefined;
 }
 
@@ -1282,7 +1292,10 @@ export async function stopOpenReply(
   }
 }
 
-function pickMenuNames(names: unknown): string[] {
+// Claude's model menu also holds rows that open other menus.
+const NON_MODEL_MENU_ROWS = ["Effort", "More models"];
+
+export function pickMenuNames(names: unknown): string[] {
   if (Array.isArray(names) == false) return [];
 
   const choices: string[] = [];
@@ -1293,6 +1306,7 @@ function pickMenuNames(names: unknown): string[] {
     const isModelNameBlank = modelName.length == 0;
 
     if (isModelNameBlank) continue;
+    if (NON_MODEL_MENU_ROWS.includes(modelName)) continue;
 
     choices.push(modelName);
   }
