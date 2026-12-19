@@ -16,6 +16,15 @@ bridge doctor
 
 Needs Node.js 24.11+ and Google Chrome. `bridge status` checks the bridge Chrome and whether the ChatGPT page is replying.
 
+### One Chrome, reused
+
+Every command shares the one bridge Chrome, and the bridge picks the tab. Each tab costs RAM, so:
+
+- Never start another Chrome, never pass `--user-data-dir` or a new `--debug-port`, and never run `bridge chrome stop` just to get a fresh start. Other agents may be using that Chrome.
+- To keep talking about the same topic, run `ask` without `--new`. That reuses the tab and the chat already open. Use `--new` only for an unrelated topic.
+- Send many prompts with one `ask-many` list, not with many `ask` commands running in the background at the same time.
+- The bridge reuses an idle tab for a new chat and closes a tab of its own once its reply is read. You never need to open or close tabs yourself.
+
 ### Background window
 
 Bridge Chrome starts hidden and never takes focus. Pass `--show` (or set `BRIDGE_SHOW_CHROME=1`) to see it, e.g. for first sign-in: `bridge chrome stop && bridge ask --show "hi"`. A running bridge Chrome keeps the mode it started with; run `bridge chrome stop` to switch.

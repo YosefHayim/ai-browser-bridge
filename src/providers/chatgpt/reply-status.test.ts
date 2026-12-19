@@ -6,6 +6,7 @@ import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { FailedReply } from "./failed-reply.ts";
 import {
+  closeFinishedChatTab,
   getReplyStatus,
   isChatGptConversationTab,
   pickReplyStatus,
@@ -380,6 +381,39 @@ describe("getReplyStatus", () => {
     await expect(getStatusFromTabs([movingTab])).resolves.toMatchObject({
       kind: "busy",
     });
+  });
+});
+
+describe("closeFinishedChatTab", () => {
+  test("closes the tab of a chat whose reply was read, and no other tab", async () => {
+    const closedTabUrls: string[] = [];
+    const otherChatUrl = "https://chatgpt.com/c/other-chat";
+
+    function createClosingTab(tabUrl: string): ChromeTab {
+      return createIdleTab({
+        url() {
+          return tabUrl;
+        },
+        async close() {
+          closedTabUrls.push(tabUrl);
+        },
+      });
+    }
+
+    const chrome = new OpenTabsChrome([
+      createClosingTab(otherChatUrl),
+      createClosingTab(chatUrl),
+    ]);
+
+    await closeFinishedChatTab(chrome, chatId);
+
+    expect(closedTabUrls).toEqual([chatUrl]);
+  });
+
+  test("does nothing when no tab shows the chat", async () => {
+    const chrome = new OpenTabsChrome([]);
+
+    await expect(closeFinishedChatTab(chrome, chatId)).resolves.toBeUndefined();
   });
 });
 
