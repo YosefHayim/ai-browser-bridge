@@ -239,6 +239,7 @@ const sharedFlagLines = [
   "  --provider, -p <name>   chatgpt (default), claude, gemini, grok, perplexity, deepseek, duck, arena",
   "  --json                  print JSON",
   "  --repo, -r <path>       the repo whose bridge state to use",
+  "  --show                  start the bridge Chrome visible (default: hidden, never takes focus)",
   "  --help, -h              show help",
 ];
 

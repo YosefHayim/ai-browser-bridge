@@ -13,6 +13,9 @@ import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 // asks for Allow on every connection. The bridge profile uses its own port.
 export const BRIDGE_DEBUG_PORT = 9333;
 
+// Set by --show. Without it the bridge Chrome starts hidden and never takes focus.
+export const SHOW_CHROME_VARIABLE = "BRIDGE_SHOW_CHROME";
+
 const bridgeStartWaitMilliseconds = 30_000;
 const bridgeStartPollMilliseconds = 200;
 
@@ -51,14 +54,24 @@ export function listBridgeChromeArguments(
   ];
 }
 
+export function isBridgeChromeShown(
+  environment: NodeJS.ProcessEnv = process.env,
+): boolean {
+  return environment[SHOW_CHROME_VARIABLE] == "1";
+}
+
 export function getBridgeChromeCommand(
   platform: NodeJS.Platform,
   chromeArguments: string[],
+  isShown: boolean = isBridgeChromeShown(),
 ): BridgeChromeCommand {
   if (platform == "darwin") {
+    // -g keeps the current app in front, -j starts Chrome hidden.
+    const openFlags = isShown ? "-na" : "-gjna";
+
     return {
       command: "open",
-      args: ["-na", "Google Chrome", "--args", ...chromeArguments],
+      args: [openFlags, "Google Chrome", "--args", ...chromeArguments],
     };
   }
 

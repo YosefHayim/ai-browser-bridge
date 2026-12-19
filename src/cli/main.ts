@@ -4,6 +4,7 @@
 // It parses the arguments, runs that command, and prints a short error if the command fails.
 
 import { createInterface, type Interface } from "node:readline/promises";
+import { SHOW_CHROME_VARIABLE } from "@/browser/bridge-chrome.ts";
 import {
   runConnector,
   runDownload,
@@ -41,6 +42,9 @@ async function main(): Promise<void> {
   // Node argv starts with the executable and script path.
   const invocation = parseCli(process.argv.slice(2));
   const attachedFilePaths = invocation.flags.file;
+
+  // An environment variable reaches the background helpers this command starts.
+  if (invocation.flags.show) process.env[SHOW_CHROME_VARIABLE] = "1";
 
   if (attachedFilePaths != null) {
     await refuseSecretFiles(

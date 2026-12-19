@@ -8,8 +8,10 @@ import {
   getBridgeChromeCommand,
   getBridgeChromeProfileRoot,
   getBridgePortStatus,
+  isBridgeChromeShown,
   listBridgeChromeArguments,
   openBridgeChrome,
+  SHOW_CHROME_VARIABLE,
 } from "./bridge-chrome.ts";
 
 describe("listBridgeChromeArguments", () => {
@@ -37,7 +39,7 @@ describe("getBridgeChromeCommand", () => {
       profileRoot,
       BRIDGE_DEBUG_PORT,
     );
-    const command = getBridgeChromeCommand("darwin", chromeArguments);
+    const command = getBridgeChromeCommand("darwin", chromeArguments, true);
 
     expect(command.command).toBe("open");
     expect(command.args.slice(0, 3)).toEqual([
@@ -46,6 +48,26 @@ describe("getBridgeChromeCommand", () => {
       "--args",
     ]);
     expect(command.args).toContain(`--user-data-dir=${profileRoot}`);
+  });
+
+  test("starts the bridge Chrome hidden and behind the user's work unless asked to show it", () => {
+    const chromeArguments = listBridgeChromeArguments(
+      "/profile",
+      BRIDGE_DEBUG_PORT,
+    );
+    const command = getBridgeChromeCommand("darwin", chromeArguments, false);
+
+    expect(command.args.slice(0, 2)).toEqual(["-gjna", "Google Chrome"]);
+  });
+});
+
+describe("isBridgeChromeShown", () => {
+  test("keeps the bridge Chrome hidden by default", () => {
+    expect(isBridgeChromeShown({})).toBe(false);
+  });
+
+  test("shows the bridge Chrome when --show set the variable", () => {
+    expect(isBridgeChromeShown({ [SHOW_CHROME_VARIABLE]: "1" })).toBe(true);
   });
 });
 

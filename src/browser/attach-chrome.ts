@@ -7,7 +7,7 @@ import {
   chromium,
   type Page,
 } from "playwright-core";
-import { BRIDGE_DEBUG_PORT } from "./bridge-chrome.ts";
+import { BRIDGE_DEBUG_PORT, isBridgeChromeShown } from "./bridge-chrome.ts";
 import { type ChromeTab, PlaywrightTab } from "./playwright-tab.ts";
 
 export interface AttachedChrome {
@@ -153,7 +153,7 @@ export class PlaywrightChromeController implements AttachedChrome {
       await previous.close();
     }
 
-    const page = await this.signedInProfile.newPage();
+    const page = await openTab(this.browser, this.signedInProfile);
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
     // The next command reads the tab this bridge opened, not an older chat.
@@ -164,7 +164,7 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 
   async openSeparatePage(url: string): Promise<ChromeTab> {
-    const page = await this.signedInProfile.newPage();
+    const page = await openTab(this.browser, this.signedInProfile);
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
 
@@ -181,10 +181,33 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 }
 
+// A plain new tab makes Chrome the front app on macOS. A background window
+// does not, and its only tab stays the shown one, so the site keeps replying.
+async function openTab(
+  browser: Browser,
+  signedInProfile: BrowserContext,
+): Promise<Page> {
+  if (isBridgeChromeShown()) return await signedInProfile.newPage();
+
+  const browserSession = await browser.newBrowserCDPSession();
+  const openedPage = signedInProfile.waitForEvent("page");
+
+  await browserSession.send("Target.createTarget", {
+    url: "about:blank",
+    newWindow: true,
+    background: true,
+  });
+  await browserSession.detach();
+
+  return await openedPage;
+}
+
 async function bringTabToFront(page: Page): Promise<ChromeTab> {
   // Chrome pauses animation frames in a background tab, and Playwright waits
   // for them before every click, so a reused tab must be the shown one.
-  await page.bringToFront();
+  // Bringing it forward also raises Chrome over the user's work, so only a
+  // shown bridge Chrome does it; a hidden one keeps frames running by flags.
+  if (isBridgeChromeShown()) await page.bringToFront();
 
   return new PlaywrightTab(page);
 }
