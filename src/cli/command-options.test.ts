@@ -1,17 +1,17 @@
 import { describe, expect, test, vi } from "vitest";
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { getCommandHelp } from "./command-help.ts";
 import { runDesignCommand } from "./commands/design.ts";
 import { runFlowCommand } from "./commands/flow.ts";
 import { type CliCommandName, parseCli } from "./parse-args.ts";
 
 // No test here may reach the real bridge Chrome, even when a refusal is missing.
-vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
-  const chromeHoldModule = await importOriginal();
+vi.mock(import("@/background-chrome/send-call.ts"), async (importOriginal) => {
+  const sendCallModule = await importOriginal();
 
   return {
-    ...chromeHoldModule,
-    callThroughChromeHold: vi.fn(),
+    ...sendCallModule,
+    callBackgroundChrome: vi.fn(),
   };
 });
 
@@ -155,7 +155,7 @@ describe("options a design action does not use", () => {
     await expect(
       runDesignCommand(command.flags, command.positionals),
     ).rejects.toThrow(refusal);
-    expect(callThroughChromeHold).not.toHaveBeenCalled();
+    expect(callBackgroundChrome).not.toHaveBeenCalled();
   });
 });
 
@@ -175,6 +175,6 @@ describe("options a Flow action does not use", () => {
     await expect(
       runFlowCommand(command.flags, command.positionals),
     ).rejects.toThrow(refusal);
-    expect(callThroughChromeHold).not.toHaveBeenCalled();
+    expect(callBackgroundChrome).not.toHaveBeenCalled();
   });
 });

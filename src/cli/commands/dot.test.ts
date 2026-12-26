@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { DotStatusAnswer } from "@/chrome-hold/dot-hold-call.ts";
+import type { DotStatusAnswer } from "@/background-chrome/dot/call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { pickReplyStatusOfDotTask, refuseDotFlags } from "./dot.ts";
 
@@ -138,7 +138,7 @@ describe("pickReplyStatusOfDotTask", () => {
     expect(replyStatus.kind).toBe("failed");
   });
 
-  test("passes a busy hold on, so the wait tries again", () => {
+  test("passes a busy background process on, so the wait tries again", () => {
     expect(pickReplyStatusOfDotTask({ kind: "busy", reason: "later" })).toEqual(
       {
         kind: "busy",

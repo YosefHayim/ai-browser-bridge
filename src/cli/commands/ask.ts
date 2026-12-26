@@ -2,17 +2,17 @@
 // One prompt prints the reply as JSON, and an open terminal keeps the same conversation while the reply grows.
 
 import type { Interface } from "node:readline/promises";
+import type { AskLimits, AskRequest } from "@/background-chrome/call.ts";
+import {
+  askBackgroundChrome,
+  askBackgroundChromeDetached,
+} from "@/background-chrome/send-call.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import {
   type RememberedConversation,
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
-import {
-  askDetachedThroughChromeHold,
-  askThroughChromeHold,
-} from "@/chrome-hold/chrome-hold.ts";
-import type { AskLimits, HeldAsk } from "@/chrome-hold/hold-call.ts";
 import {
   type BackgroundWaitRequest,
   startBackgroundWait,
@@ -113,8 +113,8 @@ export async function runAsk(
     waitingDots.start();
 
     try {
-      const holdAnswer = await askThroughChromeHold(
-        createHeldAsk(
+      const chromeAnswer = await askBackgroundChrome(
+        createAskRequest(
           settings,
           providedPrompt,
           timeoutMs,
@@ -127,9 +127,9 @@ export async function runAsk(
       );
 
       if (answerPath == null) {
-        console.log(JSON.stringify(holdAnswer.reply, null, 2));
+        console.log(JSON.stringify(chromeAnswer.reply, null, 2));
       } else {
-        await saveAskReply(holdAnswer.reply, answerPath);
+        await saveAskReply(chromeAnswer.reply, answerPath);
       }
     } finally {
       waitingDots.stop();
@@ -196,7 +196,7 @@ async function runDetachedAsk(
   }
 
   const settings = await getSettings(flags);
-  const heldAsk = createHeldAsk(
+  const askRequest = createAskRequest(
     settings,
     prompt,
     undefined,
@@ -205,7 +205,7 @@ async function runDetachedAsk(
     conversationChoice.startNew,
   );
 
-  heldAsk.limits.detach = true;
+  askRequest.limits.detach = true;
 
   const waitingDots = new WaitingDots();
   let detachedAsk: DetachedAsk;
@@ -213,7 +213,7 @@ async function runDetachedAsk(
   waitingDots.start();
 
   try {
-    detachedAsk = await askDetachedThroughChromeHold(heldAsk);
+    detachedAsk = await askBackgroundChromeDetached(askRequest);
   } finally {
     waitingDots.stop();
   }
@@ -373,8 +373,8 @@ async function runInteractiveAsk(
     waitingDots.start();
 
     try {
-      const holdAnswer = await askThroughChromeHold(
-        createHeldAsk(
+      const chromeAnswer = await askBackgroundChrome(
+        createAskRequest(
           settings,
           typedPrompt,
           timeoutMs,
@@ -386,7 +386,7 @@ async function runInteractiveAsk(
         flags.provider,
       );
 
-      rememberConversation(active, holdAnswer.reply.conversationUrl);
+      rememberConversation(active, chromeAnswer.reply.conversationUrl);
 
       process.stdout.write("\n\n");
     } catch (error) {
@@ -403,14 +403,14 @@ async function runInteractiveAsk(
   }
 }
 
-export function createHeldAsk(
+export function createAskRequest(
   settings: ResolvedSettings,
   prompt: string,
   timeoutMs: number | undefined,
   conversationId: string | undefined,
   target: AskTarget,
   startNew: boolean,
-): HeldAsk {
+): AskRequest {
   const limits: AskLimits = { startNew };
 
   if (timeoutMs != null) {

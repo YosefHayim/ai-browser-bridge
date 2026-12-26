@@ -3,23 +3,23 @@
 
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
 import { runDownload } from "./chat-desk.ts";
 import { runDesignCommand } from "./design.ts";
 import { runFlowCommand } from "./flow.ts";
 
-vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
-  const chromeHoldModule = await importOriginal();
+vi.mock(import("@/background-chrome/send-call.ts"), async (importOriginal) => {
+  const sendCallModule = await importOriginal();
 
-  return { ...chromeHoldModule, callThroughChromeHold: vi.fn() };
+  return { ...sendCallModule, callBackgroundChrome: vi.fn() };
 });
 
-const sendCall = vi.mocked(callThroughChromeHold);
+const sendCall = vi.mocked(callBackgroundChrome);
 const currentFolder = process.cwd();
 
 beforeEach(() => {
-  sendCall.mockResolvedValue({ openedHold: false, heldMessage: [] });
+  sendCall.mockResolvedValue({ startedProcess: false, unparsedAnswer: [] });
   vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 });
 

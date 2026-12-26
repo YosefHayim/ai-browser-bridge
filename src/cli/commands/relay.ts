@@ -5,10 +5,10 @@
 // failure, or on Ctrl+C. The transcript is saved after every reply, so Ctrl+C
 // keeps everything said up to the last finished reply.
 
+import { askBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
 import { findSiteConversationId } from "@/chat/ask-site.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import { askThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickAnswerPath } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { pickErrorReason } from "@/common/error-reason.ts";
@@ -21,7 +21,7 @@ import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { CliOptionValues } from "../parse-args.ts";
-import { createHeldAsk, pickTimeout } from "./ask.ts";
+import { createAskRequest, pickTimeout } from "./ask.ts";
 
 // One site in the talk, and the model and reasoning its new chat starts with.
 export interface RelaySide {
@@ -122,8 +122,8 @@ export async function runRelay(
 
   async function askRelaySide(sideAsk: SideAsk): Promise<ChatReply> {
     const isNewChat = sideAsk.conversationId == null;
-    const holdAnswer = await askThroughChromeHold(
-      createHeldAsk(
+    const chromeAnswer = await askBackgroundChrome(
+      createAskRequest(
         settings,
         sideAsk.prompt,
         timeoutMs,
@@ -135,7 +135,7 @@ export async function runRelay(
       sideAsk.site,
     );
 
-    return holdAnswer.reply;
+    return chromeAnswer.reply;
   }
 
   const messages: RelayMessage[] = [];

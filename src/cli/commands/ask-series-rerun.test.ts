@@ -12,24 +12,32 @@ import {
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { BackgroundChromeRequest } from "@/background-chrome/call.ts";
 import {
-  askThroughChromeHold,
-  callThroughChromeHold,
-} from "@/chrome-hold/chrome-hold.ts";
-import type { HoldRequest } from "@/chrome-hold/hold-call.ts";
+  askBackgroundChrome,
+  callBackgroundChrome,
+} from "@/background-chrome/send-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
 import { pickProgressPath, runAskSeries } from "./ask-series.ts";
 
-vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
-  const chromeHoldModule = await importOriginal();
+vi.mock(import("@/background-chrome/send-call.ts"), async (importOriginal) => {
+  const sendCallModule = await importOriginal();
 
   return {
-    ...chromeHoldModule,
-    askThroughChromeHold: vi.fn(),
-    callThroughChromeHold: vi.fn(),
-    startChromeHoldIfClosed: vi.fn(),
+    ...sendCallModule,
+    askBackgroundChrome: vi.fn(),
+    callBackgroundChrome: vi.fn(),
   };
 });
+
+vi.mock(
+  import("@/background-chrome/start-process.ts"),
+  async (importOriginal) => {
+    const startProcessModule = await importOriginal();
+
+    return { ...startProcessModule, startBackgroundChromeIfClosed: vi.fn() };
+  },
+);
 
 // The command waits up to a minute for an image. Each pause moves the clock at once.
 vi.mock(import("node:timers/promises"), async (importOriginal) => {
@@ -56,11 +64,11 @@ describe("an ask-series that saves images", () => {
     sentPrompts = [];
     isImageSavingBroken = false;
 
-    vi.mocked(askThroughChromeHold).mockImplementation(async (ask) => {
+    vi.mocked(askBackgroundChrome).mockImplementation(async (ask) => {
       sentPrompts.push(ask.prompt);
 
       return {
-        openedHold: false,
+        startedProcess: false,
         reply: {
           provider: "chatgpt",
           reply: `answer to ${ask.prompt}`,
@@ -68,12 +76,15 @@ describe("an ask-series that saves images", () => {
         },
       };
     });
-    vi.mocked(callThroughChromeHold).mockImplementation(async (call) => {
+    vi.mocked(callBackgroundChrome).mockImplementation(async (call) => {
       if (isImageSavingBroken) {
         throw new Error("ChatGPT files returned HTTP 500.");
       }
 
-      return { openedHold: false, heldMessage: await saveFakeImages(call) };
+      return {
+        startedProcess: false,
+        unparsedAnswer: await saveFakeImages(call),
+      };
     });
 
     await writeFile(
@@ -91,7 +102,7 @@ describe("an ask-series that saves images", () => {
     await rm(userFolder, { recursive: true, force: true });
   });
 
-  async function saveFakeImages(call: HoldRequest) {
+  async function saveFakeImages(call: BackgroundChromeRequest) {
     if (call.kind != "desk") {
       throw new Error("The command asked for something other than images.");
     }
@@ -212,7 +223,7 @@ describe("an ask-series that saves images", () => {
 
     await runBookSeries(relative(process.cwd(), imageFolder));
 
-    const imageCalls = vi.mocked(callThroughChromeHold).mock.calls;
+    const imageCalls = vi.mocked(callBackgroundChrome).mock.calls;
 
     expect(imageCalls[0]?.[0]).toHaveProperty("deskWords", [
       "download-conversation-files",

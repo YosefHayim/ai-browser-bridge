@@ -1,5 +1,5 @@
-// Checks the detached ask the Chrome hold sends back to bridge ask --detach,
-// and how often the send checks ChatGPT's saved copy.
+// Checks the detached ask the background Chrome process sends back to bridge
+// ask --detach, and how often the send checks ChatGPT's saved copy.
 
 import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
@@ -109,7 +109,7 @@ describe("pickDetachedAsk", () => {
 
     for (const unreadableAsk of unreadableAsks) {
       expect(() => pickDetachedAsk(unreadableAsk)).toThrow(
-        "Chrome hold sent a detached ask it could not read.",
+        "Background Chrome process sent a detached ask it could not read.",
       );
     }
   });

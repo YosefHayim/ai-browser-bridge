@@ -6,20 +6,20 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import {
+  askBackgroundChrome,
+  callBackgroundChrome,
+} from "@/background-chrome/send-call.ts";
+import { startBackgroundChromeIfClosed } from "@/background-chrome/start-process.ts";
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import {
-  askThroughChromeHold,
-  callThroughChromeHold,
-  startChromeHoldIfClosed,
-} from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { pickErrorReason } from "@/common/error-reason.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import type { CliOptionValues } from "../parse-args.ts";
-import { createHeldAsk, pickTimeout } from "./ask.ts";
+import { createAskRequest, pickTimeout } from "./ask.ts";
 
 export interface SeriesPrompt {
   label: string;
@@ -149,8 +149,8 @@ export async function runAskSeries(
       startNew = true;
     }
 
-    const holdAnswer = await askThroughChromeHold(
-      createHeldAsk(
+    const chromeAnswer = await askBackgroundChrome(
+      createAskRequest(
         settings,
         promptText,
         timeoutMs,
@@ -162,7 +162,7 @@ export async function runAskSeries(
       "chatgpt",
     );
 
-    const conversationUrl = holdAnswer.reply.conversationUrl;
+    const conversationUrl = chromeAnswer.reply.conversationUrl;
     const repliedConversationId = pickConversationIdFromUrl(conversationUrl);
 
     if (repliedConversationId == null) {
@@ -172,7 +172,7 @@ export async function runAskSeries(
     progress.conversationId = repliedConversationId;
     progress.conversationUrl = conversationUrl;
 
-    return holdAnswer.reply.reply;
+    return chromeAnswer.reply.reply;
   }
 
   async function saveImages(seriesPrompt: SeriesPrompt): Promise<string[]> {
@@ -235,7 +235,7 @@ export async function runAskSeries(
     return { reply: answer.reply, files };
   }
 
-  await startChromeHoldIfClosed();
+  await startBackgroundChromeIfClosed();
   await askSeriesInOrder(series, progress, askPrompt, saveProgress);
 
   const project = series.project;
@@ -244,9 +244,9 @@ export async function runAskSeries(
     project != null && conversationId != null && progress.isFiled == false;
 
   if (isFilingNeeded) {
-    await callThroughChromeHold({
+    await callBackgroundChrome({
       kind: "desk",
-      address: pickHoldAddress(settings, "chatgpt"),
+      address: pickChromeAddress(settings, "chatgpt"),
       deskWords: ["move-conversation", conversationId, project],
     });
     progress.isFiled = true;
@@ -392,9 +392,9 @@ async function downloadImagesWhenReady(
 
   while (true) {
     try {
-      const holdAnswer = await callThroughChromeHold({
+      const chromeAnswer = await callBackgroundChrome({
         kind: "desk",
-        address: pickHoldAddress(settings, "chatgpt"),
+        address: pickChromeAddress(settings, "chatgpt"),
         deskWords: [
           "download-conversation-files",
           download.conversationId,
@@ -403,7 +403,7 @@ async function downloadImagesWhenReady(
         ],
       });
 
-      return pickSavedFilePaths(holdAnswer.heldMessage, imageIds);
+      return pickSavedFilePaths(chromeAnswer.unparsedAnswer, imageIds);
     } catch (error) {
       const isPastDeadline = Date.now() >= deadline;
 
@@ -416,16 +416,17 @@ async function downloadImagesWhenReady(
   }
 }
 
-// The hold answers with the saved files as { id, filePath }, in any order.
+// The background process answers with the saved files as { id, filePath }, in
+// any order.
 export function pickSavedFilePaths(
-  heldMessage: unknown,
+  unparsedAnswer: unknown,
   imageIds: readonly string[],
 ): string[] {
   const savedPathById = new Map<string, string>();
-  const isFileList = Array.isArray(heldMessage);
+  const isFileList = Array.isArray(unparsedAnswer);
 
   if (isFileList) {
-    for (const savedFile of heldMessage) {
+    for (const savedFile of unparsedAnswer) {
       const isFileFields = typeof savedFile == "object" && savedFile != null;
 
       if (isFileFields == false) {

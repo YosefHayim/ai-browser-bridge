@@ -5,19 +5,13 @@ name: Cross OS
       - main
     paths:
       - "src/browser/**"
-      - "src/chrome-hold/hold-location*.ts"
-      - "src/chrome-hold/hold-proof*.ts"
-      - "src/chrome-hold/hold-line.ts"
-      - "src/chrome-hold/chrome-hold.ts"
+      - "src/background-chrome/*.ts"
       - "src/common/private-folder.ts"
       - ".github/workflows/cross-os.yml"
   pull_request:
     paths:
       - "src/browser/**"
-      - "src/chrome-hold/hold-location*.ts"
-      - "src/chrome-hold/hold-proof*.ts"
-      - "src/chrome-hold/hold-line.ts"
-      - "src/chrome-hold/chrome-hold.ts"
+      - "src/background-chrome/*.ts"
       - "src/common/private-folder.ts"
       - ".github/workflows/cross-os.yml"
   workflow_dispatch: null
@@ -46,5 +40,5 @@ jobs:
         uses: ./.github/actions/setup
       - name: Run browser tests
         run: pnpm exec vitest run src/browser
-      - name: Run Chrome hold address tests
-        run: pnpm exec vitest run src/chrome-hold/hold-location.test.ts src/chrome-hold/hold-proof.test.ts
+      - name: Run background Chrome address tests
+        run: pnpm exec vitest run src/background-chrome/socket-location.test.ts src/background-chrome/key-proof.test.ts

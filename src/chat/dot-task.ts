@@ -499,8 +499,9 @@ export async function runDotTask(
   );
 }
 
-// Keeps watching a task that was already working when the hold restarted.
-// Its message is found by id, or by its prompt and the time it was sent.
+// Keeps watching a task that was already working when the background process
+// restarted. Its message is found by id, or by its prompt and the time it was
+// sent.
 export async function watchDotTask(
   session: DotSession,
   prompt: string,
@@ -532,7 +533,7 @@ export async function watchDotTask(
     return {
       kind: "failed",
       error:
-        "The Chrome hold restarted and could not find this task's message in Dot's room.",
+        "The background Chrome process restarted and could not find this task's message in Dot's room.",
     };
   }
 

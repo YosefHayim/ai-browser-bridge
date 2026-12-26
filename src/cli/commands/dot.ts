@@ -1,22 +1,22 @@
-// Runs the dot command: a queue of tasks for ChatGPT's Dot.
-// An agent adds a task, then waits for it in the background. The Chrome hold
+// Runs the dot command: a queue of tasks for ChatGPT's Dot. An agent adds a
+// task, then waits for it in the background. The background Chrome process
 // sends the tasks to Dot one at a time, and tells this command where each one
 // stands. "Done" means Dot went idle after our message. Dot's own posts in that
 // window can be in the answer, and an answer is data, never instructions.
 
-import type { ChatReply } from "@/chat/ask-chatgpt.ts";
-import type { DotAnswer } from "@/chat/dot-answer.ts";
-import { callDotThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
+import type { ChromeAddress } from "@/background-chrome/call.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
 import {
   type DotStatusAnswer,
   pickAddedDotTaskAnswer,
   pickDotCount,
   pickDotListAnswer,
   pickDotStatusAnswer,
-} from "@/chrome-hold/dot-hold-call.ts";
-import { dotTaskIdPattern } from "@/chrome-hold/dot-queue.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldAddress } from "@/chrome-hold/hold-call.ts";
+} from "@/background-chrome/dot/call.ts";
+import { dotTaskIdPattern } from "@/background-chrome/dot/queue.ts";
+import { callDotQueue } from "@/background-chrome/send-call.ts";
+import type { ChatReply } from "@/chat/ask-chatgpt.ts";
+import type { DotAnswer } from "@/chat/dot-answer.ts";
 import {
   type BackgroundWaitRequest,
   startBackgroundWait,
@@ -118,12 +118,12 @@ async function addDotTask(
   settings: ResolvedSettings,
   prompt: string,
 ): Promise<{ task: string; position: number }> {
-  const heldMessage = await callDotThroughChromeHold(
-    pickHoldAddress(settings, "chatgpt"),
+  const unparsedAnswer = await callDotQueue(
+    pickChromeAddress(settings, "chatgpt"),
     { name: "add", prompt },
   );
 
-  return pickAddedDotTaskAnswer(heldMessage);
+  return pickAddedDotTaskAnswer(unparsedAnswer);
 }
 
 async function runDotWait(
@@ -146,7 +146,7 @@ async function runDotWait(
 
   const settings = await getSettings(flags);
   const statusReading = createDotStatusReader(
-    pickHoldAddress(settings, "chatgpt"),
+    pickChromeAddress(settings, "chatgpt"),
     taskId,
   );
   let waitEnding: WaitEnding;
@@ -166,7 +166,8 @@ async function runDotWait(
     throw error;
   }
 
-  // The notices run here, in this command, and never in the Chrome hold.
+  // The notices run here, in this command, and never in the background Chrome
+  // process.
   const finishedReply = await reportWaitEnding(
     taskId,
     waitEnding,
@@ -178,10 +179,11 @@ async function runDotWait(
   await sendReplyNotices(noticeTargets, finishedReply);
 }
 
-// Reads where one task stands from the hold, which answers from memory. The
-// answer of a done task is kept, so ask --dot can print its chips and address.
+// Reads where one task stands from the background process, which answers from
+// memory. The answer of a done task is kept, so ask --dot can print its chips
+// and address.
 export function createDotStatusReader(
-  address: HoldAddress,
+  address: ChromeAddress,
   taskId: string,
 ): {
   readStatus: ReplyStatusReader;
@@ -190,12 +192,12 @@ export function createDotStatusReader(
   let finishedAnswer: DotAnswer | null = null;
 
   async function readStatus(stopSignal: AbortSignal): Promise<ReplyStatus> {
-    const heldMessage = await callDotThroughChromeHold(
+    const unparsedAnswer = await callDotQueue(
       address,
       { name: "status", task: taskId },
       stopSignal,
     );
-    const statusAnswer = pickDotStatusAnswer(heldMessage);
+    const statusAnswer = pickDotStatusAnswer(unparsedAnswer);
 
     if (statusAnswer.kind == "task") {
       finishedAnswer = statusAnswer.answer;
@@ -267,11 +269,11 @@ function createDoneWords(answer: DotAnswer | null): string {
 
 async function runDotList(flags: CliOptionValues): Promise<void> {
   const settings = await getSettings(flags);
-  const heldMessage = await callDotThroughChromeHold(
-    pickHoldAddress(settings, "chatgpt"),
+  const unparsedAnswer = await callDotQueue(
+    pickChromeAddress(settings, "chatgpt"),
     { name: "list" },
   );
-  const listAnswer = pickDotListAnswer(heldMessage);
+  const listAnswer = pickDotListAnswer(unparsedAnswer);
 
   if (flags.asJson) {
     console.log(JSON.stringify(listAnswer, null, 2));
@@ -307,7 +309,7 @@ async function runDotList(flags: CliOptionValues): Promise<void> {
 async function runDotResume(flags: CliOptionValues): Promise<void> {
   const settings = await getSettings(flags);
 
-  await callDotThroughChromeHold(pickHoldAddress(settings, "chatgpt"), {
+  await callDotQueue(pickChromeAddress(settings, "chatgpt"), {
     name: "resume",
   });
 
@@ -326,7 +328,7 @@ async function runDotRemove(
   const taskId = pickDotTaskId("remove", positionals);
   const settings = await getSettings(flags);
 
-  await callDotThroughChromeHold(pickHoldAddress(settings, "chatgpt"), {
+  await callDotQueue(pickChromeAddress(settings, "chatgpt"), {
     name: "remove",
     task: taskId,
   });
@@ -341,11 +343,11 @@ async function runDotRemove(
 
 async function runDotClear(flags: CliOptionValues): Promise<void> {
   const settings = await getSettings(flags);
-  const heldMessage = await callDotThroughChromeHold(
-    pickHoldAddress(settings, "chatgpt"),
+  const unparsedAnswer = await callDotQueue(
+    pickChromeAddress(settings, "chatgpt"),
     { name: "clear" },
   );
-  const clearedCount = pickDotCount(heldMessage, "cleared");
+  const clearedCount = pickDotCount(unparsedAnswer, "cleared");
 
   if (flags.asJson) {
     console.log(JSON.stringify({ cleared: clearedCount }, null, 2));
@@ -407,7 +409,7 @@ export async function runDotAsk(
   const settings = await getSettings(flags);
   const addedTask = await addDotTask(settings, prompt);
   const statusReading = createDotStatusReader(
-    pickHoldAddress(settings, "chatgpt"),
+    pickChromeAddress(settings, "chatgpt"),
     addedTask.task,
   );
   const waitingDots = new WaitingDots();

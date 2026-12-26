@@ -39,11 +39,11 @@ bridge wait "$id" --timeout 1800000 --out answer.md
 
 Notes on `wait`:
 
-- Put a secret webhook address in `BRIDGE_WEBHOOK_URL` instead of `--webhook`, so it never shows on a command line. The Chrome hold and the `--on-done` program do not get it.
+- Put a secret webhook address in `BRIDGE_WEBHOOK_URL` instead of `--webhook`, so it never shows on a command line. The background Chrome process and the `--on-done` program do not get it.
 - The webhook gets `answerPath`, the full path of the saved answer on this computer.
 - Give `--on-done` a full path. It gets SIGTERM after 5 minutes and SIGKILL 5 seconds later. Only the program itself is stopped; programs it starts are not.
 - A background wait writes to `~/.ai-browser-bridge/wait-logs/`, readable only by you. A log keeps the answer text and is never deleted for you.
-- If the hold cannot be reached, `wait` tries again; 5 failed reads in a row end it with exit 1. HTTP 401 means signed out, 403 and other refusals (of the chat or of the sign-in check) end it with exit 1, and 408, 429 and 5xx are tried again.
+- If the background Chrome process cannot be reached, `wait` tries again; 5 failed reads in a row end it with exit 1. HTTP 401 means signed out, 403 and other refusals (of the chat or of the sign-in check) end it with exit 1, and 408, 429 and 5xx are tried again.
 - A failed reply is found from ChatGPT's error wording on the open tab. Keep the chat open in Chrome, or a failed reply looks slow until the timeout. A tab opened before the newest prompt was sent does not count; reload it.
 
 ## Commands
@@ -99,8 +99,8 @@ bridge skill install --path ./skills      # any skills folder
 
 - The bridge Chrome listens for DevTools on `127.0.0.1:9333`. Any program running as your user on this computer can drive it and the sites you signed in to there, so only run the bridge on a computer you trust.
 - `--cdp-url` takes only a local address (`127.0.0.1`, `localhost`, or `[::1]`).
-- `~/.ai-browser-bridge` (the Chrome profile, the hold socket, and the hold key) is created readable by your user only.
-- Later commands talk to the shared Chrome connection (the hold) over a local socket, or a named pipe on Windows. Before sending anything, a command checks that the hold can prove it has the key in `hold-key`. On Windows, file modes do not limit other users, so this relies on your user profile folder being closed to other users, as it is by default.
+- `~/.ai-browser-bridge` (the Chrome profile, and the socket and key of the background Chrome process) is created readable by your user only.
+- A background process (`hold-chrome`) keeps Chrome connected. Commands talk to it over a local socket, or a named pipe on Windows. Before sending anything, a command checks that the process can prove it has the key in `hold-key`. On Windows, file modes do not limit other users, so this relies on your user profile folder being closed to other users, as it is by default.
 - `--file` refuses paths that look like keys or credentials, such as `~/.ssh`, `~/.aws`, `.env`, and `*.pem`. Pass `--allow-secret-file` to send one anyway. The same check runs on file paths in `ask-many` and `ask-series` lists. It matches names and folders, so treat it as a guardrail against mistakes, not a wall: a copied or renamed secret still gets through.
 - `thread --out` saves the file readable by your user only. On Windows, the file takes the folder's permissions instead.
 - `ask-series` saves replies under `.bridge/` in the repository and writes a `.gitignore` there so Git skips them.

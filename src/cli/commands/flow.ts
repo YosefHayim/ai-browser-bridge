@@ -1,15 +1,15 @@
-// Runs one Google Flow studio operation through the shared Chrome hold.
-// Flow is not a chat site, so a chat provider is refused.
+// Runs one Google Flow studio operation through the shared background Chrome
+// process. Flow is not a chat site, so a chat provider is refused.
 
 import { resolve } from "node:path";
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { FlowRequest } from "@/chrome-hold/hold-call.ts";
+import type { FlowRequest } from "@/background-chrome/call.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import { pickFlowAction } from "@/providers/flow/flow-action.ts";
-import { describeHoldAnswer } from "./print-held.ts";
+import { describeAnswer } from "./print-answer.ts";
 
 export async function runFlowCommand(
   flags: CliOptionValues,
@@ -47,7 +47,7 @@ export async function runFlowCommand(
   const settings = await getSettings(flags);
   const call: FlowRequest = {
     kind: "flow",
-    address: pickHoldAddress(settings),
+    address: pickChromeAddress(settings),
     flowWords,
   };
 
@@ -59,9 +59,9 @@ export async function runFlowCommand(
     call.flowDirectory = resolve(flags.out);
   }
 
-  const holdAnswer = await callThroughChromeHold(call);
+  const chromeAnswer = await callBackgroundChrome(call);
 
   process.stdout.write(
-    describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
+    describeAnswer(chromeAnswer.unparsedAnswer, flags.asJson),
   );
 }
