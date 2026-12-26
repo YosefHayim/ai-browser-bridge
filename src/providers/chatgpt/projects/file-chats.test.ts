@@ -1,15 +1,15 @@
 import { describe, expect, test } from "vitest";
+import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { createIdleTab } from "../../browser/idle-tab.ts";
+import type {
+  ChatFiling,
+  LooseChat,
+} from "@/providers/chatgpt/projects/action.ts";
 import {
-  type ChatFiling,
-  describeProjectReport,
-  hasMoreChatPages,
-  type LooseChat,
   listChatsWithTitle,
   moveChatFilings,
   planChatFilings,
-} from "./project-list.ts";
+} from "@/providers/chatgpt/projects/file-chats.ts";
 
 const projects = [
   { id: "g-p-bridge", name: "Bridge" },
@@ -63,76 +63,6 @@ describe("listChatsWithTitle", () => {
       { id: "1", title: "Bridge notes" },
     ]);
     expect(listChatsWithTitle(chats, undefined)).toEqual(chats);
-  });
-});
-
-describe("describeProjectReport", () => {
-  test("prints project names, and a dry run notice when nothing matches", () => {
-    expect(
-      describeProjectReport({
-        projects: [
-          { id: "g-p-bridge", name: "Bridge" },
-          { id: "g-p-desk", name: "Desk" },
-        ],
-        matches: [],
-        skipped: [],
-        moved: [],
-      }),
-    ).toBe("Bridge\nDesk\n");
-    expect(
-      describeProjectReport({
-        projects: [{ id: "g-p-bridge", name: "Bridge" }],
-        matches: [],
-        skipped: [],
-        moved: [],
-        notice: "Dry run. Nothing was moved.",
-      }),
-    ).toBe("Dry run. Nothing was moved.\n");
-  });
-});
-
-describe("hasMoreChatPages", () => {
-  test("loads another screen while the page is full and scrolls remain", () => {
-    expect(hasMoreChatPages(100, 1, 80)).toBe(true);
-    expect(hasMoreChatPages(100, 80, 80)).toBe(false);
-    expect(hasMoreChatPages(40, 1, 80)).toBe(false);
-  });
-});
-
-describe("describeProjectReport skips", () => {
-  test("prints matches and keeps untitled chats as a count", () => {
-    expect(
-      describeProjectReport({
-        projects: [],
-        matches: [
-          {
-            chatId: "1",
-            title: "Bridge notes",
-            projectId: "g-p-bridge",
-            projectName: "Bridge",
-          },
-        ],
-        skipped: [
-          {
-            chatId: "2",
-            title: "Bridge desk notes",
-            reason: "matches more than one project",
-          },
-          {
-            chatId: "3",
-            title: "Daily notes",
-            reason: "no project name in the title",
-          },
-        ],
-        moved: [],
-        notice: "Dry run. Nothing was moved.",
-      }),
-    ).toBe(
-      "Bridge notes -> Bridge\n" +
-        "skip Bridge desk notes: matches more than one project\n" +
-        "1 chat stays loose.\n" +
-        "Dry run. Nothing was moved.\n",
-    );
   });
 });
 

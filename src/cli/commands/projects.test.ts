@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_CHAT_SCROLLS } from "@/providers/chatgpt/project-list.ts";
+import { DEFAULT_CHAT_SCROLLS } from "@/providers/chatgpt/projects/action.ts";
 import { pickProjectCommand, pickScrollCount } from "./projects.ts";
 
 describe("pickProjectCommand", () => {

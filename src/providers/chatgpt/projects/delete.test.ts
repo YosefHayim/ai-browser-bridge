@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { deleteProject } from "./change-project.ts";
+import { deleteProject } from "@/providers/chatgpt/projects/delete.ts";
 
 class ScriptedProjectPage implements ChromeTab {
   readonly asked: string[] = [];

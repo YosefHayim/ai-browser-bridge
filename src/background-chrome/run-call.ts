@@ -35,7 +35,7 @@ import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
 import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
-import { runProjectAction } from "@/providers/chatgpt/project-list.ts";
+import { runProjectAction } from "@/providers/chatgpt/projects/run-action.ts";
 import {
   closeFinishedChatTab,
   getReplyStatus,

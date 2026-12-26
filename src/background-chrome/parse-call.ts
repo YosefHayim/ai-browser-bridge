@@ -31,7 +31,7 @@ import {
   type FileChats,
   type ProjectAction,
   type ProjectEdit,
-} from "@/providers/chatgpt/project-list.ts";
+} from "@/providers/chatgpt/projects/action.ts";
 import {
   type DesignActionExtras,
   pickDesignAction,
