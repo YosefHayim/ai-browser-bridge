@@ -8,7 +8,7 @@ import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
-import { pickFlowAction } from "@/providers/flow/flow-action.ts";
+import { pickFlowAction } from "@/providers/flow/parse-action.ts";
 import { describeAnswer } from "./print-answer.ts";
 
 export async function runFlowCommand(

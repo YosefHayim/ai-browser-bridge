@@ -49,7 +49,7 @@ import {
 import { design } from "@/providers/design/design.ts";
 import { runDesignAction } from "@/providers/design/design-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
-import { runFlowAction } from "@/providers/flow/flow-action.ts";
+import { runFlowAction } from "@/providers/flow/run-action.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import {

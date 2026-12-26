@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pickFlowAction } from "./flow-action.ts";
+import { pickFlowAction } from "./parse-action.ts";
 
 const unknownFlowVerb =
   "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.";
