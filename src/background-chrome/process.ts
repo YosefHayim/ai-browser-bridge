@@ -11,7 +11,10 @@ import {
   isProcessOutdated,
 } from "@/background-chrome/installed-version.ts";
 import { sendKeyProof } from "@/background-chrome/key-proof.ts";
-import { openCheckedSocket } from "@/background-chrome/open-socket.ts";
+import {
+  openCheckedSocket,
+  openSocketAt,
+} from "@/background-chrome/open-socket.ts";
 import { parseBackgroundChromeCall } from "@/background-chrome/parse-call.ts";
 import {
   readSocketLine,
@@ -222,6 +225,17 @@ async function listenOverCrashedProcess(): Promise<void> {
 
   if (isNamedPipe) {
     process.exit(0);
+  }
+
+  // A process that still takes connections is alive, even when it hangs up at
+  // once, so its socket file stays.
+  const liveSocket = await openSocketAt(socketPath);
+
+  if (liveSocket != null) {
+    liveSocket.destroy();
+    throw new Error(
+      "A background Chrome process is running, but it hangs up on every command.",
+    );
   }
 
   await rm(socketPath, { force: true });
