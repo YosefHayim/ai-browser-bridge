@@ -303,7 +303,7 @@ function pickConversationPage(httpMessage: string): {
   return {
     chats,
     total: totalCount,
-    chatsOnPageCount: chatsOnPageCount,
+    chatsOnPageCount,
     filedCount,
   };
 }

@@ -38,9 +38,9 @@ export async function runProjects(
   const scrolls = pickScrollCount(flags.scrolls);
   const action = pickProjectCommand(positionals, flags.dryRun == true, scrolls);
   const settings = await getSettings(flags);
-  const isFilingChats = action.name == "file" && action.dryRun == false;
+  const willMoveChats = action.name == "file" && action.dryRun == false;
 
-  if (isFilingChats) {
+  if (willMoveChats) {
     process.once("SIGINT", quitWhileMovingChats);
   }
 
@@ -150,12 +150,12 @@ function pickProjectReport(unparsedReport: unknown): ProjectReport {
   }
 
   const projects = Reflect.get(unparsedReport, "projects");
-  const filedChats = Reflect.get(unparsedReport, "matches");
+  const matches = Reflect.get(unparsedReport, "matches");
   const skipped = Reflect.get(unparsedReport, "skipped");
   const moved = Reflect.get(unparsedReport, "moved");
   const unexpected =
     Array.isArray(projects) == false ||
-    Array.isArray(filedChats) == false ||
+    Array.isArray(matches) == false ||
     Array.isArray(skipped) == false ||
     Array.isArray(moved) == false;
 
@@ -167,7 +167,7 @@ function pickProjectReport(unparsedReport: unknown): ProjectReport {
 
   const projectReport: ProjectReport = {
     projects: projects.map(pickProject),
-    matches: filedChats.map(pickChatMove),
+    matches: matches.map(pickChatMove),
     skipped: skipped.map(pickSkip),
     moved: moved.map(pickChatMove),
   };
@@ -187,12 +187,12 @@ function pickProject(unparsedProject: unknown): ChatProject {
   return { id, name: projectName };
 }
 
-function pickChatMove(unparsedFiling: unknown): ChatMove {
+function pickChatMove(unparsedMove: unknown): ChatMove {
   return {
-    chatId: pickField(unparsedFiling, "chatId"),
-    title: pickField(unparsedFiling, "title"),
-    projectId: pickField(unparsedFiling, "projectId"),
-    projectName: pickField(unparsedFiling, "projectName"),
+    chatId: pickField(unparsedMove, "chatId"),
+    title: pickField(unparsedMove, "title"),
+    projectId: pickField(unparsedMove, "projectId"),
+    projectName: pickField(unparsedMove, "projectName"),
   };
 }
 

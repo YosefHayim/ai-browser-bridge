@@ -24,7 +24,7 @@ const chats: LooseChat[] = [
   { id: "4", title: "bridge harbor" },
 ];
 
-describe("planChatFilings", () => {
+describe("planChatMoves", () => {
   test("files a title that contains one project name", () => {
     const plan = planChatMoves(chats, projects);
 
@@ -66,7 +66,7 @@ describe("listChatsWithTitle", () => {
   });
 });
 
-describe("moveChatFilings", () => {
+describe("moveChatsToProjects", () => {
   test("stops on HTTP 429 before the next chat", async () => {
     const calls: string[] = [];
     const page = createIdleTab({

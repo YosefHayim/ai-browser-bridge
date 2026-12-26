@@ -320,7 +320,7 @@ function pickHistoryPage(httpMessage: string): {
     conversations.push(conversation);
   }
 
-  return { conversations, chatsOnPageCount: chatsOnPageCount };
+  return { conversations, chatsOnPageCount };
 }
 
 function pickListedConversation(
