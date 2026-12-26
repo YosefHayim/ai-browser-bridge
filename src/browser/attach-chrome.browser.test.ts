@@ -55,15 +55,26 @@ async function openTestChrome(): Promise<PlaywrightChromeController> {
     "about:blank",
   ]);
 
-  onTestFinished(async function closeTestChrome() {
-    const chromeExit = once(chrome, "exit");
+  const chromeExit = once(chrome, "exit");
+  let chromeWords = "";
 
+  chrome.stderr.on("data", function keepWords(words) {
+    chromeWords += words;
+  });
+
+  onTestFinished(async function closeTestChrome() {
     chrome.kill();
     await chromeExit;
     await rm(profileFolder, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  const endpoint = await waitForDebugAddress(profileFolder);
+  const earlyExit = chromeExit.then(function reportEarlyExit([exitCode]) {
+    throw new Error(`Chrome quit with code ${exitCode}: ${chromeWords}`);
+  });
+  const endpoint = await Promise.race([
+    waitForDebugAddress(profileFolder),
+    earlyExit,
+  ]);
 
   return await PlaywrightChromeController.connect({ cdpUrl: endpoint });
 }
