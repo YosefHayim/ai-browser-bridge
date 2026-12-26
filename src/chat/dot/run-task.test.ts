@@ -7,19 +7,21 @@ import { describe, expect, test } from "vitest";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { createAnswer } from "@/chat/dot-answer.ts";
+import { createAnswer } from "@/chat/dot/answer.ts";
+import { waitUntilDotIdle } from "@/chat/dot/idle.ts";
 import {
-  closeDotSession,
   type DotTaskSteps,
   defaultDotTaskTimeoutMilliseconds,
-  findTurnEnding,
-  openDotSession,
   runDotTask,
   sendNotConfirmedError,
-  waitForDotPageId,
-  waitUntilDotIdle,
   watchDotTask,
-} from "@/chat/dot-task.ts";
+} from "@/chat/dot/run-task.ts";
+import {
+  closeDotSession,
+  openDotSession,
+  waitForDotPageId,
+} from "@/chat/dot/session.ts";
+import { findTurnEnding } from "@/chat/dot/turn-end.ts";
 import { isDotSignedOutError } from "@/providers/chatgpt/dot-room.ts";
 import {
   createAttachingFrame,

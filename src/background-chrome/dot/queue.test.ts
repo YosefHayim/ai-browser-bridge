@@ -12,13 +12,13 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { parseDotTaskFile } from "@/background-chrome/dot/parse-task-file.ts";
 import {
   DotQueue,
-  largestPromptCharacters,
   largestWaitingTaskCount,
-  parseDotTaskFile,
 } from "@/background-chrome/dot/queue.ts";
-import type { DotAnswer } from "@/chat/dot-answer.ts";
+import { largestPromptCharacters } from "@/background-chrome/dot/task.ts";
+import type { DotAnswer } from "@/chat/dot/answer.ts";
 
 let testFolder = "";
 let queueFolder = "";

@@ -11,11 +11,12 @@ import type {
   DotStatusAnswer,
 } from "@/background-chrome/dot/call.ts";
 import { DotQueue } from "@/background-chrome/dot/queue.ts";
+import { DotQueueRunner } from "@/background-chrome/dot/queue-runner.ts";
+import type { DotRunnerTools } from "@/background-chrome/dot/task-runner.ts";
 import {
-  DotQueueRunner,
-  type DotRunnerTools,
-} from "@/background-chrome/dot/queue-runner.ts";
-import { ScriptedDotWorld, testStartTime } from "@/chat/scripted-dot-world.ts";
+  ScriptedDotWorld,
+  testStartTime,
+} from "@/chat/dot/scripted-dot-world.ts";
 
 const prompt = "Check whether the invoice was paid.";
 const pacingMilliseconds = 180_000;
@@ -407,6 +408,34 @@ describe("DotQueueRunner", () => {
 
     expect(world.typedPrompts).toEqual(["first prompt"]);
     expect((await getStatus(runner, secondTask)).kind).toBe("missing");
+  });
+
+  test("fails a task when the connection drops right after the click, and never sends it again", async () => {
+    const world = createIdleWorld();
+    const runner = createRunner(world);
+    const unreachable = {
+      kind: "unreachable",
+      reason: "Chrome closed",
+    } as const;
+
+    world.onSend = function loseTheConnection(page) {
+      page.listAttempts.push(unreachable, unreachable, unreachable);
+    };
+
+    const task = await addTask(runner);
+
+    await runner.waitForIdle();
+
+    expect(await getStatus(runner, task)).toMatchObject({
+      kind: "task",
+      status: "failed",
+      queuePaused: true,
+    });
+
+    await runner.answerDotCall({ name: "resume" }, {});
+    await runner.waitForIdle();
+
+    expect(world.clickTimes).toHaveLength(1);
   });
 
   test("keeps a working task when the connection drops, and watches it again after resume", async () => {

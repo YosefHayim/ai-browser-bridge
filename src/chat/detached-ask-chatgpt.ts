@@ -16,7 +16,7 @@ import { getConversationApiPath } from "@/providers/chatgpt/conversation-http.ts
 import { refuseFailedReply } from "@/providers/chatgpt/failed-reply.ts";
 import { parseMessageFields } from "@/providers/chatgpt/message-fields.ts";
 import { pickFailedHttpStatus } from "@/providers/chatgpt/reply-status.ts";
-import { listVisiblePromptIds } from "@/providers/chatgpt/saved-conversation.ts";
+import { listVisiblePromptIds } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
 import {
   type AskTarget,
   type ChatAsk,
