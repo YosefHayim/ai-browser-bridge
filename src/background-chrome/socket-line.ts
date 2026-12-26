@@ -12,6 +12,9 @@ export interface SocketLineLimits {
   lineWaitMilliseconds: number;
 }
 
+// The other side hung up before it sent its whole line.
+export class SocketClosedEarlyError extends Error {}
+
 export function readSocketLine(
   socket: Socket,
   limits: SocketLineLimits,
@@ -25,7 +28,8 @@ export function readSocketLine(
     socket.on("data", receiveLineChunk);
     socket.once("end", reportClosed);
     socket.once("timeout", reportSilent);
-    socket.once("error", reject);
+    // Writing to a side that hung up fails too, with "write EPIPE".
+    socket.once("error", reportClosed);
 
     function receiveLineChunk(chunk: string): void {
       received += chunk;
@@ -64,7 +68,7 @@ export function readSocketLine(
     function reportClosed(): void {
       stopReading();
       reject(
-        new Error(
+        new SocketClosedEarlyError(
           `The background Chrome process socket closed before the ${limits.lineName} arrived.`,
         ),
       );
