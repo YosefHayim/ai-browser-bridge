@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
@@ -62,6 +62,25 @@ describe("GoogleFlow", () => {
       ).rejects.toThrow("Flow clip download failed (404) for missing-clip");
     } finally {
       await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("downloadClips never saves a clip outside the chosen folder", async () => {
+    const parentDirectory = await mkdtemp(join(tmpdir(), "flow-clips-"));
+    const directory = join(parentDirectory, "clips");
+
+    try {
+      const page = new ScriptedFlowPage();
+
+      await expect(
+        flow.downloadClips(page, directory, "../outside"),
+      ).rejects.toThrow("Flow clip id is not a safe file name: ../outside");
+
+      const savedNames = await readdir(parentDirectory);
+
+      expect(savedNames).toEqual([]);
+    } finally {
+      await rm(parentDirectory, { recursive: true, force: true });
     }
   });
 
