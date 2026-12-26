@@ -211,13 +211,16 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     ],
   },
   design: {
-    summary: "Drive Claude Design: projects, conversations, files, share.",
+    summary: "Make, change, open, and save designs in Claude.",
     usageLines: [
-      "bridge design <action> [words]",
-      "bridge design create <name> [--prompt <words>] [--template <name>] [--file <path>] [--timeout <ms>]",
-      "bridge design send <project> <message> [--conversation <id>] [--file <path>] [--timeout <ms>]",
-      "bridge design choose-model <model> [--effort <name>]",
-      "bridge design put-files <project> --file <path>",
+      "bridge design list",
+      "bridge design create <prompt> [--model <name>] [--reasoning <name>] [--file <path>] [--timeout <ms>]",
+      "bridge design send <design> <message> [--model <name>] [--reasoning <name>] [--file <path>] [--timeout <ms>]",
+      "bridge design open <design>",
+      "bridge design export <design> <html|pdf|png|zip> <folder>",
+      "",
+      "<design> is an id from bridge design list, or the design's link.",
+      "create and send wait up to 15 minutes for Claude.",
     ],
   },
   skill: {

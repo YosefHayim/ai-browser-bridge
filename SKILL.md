@@ -94,7 +94,8 @@ Run `bridge --help` for every command, or `bridge <command> --help` for one.
 - `bridge download wait <count>` and `bridge download clear` wait for or clear pending downloads.
 - `bridge chrome stop`: close the bridge Chrome.
 - `bridge cache prune`: show the cache size; add `--confirm` to delete it after `bridge chrome stop`.
-- `bridge flow ...` and `bridge design ...`: Google Flow and Claude Design.
+- `bridge flow ...`: Google Flow.
+- `bridge design list`, `create "<prompt>"`, `send <design> "<change>"`, `open <design>`, `export <design> <html|pdf|png|zip> <folder>`: designs in Claude. `create` makes a new design every time, so never run it again after a failure before checking `bridge design list`. `create` and `send` use the account's Claude limits and wait up to 15 minutes.
 
 ## When a command fails
 

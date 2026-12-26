@@ -91,25 +91,6 @@ export function pickFilePaths(
   return filePaths;
 }
 
-export function pickOptionalNumber(
-  fields: Record<string, unknown>,
-  key: string,
-): number | undefined {
-  const field = fields[key];
-
-  if (field == null) {
-    return undefined;
-  }
-
-  if (typeof field != "number" || Number.isFinite(field) == false) {
-    throw new Error(
-      `Background Chrome process received ${key} as the wrong type.`,
-    );
-  }
-
-  return field;
-}
-
 export function pickOptionalWholeNumber(
   fields: Record<string, unknown>,
   key: string,

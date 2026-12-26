@@ -46,8 +46,7 @@ import {
   findSavedConversationId,
   getSavedThread,
 } from "@/providers/chatgpt/saved-conversation.ts";
-import { design } from "@/providers/design/design.ts";
-import { runDesignAction } from "@/providers/design/design-action.ts";
+import { runDesignAction } from "@/providers/design/run-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/run-action.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
@@ -341,7 +340,5 @@ async function runDesignCall(
   browser: AttachedChrome,
   call: DesignCall,
 ): Promise<unknown> {
-  const page = await browser.findOrOpenMatchingPage(design.homeUrl);
-
-  return await runDesignAction(page, call.designAction);
+  return await runDesignAction(browser, call.designAction);
 }

@@ -92,6 +92,10 @@ export function createIdleTab(
     tab.onWebSocketFrame = replacements.onWebSocketFrame;
   }
 
+  if (replacements.saveDownload != null) {
+    tab.saveDownload = replacements.saveDownload;
+  }
+
   if (replacements.evaluate != null) {
     tab.evaluate = replacements.evaluate;
   }

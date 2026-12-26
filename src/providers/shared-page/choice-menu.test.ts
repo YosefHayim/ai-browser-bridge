@@ -54,6 +54,45 @@ describe("chooseModel", () => {
     expect(listedSelectors).toEqual([claudeChoiceSelector]);
   });
 
+  test("finds a Claude model that sits behind More models", async () => {
+    const clickedModels: string[] = [];
+    let areMoreModelsShown = false;
+    const page = createIdleTab({
+      async clickFirst() {
+        return true;
+      },
+      async clickText(label) {
+        areMoreModelsShown = label == "More models";
+
+        return areMoreModelsShown;
+      },
+      async evaluate(browserFunction, argument) {
+        if (browserFunction.name == "getListedModelNames") {
+          if (areMoreModelsShown) {
+            return ["Opus 5.6", "More models", "Sonnet 5.6"] as never;
+          }
+
+          return ["Opus 5.6", "More models"] as never;
+        }
+
+        if (
+          browserFunction.name == "clickListedModel" &&
+          isListedModelClick(argument)
+        ) {
+          clickedModels.push(argument.choiceName);
+
+          return true as never;
+        }
+
+        return "Sonnet 5.6" as never;
+      },
+    });
+
+    await claude.chooseModel(page, "Sonnet 5.6");
+
+    expect(clickedModels).toEqual(["Sonnet 5.6"]);
+  });
+
   test("refuses a model the page does not show", async () => {
     const page = createIdleTab({
       async clickFirst() {

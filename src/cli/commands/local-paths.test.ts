@@ -88,50 +88,15 @@ test("a generated Flow clip uses the start image and folder the user named", asy
   );
 });
 
-test("Design files are saved here, and their project paths stay as typed", async () => {
-  const command = parseCli([
-    "design",
-    "download-files",
-    "project-1",
-    "board",
-    "src/a.txt",
-  ]);
+test("a design is saved in the folder the user is in", async () => {
+  const command = parseCli(["design", "export", "design-1", "zip", "board"]);
 
   await runDesignCommand(command.flags, command.positionals);
 
   expect(sendCall.mock.lastCall?.[0]).toHaveProperty("designWords", [
-    "download-files",
-    "project-1",
+    "export",
+    "design-1",
+    "zip",
     join(currentFolder, "board"),
-    "src/a.txt",
-  ]);
-});
-
-test("a Design zip is saved in the folder the user is in", async () => {
-  const command = parseCli(["design", "download-zip", "project-1", "board"]);
-
-  await runDesignCommand(command.flags, command.positionals);
-
-  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("designWords", [
-    "download-zip",
-    "project-1",
-    join(currentFolder, "board"),
-  ]);
-});
-
-test("deleting a file inside a Design project keeps its project path", async () => {
-  const command = parseCli([
-    "design",
-    "delete-files",
-    "project-1",
-    "src/a.txt",
-  ]);
-
-  await runDesignCommand(command.flags, command.positionals);
-
-  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("designWords", [
-    "delete-files",
-    "project-1",
-    "src/a.txt",
   ]);
 });

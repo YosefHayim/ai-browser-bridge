@@ -52,8 +52,6 @@ export interface CliOptionValues {
   research?: boolean;
   dryRun?: boolean;
   scrolls?: string;
-  effort?: string;
-  template?: string;
   out?: string;
   claude?: boolean;
   codex?: boolean;
@@ -211,8 +209,6 @@ function parseBridgeFlags(argv: string[]) {
       research: { type: "boolean" },
       "dry-run": { type: "boolean" },
       scrolls: { type: "string" },
-      effort: { type: "string" },
-      template: { type: "string" },
       out: { type: "string" },
       claude: { type: "boolean" },
       codex: { type: "boolean" },
@@ -275,8 +271,6 @@ function pickFlags(parsedValues: {
   research?: boolean;
   "dry-run"?: boolean;
   scrolls?: string;
-  effort?: string;
-  template?: string;
   out?: string;
   claude?: boolean;
   codex?: boolean;
@@ -333,8 +327,6 @@ function pickFlags(parsedValues: {
   setStringFlag(flags, "mode", parsedValues.mode);
   setFileFlag(flags, parsedValues.file);
   setStringFlag(flags, "scrolls", parsedValues.scrolls);
-  setStringFlag(flags, "effort", parsedValues.effort);
-  setStringFlag(flags, "template", parsedValues.template);
   setStringFlag(flags, "out", parsedValues.out);
   setStringFlag(flags, "path", parsedValues.path);
   setStringFlag(flags, "onDone", parsedValues["on-done"]);
@@ -363,8 +355,6 @@ type StringFlagName =
   | "reasoning"
   | "mode"
   | "scrolls"
-  | "effort"
-  | "template"
   | "out"
   | "path"
   | "onDone"
