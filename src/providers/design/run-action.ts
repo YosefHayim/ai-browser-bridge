@@ -110,20 +110,30 @@ async function runCreate(
 
   const chatReply = await askClaude(page, prompt, turn);
 
-  await page.goto(DESIGN_LIST_URL);
-
-  const designs = await listDesigns(page);
+  const designs = await listDesignsAgain(page);
   const newDesign = findNewDesign(earlierDesigns, designs);
 
   if (newDesign == null) {
     throw new Error(
-      `Claude answered, but the new design could not be told apart in the list. Do not create it again: run bridge design list. Its chat is ${chatReply.conversationUrl}`,
+      `Claude answered, but the new design was not found in the list. Do not create it again: run bridge design list. Its chat is ${chatReply.conversationUrl}`,
     );
   }
 
   await page.close();
 
   return { id: newDesign.id, url: newDesign.url, reply: chatReply.reply };
+}
+
+// Claude has already made the design here, so a list that fails to open counts
+// as empty, and the caller warns not to create the design again.
+async function listDesignsAgain(page: ChromeTab): Promise<ListedDesign[]> {
+  try {
+    await page.goto(DESIGN_LIST_URL);
+
+    return await listDesigns(page);
+  } catch {
+    return [];
+  }
 }
 
 // The new chat names its design by an id that stops working, so the design is
