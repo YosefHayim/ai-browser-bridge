@@ -112,6 +112,37 @@ export const perplexity = new BrowserChat({
 
       return turns;
     },
+    // Past the free limit Perplexity sends nothing and shows a notice such as
+    // "You've reached your free search limit".
+    failure: function getPerplexityLimitNotice(): string | null {
+      // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+      // Keep every helper inline so no nested named function is rewritten during bundling.
+      const notices = document.querySelectorAll<HTMLElement>(
+        '[role="dialog"], [role="alert"]',
+      );
+
+      for (const notice of notices) {
+        // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
+        const noticeLines = notice.innerText.split("\n");
+        const [headline = "", ...explanationLines] = noticeLines;
+        const isLimitNotice =
+          headline.includes("reached your") && headline.includes("limit");
+
+        if (isLimitNotice == false) {
+          continue;
+        }
+
+        for (const explanation of explanationLines) {
+          if (explanation.trim().length > 0) {
+            return `${headline}. ${explanation}`;
+          }
+        }
+
+        return headline;
+      }
+
+      return null;
+    },
   },
   tools: {
     toggles: [

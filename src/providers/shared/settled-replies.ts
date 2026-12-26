@@ -69,8 +69,13 @@ export async function waitForSettledReply(
   const pollDelayMilliseconds = 250;
   const deadline = Date.now() + timeoutMs;
   let announcedReply = "";
-  // A failure message already on the page belongs to an older ask.
-  const earlierFailure = await getPageFailure(page, getFailureInPage);
+  let earlierFailure: string | null = null;
+
+  // In a chat with earlier answers, a failure message already on the page can
+  // belong to an older ask. In a new chat it can only belong to this one.
+  if (previousReplies.length > 0) {
+    earlierFailure = await getPageFailure(page, getFailureInPage);
+  }
 
   while (Date.now() < deadline) {
     const replies = await getReplySnapshot(page, getInPage);
@@ -155,6 +160,11 @@ export async function waitForSettledReply(
     throw new Error(
       `${timeoutMessage}. The reply was not finished: ${announcedReply.length} characters so far.`,
     );
+  }
+
+  // The message was there before the wait began, and still no answer came.
+  if (earlierFailure != null) {
+    throw new Error(`${timeoutMessage}. The page shows: ${earlierFailure}`);
   }
 
   throw new Error(timeoutMessage);

@@ -200,6 +200,51 @@ describe.skipIf(hasChrome == false)("page readers", () => {
     }
   });
 
+  const limitNotice =
+    "You've reached your free search limit. Your access will reset in a few hours.";
+  const limitNoticeHtml = `
+    <div role="alert">
+      <div>You've reached your free search limit</div>
+      <div>Your access will reset in a few hours.</div>
+      <button>Upgrade</button>
+    </div>`;
+
+  test("stops at once when Perplexity says the free limit is reached", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(limitNoticeHtml);
+
+      await expect(
+        getSiteByName("perplexity").waitForReply(
+          new PlaywrightTab(page),
+          [],
+          4_000,
+        ),
+      ).rejects.toThrow(`Perplexity failed: ${limitNotice}`);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a timeout in a chat with older answers names the limit it shows", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(`<div class="prose">older</div>${limitNoticeHtml}`);
+
+      await expect(
+        getSiteByName("perplexity").waitForReply(
+          new PlaywrightTab(page),
+          ["older"],
+          500,
+        ),
+      ).rejects.toThrow(`The page shows: ${limitNotice}`);
+    } finally {
+      await page.close();
+    }
+  });
+
   test("lists whole Duck.ai titles and opens the chat a title names", async () => {
     const page = await browser.newPage();
     const tab = new PlaywrightTab(page);

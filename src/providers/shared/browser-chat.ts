@@ -337,7 +337,7 @@ export class BrowserChat implements ChatSite {
       timeoutMs,
       listener,
       this.label,
-      undefined,
+      this.reading.failure,
       this.composer.stopSelectors,
     );
   }

@@ -31,6 +31,8 @@ export interface BrowserChatSignIn {
 export interface BrowserChatReading {
   replies: () => string[];
   turns: () => PageTurn[];
+  // The site's own message when it will not answer, or null.
+  failure?: () => string | null;
 }
 
 type BrowserChatToolFlag = "search" | "image" | "research";
