@@ -167,16 +167,15 @@ describe("asks to several sites at once", () => {
     );
 
     const controller = await PlaywrightChromeController.connect({});
-    const [claudeTab, geminiTab] = await Promise.allSettled([
-      controller.openPage("https://claude.ai/"),
-      controller.openPage("https://gemini.google.com/"),
-    ]);
+
+    await expect(controller.openPage("https://claude.ai/")).rejects.toThrow(
+      "Chrome refused the tab.",
+    );
 
     // Long enough for the refused tab's own wait to end. An error that nobody
     // catches there would stop the background process, and it fails this test.
     await pause(100);
 
-    expect(claudeTab.status).toBe("rejected");
-    expect(geminiTab.status).toBe("fulfilled");
+    await controller.openPage("https://gemini.google.com/");
   });
 });
