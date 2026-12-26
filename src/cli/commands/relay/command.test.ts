@@ -6,20 +6,24 @@ import { askBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { SiteId } from "@/providers/sites/chat-site.ts";
+import { runRelay } from "./command.ts";
+import {
+  findRelayConversationId,
+  type RelayMessage,
+  relayConversation,
+  type SideAsk,
+} from "./conversation.ts";
+import {
+  pickRelaySide,
+  pickRoundLimit,
+  type RelayPlan,
+  refuseOneSiteRelay,
+} from "./plan.ts";
 import {
   createAnsweringPrompt,
   createOpeningPrompt,
-  findRelayConversationId,
   isAgreementReply,
-  pickRelaySide,
-  pickRoundLimit,
-  type RelayMessage,
-  type RelayPlan,
-  refuseOneSiteRelay,
-  relayConversation,
-  runRelay,
-  type SideAsk,
-} from "./relay.ts";
+} from "./prompts.ts";
 
 // The background Chrome process is the boundary to the real browser tabs. Every
 // other export of the module stays real.

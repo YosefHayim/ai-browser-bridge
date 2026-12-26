@@ -2,12 +2,9 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import type { CliOptionValues } from "../parse-args.ts";
-import {
-  pickAskConversation,
-  refuseExtraAskFlags,
-  saveAskReply,
-} from "./ask.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
+import { saveAskReply } from "./detached.ts";
+import { pickAskConversation, refuseExtraAskFlags } from "./request.ts";
 
 function createAskFlags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {

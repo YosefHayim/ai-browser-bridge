@@ -10,7 +10,7 @@ import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
-import { pickTimeout } from "./ask.ts";
+import { pickTimeout } from "./ask/timeout.ts";
 
 export async function runRetry(
   flags: CliOptionValues,
