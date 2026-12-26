@@ -5,81 +5,34 @@
 // a log.
 
 import { randomBytes } from "node:crypto";
-import { lstat, readdir, readFile, rm } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import type { ChromeAddress } from "@/background-chrome/call.ts";
-import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
+import { parseDotTaskFile } from "@/background-chrome/dot/parse-task-file.ts";
 import {
-  type DotAnswer,
-  largestChoiceCount,
-  largestMessageCount,
-} from "@/chat/dot-answer.ts";
-import { pickOwnField } from "@/common/own-field.ts";
+  prepareDotQueueFolder,
+  readTrustedFile,
+} from "@/background-chrome/dot/queue-folder.ts";
+import {
+  type DotQueueSettings,
+  parseDotQueueSettings,
+  settingsFileName,
+  unreadableSettingsReason,
+} from "@/background-chrome/dot/settings-file.ts";
+import {
+  type DotTask,
+  type DotTaskStatus,
+  largestPromptCharacters,
+} from "@/background-chrome/dot/task.ts";
+import type { DotAnswer } from "@/chat/dot/answer.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
-import { createBridgeFolder } from "@/common/private-folder.ts";
 import type { ReplyClock } from "@/common/wait-clock.ts";
 
-// A task id is 12 hex characters. It is checked wherever one arrives, and a
-// file is only ever named from an id the queue made itself.
-export const dotTaskIdPattern = /^[0-9a-f]{12}$/;
-export const largestPromptCharacters = 20_000;
 export const largestWaitingTaskCount = 50;
 
-// A file that is larger is never read. The answer limit plus the escapes JSON
-// adds stay well below it.
-const largestTaskFileBytes = 8 * 1024 * 1024;
 const largestErrorCharacters = 500;
-const settingsFileName = "queue.json";
-const unreadableSettingsReason =
-  "Dot queue paused: queue settings file unreadable. Run bridge dot resume to start again.";
 const interruptedSendError =
   "The background Chrome process stopped while this task was being sent. It may or may not have reached Dot, so it was not sent again.";
-
-export type DotTaskStatus =
-  | "queued"
-  | "sending"
-  | "working"
-  | "done"
-  | "failed";
-
-export const dotTaskStatusNames: readonly string[] = [
-  "queued",
-  "sending",
-  "working",
-  "done",
-  "failed",
-];
-
-export interface DotTaskTimes {
-  createdAt: number;
-  sentAt?: number;
-  endedAt?: number;
-}
-
-export interface DotTaskProgress {
-  // Our message in Dot's room, known once the room shows it.
-  ourMessageId?: string;
-  answer?: DotAnswer;
-  error?: string;
-}
-
-export interface DotTask {
-  id: string;
-  prompt: string;
-  status: DotTaskStatus;
-  times: DotTaskTimes;
-  progress: DotTaskProgress;
-}
-
-// The queue as a whole. The runner sends the next task only when the queue is
-// not paused and the pause between tasks is over.
-export interface DotQueueSettings {
-  isPaused: boolean;
-  pauseReason: string | null;
-  nextSendAt: number | null;
-  // The Chrome the tasks were added for.
-  address: ChromeAddress;
-}
 
 export interface AddedDotTask {
   task: string;
@@ -430,308 +383,10 @@ export class DotQueue {
   }
 }
 
-// Makes the folder if it is missing. The folder must be a real folder, and
-// only its owner can open it.
-export async function prepareDotQueueFolder(folder: string): Promise<void> {
-  await requireRealFolder(folder);
-  await createBridgeFolder(folder);
-}
-
 function isWaiting(task: DotTask): boolean {
   return (
     task.status == "queued" ||
     task.status == "sending" ||
     task.status == "working"
   );
-}
-
-// The folder must be a real folder. A link in its place could point the saves
-// somewhere else, and chmod would follow it.
-async function requireRealFolder(folder: string): Promise<void> {
-  let folderStats: Awaited<ReturnType<typeof lstat>>;
-
-  try {
-    folderStats = await lstat(folder);
-  } catch (error: unknown) {
-    const isMissing =
-      error instanceof Error && "code" in error && error.code == "ENOENT";
-
-    if (isMissing) {
-      return;
-    }
-
-    throw error;
-  }
-
-  if (folderStats.isDirectory()) {
-    return;
-  }
-
-  throw new Error(
-    "The Dot queue folder is not a real folder. It was not used.",
-  );
-}
-
-// A link, a device, or a huge file is never read.
-async function readTrustedFile(filePath: string): Promise<string | null> {
-  let fileStats: Awaited<ReturnType<typeof lstat>>;
-
-  try {
-    fileStats = await lstat(filePath);
-  } catch {
-    return null;
-  }
-
-  const isRegularFile = fileStats.isFile();
-  const isSmallEnough = fileStats.size <= largestTaskFileBytes;
-
-  if (isRegularFile == false) {
-    return null;
-  }
-
-  if (isSmallEnough == false) {
-    return null;
-  }
-
-  return await readFile(filePath, "utf8");
-}
-
-export function parseDotTaskFile(
-  fileWords: string,
-  fileTaskId: string,
-): DotTask | null {
-  let taskFields: unknown;
-
-  try {
-    taskFields = JSON.parse(fileWords);
-  } catch {
-    return null;
-  }
-
-  const id = pickOwnField(taskFields, "id");
-  const prompt = pickOwnField(taskFields, "prompt");
-  const status = pickOwnField(taskFields, "status");
-  const times = pickTimes(pickOwnField(taskFields, "times"));
-  const progress = pickProgress(pickOwnField(taskFields, "progress"));
-
-  // The id inside the file must be the id in its name.
-  const isIdOfFile = id == fileTaskId && dotTaskIdPattern.test(fileTaskId);
-
-  if (isIdOfFile == false) {
-    return null;
-  }
-
-  if (typeof prompt != "string") {
-    return null;
-  }
-
-  if (prompt.length > largestPromptCharacters) {
-    return null;
-  }
-
-  if (typeof status != "string") {
-    return null;
-  }
-
-  if (dotTaskStatusNames.includes(status) == false) {
-    return null;
-  }
-
-  if (times == null || progress == null) {
-    return null;
-  }
-
-  return {
-    id: fileTaskId,
-    prompt,
-    status: status as DotTaskStatus,
-    times,
-    progress,
-  };
-}
-
-function pickTimes(timesFields: unknown): DotTaskTimes | null {
-  const createdAt = pickOwnField(timesFields, "createdAt");
-  const sentAt = pickOwnField(timesFields, "sentAt");
-  const endedAt = pickOwnField(timesFields, "endedAt");
-
-  if (typeof createdAt != "number" || Number.isFinite(createdAt) == false) {
-    return null;
-  }
-
-  const times: DotTaskTimes = { createdAt };
-
-  if (typeof sentAt == "number" && Number.isFinite(sentAt)) {
-    times.sentAt = sentAt;
-  }
-
-  if (typeof endedAt == "number" && Number.isFinite(endedAt)) {
-    times.endedAt = endedAt;
-  }
-
-  return times;
-}
-
-function pickProgress(progressFields: unknown): DotTaskProgress | null {
-  const ourMessageId = pickOwnField(progressFields, "ourMessageId");
-  const answerFields = pickOwnField(progressFields, "answer");
-  const error = pickOwnField(progressFields, "error");
-  const progress: DotTaskProgress = {};
-
-  if (typeof ourMessageId == "string") {
-    progress.ourMessageId = ourMessageId;
-  }
-
-  if (typeof error == "string") {
-    progress.error = error;
-  }
-
-  if (answerFields != null) {
-    const answer = pickAnswer(answerFields);
-
-    if (answer == null) {
-      return null;
-    }
-
-    progress.answer = answer;
-  }
-
-  return progress;
-}
-
-function pickAnswer(answerFields: unknown): DotAnswer | null {
-  const words = pickOwnField(answerFields, "words");
-  const choices = pickWordList(
-    pickOwnField(answerFields, "choices"),
-    largestChoiceCount,
-  );
-  const messageIds = pickWordList(
-    pickOwnField(answerFields, "messageIds"),
-    largestMessageCount,
-  );
-  const wasCut = pickOwnField(answerFields, "wasCut");
-  const pageUrl = pickOwnField(answerFields, "pageUrl");
-
-  if (typeof words != "string") {
-    return null;
-  }
-
-  if (choices == null || messageIds == null) {
-    return null;
-  }
-
-  if (typeof wasCut != "boolean") {
-    return null;
-  }
-
-  if (typeof pageUrl != "string") {
-    return null;
-  }
-
-  return { words, choices, messageIds, wasCut, pageUrl };
-}
-
-function pickWordList(
-  listedWords: unknown,
-  largestCount: number,
-): string[] | null {
-  if (Array.isArray(listedWords) == false) {
-    return null;
-  }
-
-  if (listedWords.length > largestCount) {
-    return null;
-  }
-
-  const words: string[] = [];
-
-  for (const listedWord of listedWords) {
-    if (typeof listedWord != "string") {
-      return null;
-    }
-
-    words.push(listedWord);
-  }
-
-  return words;
-}
-
-function parseDotQueueSettings(fileWords: string): DotQueueSettings | null {
-  let settingsFields: unknown;
-
-  try {
-    settingsFields = JSON.parse(fileWords);
-  } catch {
-    return null;
-  }
-
-  const isPaused = pickOwnField(settingsFields, "isPaused");
-  const pauseReason = pickOwnField(settingsFields, "pauseReason");
-  const nextSendAt = pickOwnField(settingsFields, "nextSendAt");
-  const address = pickAddress(pickOwnField(settingsFields, "address"));
-
-  if (typeof isPaused != "boolean") {
-    return null;
-  }
-
-  if (address == null) {
-    return null;
-  }
-
-  const settings: DotQueueSettings = {
-    isPaused,
-    pauseReason: null,
-    nextSendAt: null,
-    address,
-  };
-
-  if (typeof pauseReason == "string") {
-    settings.pauseReason = pauseReason;
-  }
-
-  if (typeof nextSendAt == "number" && Number.isFinite(nextSendAt)) {
-    settings.nextSendAt = nextSendAt;
-  }
-
-  return settings;
-}
-
-// The same checks the background process applies to an address in a call, so a
-// file someone edited cannot point the background process at a Chrome that is
-// not on this computer.
-function pickAddress(addressFields: unknown): ChromeAddress | null {
-  const cdpUrl = pickOwnField(addressFields, "cdpUrl");
-  const debugPort = pickOwnField(addressFields, "debugPort");
-  const provider = pickOwnField(addressFields, "provider");
-  const address: ChromeAddress = {};
-
-  if (typeof addressFields != "object" || addressFields == null) {
-    return null;
-  }
-
-  if (cdpUrl != null) {
-    const isCdpUrlLocal = typeof cdpUrl == "string" && isLoopbackCdpUrl(cdpUrl);
-
-    if (isCdpUrlLocal == false) {
-      return null;
-    }
-
-    address.cdpUrl = cdpUrl;
-  }
-
-  if (debugPort != null) {
-    const isPort = typeof debugPort == "number" && isPortNumber(debugPort);
-
-    if (isPort == false) {
-      return null;
-    }
-
-    address.debugPort = debugPort;
-  }
-
-  if (typeof provider == "string") {
-    address.provider = provider;
-  }
-
-  return address;
 }

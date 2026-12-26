@@ -22,10 +22,8 @@ import {
   BRIDGE_DEBUG_PORT,
   openBridgeChrome,
 } from "@/browser/bridge-chrome.ts";
-import {
-  defaultDotTaskTimeoutMilliseconds,
-  openDotSession,
-} from "@/chat/dot-task.ts";
+import { defaultDotTaskTimeoutMilliseconds } from "@/chat/dot/run-task.ts";
+import { openDotSession } from "@/chat/dot/session.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";

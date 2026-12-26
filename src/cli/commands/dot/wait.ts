@@ -8,9 +8,9 @@ import {
   type DotStatusAnswer,
   pickDotStatusAnswer,
 } from "@/background-chrome/dot/call.ts";
-import { dotTaskIdPattern } from "@/background-chrome/dot/queue.ts";
+import { dotTaskIdPattern } from "@/background-chrome/dot/task.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
-import type { DotAnswer } from "@/chat/dot-answer.ts";
+import type { DotAnswer } from "@/chat/dot/answer.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import {
   pickAnswerPath,
