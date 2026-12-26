@@ -37,8 +37,8 @@ async function openSocketPair(): Promise<{
   processSocket: Socket;
   openCaller: Socket;
 }> {
-  testFolder = await mkdtemp(join(tmpdir(), "bridge-hold-"));
-  const socketPath = join(testFolder, "hold.sock");
+  testFolder = await mkdtemp(join(tmpdir(), "socket-line-"));
+  const socketPath = join(testFolder, "chrome.sock");
   const listeningServer = createServer();
   server = listeningServer;
 

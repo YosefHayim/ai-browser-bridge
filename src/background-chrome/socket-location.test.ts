@@ -66,7 +66,7 @@ describe("getSocketLocation", () => {
     },
   );
 
-  it("refuses a damaged hold key", async () => {
+  it("refuses a damaged socket key", async () => {
     await getSocketLocation("win32", home);
     await writeFile(join(home, ".ai-browser-bridge", "hold-key"), "short");
 

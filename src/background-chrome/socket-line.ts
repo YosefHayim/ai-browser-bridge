@@ -1,6 +1,6 @@
-// Reads one line from a background Chrome process socket, and sends the
-// background process's answer back. Both sides of the background process use
-// it: the background process reads requests, and a command reads the background
+// Reads one line from the socket between a command and the background Chrome
+// process, and sends the answer back.
+// Both sides use it: the process reads requests, and a command reads the
 // process's proof. Kept apart from process.ts so tests can run it.
 
 import type { Socket } from "node:net";
