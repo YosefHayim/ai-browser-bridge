@@ -10,7 +10,51 @@ import {
   encodeProjectDocument,
   getCallField,
   PROJECT_URL,
+  STOP_CONTROL,
 } from "@/providers/design/fake-design-tab.ts";
+
+describe("conversations while a turn is running", function describeRunningTurn() {
+  test("starts no new chat", async function startsNoNewChat() {
+    const script = createDesignScript({
+      url: PROJECT_URL,
+      present: [CHAT_COMPOSER, STOP_CONTROL],
+    });
+
+    await expect(
+      design.startConversation(createScriptedDesignTab(script), "p1"),
+    ).rejects.toThrow("running a turn");
+    expect(script.clickedLabels).toEqual([]);
+  });
+
+  test("opens no other chat", async function opensNoOtherChat() {
+    const script = createDesignScript({
+      url: PROJECT_URL,
+      present: [STOP_CONTROL],
+    });
+
+    await expect(
+      design.openConversation(createScriptedDesignTab(script), "p1", "c2"),
+    ).rejects.toThrow("running a turn");
+    expect(script.serviceCalls).toEqual([]);
+  });
+
+  test("renames no chat", async function renamesNoChat() {
+    const script = createDesignScript({
+      url: PROJECT_URL,
+      present: [STOP_CONTROL],
+    });
+
+    await expect(
+      design.renameConversation(
+        createScriptedDesignTab(script),
+        "p1",
+        "c1",
+        "Renamed",
+      ),
+    ).rejects.toThrow("running a turn");
+    expect(script.serviceCalls).toEqual([]);
+  });
+});
 
 describe("getConversation", function describeGetConversation() {
   test("reads the active conversation", async function readsActiveConversation() {

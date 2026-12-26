@@ -9,6 +9,7 @@ import {
   createScriptedDesignTab,
   encodeProjectDocument,
   PROJECT_URL,
+  STOP_CONTROL,
 } from "@/providers/design/fake-design-tab.ts";
 
 const CHAT_SEND = '[data-testid="chat-send-button"]';
@@ -42,6 +43,19 @@ describe("sendMessage", function describeSendMessage() {
     await expect(
       design.sendMessage(createScriptedDesignTab(script), "p1", "Hello"),
     ).rejects.toThrow("composer");
+  });
+
+  test("sends nothing while a turn is running", async function sendsNothingWhileTurnRunning() {
+    const script = createDesignScript({
+      url: PROJECT_URL,
+      present: [CHAT_COMPOSER, STOP_CONTROL],
+    });
+
+    await expect(
+      design.sendMessage(createScriptedDesignTab(script), "p1", "Hello"),
+    ).rejects.toThrow("running a turn");
+    expect(script.filled).toEqual([]);
+    expect(script.clicked).toEqual([]);
   });
 });
 

@@ -52,6 +52,25 @@ describe("createProject", function describeCreateProject() {
     expect(getCallField(script, "UpdateProject", "name")).toBe("Deck");
   });
 
+  test("reports a project that kept its generated name", async function reportsGeneratedName() {
+    const script = createDesignScript({
+      present: [HOME_COMPOSER],
+      urlAfterClick: "https://claude.ai/design/p/p9",
+      replies: {
+        UpdateProject: {},
+        GetProject: { projectId: "p9", name: "Untitled deck" },
+      },
+    });
+
+    await expect(
+      design.createProject(
+        createScriptedDesignTab(script),
+        "Deck",
+        "Make a deck",
+      ),
+    ).rejects.toThrow('kept its generated name instead of "Deck"');
+  });
+
   test("throws when the home composer is missing", async function throwsWhenHomeComposerMissing() {
     const script = createDesignScript();
 
