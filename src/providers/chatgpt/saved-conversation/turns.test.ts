@@ -3,17 +3,15 @@
 import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { ChatGptHttp } from "./chatgpt-api.ts";
-import type { PageTurn } from "./chatgpt-page-thread.ts";
+import type { ChatGptHttp } from "@/providers/chatgpt/chatgpt-api.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { getSavedAnswerProgress } from "./answer-progress.ts";
 import {
   findSavedConversationId,
-  getSavedAnswerProgress,
-  getSavedThread,
   listVisiblePromptIds,
-  pickLastAnswer,
-  pickNewestReply,
-  pickSavedTurns,
-} from "./saved-conversation.ts";
+} from "./find-by-prompt.ts";
+import { pickNewestReply } from "./newest-reply.ts";
+import { getSavedThread, pickLastAnswer, pickSavedTurns } from "./turns.ts";
 
 interface SavedMessage {
   id?: string;

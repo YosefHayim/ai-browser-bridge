@@ -3,6 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { getSavedAnswerProgress } from "@/providers/chatgpt/saved-conversation/answer-progress.ts";
 import { stopOpenReply } from "@/providers/shared-page/stop-reply.ts";
 import {
   pickSiteId,
@@ -22,7 +23,6 @@ import {
   getComposerMenu,
 } from "./composer-menu.ts";
 import { markShownFailedReplies } from "./failed-reply.ts";
-import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
 const chatGptStopControl = [
   'button[aria-label="Stop generating"]',

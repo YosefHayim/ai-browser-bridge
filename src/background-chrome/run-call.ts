@@ -42,10 +42,8 @@ import {
   isChatGptConversationTab,
 } from "@/providers/chatgpt/reply-status.ts";
 import { retryFailedReply } from "@/providers/chatgpt/retry-failed-reply.ts";
-import {
-  findSavedConversationId,
-  getSavedThread,
-} from "@/providers/chatgpt/saved-conversation.ts";
+import { findSavedConversationId } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
+import { getSavedThread } from "@/providers/chatgpt/saved-conversation/turns.ts";
 import { runDesignAction } from "@/providers/design/run-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/run-action.ts";

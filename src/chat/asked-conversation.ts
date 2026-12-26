@@ -3,7 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import { findSavedConversationId } from "@/providers/chatgpt/saved-conversation.ts";
+import { findSavedConversationId } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
 import type {
   ChatSite,
   SidebarConversation,

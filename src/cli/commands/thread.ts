@@ -17,7 +17,7 @@ import {
   describePageThread,
   type PageTurn,
 } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { pickLastAnswer } from "@/providers/chatgpt/saved-conversation.ts";
+import { pickLastAnswer } from "@/providers/chatgpt/saved-conversation/turns.ts";
 import {
   openNamedSite,
   requireChatGptCommand,
