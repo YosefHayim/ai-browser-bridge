@@ -276,7 +276,8 @@ describe.skipIf(hasChrome == false)("page readers", () => {
     } finally {
       await page.close();
     }
-  });
+    // The ask itself waits 3 seconds, and a busy computer needs time on top.
+  }, 15_000);
 
   // The words are what each site really showed.
   test.each([
