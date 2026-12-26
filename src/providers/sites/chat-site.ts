@@ -38,11 +38,14 @@ export interface ChatSite {
   ): Promise<SidebarConversation[]>;
   sendPrompt(page: ChromeTab, prompt: string): Promise<void>;
   getReplies(page: ChromeTab): Promise<string[]>;
+  // The site's own message when it will not answer, or null.
+  getFailure?(page: ChromeTab): Promise<string | null>;
   waitForReply(
     page: ChromeTab,
     previousReplies: readonly string[],
     timeoutMs: number,
     listener?: ReplyListener,
+    failureBeforeSend?: string | null,
   ): Promise<string>;
   getThread(page: ChromeTab): Promise<PageTurn[]>;
   chooseModel?(page: ChromeTab, choiceName: string): Promise<void>;

@@ -123,22 +123,22 @@ export const perplexity = new BrowserChat({
 
       for (const notice of notices) {
         // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
-        const noticeLines = notice.innerText.split("\n");
-        const [headline = "", ...explanationLines] = noticeLines;
-        const isLimitNotice =
-          headline.includes("reached your") && headline.includes("limit");
+        const noticeWords = notice.innerText;
 
-        if (isLimitNotice == false) {
+        const isLimitNoticeShown =
+          notice.checkVisibility() &&
+          noticeWords.includes("reached your free search limit");
+
+        if (isLimitNoticeShown == false) {
           continue;
         }
 
-        for (const explanation of explanationLines) {
-          if (explanation.trim().length > 0) {
-            return `${headline}. ${explanation}`;
-          }
-        }
+        const noticeLines = noticeWords.split("\n").filter((noticeLine) => {
+          return noticeLine.trim().length > 0;
+        });
 
-        return headline;
+        // The last line is the Upgrade button.
+        return noticeLines.slice(0, 2).join(". ");
       }
 
       return null;

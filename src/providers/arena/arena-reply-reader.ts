@@ -25,7 +25,7 @@ export function waitForReply(
     timeoutMs,
     listener,
     "Arena",
-    getArenaFailure,
+    { getInPage: getArenaFailure },
   );
 }
 
