@@ -3,6 +3,7 @@
 
 import { createConnection, type Socket } from "node:net";
 import { checkKeyProof } from "@/background-chrome/key-proof.ts";
+import { SocketClosedEarlyError } from "@/background-chrome/socket-line.ts";
 import type { SocketLocation } from "@/background-chrome/socket-location.ts";
 
 export async function openSocketAt(
@@ -27,7 +28,8 @@ export async function openSocketAt(
 }
 
 // Checks the key proof of the background process before anything is sent.
-// Undefined means no process is listening yet.
+// Undefined means no process is listening yet, or the one that was listening is
+// leaving after an update. It has read no call, so a new process can take it.
 export async function openCheckedSocket(
   socketLocation: SocketLocation,
 ): Promise<Socket | undefined> {
@@ -37,7 +39,15 @@ export async function openCheckedSocket(
     return undefined;
   }
 
-  await checkKeyProof(socket, socketLocation.socketKey);
+  try {
+    await checkKeyProof(socket, socketLocation.socketKey);
+  } catch (error) {
+    if (error instanceof SocketClosedEarlyError) {
+      return undefined;
+    }
+
+    throw error;
+  }
 
   return socket;
 }

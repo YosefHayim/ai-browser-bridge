@@ -101,6 +101,23 @@ describe("background Chrome proof", () => {
     socket?.destroy();
   });
 
+  // After an update the old process stops listening while commands connect to it.
+  it("counts a process that hangs up before its proof as not listening", async () => {
+    await startListener((socket) => {
+      socket.destroy();
+    });
+
+    await expect(openCheckedSocket(socketLocation)).resolves.toBeUndefined();
+  });
+
+  it("counts a process that leaves after the challenge as not listening", async () => {
+    await startListener((socket) => {
+      socket.once("data", () => socket.destroy());
+    });
+
+    await expect(openCheckedSocket(socketLocation)).resolves.toBeUndefined();
+  });
+
   it("sends nothing but the challenge to a listener without the key", async () => {
     const otherKey = randomBytes(32);
     let receivedByListener = "";
