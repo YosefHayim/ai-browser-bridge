@@ -28,20 +28,20 @@ export function readRelayPlan(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): RelayPlan {
-  const topic = pickRelayTopic(flags, positionals);
+  const topic = requireRelayTopic(flags, positionals);
   const plan: RelayPlan = {
     topic,
-    opener: pickRelaySide(
+    opener: createRelaySide(
       flags.from ?? "chatgpt",
       flags.fromModel,
       flags.fromReasoning,
     ),
-    answerer: pickRelaySide(
-      pickAnswererName(flags.to),
+    answerer: createRelaySide(
+      requireAnswererName(flags.to),
       flags.toModel,
       flags.toReasoning,
     ),
-    roundLimit: pickRoundLimit(flags.turns),
+    roundLimit: readRoundLimit(flags.turns),
   };
 
   refuseOneSiteRelay(plan);
@@ -49,7 +49,7 @@ export function readRelayPlan(
   return plan;
 }
 
-function pickRelayTopic(
+function requireRelayTopic(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): string {
@@ -71,7 +71,7 @@ function pickRelayTopic(
   );
 }
 
-function pickAnswererName(answererName: string | undefined): string {
+function requireAnswererName(answererName: string | undefined): string {
   const isAnswererMissing = answererName == null || answererName.length == 0;
 
   if (isAnswererMissing) {
@@ -83,7 +83,7 @@ function pickAnswererName(answererName: string | undefined): string {
   return answererName;
 }
 
-export function pickRelaySide(
+export function createRelaySide(
   siteName: string,
   modelName: string | undefined,
   reasoningLevel: string | undefined,
@@ -118,7 +118,7 @@ export function refuseOneSiteRelay(plan: RelayPlan): void {
   }
 }
 
-export function pickRoundLimit(typedLimit: string | undefined): number {
+export function readRoundLimit(typedLimit: string | undefined): number {
   if (typedLimit == null) {
     return defaultRoundLimit;
   }

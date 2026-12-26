@@ -1,18 +1,18 @@
 // Finds which saved chat is meant, and lists the prompts a saved chat shows.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import {
   findConversationId,
   listConversations,
-  pickExactConversationId,
+  parseExactConversationId,
   unsavedConversationPrefix,
 } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import { pickStringField } from "@/providers/chatgpt/message-fields.ts";
+import { parseStringField } from "@/providers/chatgpt/message-fields.ts";
 import {
   isHiddenMessage,
   listBranchMessages,
-  pickRole,
+  readRole,
 } from "./branch-messages.ts";
 
 // The ids of the prompts the page shows on the current branch. A detached ask
@@ -24,13 +24,13 @@ export function listVisiblePromptIds(
 
   for (const message of listBranchMessages(conversationFields)) {
     const isVisiblePrompt =
-      pickRole(message) == "user" && isHiddenMessage(message) == false;
+      readRole(message) == "user" && isHiddenMessage(message) == false;
 
     if (isVisiblePrompt == false) {
       continue;
     }
 
-    const promptId = pickStringField(Reflect.get(message, "id"));
+    const promptId = parseStringField(Reflect.get(message, "id"));
 
     if (promptId != null) {
       promptIds.push(promptId);
@@ -54,7 +54,7 @@ export async function findSavedConversationId(
   }
 
   if (isQueryGiven) {
-    const exactConversationId = pickExactConversationId(query);
+    const exactConversationId = parseExactConversationId(query);
 
     if (exactConversationId != null) {
       return exactConversationId;
@@ -63,7 +63,7 @@ export async function findSavedConversationId(
     return findConversationId(await listConversations(page), query);
   }
 
-  const openConversationId = pickConversationIdFromUrl(page.url());
+  const openConversationId = parseConversationIdFromUrl(page.url());
 
   if (openConversationId == null) {
     throw new Error("Open a conversation or pass its id.");

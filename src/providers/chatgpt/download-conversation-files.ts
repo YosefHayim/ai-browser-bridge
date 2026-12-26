@@ -6,12 +6,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
-import { getChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { getChatGpt, getHttpKind } from "./chatgpt-api.ts";
 import { getConversationFields } from "./conversation-http.ts";
 import {
   isImageAssetPart,
   parseMessageFields,
-  pickStringField,
+  parseStringField,
 } from "./message-fields.ts";
 
 // Which chat to read, where to save, and, when given, which images only.
@@ -158,9 +158,12 @@ async function saveConversationFile(
   const conversationId = download.conversationId;
   const conversationFile = download.conversationFile;
 
-  const apiPath = pickFileDownloadPath(conversationId, conversationFile.fileId);
+  const apiPath = createFileDownloadPath(
+    conversationId,
+    conversationFile.fileId,
+  );
   const downloadFields = await getChatFields(page, apiPath, "file download");
-  const downloadUrl = pickStringField(downloadFields["download_url"]);
+  const downloadUrl = parseStringField(downloadFields["download_url"]);
 
   if (downloadUrl == null || downloadUrl.length == 0) {
     throw new Error(
@@ -186,8 +189,8 @@ async function saveConversationFile(
   }
 
   const fileBytes = Buffer.from(byteNumbers);
-  const fileName = `${conversationFile.id}${pickFileExtension(fileBytes)}`;
-  const filePath = pickConversationFilePath(folder, fileName);
+  const fileName = `${conversationFile.id}${detectFileExtension(fileBytes)}`;
+  const filePath = requireConversationFilePath(folder, fileName);
 
   await writeFile(filePath, fileBytes);
 
@@ -195,7 +198,7 @@ async function saveConversationFile(
 }
 
 // ChatGPT serves images as PNG, JPEG, WebP or GIF. The first bytes say which.
-export function pickFileExtension(fileBytes: Buffer): string {
+export function detectFileExtension(fileBytes: Buffer): string {
   const firstFour = fileBytes.toString("latin1", 0, 4);
   const isPng =
     fileBytes[0] == 0x89 && fileBytes.toString("latin1", 1, 4) == "PNG";
@@ -227,7 +230,10 @@ export function pickFileExtension(fileBytes: Buffer): string {
   return ".bin";
 }
 
-function pickFileDownloadPath(conversationId: string, fileId: string): string {
+function createFileDownloadPath(
+  conversationId: string,
+  fileId: string,
+): string {
   const encodedFileId = encodeURIComponent(fileId);
   const encodedConversationId = encodeURIComponent(conversationId);
 
@@ -237,7 +243,7 @@ function pickFileDownloadPath(conversationId: string, fileId: string): string {
   );
 }
 
-function pickConversationFilePath(folder: string, fileName: string): string {
+function requireConversationFilePath(folder: string, fileName: string): string {
   const filePath = findPathInsideFolder(folder, fileName);
 
   if (filePath == null) {
@@ -253,7 +259,7 @@ async function getChatFields(
   label: string,
 ): Promise<Record<string, unknown>> {
   const http = await getChatGpt(page, apiPath);
-  const httpKind = pickHttpKind(http.status);
+  const httpKind = getHttpKind(http.status);
 
   if (httpKind == "rate-limited") {
     throw new Error(`ChatGPT rate-limited the ${label} (HTTP 429).`);
@@ -291,10 +297,10 @@ function listConversationFiles(
     return first.createTime - second.createTime;
   });
 
-  return pickNumberedConversationFiles(pendingFiles);
+  return numberConversationFiles(pendingFiles);
 }
 
-function pickNumberedConversationFiles(
+function numberConversationFiles(
   pendingFiles: readonly PendingConversationFile[],
 ): ConversationFile[] {
   const conversationFiles: ConversationFile[] = [];
@@ -352,12 +358,12 @@ function listImagePointers(nodeFields: unknown): PendingConversationFile[] {
     return [];
   }
 
-  const createTime = pickCreateTime(messageFields);
-  const speaker = pickSpeaker(messageFields);
+  const createTime = parseCreateTime(messageFields);
+  const speaker = parseSpeaker(messageFields);
   const pendingFiles: PendingConversationFile[] = [];
 
   for (const partFields of listedParts) {
-    const fileId = pickImageFileId(partFields);
+    const fileId = parseImageFileId(partFields);
 
     if (fileId == null) {
       continue;
@@ -369,7 +375,7 @@ function listImagePointers(nodeFields: unknown): PendingConversationFile[] {
   return pendingFiles;
 }
 
-function pickCreateTime(messageFields: object): number {
+function parseCreateTime(messageFields: object): number {
   const createTime = Reflect.get(messageFields, "create_time");
 
   if (typeof createTime != "number") {
@@ -379,7 +385,7 @@ function pickCreateTime(messageFields: object): number {
   return createTime;
 }
 
-function pickSpeaker(messageFields: object): string {
+function parseSpeaker(messageFields: object): string {
   const authorFields = Reflect.get(messageFields, "author");
 
   if (
@@ -390,7 +396,7 @@ function pickSpeaker(messageFields: object): string {
     return "assistant";
   }
 
-  const speaker = pickStringField(Reflect.get(authorFields, "role"));
+  const speaker = parseStringField(Reflect.get(authorFields, "role"));
 
   if (speaker == "user") {
     return "user";
@@ -399,7 +405,7 @@ function pickSpeaker(messageFields: object): string {
   return "assistant";
 }
 
-function pickImageFileId(partFields: unknown): string | undefined {
+function parseImageFileId(partFields: unknown): string | undefined {
   if (typeof partFields != "object" || partFields == null) {
     return undefined;
   }
@@ -408,7 +414,7 @@ function pickImageFileId(partFields: unknown): string | undefined {
     return undefined;
   }
 
-  const assetPointer = pickStringField(
+  const assetPointer = parseStringField(
     Reflect.get(partFields, "asset_pointer"),
   );
 
@@ -416,10 +422,10 @@ function pickImageFileId(partFields: unknown): string | undefined {
     throw new Error("ChatGPT image pointer has an unknown scheme.");
   }
 
-  return pickFileId(assetPointer);
+  return parseFileId(assetPointer);
 }
 
-function pickFileId(assetPointer: string): string {
+function parseFileId(assetPointer: string): string {
   // file-service://file-abc and sediment://file-abc both give file-abc.
   const knownSchemes = ["file-service://", "sediment://"];
 

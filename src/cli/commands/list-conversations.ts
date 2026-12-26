@@ -2,14 +2,14 @@
 // A fuzzy query ranks titles. rename, archive, move, loose, and history are chat actions.
 
 import type { ConversationsCall } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import {
-  pickConversationActionWords,
+  parseConversationActionWords,
   runChatActionCommand,
 } from "./chat-actions.ts";
 
@@ -17,7 +17,7 @@ export async function runConversations(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const actionWords = pickConversationActionWords(positionals);
+  const actionWords = parseConversationActionWords(positionals);
 
   if (actionWords != null) {
     await runChatActionCommand(flags, actionWords);
@@ -25,10 +25,10 @@ export async function runConversations(
   }
 
   const settings = await getSettings(flags);
-  const query = pickConversationQuery(positionals, flags.fuzzy);
+  const query = readConversationQuery(positionals, flags.fuzzy);
   const call: ConversationsCall = {
     kind: "conversations",
-    address: pickChromeAddress(settings, flags.provider),
+    address: readChromeAddress(settings, flags.provider),
   };
 
   if (query != null && query.length > 0) {
@@ -36,7 +36,7 @@ export async function runConversations(
   }
 
   const chromeAnswer = await callBackgroundChrome(call);
-  const conversations = pickConversationList(chromeAnswer.unparsedAnswer);
+  const conversations = parseConversationList(chromeAnswer.unparsedAnswer);
 
   if (flags.asJson) {
     console.log(JSON.stringify(conversations, null, 2));
@@ -50,7 +50,7 @@ export async function runConversations(
   }
 }
 
-function pickConversationQuery(
+function readConversationQuery(
   positionals: readonly string[],
   fuzzy: string | undefined,
 ): string | undefined {
@@ -67,7 +67,7 @@ function pickConversationQuery(
   return undefined;
 }
 
-function pickConversationList(unparsedList: unknown): SidebarConversation[] {
+function parseConversationList(unparsedList: unknown): SidebarConversation[] {
   if (Array.isArray(unparsedList) == false) {
     throw new Error(
       "Background Chrome process returned an unexpected conversation list.",
@@ -77,13 +77,13 @@ function pickConversationList(unparsedList: unknown): SidebarConversation[] {
   const conversations: SidebarConversation[] = [];
 
   for (const unparsedConversation of unparsedList) {
-    conversations.push(pickConversation(unparsedConversation));
+    conversations.push(parseConversation(unparsedConversation));
   }
 
   return conversations;
 }
 
-function pickConversation(unparsedConversation: unknown): SidebarConversation {
+function parseConversation(unparsedConversation: unknown): SidebarConversation {
   if (typeof unparsedConversation != "object" || unparsedConversation == null) {
     throw new Error(
       "Background Chrome process returned an unexpected conversation list.",

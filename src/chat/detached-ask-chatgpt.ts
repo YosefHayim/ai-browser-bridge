@@ -4,18 +4,18 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { isNavigationError } from "@/browser/playwright-tab.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import {
   type ChatGptAttempt,
   getChatGpt,
-  pickHttpKind,
+  getHttpKind,
   tryGetChatGpt,
 } from "@/providers/chatgpt/chatgpt-api.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { getConversationApiPath } from "@/providers/chatgpt/conversation-http.ts";
 import { refuseFailedReply } from "@/providers/chatgpt/failed-reply.ts";
 import { parseMessageFields } from "@/providers/chatgpt/message-fields.ts";
-import { pickFailedHttpStatus } from "@/providers/chatgpt/reply-status.ts";
+import { getReplyStatusForFailedHttp } from "@/providers/chatgpt/reply-status.ts";
 import { listVisiblePromptIds } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
 import {
   type AskTarget,
@@ -113,7 +113,7 @@ export async function waitForSavedPrompt(
     } catch (error: unknown) {
       // The prompt is already out, so the message says so and how to read the reply.
       throw new Error(
-        `Sent the prompt to ${page.url()}, but could not check that ChatGPT saved it: ${pickErrorReason(error)}\nRun "bridge wait ${conversationId}" to check.`,
+        `Sent the prompt to ${page.url()}, but could not check that ChatGPT saved it: ${getErrorReason(error)}\nRun "bridge wait ${conversationId}" to check.`,
         { cause: error },
       );
     }
@@ -124,7 +124,7 @@ export async function waitForSavedPrompt(
       return;
     }
 
-    pauseMilliseconds = pickSavedCheckPause(lastCheck, pauseMilliseconds);
+    pauseMilliseconds = chooseSavedCheckPause(lastCheck, pauseMilliseconds);
 
     await setTimeout(pauseMilliseconds);
   }
@@ -143,7 +143,7 @@ export async function waitForSavedPrompt(
 }
 
 // The pause before the next check of the saved copy.
-export function pickSavedCheckPause(
+export function chooseSavedCheckPause(
   lastCheck: SavedPromptCheck,
   previousPauseMilliseconds: number,
 ): number {
@@ -183,7 +183,10 @@ async function checkSavedPrompt(
     case "signed-out":
       throw new Error("ChatGPT is signed out in Chrome.");
     case "session-failed":
-      return pickFailedCheck(attempt.sessionStatus, "ChatGPT's sign-in check");
+      return requireRetryableCheck(
+        attempt.sessionStatus,
+        "ChatGPT's sign-in check",
+      );
     case "answered":
       break;
   }
@@ -195,10 +198,13 @@ async function checkSavedPrompt(
     return "not-saved";
   }
 
-  const isSuccess = pickHttpKind(attempt.http.status) == "ok";
+  const isSuccess = getHttpKind(attempt.http.status) == "ok";
 
   if (isSuccess == false) {
-    return pickFailedCheck(attempt.http.status, "ChatGPT's copy of the chat");
+    return requireRetryableCheck(
+      attempt.http.status,
+      "ChatGPT's copy of the chat",
+    );
   }
 
   const promptIds = listVisiblePromptIds(
@@ -217,7 +223,7 @@ async function checkSavedPrompt(
 
 // A rate limit, a slow request or a ChatGPT outage may pass, so the check runs
 // again. Signing out or a refusal will not pass by waiting, so it stops the wait.
-function pickFailedCheck(
+function requireRetryableCheck(
   httpStatus: number,
   checkedPart: string,
 ): SavedPromptCheck {
@@ -227,7 +233,7 @@ function pickFailedCheck(
     return "rate-limited";
   }
 
-  const failedStatus = pickFailedHttpStatus(httpStatus);
+  const failedStatus = getReplyStatusForFailedHttp(httpStatus);
 
   switch (failedStatus.kind) {
     case "busy":
@@ -241,7 +247,7 @@ function pickFailedCheck(
 
 // Reads what the background process sent back for a detached ask. Anything else
 // stops the command, so a broken reply is never printed as a conversation id.
-export function pickDetachedAsk(unparsedAnswer: unknown): DetachedAsk {
+export function parseDetachedAsk(unparsedAnswer: unknown): DetachedAsk {
   const unreadableAsk = new Error(
     "Background Chrome process sent a detached ask it could not read.",
   );

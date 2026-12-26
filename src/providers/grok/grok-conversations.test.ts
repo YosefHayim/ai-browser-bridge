@@ -2,16 +2,18 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { grok } from "./grok.ts";
 
-describe("pickGrokConversationId", () => {
+describe("grok.parseConversationId", () => {
   test("reads the id after /c/", () => {
-    expect(grok.pickConversationId("https://grok.com/c/kept?x=1")).toBe("kept");
-    expect(grok.pickConversationId("https://grok.com/")).toBeUndefined();
+    expect(grok.parseConversationId("https://grok.com/c/kept?x=1")).toBe(
+      "kept",
+    );
+    expect(grok.parseConversationId("https://grok.com/")).toBeUndefined();
   });
 });
 
 describe("conversationFromGrokLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = grok.pickConversationFromLink(
+    const conversation = grok.parseConversationFromLink(
       "/c/abc",
       "Hello\n  there",
     );

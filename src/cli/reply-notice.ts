@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { access, constants } from "node:fs/promises";
 import { dirname, resolve, sep } from "node:path";
 import { getWebhookUrlSetting, webhookUrlVariable } from "@/cli/settings.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import type { CliOptionValues } from "./parse-args.ts";
 
@@ -42,7 +42,7 @@ interface WebhookNotice {
 
 // Checks every target before anything is sent, so a typo fails at once
 // instead of after a reply that took half an hour.
-export async function pickReplyNoticeTargets(
+export async function readReplyNoticeTargets(
   flags: CliOptionValues,
 ): Promise<ReplyNoticeTargets> {
   const noticeTargets: ReplyNoticeTargets = {
@@ -55,7 +55,7 @@ export async function pickReplyNoticeTargets(
   }
 
   if (typedWebhookUrl != null) {
-    noticeTargets.webhookUrl = pickWebhookUrl(typedWebhookUrl);
+    noticeTargets.webhookUrl = requireWebhookUrl(typedWebhookUrl);
   }
 
   const isAnswerWithoutWebhook =
@@ -66,7 +66,7 @@ export async function pickReplyNoticeTargets(
   }
 
   if (flags.onDone != null) {
-    noticeTargets.onDoneProgram = await pickOnDoneProgram(flags.onDone);
+    noticeTargets.onDoneProgram = await requireOnDoneProgram(flags.onDone);
   }
 
   return noticeTargets;
@@ -83,7 +83,7 @@ export function hasReplyNoticeTarget(
 // Plain http would show the notice to anyone on the network, so it is allowed
 // only on this computer. A name and password in the address would be sent and
 // logged, and a #part never reaches the server, so both are refused.
-export function pickWebhookUrl(typedWebhookUrl: string): URL {
+export function requireWebhookUrl(typedWebhookUrl: string): URL {
   const canReadUrl = URL.canParse(typedWebhookUrl);
 
   if (canReadUrl == false) {
@@ -128,7 +128,7 @@ export function pickWebhookUrl(typedWebhookUrl: string): URL {
 
 // The answer file is checked before the wait starts, so a wrong folder fails now
 // instead of after a reply that took half an hour.
-export async function pickAnswerPath(typedPath: string): Promise<string> {
+export async function requireAnswerPath(typedPath: string): Promise<string> {
   const answerPath = resolve(typedPath);
 
   try {
@@ -142,7 +142,9 @@ export async function pickAnswerPath(typedPath: string): Promise<string> {
 
 // A program given as a path must exist and be runnable now. A bare name is
 // found on PATH when it runs, the same way a shell finds it.
-export async function pickOnDoneProgram(typedProgram: string): Promise<string> {
+export async function requireOnDoneProgram(
+  typedProgram: string,
+): Promise<string> {
   const program = typedProgram.trim();
   const isProgramMissing = program.length == 0;
 
@@ -299,7 +301,7 @@ async function postReplyWebhook(
 }
 
 function warnNoticeFailure(warning: string, error: unknown): void {
-  const reason = pickErrorReason(error);
+  const reason = getErrorReason(error);
 
   console.error(removeTerminalControls(`${warning}: ${reason}`));
 }

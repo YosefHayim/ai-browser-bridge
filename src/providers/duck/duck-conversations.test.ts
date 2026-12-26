@@ -3,31 +3,31 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   isDuckChromeLabel,
   openConversation,
-  pickDuckConversation,
-  pickDuckConversationId,
+  parseDuckConversation,
+  parseDuckConversationId,
 } from "./duck-conversations.ts";
 
-describe("pickDuckConversationId", () => {
+describe("parseDuckConversationId", () => {
   test("reads a title and ignores the home address", () => {
-    expect(pickDuckConversationId("harbor notes")).toBe("harbor notes");
-    expect(pickDuckConversationId("https://duck.ai/chat")).toBeUndefined();
-    expect(pickDuckConversationId("https://duck.ai/chat/")).toBeUndefined();
-    expect(pickDuckConversationId("https://duck.ai/chat/kept")).toBe("kept");
-    expect(pickDuckConversationId("https://duck.ai/chat?chatID=kept&x=1")).toBe(
-      "kept",
-    );
+    expect(parseDuckConversationId("harbor notes")).toBe("harbor notes");
+    expect(parseDuckConversationId("https://duck.ai/chat")).toBeUndefined();
+    expect(parseDuckConversationId("https://duck.ai/chat/")).toBeUndefined();
+    expect(parseDuckConversationId("https://duck.ai/chat/kept")).toBe("kept");
+    expect(
+      parseDuckConversationId("https://duck.ai/chat?chatID=kept&x=1"),
+    ).toBe("kept");
   });
 });
 
-describe("pickDuckConversation", () => {
+describe("parseDuckConversation", () => {
   test("keeps a chat title and drops the New Chat control", () => {
-    expect(pickDuckConversation("Hello\n  there")).toEqual({
+    expect(parseDuckConversation("Hello\n  there")).toEqual({
       id: "Hello there",
       title: "Hello there",
       href: "https://duck.ai/chat",
     });
     expect(isDuckChromeLabel("New Chat⌘ + ⇧ + O")).toBe(true);
-    expect(pickDuckConversation("New Chat")).toBeUndefined();
+    expect(parseDuckConversation("New Chat")).toBeUndefined();
   });
 });
 

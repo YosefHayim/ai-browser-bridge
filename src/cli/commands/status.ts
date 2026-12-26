@@ -10,14 +10,14 @@ import { diagnoseChrome } from "@/browser/chrome-doctor.ts";
 export async function runStatus(): Promise<void> {
   const chromeReport = diagnoseChrome();
   const debugPortStatus = await getBridgePortStatus();
-  const debugPortLabel = pickDebugPortLabel(debugPortStatus);
+  const debugPortLabel = describeDebugPort(debugPortStatus);
 
   console.log(`Chrome: ${chromeReport.installedVersion ?? "not found"}`);
   console.log(`Bridge Chrome ${BRIDGE_DEBUG_PORT}: ${debugPortLabel}`);
   console.log("Bridge mode: shared Chrome profile, sign in once");
 }
 
-function pickDebugPortLabel(debugPortStatus: "ready" | "closed"): string {
+function describeDebugPort(debugPortStatus: "ready" | "closed"): string {
   if (debugPortStatus == "ready") {
     return "reachable";
   }

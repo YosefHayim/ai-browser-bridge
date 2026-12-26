@@ -59,7 +59,7 @@ export async function loadAskManyTasks(
   for (const listedTask of askList) {
     taskNumber += 1;
 
-    tasks.push(pickAskManyTask(listedTask, taskNumber));
+    tasks.push(parseAskManyTask(listedTask, taskNumber));
   }
 
   return tasks;
@@ -116,21 +116,24 @@ async function loadAskManyList(taskList: string): Promise<unknown> {
   }
 }
 
-function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
-  const taskFields = pickTaskFields(listedTask, taskNumber);
-  const prompt = pickTaskWord(taskFields, "prompt", taskNumber);
+function parseAskManyTask(
+  listedTask: unknown,
+  taskNumber: number,
+): AskManyTask {
+  const taskFields = requireTaskFields(listedTask, taskNumber);
+  const prompt = readTaskWord(taskFields, "prompt", taskNumber);
 
   if (prompt == null) {
     throw new Error(`Ask-many task ${taskNumber} needs a prompt.`);
   }
 
-  const providerName = pickTaskWord(taskFields, "provider", taskNumber);
+  const providerName = readTaskWord(taskFields, "provider", taskNumber);
   const site = getSiteByName(providerName ?? undefined);
-  const startNew = pickTaskSwitch(taskFields, "new", taskNumber);
-  const target = pickTaskTarget(taskFields, site, { startNew, taskNumber });
+  const startNew = readTaskSwitch(taskFields, "new", taskNumber);
+  const target = parseTaskTarget(taskFields, site, { startNew, taskNumber });
 
   return {
-    label: pickTaskWord(taskFields, "label", taskNumber),
+    label: readTaskWord(taskFields, "label", taskNumber),
     prompt,
     provider: site.id,
     startNew,
@@ -138,7 +141,7 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
   };
 }
 
-function pickTaskFields(
+function requireTaskFields(
   listedTask: unknown,
   taskNumber: number,
 ): Record<string, unknown> {
@@ -170,15 +173,15 @@ function pickTaskFields(
 }
 
 // Which chat, model and tools one task asks for.
-function pickTaskTarget(
+function parseTaskTarget(
   taskFields: Record<string, unknown>,
   site: ChatSite,
   { startNew, taskNumber }: { startNew: boolean; taskNumber: number },
 ): AskTarget {
   const target: AskTarget = {};
-  const conversation = pickTaskWord(taskFields, "conversation", taskNumber);
-  const model = pickTaskWord(taskFields, "model", taskNumber);
-  const reasoning = pickTaskWord(taskFields, "reasoning", taskNumber);
+  const conversation = readTaskWord(taskFields, "conversation", taskNumber);
+  const model = readTaskWord(taskFields, "model", taskNumber);
+  const reasoning = readTaskWord(taskFields, "reasoning", taskNumber);
 
   if (conversation != null) {
     if (startNew) {
@@ -201,7 +204,7 @@ function pickTaskTarget(
     target.reasoning = reasoning;
   }
 
-  const tools = pickTaskTools(taskFields, site, taskNumber);
+  const tools = parseTaskTools(taskFields, site, taskNumber);
 
   if (tools != null) {
     target.tools = tools;
@@ -212,14 +215,14 @@ function pickTaskTarget(
 
 // Files, search and research each go only to a site that has that tool, as
 // in ask. Image is left out: ask-many prints text, so no picture would be saved.
-function pickTaskTools(
+function parseTaskTools(
   taskFields: Record<string, unknown>,
   site: ChatSite,
   taskNumber: number,
 ): AskTools | null {
-  const filePaths = pickTaskFilePaths(taskFields["filePaths"], taskNumber);
-  const search = pickTaskSwitch(taskFields, "search", taskNumber);
-  const research = pickTaskSwitch(taskFields, "research", taskNumber);
+  const filePaths = parseTaskFilePaths(taskFields["filePaths"], taskNumber);
+  const search = readTaskSwitch(taskFields, "search", taskNumber);
+  const research = readTaskSwitch(taskFields, "research", taskNumber);
   const hasFile = filePaths != null;
 
   refuseSiteTool(site.label, site.id, "file", hasFile);
@@ -242,7 +245,7 @@ function pickTaskTools(
 }
 
 // A listed switch that is there must be true or false. A missing one is off.
-function pickTaskSwitch(
+function readTaskSwitch(
   taskFields: Record<string, unknown>,
   fieldName: string,
   taskNumber: number,
@@ -259,7 +262,7 @@ function pickTaskSwitch(
 }
 
 // A listed field that is there must be a non-empty string.
-function pickTaskWord(
+function readTaskWord(
   taskFields: Record<string, unknown>,
   fieldName: string,
   taskNumber: number,
@@ -282,7 +285,7 @@ function pickTaskWord(
 }
 
 // No paths, or an empty list, means no file is attached.
-function pickTaskFilePaths(
+function parseTaskFilePaths(
   listedPaths: unknown,
   taskNumber: number,
 ): readonly string[] | null {

@@ -79,7 +79,7 @@ export function listSkillFolders(
   homeFolder: string,
   repoFolder: string,
 ): string[] {
-  const agentNames = pickSkillAgents(placement);
+  const agentNames = readSkillAgents(placement);
 
   if (placement.path != null) {
     if (placement.project == true) {
@@ -171,7 +171,7 @@ export async function removeSkill(skillFolder: string): Promise<SkillRemoval> {
   return "removed";
 }
 
-function pickSkillAgents(placement: SkillPlacement): SkillAgentName[] {
+function readSkillAgents(placement: SkillPlacement): SkillAgentName[] {
   const agentNames: SkillAgentName[] = [];
 
   if (placement.claude == true) {

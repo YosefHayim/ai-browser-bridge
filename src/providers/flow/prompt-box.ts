@@ -13,7 +13,7 @@ import {
   uploadPollMilliseconds,
   uploadReadyMilliseconds,
 } from "./controls.ts";
-import { pickClipId } from "./media-address.ts";
+import { parseClipId } from "./media-address.ts";
 import { waitForFreshClip } from "./wait-for-clip.ts";
 
 export function isFlowPromptShown(): boolean {
@@ -145,7 +145,7 @@ async function addPromptImage(
     throw new Error("Flow: the ingredients menu did not open.");
   }
 
-  const uploaded = await page.pickFiles?.(
+  const uploaded = await page.chooseFiles?.(
     ['flow-add-menu-popover-content button:has-text("Upload media")'],
     [imagePath],
   );
@@ -249,7 +249,7 @@ export async function generateFromPromptBox(
 
   if (knownUrls != null) {
     for (const knownUrl of knownUrls) {
-      const knownId = pickClipId(knownUrl);
+      const knownId = parseClipId(knownUrl);
 
       if (knownId.length == 0) {
         continue;

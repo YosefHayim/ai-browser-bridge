@@ -2,8 +2,8 @@
 // and returns. Also holds the task adding and the flag refusals that dot add
 // shares with it.
 
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
-import { pickAddedDotTaskAnswer } from "@/background-chrome/dot/call.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { parseAddedDotTaskAnswer } from "@/background-chrome/dot/call.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
@@ -13,17 +13,17 @@ import {
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import {
   hasReplyNoticeTarget,
-  pickAnswerPath,
-  pickReplyNoticeTargets,
+  readReplyNoticeTargets,
+  requireAnswerPath,
 } from "@/cli/reply-notice.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { WaitingDots } from "@/cli/waiting-dots.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
 import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { refuseWaitFlagsWithoutDetach, saveAskReply } from "../ask/detached.ts";
-import { pickTimeout } from "../ask/timeout.ts";
+import { readTimeout } from "../ask/timeout.ts";
 import { type WaitEnding, waitForReply } from "../wait.ts";
 import {
   createDotStatusReader,
@@ -35,11 +35,11 @@ export async function addDotTask(
   prompt: string,
 ): Promise<{ task: string; position: number }> {
   const unparsedAnswer = await callDotQueue(
-    pickChromeAddress(settings, "chatgpt"),
+    readChromeAddress(settings, "chatgpt"),
     { name: "add", prompt },
   );
 
-  return pickAddedDotTaskAnswer(unparsedAnswer);
+  return parseAddedDotTaskAnswer(unparsedAnswer);
 }
 
 // ask --dot is dot add and dot wait in one call. It prints what ask printed
@@ -66,10 +66,10 @@ export async function runDotAsk(
   let answerPath: string | undefined;
 
   if (flags.out != null) {
-    answerPath = await pickAnswerPath(flags.out);
+    answerPath = await requireAnswerPath(flags.out);
   }
 
-  let timeoutMs = pickTimeout(flags.timeout);
+  let timeoutMs = readTimeout(flags.timeout);
 
   if (timeoutMs == null) {
     timeoutMs = defaultDotWaitTimeoutMilliseconds;
@@ -93,7 +93,7 @@ async function waitForDotReply(
   timeoutMs: number,
 ): Promise<ChatReply> {
   const statusReading = createDotStatusReader(
-    pickChromeAddress(settings, "chatgpt"),
+    readChromeAddress(settings, "chatgpt"),
     taskId,
   );
   const waitingDots = new WaitingDots();
@@ -141,12 +141,12 @@ async function runDetachedDotAsk(
   flags: CliOptionValues,
   prompt: string,
 ): Promise<void> {
-  const timeoutMs = pickTimeout(flags.timeout);
-  const noticeTargets = await pickReplyNoticeTargets(flags);
+  const timeoutMs = readTimeout(flags.timeout);
+  const noticeTargets = await readReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
   if (flags.out != null) {
-    answerPath = await pickAnswerPath(flags.out);
+    answerPath = await requireAnswerPath(flags.out);
   }
 
   const startsBackgroundWait =
@@ -189,7 +189,7 @@ async function runDetachedDotAsk(
     // The task is already queued, so its id is printed before the error.
     console.log(JSON.stringify(addedTask, null, 2));
 
-    const reason = removeTerminalControls(pickErrorReason(error));
+    const reason = removeTerminalControls(getErrorReason(error));
 
     throw new Error(
       `The task was queued, but the background wait did not start (${reason}). Run bridge dot wait ${addedTask.task}.`,

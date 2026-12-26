@@ -44,7 +44,7 @@ export function isAgreementReply(reply: string): boolean {
   const lastLines = filledLines.slice(-agreementLineCount);
 
   return lastLines.some(function isAgreementLine(line) {
-    return pickLineWords(line) == agreementWord;
+    return removeLineMarks(line) == agreementWord;
   });
 }
 
@@ -54,7 +54,7 @@ const markdownMarkPattern = /[*_`#]/g;
 // One or more . or ! at the end of a line.
 const closingPunctuationPattern = /[.!]+$/;
 
-function pickLineWords(line: string): string {
+function removeLineMarks(line: string): string {
   const unmarkedLine = line.replace(markdownMarkPattern, "").trim();
 
   return unmarkedLine.replace(closingPunctuationPattern, "").trim();

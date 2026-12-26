@@ -14,8 +14,8 @@ import type { DotQueueAction } from "@/background-chrome/dot/call.ts";
 import { processOutdatedMessage } from "@/background-chrome/installed-version.ts";
 import { openCheckedSocket } from "@/background-chrome/open-socket.ts";
 import {
-  pickFields,
-  pickRequiredString,
+  requireFields,
+  requireString,
 } from "@/background-chrome/read-fields.ts";
 import { getSocketLocation } from "@/background-chrome/socket-location.ts";
 import {
@@ -25,11 +25,11 @@ import {
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
   type DetachedAsk,
-  pickDetachedAsk,
+  parseDetachedAsk,
 } from "@/chat/detached-ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
-  pickReplyStatus,
+  parseReplyStatus,
   type ReplyStatus,
 } from "@/providers/chatgpt/reply-status.ts";
 
@@ -68,7 +68,7 @@ export async function askBackgroundChrome(
   );
 
   return {
-    reply: pickChatReply(chromeAnswer.unparsedAnswer),
+    reply: parseChatReply(chromeAnswer.unparsedAnswer),
     startedProcess: chromeAnswer.startedProcess,
   };
 }
@@ -92,7 +92,7 @@ export async function askBackgroundChromeDetached(
     ask: request,
   });
 
-  return pickDetachedAsk(chromeAnswer.unparsedAnswer);
+  return parseDetachedAsk(chromeAnswer.unparsedAnswer);
 }
 
 export async function retryInBackgroundChrome(
@@ -102,7 +102,7 @@ export async function retryInBackgroundChrome(
   const chromeAnswer = await callBackgroundChrome(request, listener);
 
   return {
-    reply: pickChatReply(chromeAnswer.unparsedAnswer),
+    reply: parseChatReply(chromeAnswer.unparsedAnswer),
     startedProcess: chromeAnswer.startedProcess,
   };
 }
@@ -119,7 +119,7 @@ export async function getReplyStatusFromBackgroundChrome(
     stopSignal,
   );
 
-  return pickReplyStatus(chromeAnswer.unparsedAnswer);
+  return parseReplyStatus(chromeAnswer.unparsedAnswer);
 }
 
 // Dot queue calls are answered from memory, so the stop signal is all they need
@@ -285,7 +285,7 @@ function applyAnswerLine(
   answerLine: string,
   listener: ReplyListener | undefined,
 ): unknown {
-  const message = pickFields(
+  const message = requireFields(
     JSON.parse(answerLine),
     "Background Chrome process sent an empty line.",
   );
@@ -316,8 +316,8 @@ function applyAnswerLine(
   return message;
 }
 
-function pickChatReply(unparsedReply: unknown): ChatReply {
-  const message = pickFields(
+function parseChatReply(unparsedReply: unknown): ChatReply {
+  const message = requireFields(
     unparsedReply,
     "Background Chrome process sent a reply it could not read.",
   );
@@ -341,10 +341,10 @@ function pickChatReply(unparsedReply: unknown): ChatReply {
   ) {
     const chatReply: ChatReply = {
       provider: providerName,
-      reply: pickRequiredString(message, "reply"),
-      conversationUrl: pickRequiredString(message, "conversationUrl"),
+      reply: requireString(message, "reply"),
+      conversationUrl: requireString(message, "conversationUrl"),
     };
-    const choices = pickChoices(message["choices"]);
+    const choices = parseChoices(message["choices"]);
 
     if (choices != null) {
       chatReply.choices = choices;
@@ -359,7 +359,7 @@ function pickChatReply(unparsedReply: unknown): ChatReply {
 }
 
 // Reads the choices that came with a reply, such as Dot's reply chips.
-function pickChoices(unparsedChoices: unknown): string[] | undefined {
+function parseChoices(unparsedChoices: unknown): string[] | undefined {
   if (unparsedChoices == null) {
     return undefined;
   }

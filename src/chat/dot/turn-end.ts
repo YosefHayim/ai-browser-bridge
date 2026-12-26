@@ -1,6 +1,6 @@
 // Waits until Dot's turn after our message is over, then reads the answer.
 
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import type { ReplyClock } from "@/common/wait-clock.ts";
 import type { DotLiveTurn } from "@/providers/chatgpt/dot-live-state.ts";
@@ -321,6 +321,6 @@ function isFromDot(message: DotRoomMessage): boolean {
 }
 
 // The words a task's error keeps. They never hold the prompt or an answer.
-export function pickTaskError(error: unknown): string {
-  return removeTerminalControls(pickErrorReason(error)).slice(0, 300);
+export function describeTaskError(error: unknown): string {
+  return removeTerminalControls(getErrorReason(error)).slice(0, 300);
 }

@@ -2,23 +2,23 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { perplexity } from "./perplexity.ts";
 
-describe("pickPerplexityConversationId", () => {
+describe("perplexity.parseConversationId", () => {
   test("reads the id after /session/ or /search/", () => {
     expect(
-      perplexity.pickConversationId("https://www.perplexity.ai/search/kept"),
+      perplexity.parseConversationId("https://www.perplexity.ai/search/kept"),
     ).toBe("kept");
     expect(
-      perplexity.pickConversationId("https://www.perplexity.ai/session/kept"),
+      perplexity.parseConversationId("https://www.perplexity.ai/session/kept"),
     ).toBe("kept");
     expect(
-      perplexity.pickConversationId("https://www.perplexity.ai/"),
+      perplexity.parseConversationId("https://www.perplexity.ai/"),
     ).toBeUndefined();
   });
 });
 
 describe("conversationFromPerplexityLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = perplexity.pickConversationFromLink(
+    const conversation = perplexity.parseConversationFromLink(
       "/search/abc",
       "Hello\n  there",
     );

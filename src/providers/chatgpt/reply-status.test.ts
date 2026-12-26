@@ -9,7 +9,7 @@ import {
   closeFinishedChatTab,
   getReplyStatus,
   isChatGptConversationTab,
-  pickReplyStatus,
+  parseReplyStatus,
 } from "./reply-status.ts";
 
 const chatId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
@@ -446,7 +446,7 @@ describe("isChatGptConversationTab", () => {
   });
 });
 
-describe("pickReplyStatus", () => {
+describe("parseReplyStatus", () => {
   test("reads every status the background Chrome process sends", () => {
     const unparsedStatuses = [
       { kind: "pending", canSeeFailure: false },
@@ -460,7 +460,7 @@ describe("pickReplyStatus", () => {
     ];
 
     for (const unparsedStatus of unparsedStatuses) {
-      expect(pickReplyStatus(unparsedStatus)).toEqual(unparsedStatus);
+      expect(parseReplyStatus(unparsedStatus)).toEqual(unparsedStatus);
     }
   });
 
@@ -477,7 +477,7 @@ describe("pickReplyStatus", () => {
     ];
 
     for (const unreadableStatus of unreadableStatuses) {
-      expect(() => pickReplyStatus(unreadableStatus)).toThrow(
+      expect(() => parseReplyStatus(unreadableStatus)).toThrow(
         "Background Chrome process sent a wait status it could not read.",
       );
     }

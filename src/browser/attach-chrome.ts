@@ -52,7 +52,7 @@ export class PlaywrightChromeController implements AttachedChrome {
   static async connect(
     settings: ChromeDebugAddress,
   ): Promise<PlaywrightChromeController> {
-    const endpoint = pickEndpoint(settings);
+    const endpoint = chooseEndpoint(settings);
     const connectTimeoutMs = settings.connectTimeoutMs ?? 30_000;
     const browser = await chromium.connectOverCDP(endpoint, {
       isLocal: true,
@@ -265,7 +265,7 @@ async function bringTabToFront(page: Page): Promise<ChromeTab> {
   return new PlaywrightTab(page);
 }
 
-function pickEndpoint(settings: ChromeDebugAddress): string {
+function chooseEndpoint(settings: ChromeDebugAddress): string {
   const cdpUrl = settings.cdpUrl;
 
   if (cdpUrl != null) {

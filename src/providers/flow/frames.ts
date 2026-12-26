@@ -11,7 +11,7 @@ import {
   uploadPollMilliseconds,
   uploadReadyMilliseconds,
 } from "./controls.ts";
-import { pickUploadStem } from "./media-address.ts";
+import { getShortUploadName } from "./media-address.ts";
 
 const filePickerSelector = 'input[type="file"]';
 const startImageSelector = 'img[src*="media.getMediaUrlRedirect"]';
@@ -132,7 +132,7 @@ export async function attachStartImage(
     throw new Error("Flow: no file input in the asset picker.");
   }
 
-  const labelPrefix = pickUploadStem(startImagePath);
+  const labelPrefix = getShortUploadName(startImagePath);
   let round = 0;
   let clickCount = 0;
   let assigned = false;

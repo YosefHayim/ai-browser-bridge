@@ -2,15 +2,15 @@
 // prints the new answer the same way ask does.
 
 import type { RetryRequest } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { retryInBackgroundChrome } from "@/background-chrome/send-call.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
-import { pickTimeout } from "./ask/timeout.ts";
+import { readTimeout } from "./ask/timeout.ts";
 
 export async function runRetry(
   flags: CliOptionValues,
@@ -18,12 +18,12 @@ export async function runRetry(
 ): Promise<void> {
   requireChatGptCommand("retry", flags.provider);
 
-  const conversationId = pickExactConversationId("retry", positionals);
-  const timeoutMs = pickTimeout(flags.timeout);
+  const conversationId = requireExactConversationId("retry", positionals);
+  const timeoutMs = readTimeout(flags.timeout);
   const settings = await getSettings(flags);
   const call: RetryRequest = {
     kind: "retry",
-    address: pickChromeAddress(settings, "chatgpt"),
+    address: readChromeAddress(settings, "chatgpt"),
     query: conversationId,
   };
 
@@ -46,7 +46,7 @@ export async function runRetry(
 
 // Takes the id or the conversation address. A title is refused, because retry
 // and wait must reach exactly one conversation, never the best title match.
-export function pickExactConversationId(
+export function requireExactConversationId(
   command: "retry" | "wait",
   positionals: readonly string[],
 ): string {
@@ -63,7 +63,7 @@ export function pickExactConversationId(
   }
 
   let conversationId = typedConversation;
-  const idInUrl = pickConversationIdFromUrl(typedConversation);
+  const idInUrl = parseConversationIdFromUrl(typedConversation);
 
   if (idInUrl != null) {
     conversationId = idInUrl;

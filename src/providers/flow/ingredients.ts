@@ -2,7 +2,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { createClipUrl, pickClipId } from "./media-address.ts";
+import { createClipUrl, parseClipId } from "./media-address.ts";
 import {
   FLOW_LIBRARY_WAIT_MILLISECONDS,
   openFirstProject,
@@ -62,7 +62,7 @@ export async function listIngredients(
   let mediaIndex = 0;
 
   for (const mediaUrl of mediaUrls) {
-    const ingredientId = pickClipId(mediaUrl);
+    const ingredientId = parseClipId(mediaUrl);
     const isDuplicate = seenIds.has(ingredientId);
     const isSkipped = ingredientId.length == 0 || isDuplicate;
 

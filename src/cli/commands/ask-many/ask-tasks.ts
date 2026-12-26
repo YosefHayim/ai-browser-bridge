@@ -133,7 +133,7 @@ export async function askForAnswer(
     const reply = await askOne(task);
 
     return {
-      ...pickLabelField(task),
+      ...createLabelField(task),
       provider: reply.provider,
       ok: true,
       reply: reply.reply,
@@ -141,10 +141,10 @@ export async function askForAnswer(
     };
   } catch (error: unknown) {
     return {
-      ...pickLabelField(task),
+      ...createLabelField(task),
       provider: task.provider,
       ok: false,
-      error: pickErrorMessage(error),
+      error: getErrorMessage(error),
     };
   }
 }
@@ -157,22 +157,22 @@ export async function sendTaskWithoutWaiting(
     const detachedAsk = await sendOne(task);
 
     return {
-      ...pickLabelField(task),
+      ...createLabelField(task),
       ok: true,
       conversation: detachedAsk.conversation,
       url: detachedAsk.url,
     };
   } catch (error: unknown) {
     return {
-      ...pickLabelField(task),
+      ...createLabelField(task),
       ok: false,
-      error: pickErrorMessage(error),
+      error: getErrorMessage(error),
     };
   }
 }
 
 // The label shows only when the task named one.
-function pickLabelField(task: AskManyTask): { label?: string } {
+function createLabelField(task: AskManyTask): { label?: string } {
   if (task.label == null) {
     return {};
   }
@@ -180,7 +180,7 @@ function pickLabelField(task: AskManyTask): { label?: string } {
   return { label: task.label };
 }
 
-export function pickErrorMessage(error: unknown): string {
+export function getErrorMessage(error: unknown): string {
   if (error instanceof Error) {
     return error.message;
   }

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { DotStatusAnswer } from "@/background-chrome/dot/call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { refuseDotFlags } from "./ask.ts";
-import { pickReplyStatusOfDotTask } from "./wait.ts";
+import { getReplyStatusOfDotTask } from "./wait.ts";
 
 function createAskFlags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {
@@ -81,10 +81,10 @@ describe("refuseDotFlags", () => {
   });
 });
 
-describe("pickReplyStatusOfDotTask", () => {
+describe("getReplyStatusOfDotTask", () => {
   test("keeps waiting for a task that is queued, sending or working", () => {
     for (const status of ["queued", "sending", "working"] as const) {
-      expect(pickReplyStatusOfDotTask(createTaskStatus({ status }))).toEqual({
+      expect(getReplyStatusOfDotTask(createTaskStatus({ status }))).toEqual({
         kind: "pending",
         canSeeFailure: true,
       });
@@ -93,14 +93,14 @@ describe("pickReplyStatusOfDotTask", () => {
 
   test("gives the answer of a done task", () => {
     expect(
-      pickReplyStatusOfDotTask(
+      getReplyStatusOfDotTask(
         createTaskStatus({ status: "done", answer: doneAnswer }),
       ),
     ).toEqual({ kind: "done", answer: "The answer." });
   });
 
   test("says when an answer was cut at the size limit", () => {
-    const replyStatus = pickReplyStatusOfDotTask(
+    const replyStatus = getReplyStatusOfDotTask(
       createTaskStatus({
         status: "done",
         answer: { ...doneAnswer, wasCut: true },
@@ -112,14 +112,14 @@ describe("pickReplyStatusOfDotTask", () => {
 
   test("fails with the saved error for a failed task", () => {
     expect(
-      pickReplyStatusOfDotTask(
+      getReplyStatusOfDotTask(
         createTaskStatus({ status: "failed", error: "Dot did not answer." }),
       ),
     ).toEqual({ kind: "failed", error: "Dot did not answer." });
   });
 
   test("fails a waiting task when the queue is paused, and says how to go on", () => {
-    const replyStatus = pickReplyStatusOfDotTask(
+    const replyStatus = getReplyStatusOfDotTask(
       createTaskStatus({
         status: "queued",
         queuePaused: true,
@@ -134,17 +134,15 @@ describe("pickReplyStatusOfDotTask", () => {
   });
 
   test("fails a task that no longer exists", () => {
-    const replyStatus = pickReplyStatusOfDotTask({ kind: "missing" });
+    const replyStatus = getReplyStatusOfDotTask({ kind: "missing" });
 
     expect(replyStatus.kind).toBe("failed");
   });
 
   test("passes a busy background process on, so the wait tries again", () => {
-    expect(pickReplyStatusOfDotTask({ kind: "busy", reason: "later" })).toEqual(
-      {
-        kind: "busy",
-        reason: "later",
-      },
-    );
+    expect(getReplyStatusOfDotTask({ kind: "busy", reason: "later" })).toEqual({
+      kind: "busy",
+      reason: "later",
+    });
   });
 });

@@ -18,7 +18,7 @@ import {
   sendSocketAnswer,
 } from "@/background-chrome/socket-line.ts";
 import { getSocketLocation } from "@/background-chrome/socket-location.ts";
-import { pickTaskError } from "@/chat/dot/turn-end.ts";
+import { describeTaskError } from "@/chat/dot/turn-end.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 
 // An ask with its prompt and file paths fits well inside this.
@@ -86,7 +86,7 @@ void backgroundChrome.dotQueue
     // The background process keeps running. The reason is printed, never a prompt
     // or an answer.
     console.error(
-      `Dot queue: could not watch the working task: ${pickTaskError(error)}`,
+      `Dot queue: could not watch the working task: ${describeTaskError(error)}`,
     );
   });
 

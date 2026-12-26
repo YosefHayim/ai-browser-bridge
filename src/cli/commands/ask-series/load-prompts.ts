@@ -31,7 +31,7 @@ export async function loadPromptSeries(
     return {
       project: null,
       intro: null,
-      prompts: pickSeriesPrompts(listedSeries),
+      prompts: parseSeriesPrompts(listedSeries),
     };
   }
 
@@ -48,13 +48,13 @@ export async function loadPromptSeries(
   }
 
   return {
-    project: pickOptionalWords(project, "project"),
-    intro: pickOptionalWords(intro, "intro"),
-    prompts: pickSeriesPrompts(listedPrompts),
+    project: parseOptionalWords(project, "project"),
+    intro: parseOptionalWords(intro, "intro"),
+    prompts: parseSeriesPrompts(listedPrompts),
   };
 }
 
-function pickOptionalWords(
+function parseOptionalWords(
   listedWords: unknown,
   fieldName: string,
 ): string | null {
@@ -72,7 +72,7 @@ function pickOptionalWords(
   return listedWords.trim();
 }
 
-function pickSeriesPrompts(listedPrompts: readonly unknown[]): SeriesPrompt[] {
+function parseSeriesPrompts(listedPrompts: readonly unknown[]): SeriesPrompt[] {
   if (listedPrompts.length == 0) {
     throw new Error("Ask-series needs at least one prompt.");
   }
@@ -84,7 +84,7 @@ function pickSeriesPrompts(listedPrompts: readonly unknown[]): SeriesPrompt[] {
   for (const listedPrompt of listedPrompts) {
     promptNumber += 1;
 
-    const seriesPrompt = pickSeriesPrompt(listedPrompt, promptNumber);
+    const seriesPrompt = parseSeriesPrompt(listedPrompt, promptNumber);
     const isLabelRepeated = seenLabels.has(seriesPrompt.label);
 
     if (isLabelRepeated) {
@@ -100,7 +100,7 @@ function pickSeriesPrompts(listedPrompts: readonly unknown[]): SeriesPrompt[] {
   return seriesPrompts;
 }
 
-function pickSeriesPrompt(
+function parseSeriesPrompt(
   listedPrompt: unknown,
   promptNumber: number,
 ): SeriesPrompt {
@@ -139,11 +139,11 @@ function pickSeriesPrompt(
   return {
     label,
     prompt,
-    filePaths: pickPromptFilePaths(
+    filePaths: parsePromptFilePaths(
       Reflect.get(listedPrompt, "filePaths"),
       promptNumber,
     ),
-    imageCount: pickPromptImageCount(
+    imageCount: parsePromptImageCount(
       Reflect.get(listedPrompt, "images"),
       promptNumber,
     ),
@@ -173,7 +173,7 @@ export function isSafeFileLabel(label: string): boolean {
   return true;
 }
 
-function pickPromptFilePaths(
+function parsePromptFilePaths(
   listedPaths: unknown,
   promptNumber: number,
 ): readonly string[] | null {
@@ -208,7 +208,7 @@ function pickPromptFilePaths(
   return filePaths;
 }
 
-function pickPromptImageCount(
+function parsePromptImageCount(
   listedCount: unknown,
   promptNumber: number,
 ): number | null {

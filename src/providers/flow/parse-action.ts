@@ -18,7 +18,7 @@ import type {
   FlowSceneClip,
 } from "./action.ts";
 
-export function pickFlowAction(
+export function parseFlowAction(
   positionals: readonly string[],
   filePaths?: readonly string[],
   directory?: string,
@@ -27,37 +27,37 @@ export function pickFlowAction(
 
   switch (verb) {
     case "list-clips":
-      return pickFlowClipList(positionals);
+      return parseFlowClipList(positionals);
     case "list-projects":
-      return pickFlowProjectList(positionals);
+      return parseFlowProjectList(positionals);
     case "generate":
-      return pickFlowGenerate(positionals, filePaths, directory);
+      return parseFlowGenerate(positionals, filePaths, directory);
     case "choose-model":
-      return pickFlowModelChoice(positionals);
+      return parseFlowModelChoice(positionals);
     case "download":
-      return pickFlowDownload(positionals);
+      return parseFlowDownload(positionals);
     case "rename-clip":
-      return pickFlowClipRename(positionals);
+      return parseFlowClipRename(positionals);
     case "delete-clip":
-      return pickFlowClipDelete(positionals);
+      return parseFlowClipDelete(positionals);
     case "add-to-scene":
-      return pickFlowSceneClip(positionals);
+      return parseFlowSceneClip(positionals);
     case "extend":
       throw new Error(
         "flow extend never made a clip longer: it only added the clip to a scene. Nothing was changed. Use bridge flow add-to-scene <clip>, or Extend in Flow itself.",
       );
     case "reuse":
-      return pickFlowClipReuse(positionals);
+      return parseFlowClipReuse(positionals);
     case "rename-project":
-      return pickFlowProjectRename(positionals);
+      return parseFlowProjectRename(positionals);
     case "delete-project":
-      return pickFlowProjectDelete(positionals);
+      return parseFlowProjectDelete(positionals);
     case "list-ingredients":
-      return pickFlowIngredientList(positionals);
+      return parseFlowIngredientList(positionals);
     case "remove-ingredient":
-      return pickFlowIngredientRemove(positionals);
+      return parseFlowIngredientRemove(positionals);
     case "clear-ingredients":
-      return pickFlowIngredientClear(positionals);
+      return parseFlowIngredientClear(positionals);
     default:
       throw new Error(
         "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, add-to-scene, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.",
@@ -66,7 +66,7 @@ export function pickFlowAction(
 }
 
 // A blank word is rejected so a prompt or name cannot hide an empty piece.
-function pickFlowPhrase(words: readonly string[]): string | null {
+function parseFlowPhrase(words: readonly string[]): string | null {
   const isPhraseMissing = words.length == 0;
 
   if (isPhraseMissing) {
@@ -89,7 +89,7 @@ function pickFlowPhrase(words: readonly string[]): string | null {
   return phraseWords.join(" ");
 }
 
-function pickCommandWord(
+function parseCommandWord(
   positionals: readonly string[],
   wordIndex: number,
 ): string | null {
@@ -109,7 +109,7 @@ function pickCommandWord(
   return trimmedWord;
 }
 
-function pickSoleFlowWord(
+function requireSoleFlowWord(
   positionals: readonly string[],
   missingWordError: string,
 ): string {
@@ -119,7 +119,7 @@ function pickSoleFlowWord(
     throw new Error(missingWordError);
   }
 
-  const word = pickCommandWord(positionals, 1);
+  const word = parseCommandWord(positionals, 1);
   const isWordMissing = word == null;
 
   if (isWordMissing) {
@@ -140,13 +140,13 @@ function rejectExtraFlowWords(
   }
 }
 
-function pickFlowClipList(positionals: readonly string[]): FlowClipList {
+function parseFlowClipList(positionals: readonly string[]): FlowClipList {
   rejectExtraFlowWords(positionals, "Flow clip list does not take more words.");
 
   return { name: "list-clips" };
 }
 
-function pickFlowProjectList(positionals: readonly string[]): FlowProjectList {
+function parseFlowProjectList(positionals: readonly string[]): FlowProjectList {
   rejectExtraFlowWords(
     positionals,
     "Flow project list does not take more words.",
@@ -155,12 +155,12 @@ function pickFlowProjectList(positionals: readonly string[]): FlowProjectList {
   return { name: "list-projects" };
 }
 
-function pickFlowGenerate(
+function parseFlowGenerate(
   positionals: readonly string[],
   filePaths: readonly string[] | undefined,
   directory: string | undefined,
 ): FlowClipGenerate {
-  const prompt = pickFlowPhrase(positionals.slice(1));
+  const prompt = parseFlowPhrase(positionals.slice(1));
   const isPromptMissing = prompt == null;
 
   if (isPromptMissing) {
@@ -201,8 +201,8 @@ function pickFlowGenerate(
   };
 }
 
-function pickFlowModelChoice(positionals: readonly string[]): FlowModelChoice {
-  const modelName = pickFlowPhrase(positionals.slice(1));
+function parseFlowModelChoice(positionals: readonly string[]): FlowModelChoice {
+  const modelName = parseFlowPhrase(positionals.slice(1));
 
   if (modelName == null) {
     throw new Error("Pass the model name.");
@@ -211,8 +211,8 @@ function pickFlowModelChoice(positionals: readonly string[]): FlowModelChoice {
   return { name: "choose-model", modelName };
 }
 
-function pickFlowDownload(positionals: readonly string[]): FlowClipDownload {
-  const directory = pickCommandWord(positionals, 1);
+function parseFlowDownload(positionals: readonly string[]): FlowClipDownload {
+  const directory = parseCommandWord(positionals, 1);
   const isDirectoryMissing = directory == null;
 
   if (isDirectoryMissing) {
@@ -231,7 +231,7 @@ function pickFlowDownload(positionals: readonly string[]): FlowClipDownload {
     return { name: "download", directory };
   }
 
-  const clipId = pickCommandWord(positionals, 2);
+  const clipId = parseCommandWord(positionals, 2);
   const isClipIdMissing = clipId == null;
 
   if (isClipIdMissing) {
@@ -241,9 +241,9 @@ function pickFlowDownload(positionals: readonly string[]): FlowClipDownload {
   return { name: "download", directory, clipId };
 }
 
-function pickFlowClipRename(positionals: readonly string[]): FlowClipRename {
-  const clipId = pickCommandWord(positionals, 1);
-  const nextName = pickFlowPhrase(positionals.slice(2));
+function parseFlowClipRename(positionals: readonly string[]): FlowClipRename {
+  const clipId = parseCommandWord(positionals, 1);
+  const nextName = parseFlowPhrase(positionals.slice(2));
   const isRenameMissing = clipId == null || nextName == null;
 
   if (isRenameMissing) {
@@ -253,28 +253,28 @@ function pickFlowClipRename(positionals: readonly string[]): FlowClipRename {
   return { name: "rename-clip", clipId, nextName };
 }
 
-function pickFlowClipDelete(positionals: readonly string[]): FlowClipDelete {
-  const clipId = pickSoleFlowWord(positionals, "Pass the clip id.");
+function parseFlowClipDelete(positionals: readonly string[]): FlowClipDelete {
+  const clipId = requireSoleFlowWord(positionals, "Pass the clip id.");
 
   return { name: "delete-clip", clipId };
 }
 
-function pickFlowSceneClip(positionals: readonly string[]): FlowSceneClip {
-  const clipId = pickSoleFlowWord(positionals, "Pass the clip id.");
+function parseFlowSceneClip(positionals: readonly string[]): FlowSceneClip {
+  const clipId = requireSoleFlowWord(positionals, "Pass the clip id.");
 
   return { name: "add-to-scene", clipId };
 }
 
-function pickFlowClipReuse(positionals: readonly string[]): FlowClipReuse {
-  const clipId = pickSoleFlowWord(positionals, "Pass the clip id.");
+function parseFlowClipReuse(positionals: readonly string[]): FlowClipReuse {
+  const clipId = requireSoleFlowWord(positionals, "Pass the clip id.");
 
   return { name: "reuse", clipId };
 }
 
-function pickFlowProjectRename(
+function parseFlowProjectRename(
   positionals: readonly string[],
 ): FlowProjectRename {
-  const nextName = pickFlowPhrase(positionals.slice(1));
+  const nextName = parseFlowPhrase(positionals.slice(1));
   const isNameMissing = nextName == null;
 
   if (isNameMissing) {
@@ -284,7 +284,7 @@ function pickFlowProjectRename(
   return { name: "rename-project", nextName };
 }
 
-function pickFlowProjectDelete(
+function parseFlowProjectDelete(
   positionals: readonly string[],
 ): FlowProjectDelete {
   rejectExtraFlowWords(
@@ -295,7 +295,7 @@ function pickFlowProjectDelete(
   return { name: "delete-project" };
 }
 
-function pickFlowIngredientList(
+function parseFlowIngredientList(
   positionals: readonly string[],
 ): FlowIngredientList {
   rejectExtraFlowWords(
@@ -306,15 +306,18 @@ function pickFlowIngredientList(
   return { name: "list-ingredients" };
 }
 
-function pickFlowIngredientRemove(
+function parseFlowIngredientRemove(
   positionals: readonly string[],
 ): FlowIngredientRemove {
-  const ingredientId = pickSoleFlowWord(positionals, "Pass the ingredient id.");
+  const ingredientId = requireSoleFlowWord(
+    positionals,
+    "Pass the ingredient id.",
+  );
 
   return { name: "remove-ingredient", ingredientId };
 }
 
-function pickFlowIngredientClear(
+function parseFlowIngredientClear(
   positionals: readonly string[],
 ): FlowIngredientClear {
   rejectExtraFlowWords(

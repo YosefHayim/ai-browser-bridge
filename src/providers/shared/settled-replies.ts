@@ -80,7 +80,7 @@ export async function waitForSettledReply(
       continue;
     }
 
-    const newestReply = pickExtendedReply(replies, previousReplies);
+    const newestReply = findExtendedReply(replies, previousReplies);
 
     if (newestReply == null) {
       const failure = await getPageFailure(page, getFailureInPage);
@@ -109,7 +109,7 @@ export async function waitForSettledReply(
       continue;
     }
 
-    const settledReply = pickExtendedReply(settledReplies, previousReplies);
+    const settledReply = findExtendedReply(settledReplies, previousReplies);
 
     if (settledReply == null) {
       await setTimeout(pollDelayMilliseconds);
@@ -175,7 +175,7 @@ async function isReplyStillFinished(
     return false;
   }
 
-  const laterReply = pickExtendedReply(laterReplies, previousReplies);
+  const laterReply = findExtendedReply(laterReplies, previousReplies);
   const isSameReply = laterReply == finishedReply;
 
   if (isSameReply == false) {
@@ -269,7 +269,7 @@ async function getReplySnapshot(
   }
 }
 
-function pickExtendedReply(
+function findExtendedReply(
   replies: readonly string[],
   previousReplies: readonly string[],
 ): string | undefined {

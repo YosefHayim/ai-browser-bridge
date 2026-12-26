@@ -3,7 +3,7 @@
 import { rename } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
@@ -13,7 +13,7 @@ import type { SeriesPrompt } from "./load-prompts.ts";
 const imageWaitMilliseconds = 60_000;
 const imagePollMilliseconds = 2_000;
 
-export function pickImageCount(
+export function getImageCount(
   flags: CliOptionValues,
   seriesPrompt: SeriesPrompt,
 ): number {
@@ -113,7 +113,7 @@ async function downloadImagesWhenReady(
     try {
       const chromeAnswer = await callBackgroundChrome({
         kind: "desk",
-        address: pickChromeAddress(settings, "chatgpt"),
+        address: readChromeAddress(settings, "chatgpt"),
         deskWords: [
           "download-conversation-files",
           download.conversationId,
@@ -122,7 +122,7 @@ async function downloadImagesWhenReady(
         ],
       });
 
-      return pickSavedFilePaths(chromeAnswer.unparsedAnswer, imageIds);
+      return parseSavedFilePaths(chromeAnswer.unparsedAnswer, imageIds);
     } catch (error) {
       const isPastDeadline = Date.now() >= deadline;
 
@@ -137,7 +137,7 @@ async function downloadImagesWhenReady(
 
 // The background process answers with the saved files as { id, filePath }, in
 // any order.
-export function pickSavedFilePaths(
+export function parseSavedFilePaths(
   unparsedAnswer: unknown,
   imageIds: readonly string[],
 ): string[] {

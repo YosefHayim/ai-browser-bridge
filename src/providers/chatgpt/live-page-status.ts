@@ -23,7 +23,7 @@ export async function getLivePageStatus(
   page: ChromeTab,
 ): Promise<LivePageStatus> {
   const snapshot = await page.evaluate(getLivePageSnapshot);
-  const liveSnapshot = pickLivePageSnapshot(snapshot);
+  const liveSnapshot = parseLivePageSnapshot(snapshot);
   const noticeLines = [liveSnapshot.assistantLine, ...liveSnapshot.noticeLines];
   const failedReply = await getFailedReply(page, false);
   let failedReplyMessage: string | null = null;
@@ -35,12 +35,12 @@ export async function getLivePageStatus(
   return {
     streaming: liveSnapshot.streaming,
     imagesInProgress: liveSnapshot.imagesInProgress,
-    limitNotice: pickLimitNotice(noticeLines),
+    limitNotice: findLimitNotice(noticeLines),
     failedReply: failedReplyMessage,
   };
 }
 
-function pickLivePageSnapshot(snapshot: unknown): LivePageSnapshot {
+function parseLivePageSnapshot(snapshot: unknown): LivePageSnapshot {
   if (snapshot == "missing" || snapshot == null) {
     throw new Error("Could not read this ChatGPT page.");
   }
@@ -85,7 +85,7 @@ function pickLivePageSnapshot(snapshot: unknown): LivePageSnapshot {
   };
 }
 
-function pickLimitNotice(lines: readonly string[]): string | null {
+function findLimitNotice(lines: readonly string[]): string | null {
   // Words ChatGPT shows when a limit stops the ask.
   const limitPhrases = [
     "image generation limit",

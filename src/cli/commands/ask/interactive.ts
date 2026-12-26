@@ -17,7 +17,7 @@ import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 import {
   type AskConversationChoice,
   createAskRequest,
-  pickAskTarget,
+  readAskTarget,
   refuseExtraAskFlags,
 } from "./request.ts";
 
@@ -84,7 +84,7 @@ export async function runInteractiveAsk({
     }
 
     const turnStartsNew = startNew;
-    const { target, conversationId } = pickTurnTarget({
+    const { target, conversationId } = chooseTurnTarget({
       flags,
       startNew: turnStartsNew,
       active,
@@ -112,11 +112,16 @@ export async function runInteractiveAsk({
 
 // Picks which chat this turn goes to: a new one, the one from the last reply,
 // or the one named by --conversation.
-function pickTurnTarget({ flags, startNew, active, pendingQuery }: TypedTurn): {
+function chooseTurnTarget({
+  flags,
+  startNew,
+  active,
+  pendingQuery,
+}: TypedTurn): {
   target: AskTarget;
   conversationId: string | undefined;
 } {
-  const target = pickAskTarget(flags, { startNew });
+  const target = readAskTarget(flags, { startNew });
   let conversationId: string | undefined;
 
   if (startNew) {

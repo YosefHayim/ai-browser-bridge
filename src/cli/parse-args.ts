@@ -108,7 +108,7 @@ const commandNames: CliCommandName[] = [
 
 export function parseCli(argv: string[]): ParsedCliInvocation {
   const parsed = parseBridgeArgs(argv);
-  const flags = pickFlags(parsed.values);
+  const flags = readFlags(parsed.values);
 
   // Index 0 is the command; the rest belong to that command.
   const command = parsed.positionals[0];
@@ -149,7 +149,7 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
   };
 }
 
-export function pickHelpTopic(
+export function parseHelpTopic(
   positionals: readonly string[],
 ): CliCommandName | null {
   const topic = positionals[0];
@@ -235,7 +235,7 @@ function parseBridgeFlags(argv: string[]) {
   });
 }
 
-export function pickPromptInvocation(
+export function readTypedPrompt(
   invocation: ParsedCliInvocation,
 ): string | undefined {
   const promptFromArguments = invocation.positionals.join(" ").trim();
@@ -248,7 +248,7 @@ export function pickPromptInvocation(
   return invocation.flags.prompt;
 }
 
-function pickFlags(parsedValues: {
+function readFlags(parsedValues: {
   repo?: string;
   provider?: string;
   "debug-port"?: string;

@@ -6,12 +6,12 @@
 // keeps everything said up to the last finished reply.
 
 import type { CliOptionValues } from "@/cli/parse-args.ts";
-import { pickAnswerPath } from "@/cli/reply-notice.ts";
+import { requireAnswerPath } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
-import { pickTimeout } from "../ask/timeout.ts";
+import { readTimeout } from "../ask/timeout.ts";
 import {
   createRelaySideAsker,
   type RelayMessage,
@@ -29,11 +29,11 @@ export async function runRelay(
   positionals: readonly string[],
 ): Promise<void> {
   const plan = readRelayPlan(flags, positionals);
-  const timeoutMs = pickTimeout(flags.timeout);
+  const timeoutMs = readTimeout(flags.timeout);
   let transcriptPath: string | null = null;
 
   if (flags.out != null) {
-    transcriptPath = await pickAnswerPath(flags.out);
+    transcriptPath = await requireAnswerPath(flags.out);
   }
 
   const settings = await getSettings(flags);
@@ -87,7 +87,7 @@ export async function runRelay(
     process.stdout.write(removeTerminalControls(transcript));
 
     throw new Error(
-      `The transcript could not be saved, so the whole talk was printed. Reason: ${pickErrorReason(error)}`,
+      `The transcript could not be saved, so the whole talk was printed. Reason: ${getErrorReason(error)}`,
       { cause: error },
     );
   }

@@ -3,7 +3,7 @@
 
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 
-export function pickFields(
+export function requireFields(
   unparsedFields: unknown,
   failure: string,
 ): Record<string, unknown> {
@@ -24,7 +24,7 @@ export function pickFields(
   return copiedFields;
 }
 
-export function pickRequiredString(
+export function requireString(
   fields: Record<string, unknown>,
   key: string,
 ): string {
@@ -38,7 +38,7 @@ export function pickRequiredString(
   return field;
 }
 
-export function pickOptionalString(
+export function readOptionalString(
   fields: Record<string, unknown>,
   key: string,
 ): string | undefined {
@@ -57,7 +57,7 @@ export function pickOptionalString(
   return field;
 }
 
-export function pickFilePaths(
+export function readFilePaths(
   fields: Record<string, unknown>,
 ): readonly string[] | undefined {
   const listedPaths = fields["filePaths"];
@@ -91,7 +91,7 @@ export function pickFilePaths(
   return filePaths;
 }
 
-export function pickOptionalWholeNumber(
+export function readOptionalWholeNumber(
   fields: Record<string, unknown>,
   key: string,
 ): number | undefined {
@@ -113,7 +113,7 @@ export function pickOptionalWholeNumber(
   return field;
 }
 
-export function pickOptionalPort(
+export function readOptionalPort(
   fields: Record<string, unknown>,
   key: string,
 ): number | undefined {
@@ -135,10 +135,10 @@ export function pickOptionalPort(
 }
 
 // The socket is private, but the process still refuses a remote Chrome on its own.
-export function pickOptionalCdpUrl(
+export function readOptionalCdpUrl(
   fields: Record<string, unknown>,
 ): string | undefined {
-  const cdpUrl = pickOptionalString(fields, "cdpUrl");
+  const cdpUrl = readOptionalString(fields, "cdpUrl");
 
   if (cdpUrl == null) {
     return undefined;

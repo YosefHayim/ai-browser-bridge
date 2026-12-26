@@ -13,9 +13,9 @@ import {
   isAnswerStillComing,
   isHiddenMessage,
   listBranchMessages,
-  pickMessageWording,
-  pickRole,
-  pickShownAnswerWords,
+  readMessageWording,
+  readRole,
+  readShownAnswerWords,
 } from "./branch-messages.ts";
 
 interface GatheredAnswer {
@@ -36,7 +36,7 @@ export async function getSavedThread(
     conversationId,
     "thread",
   );
-  const turns = pickSavedTurns(conversationFields);
+  const turns = parseSavedTurns(conversationFields);
 
   if (chatTab == null) {
     return turns;
@@ -51,7 +51,7 @@ export async function getSavedThread(
   return turns;
 }
 
-export function pickLastAnswer(
+export function requireLastAnswer(
   turns: readonly PageTurn[],
   siteLabel: string,
 ): PageTurn {
@@ -75,14 +75,14 @@ export function pickLastAnswer(
 // and sometimes a long answer split in two. Those messages become one turn.
 // A hidden message adds no words whoever wrote it: a long answer can end with a
 // hidden copy of its own second half, which the page never shows.
-export function pickSavedTurns(
+export function parseSavedTurns(
   conversationFields: Record<string, unknown>,
 ): PageTurn[] {
   const turns: PageTurn[] = [];
   let openAnswer: GatheredAnswer | undefined;
 
   for (const message of listBranchMessages(conversationFields)) {
-    const role = pickRole(message);
+    const role = readRole(message);
     const isHidden = isHiddenMessage(message);
 
     if (role == "system") {
@@ -126,7 +126,7 @@ function closeAnswerBeforePrompt(
 }
 
 function addPromptTurn(turns: PageTurn[], message: object): void {
-  const prompt = pickMessageWording(message);
+  const prompt = readMessageWording(message);
   const hasPrompt = prompt.length > 0;
 
   if (hasPrompt) {
@@ -140,7 +140,7 @@ function addMessageToAnswer(openAnswer: GatheredAnswer, message: object): void {
   openAnswer.isReplying = isAnswerStillComing(message);
 
   // A hidden message still says whether ChatGPT is working, but its words stay out.
-  const answerPart = pickShownAnswerWords(message);
+  const answerPart = readShownAnswerWords(message);
   const hasAnswerPart = answerPart.length > 0;
 
   if (hasAnswerPart) {
@@ -190,7 +190,7 @@ function addAnswerTurn(
 // hidden message's parts are not part of the answer.
 export function countShownImages(message: object): number {
   const isAnswerMessage =
-    pickRole(message) != "user" && isHiddenMessage(message) == false;
+    readRole(message) != "user" && isHiddenMessage(message) == false;
 
   if (isAnswerMessage == false) {
     return 0;

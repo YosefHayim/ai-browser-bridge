@@ -3,12 +3,12 @@
 
 import { resolve } from "node:path";
 import type { FlowRequest } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
-import { pickFlowAction } from "@/providers/flow/parse-action.ts";
+import { parseFlowAction } from "@/providers/flow/parse-action.ts";
 import { describeAnswer } from "./print-answer.ts";
 
 export async function runFlowCommand(
@@ -21,7 +21,7 @@ export async function runFlowCommand(
     throw new Error("Flow does not take --provider.");
   }
 
-  const action = pickFlowAction(positionals, flags.file, flags.out);
+  const action = parseFlowAction(positionals, flags.file, flags.out);
 
   // Only generate starts from an image and saves the clip it makes.
   if (action.name != "generate") {
@@ -47,7 +47,7 @@ export async function runFlowCommand(
   const settings = await getSettings(flags);
   const call: FlowRequest = {
     kind: "flow",
-    address: pickChromeAddress(settings),
+    address: readChromeAddress(settings),
     flowWords,
   };
 

@@ -15,12 +15,16 @@ import {
   listIngredients,
   removeIngredient,
 } from "./ingredients.ts";
-import { FLOW_HOME_URL, pickFlowLabel, pickFlowName } from "./media-address.ts";
+import {
+  capitalizeFlowName,
+  FLOW_HOME_URL,
+  parseFlowName,
+} from "./media-address.ts";
 import { chooseModel } from "./models.ts";
 import { deleteProject, listProjects, renameProject } from "./projects.ts";
 
-const flowName = pickFlowName(FLOW_HOME_URL);
-const flowLabel = pickFlowLabel(flowName);
+const flowName = parseFlowName(FLOW_HOME_URL);
+const flowLabel = capitalizeFlowName(flowName);
 
 export const flow = {
   homeUrl: FLOW_HOME_URL,

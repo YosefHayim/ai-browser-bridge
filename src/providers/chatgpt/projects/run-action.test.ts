@@ -11,7 +11,7 @@ describe("runProjectAction", () => {
     const apiPaths: string[] = [];
     const page = createIdleTab({
       async evaluate(_browserFunction, argument) {
-        const apiPath = pickApiPath(argument);
+        const apiPath = readApiPath(argument);
         let listed: unknown[] = [{ id: "one", title: "Bridge notes" }];
 
         apiPaths.push(apiPath);
@@ -52,7 +52,7 @@ describe("runProjectAction", () => {
   });
 });
 
-function pickApiPath(argument: unknown): string {
+function readApiPath(argument: unknown): string {
   if (typeof argument != "object" || argument == null) {
     return "";
   }

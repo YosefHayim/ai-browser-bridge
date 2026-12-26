@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { isMissingFile } from "@/common/is-missing-file.ts";
 import type { PromptSeries, SeriesPrompt } from "./load-prompts.ts";
 
@@ -45,7 +45,7 @@ export function listRemainingPrompts(
 }
 
 // Progress belongs to one list file, so two lists in one repo never mix.
-export function pickProgressPath(repoPath: string, listPath: string): string {
+export function getProgressPath(repoPath: string, listPath: string): string {
   const listKey = createHash("sha256")
     .update(resolve(listPath))
     .digest("hex")
@@ -72,7 +72,7 @@ export async function loadSeriesProgress(
     // their prompts again.
     if (isMissingFile(error) == false) {
       throw new Error(
-        `Ask-series progress could not be read, so nothing was sent. File: ${progressPath}. Reason: ${pickErrorReason(error)}`,
+        `Ask-series progress could not be read, so nothing was sent. File: ${progressPath}. Reason: ${getErrorReason(error)}`,
         { cause: error },
       );
     }
@@ -104,10 +104,10 @@ export async function loadSeriesProgress(
     throw createProgressFailure();
   }
 
-  return pickSavedProgress(savedFields);
+  return parseSavedProgress(savedFields);
 }
 
-function pickSavedProgress(savedFields: object): SeriesProgress {
+function parseSavedProgress(savedFields: object): SeriesProgress {
   const conversationId = Reflect.get(savedFields, "conversationId");
   const conversationUrl = Reflect.get(savedFields, "conversationUrl");
   const savedImageCount = Reflect.get(savedFields, "savedImageCount");
@@ -115,7 +115,7 @@ function pickSavedProgress(savedFields: object): SeriesProgress {
     conversationId: null,
     conversationUrl: null,
     finished: [],
-    answerWaitingForImages: pickAnswerWaitingForImages(savedFields),
+    answerWaitingForImages: parseAnswerWaitingForImages(savedFields),
     savedImageCount: 0,
     isFiled: Reflect.get(savedFields, "isFiled") == true,
   };
@@ -133,7 +133,7 @@ function pickSavedProgress(savedFields: object): SeriesProgress {
   }
 
   for (const finishedFields of Reflect.get(savedFields, "finished")) {
-    const finishedPrompt = pickFinishedPrompt(finishedFields);
+    const finishedPrompt = parseFinishedPrompt(finishedFields);
 
     progress.finished.push(finishedPrompt);
   }
@@ -141,7 +141,7 @@ function pickSavedProgress(savedFields: object): SeriesProgress {
   return progress;
 }
 
-function pickFinishedPrompt(finishedFields: unknown): FinishedPrompt {
+function parseFinishedPrompt(finishedFields: unknown): FinishedPrompt {
   if (typeof finishedFields != "object" || finishedFields == null) {
     throw createProgressFailure();
   }
@@ -172,7 +172,7 @@ function pickFinishedPrompt(finishedFields: unknown): FinishedPrompt {
 }
 
 // Progress saved by an older version has no such answer.
-function pickAnswerWaitingForImages(
+function parseAnswerWaitingForImages(
   savedFields: object,
 ): AnswerWaitingForImages | null {
   const answerFields = Reflect.get(savedFields, "answerWaitingForImages");

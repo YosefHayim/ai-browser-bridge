@@ -1,7 +1,7 @@
 // Asks ChatGPT's saved copy whether the newest answer of the open chat is over.
 
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import {
   type ChatGptAttempt,
   type ChatGptHttp,
@@ -10,7 +10,7 @@ import {
 import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { getConversationApiPath } from "@/providers/chatgpt/conversation-http.ts";
 import { parseMessageFields } from "@/providers/chatgpt/message-fields.ts";
-import { type NewestReply, pickNewestReply } from "./newest-reply.ts";
+import { findNewestReply, type NewestReply } from "./newest-reply.ts";
 
 // Where the newest answer of the open chat stands in ChatGPT's saved copy.
 // over: the saved answer is finished. coming: the chat is not saved yet, or
@@ -24,7 +24,7 @@ export async function getSavedAnswerProgress(
   page: ChromeTab,
 ): Promise<SavedAnswerProgress> {
   // The id is read from the path alone, so "?q=/c/<id>" names no chat.
-  const conversationId = pickConversationIdFromUrl(
+  const conversationId = parseConversationIdFromUrl(
     new URL(page.url()).pathname,
   );
 
@@ -54,7 +54,7 @@ export async function getSavedAnswerProgress(
 
   switch (attempt.kind) {
     case "answered":
-      return pickSavedAnswerProgress(attempt.http);
+      return parseSavedAnswerProgress(attempt.http);
     case "session-failed":
     case "signed-out":
     case "unreachable":
@@ -62,7 +62,7 @@ export async function getSavedAnswerProgress(
   }
 }
 
-function pickSavedAnswerProgress(
+function parseSavedAnswerProgress(
   conversationHttp: ChatGptHttp,
 ): SavedAnswerProgress {
   // ChatGPT saves a new chat a moment after it starts the answer.
@@ -87,7 +87,7 @@ function pickSavedAnswerProgress(
       "ChatGPT chat",
     );
 
-    newestReply = pickNewestReply(conversationFields);
+    newestReply = findNewestReply(conversationFields);
   } catch {
     // A saved copy in a shape this code does not know leaves the page to decide.
     return "unknown";

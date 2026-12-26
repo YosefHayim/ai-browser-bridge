@@ -6,7 +6,7 @@ import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
 import type { ComposerMenu } from "@/providers/chatgpt/composer-menu.ts";
 import { requireComposerChoice } from "@/providers/chatgpt/composer-menu.ts";
 import {
-  pickSiteLabel,
+  capitalizeSiteName,
   type SidebarConversation,
 } from "@/providers/sites/chat-site.ts";
 import { type AskTarget, askChatGpt, createChatAsk } from "./ask-chatgpt.ts";
@@ -218,7 +218,7 @@ describe("askChatGpt", () => {
 
 class ScriptedChat implements ChatGptPage {
   readonly id = "chatgpt" as const;
-  readonly label = pickSiteLabel(this.id);
+  readonly label = capitalizeSiteName(this.id);
   readonly homeUrl = "https://chatgpt.com/";
   readonly sent: string[] = [];
   readonly opened: string[] = [];

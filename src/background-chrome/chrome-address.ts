@@ -3,7 +3,7 @@
 
 import type { ChromeAddress } from "@/background-chrome/call.ts";
 
-export function pickChromeAddress(
+export function readChromeAddress(
   settings: ChromeAddress,
   provider?: string,
 ): ChromeAddress {

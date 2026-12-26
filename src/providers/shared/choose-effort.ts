@@ -6,8 +6,8 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   confirmListedModel,
+  findListedMenuName,
   type ListedModelClick,
-  pickListedMenuName,
 } from "@/providers/shared/choice-menu.ts";
 
 export interface EffortMenu {
@@ -100,7 +100,7 @@ export async function chooseEffortLevel(
     );
   }
 
-  const chosenLevel = pickListedMenuName(levels, requestedLevel);
+  const chosenLevel = findListedMenuName(levels, requestedLevel);
 
   if (chosenLevel == null) {
     await page.pressEscape();

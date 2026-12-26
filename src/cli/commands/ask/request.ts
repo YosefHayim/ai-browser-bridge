@@ -13,7 +13,7 @@ export interface AskConversationChoice {
   startNew: boolean;
 }
 
-export function pickAskConversation(
+export function readAskConversation(
   flags: CliOptionValues,
 ): AskConversationChoice {
   const conversationId = flags.conversation;
@@ -90,7 +90,7 @@ export function refuseExtraAskFlags(flags: CliOptionValues): void {
   refuseSiteTool(site.label, site.id, "research", flags.research == true);
 }
 
-export function pickAskTarget(
+export function readAskTarget(
   flags: CliOptionValues,
   conversationChoice: AskConversationChoice,
 ): AskTarget {
@@ -120,7 +120,7 @@ export function pickAskTarget(
     target.query = query;
   }
 
-  const tools = pickAskTools(flags);
+  const tools = readAskTools(flags);
 
   if (tools != null) {
     target.tools = tools;
@@ -129,7 +129,7 @@ export function pickAskTarget(
   return target;
 }
 
-function pickAskTools(flags: CliOptionValues): AskTools | undefined {
+function readAskTools(flags: CliOptionValues): AskTools | undefined {
   const filePaths = flags.file;
   const hasFile = filePaths != null && filePaths.length > 0;
   const hasTool =

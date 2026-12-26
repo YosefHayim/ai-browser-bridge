@@ -6,8 +6,8 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   clickListedModel,
   confirmListedModel,
+  findListedMenuName,
   getListedModelNames,
-  pickListedMenuName,
 } from "@/providers/shared/choice-menu.ts";
 
 export type ComposerMenu = "model" | "reasoning";
@@ -46,7 +46,7 @@ export async function chooseComposerOption(
 ): Promise<void> {
   let menus = await getMountedMenus(page, menu);
   let choices = menus[menu];
-  let chosenChoice = pickListedMenuName(choices, choiceName);
+  let chosenChoice = findListedMenuName(choices, choiceName);
   let didClick = false;
 
   if (chosenChoice == null) {
@@ -104,7 +104,7 @@ export function requireComposerChoice(
   requested: string,
   choices: string[],
 ): string {
-  const chosenChoice = pickListedMenuName(choices, requested);
+  const chosenChoice = findListedMenuName(choices, requested);
 
   if (chosenChoice != null) {
     return chosenChoice;

@@ -23,12 +23,12 @@ export async function prepareArenaComposer(
     }
   }
 
-  const modality = pickArenaModality(tools);
+  const modality = getAskedModality(tools);
 
   await chooseArenaModality(page, modality);
 }
 
-function pickArenaModality(tools: AskTools | undefined): string {
+function getAskedModality(tools: AskTools | undefined): string {
   if (tools == null) {
     return "Text";
   }

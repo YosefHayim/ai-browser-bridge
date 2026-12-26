@@ -3,10 +3,10 @@
 // needs are copied out. Ids of accounts, emails and member lists are dropped.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { pickOwnField } from "@/common/own-field.ts";
+import { readOwnField } from "@/common/own-field.ts";
 import {
   type ChatGptAttempt,
-  pickHttpKind,
+  getHttpKind,
   tryGetChatGpt,
 } from "@/providers/chatgpt/chatgpt-api.ts";
 
@@ -53,7 +53,7 @@ export async function findDotRoom(
   dotPageId: string,
 ): Promise<DotRoom> {
   const dotList = await getDotApi(page, "/backend-api/tbo?limit=5");
-  const listedDots = pickOwnField(dotList, "items");
+  const listedDots = readOwnField(dotList, "items");
 
   if (Array.isArray(listedDots) == false) {
     throw new Error("ChatGPT sent a Dot list the bridge could not read.");
@@ -62,7 +62,7 @@ export async function findDotRoom(
   const readableDots: DotRoom[] = [];
 
   for (const listedDot of listedDots) {
-    const room = pickDotRoom(listedDot);
+    const room = parseDotRoom(listedDot);
 
     if (room != null) {
       readableDots.push(room);
@@ -94,7 +94,7 @@ async function checkRoom(page: ChromeTab, room: DotRoom): Promise<DotRoom> {
     page,
     `/backend-api/messaging/rooms/${room.roomId}`,
   );
-  const isListedRoom = pickOwnField(roomDetails, "id") == room.roomId;
+  const isListedRoom = readOwnField(roomDetails, "id") == room.roomId;
 
   if (isListedRoom == false) {
     throw new Error("ChatGPT's Dot room did not match its Dot list.");
@@ -103,11 +103,11 @@ async function checkRoom(page: ChromeTab, room: DotRoom): Promise<DotRoom> {
   return room;
 }
 
-function pickDotRoom(listedDot: unknown): DotRoom | null {
-  const dotId = pickOwnField(listedDot, "id");
-  const roomId = pickOwnField(listedDot, "messaging_room_id");
-  const ownerAccountId = pickOwnField(listedDot, "owner_account_user_id");
-  const isOrbit = pickOwnField(listedDot, "aeon_kind") == "orbit";
+function parseDotRoom(listedDot: unknown): DotRoom | null {
+  const dotId = readOwnField(listedDot, "id");
+  const roomId = readOwnField(listedDot, "messaging_room_id");
+  const ownerAccountId = readOwnField(listedDot, "owner_account_user_id");
+  const isOrbit = readOwnField(listedDot, "aeon_kind") == "orbit";
 
   if (typeof dotId != "string") {
     return null;
@@ -153,7 +153,7 @@ export async function listRoomMessages(
     }
 
     const listing = await getDotApi(page, apiPath);
-    const pageMessages = pickRoomMessages(listing, room.ownerAccountId);
+    const pageMessages = parseRoomMessages(listing, room.ownerAccountId);
 
     messages = pageMessages.concat(messages);
 
@@ -167,7 +167,7 @@ export async function listRoomMessages(
       break;
     }
 
-    olderCursor = pickCursor(pickOwnField(listing, "prev_cursor"));
+    olderCursor = parseCursor(readOwnField(listing, "prev_cursor"));
 
     const hasNoOlderPage = olderCursor == null;
 
@@ -179,7 +179,7 @@ export async function listRoomMessages(
   return messages;
 }
 
-function pickCursor(cursor: unknown): string | null {
+function parseCursor(cursor: unknown): string | null {
   if (typeof cursor != "string") {
     return null;
   }
@@ -194,11 +194,11 @@ function pickCursor(cursor: unknown): string | null {
   return cursor;
 }
 
-function pickRoomMessages(
+function parseRoomMessages(
   listing: unknown,
   ownerAccountId: string,
 ): DotRoomMessage[] {
-  const listedMessages = pickOwnField(listing, "items");
+  const listedMessages = readOwnField(listing, "items");
 
   if (Array.isArray(listedMessages) == false) {
     throw new Error("ChatGPT sent a message list the bridge could not read.");
@@ -207,7 +207,7 @@ function pickRoomMessages(
   const messages: DotRoomMessage[] = [];
 
   for (const listedMessage of listedMessages) {
-    const message = pickRoomMessage(listedMessage, ownerAccountId);
+    const message = parseRoomMessage(listedMessage, ownerAccountId);
 
     if (message != null) {
       messages.push(message);
@@ -217,16 +217,16 @@ function pickRoomMessages(
   return messages;
 }
 
-function pickRoomMessage(
+function parseRoomMessage(
   listedMessage: unknown,
   ownerAccountId: string,
 ): DotRoomMessage | null {
-  const id = pickOwnField(listedMessage, "id");
-  const createdWords = pickOwnField(listedMessage, "created_at");
-  const writerId = pickOwnField(listedMessage, "account_user_id");
-  const messageParts = pickOwnField(listedMessage, "content");
-  const messageWords = pickOwnField(messageParts, "text");
-  const wasDeleted = pickOwnField(listedMessage, "deleted_at") != null;
+  const id = readOwnField(listedMessage, "id");
+  const createdWords = readOwnField(listedMessage, "created_at");
+  const writerId = readOwnField(listedMessage, "account_user_id");
+  const messageParts = readOwnField(listedMessage, "content");
+  const messageWords = readOwnField(messageParts, "text");
+  const wasDeleted = readOwnField(listedMessage, "deleted_at") != null;
 
   if (typeof id != "string" || id.length == 0) {
     return null;
@@ -253,28 +253,28 @@ function pickRoomMessage(
     words = messageWords;
   }
 
-  const messageMetadata = pickOwnField(listedMessage, "message_metadata");
+  const messageMetadata = readOwnField(listedMessage, "message_metadata");
 
   return {
     id,
     createdAt,
     isOurs: writerId == ownerAccountId,
     words,
-    choices: pickChoices(pickOwnField(messageMetadata, "option_picker")),
+    choices: parseChoices(readOwnField(messageMetadata, "option_picker")),
   };
 }
 
 // The reply chips under a Dot message. The picker is a list of labels, or an
 // object that holds that list as "options" or "choices". A label is a string,
 // or an object with a "label", "text" or "title".
-function pickChoices(optionPicker: unknown): string[] {
+function parseChoices(optionPicker: unknown): string[] {
   let listedChoices = optionPicker;
 
   if (Array.isArray(optionPicker) == false) {
-    listedChoices = pickOwnField(optionPicker, "options");
+    listedChoices = readOwnField(optionPicker, "options");
 
     if (Array.isArray(listedChoices) == false) {
-      listedChoices = pickOwnField(optionPicker, "choices");
+      listedChoices = readOwnField(optionPicker, "choices");
     }
   }
 
@@ -285,7 +285,7 @@ function pickChoices(optionPicker: unknown): string[] {
   const choices: string[] = [];
 
   for (const listedChoice of listedChoices) {
-    const choice = pickChoiceLabel(listedChoice);
+    const choice = parseChoiceLabel(listedChoice);
     const hasChoice = choice != null && choice.length > 0;
 
     if (hasChoice) {
@@ -300,7 +300,7 @@ function pickChoices(optionPicker: unknown): string[] {
   return choices;
 }
 
-function pickChoiceLabel(listedChoice: unknown): string | null {
+function parseChoiceLabel(listedChoice: unknown): string | null {
   if (typeof listedChoice == "string") {
     return listedChoice.trim();
   }
@@ -308,7 +308,7 @@ function pickChoiceLabel(listedChoice: unknown): string | null {
   const labelFieldNames = ["label", "text", "title"];
 
   for (const labelFieldName of labelFieldNames) {
-    const label = pickOwnField(listedChoice, labelFieldName);
+    const label = readOwnField(listedChoice, labelFieldName);
 
     if (typeof label == "string") {
       return label.trim();
@@ -333,12 +333,12 @@ async function getDotApi(page: ChromeTab, apiPath: string): Promise<unknown> {
     case "unreachable":
       throw new Error(`ChatGPT could not be reached: ${attempt.reason}`);
     case "answered":
-      return pickAnsweredFields(attempt.http.status, attempt.http.bodyText);
+      return parseAnsweredFields(attempt.http.status, attempt.http.bodyText);
   }
 }
 
-function pickAnsweredFields(httpStatus: number, httpWords: string): unknown {
-  const httpKind = pickHttpKind(httpStatus);
+function parseAnsweredFields(httpStatus: number, httpWords: string): unknown {
+  const httpKind = getHttpKind(httpStatus);
 
   if (httpKind == "rate-limited") {
     throw new Error(`ChatGPT limited the requests (HTTP ${httpStatus}).`);

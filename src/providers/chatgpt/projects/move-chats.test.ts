@@ -185,7 +185,7 @@ function createBridgeMoves(): ChatMove[] {
 // Each move is a PATCH, then a GET that shows the chat in its new project.
 function createAcceptedMove(calls: string[]): ChromeTab["evaluate"] {
   return async (_browserFunction, argument) => {
-    calls.push(pickApiPath(argument));
+    calls.push(readApiPath(argument));
 
     const http = {
       status: 200,
@@ -198,7 +198,7 @@ function createAcceptedMove(calls: string[]): ChromeTab["evaluate"] {
 
 function createRateLimitedMove(calls: string[]): ChromeTab["evaluate"] {
   return async (_browserFunction, argument) => {
-    calls.push(pickApiPath(argument));
+    calls.push(readApiPath(argument));
 
     const http = { status: 429, bodyText: "" };
 
@@ -206,7 +206,7 @@ function createRateLimitedMove(calls: string[]): ChromeTab["evaluate"] {
   };
 }
 
-function pickApiPath(argument: unknown): string {
+function readApiPath(argument: unknown): string {
   if (typeof argument != "object" || argument == null) {
     return "";
   }

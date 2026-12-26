@@ -15,10 +15,10 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { CliOptionValues } from "./parse-args.ts";
 import {
-  pickAnswerPath,
-  pickOnDoneProgram,
-  pickReplyNoticeTargets,
-  pickWebhookUrl,
+  readReplyNoticeTargets,
+  requireAnswerPath,
+  requireOnDoneProgram,
+  requireWebhookUrl,
   sendReplyNotices,
 } from "./reply-notice.ts";
 
@@ -49,63 +49,65 @@ afterEach(async () => {
   await rm(testFolder, { recursive: true, force: true });
 });
 
-describe("pickWebhookUrl", () => {
+describe("requireWebhookUrl", () => {
   test("takes https anywhere and http only on this computer", () => {
-    expect(pickWebhookUrl("https://hooks.example.com/t/abc?key=1").href).toBe(
-      "https://hooks.example.com/t/abc?key=1",
-    );
-    expect(pickWebhookUrl("http://localhost:8080/done").host).toBe(
+    expect(
+      requireWebhookUrl("https://hooks.example.com/t/abc?key=1").href,
+    ).toBe("https://hooks.example.com/t/abc?key=1");
+    expect(requireWebhookUrl("http://localhost:8080/done").host).toBe(
       "localhost:8080",
     );
-    expect(pickWebhookUrl("http://127.0.0.1/done").hostname).toBe("127.0.0.1");
-    expect(() => pickWebhookUrl("http://hooks.example.com/done")).toThrow(
+    expect(requireWebhookUrl("http://127.0.0.1/done").hostname).toBe(
+      "127.0.0.1",
+    );
+    expect(() => requireWebhookUrl("http://hooks.example.com/done")).toThrow(
       "--webhook needs an https address. http works only for localhost.",
     );
-    expect(() => pickWebhookUrl("ftp://hooks.example.com/done")).toThrow(
+    expect(() => requireWebhookUrl("ftp://hooks.example.com/done")).toThrow(
       "--webhook needs an https address.",
     );
   });
 
   test("refuses a sign-in, a # part, or an address it cannot read", () => {
     expect(() =>
-      pickWebhookUrl("https://me:secret@hooks.example.com/"),
+      requireWebhookUrl("https://me:secret@hooks.example.com/"),
     ).toThrow(
       "Put the webhook's secret in its path or query, not as a name and password.",
     );
-    expect(() => pickWebhookUrl("https://hooks.example.com/#token")).toThrow(
+    expect(() => requireWebhookUrl("https://hooks.example.com/#token")).toThrow(
       "A webhook address cannot have a # part.",
     );
-    expect(() => pickWebhookUrl("https://hooks.example.com/#")).toThrow(
+    expect(() => requireWebhookUrl("https://hooks.example.com/#")).toThrow(
       "A webhook address cannot have a # part.",
     );
-    expect(() => pickWebhookUrl("hooks.example.com/done")).toThrow(
+    expect(() => requireWebhookUrl("hooks.example.com/done")).toThrow(
       "Pass a whole https address to --webhook.",
     );
   });
 });
 
-describe("pickAnswerPath", () => {
+describe("requireAnswerPath", () => {
   test("takes a file in a folder it can write to", async () => {
     const answerPath = join(testFolder, "answer.md");
 
-    await expect(pickAnswerPath(answerPath)).resolves.toBe(answerPath);
+    await expect(requireAnswerPath(answerPath)).resolves.toBe(answerPath);
   });
 
   test("refuses a file in a folder that does not exist", async () => {
     const answerPath = join(testFolder, "missing", "answer.md");
 
-    await expect(pickAnswerPath(answerPath)).rejects.toThrow(
+    await expect(requireAnswerPath(answerPath)).rejects.toThrow(
       `--out cannot write to the folder of ${answerPath}.`,
     );
   });
 });
 
-describe("pickOnDoneProgram", () => {
+describe("requireOnDoneProgram", () => {
   test("keeps a bare program name for PATH and refuses an empty one", async () => {
-    await expect(pickOnDoneProgram("  notify-send ")).resolves.toBe(
+    await expect(requireOnDoneProgram("  notify-send ")).resolves.toBe(
       "notify-send",
     );
-    await expect(pickOnDoneProgram("   ")).rejects.toThrow(
+    await expect(requireOnDoneProgram("   ")).rejects.toThrow(
       "Pass a program to --on-done.",
     );
   });
@@ -113,7 +115,7 @@ describe("pickOnDoneProgram", () => {
   test("refuses a program path that does not exist", async () => {
     const programPath = join(testFolder, "missing.sh");
 
-    await expect(pickOnDoneProgram(programPath)).rejects.toThrow(
+    await expect(requireOnDoneProgram(programPath)).rejects.toThrow(
       `--on-done cannot run ${programPath}.`,
     );
   });
@@ -124,7 +126,7 @@ describe("pickOnDoneProgram", () => {
     await writeFile(programPath, "#!/bin/sh\n");
     await chmod(programPath, 0o700);
 
-    await expect(pickOnDoneProgram(programPath)).resolves.toBe(programPath);
+    await expect(requireOnDoneProgram(programPath)).resolves.toBe(programPath);
   });
 
   test.skipIf(isWindows)("refuses a file that cannot run", async () => {
@@ -133,25 +135,25 @@ describe("pickOnDoneProgram", () => {
     await writeFile(programPath, "not a program");
     await chmod(programPath, 0o600);
 
-    await expect(pickOnDoneProgram(programPath)).rejects.toThrow(
+    await expect(requireOnDoneProgram(programPath)).rejects.toThrow(
       `--on-done cannot run ${programPath}.`,
     );
   });
 });
 
-describe("pickReplyNoticeTargets", () => {
+describe("readReplyNoticeTargets", () => {
   test("refuses --webhook-answer without a webhook", async () => {
     vi.stubEnv("BRIDGE_WEBHOOK_URL", "");
 
     await expect(
-      pickReplyNoticeTargets(createWaitFlags({ webhookAnswer: true })),
+      readReplyNoticeTargets(createWaitFlags({ webhookAnswer: true })),
     ).rejects.toThrow("--webhook-answer needs --webhook.");
   });
 
   test("uses BRIDGE_WEBHOOK_URL when no --webhook is given", async () => {
     vi.stubEnv("BRIDGE_WEBHOOK_URL", "https://hooks.example.com/from-setting");
 
-    const noticeTargets = await pickReplyNoticeTargets(createWaitFlags({}));
+    const noticeTargets = await readReplyNoticeTargets(createWaitFlags({}));
 
     expect(noticeTargets.webhookUrl?.href).toBe(
       "https://hooks.example.com/from-setting",
@@ -162,7 +164,7 @@ describe("pickReplyNoticeTargets", () => {
   test("prefers --webhook over BRIDGE_WEBHOOK_URL and checks it the same way", async () => {
     vi.stubEnv("BRIDGE_WEBHOOK_URL", "https://hooks.example.com/from-setting");
 
-    const noticeTargets = await pickReplyNoticeTargets(
+    const noticeTargets = await readReplyNoticeTargets(
       createWaitFlags({ webhook: "https://hooks.example.com/typed" }),
     );
 
@@ -170,7 +172,7 @@ describe("pickReplyNoticeTargets", () => {
       "https://hooks.example.com/typed",
     );
     await expect(
-      pickReplyNoticeTargets(
+      readReplyNoticeTargets(
         createWaitFlags({ webhook: "http://hooks.example.com/typed" }),
       ),
     ).rejects.toThrow("--webhook needs an https address.");

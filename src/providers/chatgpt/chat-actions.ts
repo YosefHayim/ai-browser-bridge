@@ -60,7 +60,7 @@ export type ChatAction =
 const unknownActionVerb =
   "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, download-conversation-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
-export function pickChatAction(positionals: readonly string[]): ChatAction {
+export function parseChatAction(positionals: readonly string[]): ChatAction {
   const verb = positionals[0];
 
   if (verb == "delete-project") {
@@ -75,7 +75,7 @@ export function pickChatAction(positionals: readonly string[]): ChatAction {
   }
 
   if (verb == "rename-conversation") {
-    const conversationId = pickActionWord(positionals[1]);
+    const conversationId = parseActionWord(positionals[1]);
     const nextTitle = joinActionWords(positionals.slice(2));
     const isRenameMissing = conversationId == null || nextTitle.length == 0;
 
@@ -87,7 +87,7 @@ export function pickChatAction(positionals: readonly string[]): ChatAction {
   }
 
   if (verb == "archive-conversation") {
-    const conversationId = pickActionWord(positionals[1]);
+    const conversationId = parseActionWord(positionals[1]);
     const isConversationIdMissing =
       positionals.length != 2 || conversationId == null;
 
@@ -99,7 +99,7 @@ export function pickChatAction(positionals: readonly string[]): ChatAction {
   }
 
   if (verb == "move-conversation") {
-    const conversationId = pickActionWord(positionals[1]);
+    const conversationId = parseActionWord(positionals[1]);
     const projectName = joinActionWords(positionals.slice(2));
     const isMoveMissing = conversationId == null || projectName.length == 0;
 
@@ -142,8 +142,8 @@ export function pickChatAction(positionals: readonly string[]): ChatAction {
   }
 
   if (verb == "create-task") {
-    const title = pickActionWord(positionals[1]);
-    const when = pickActionWord(positionals[2]);
+    const title = parseActionWord(positionals[1]);
+    const when = parseActionWord(positionals[2]);
     const prompt = joinActionWords(positionals.slice(3));
     const isTaskMissing = title == null || when == null || prompt.length == 0;
 
@@ -155,23 +155,23 @@ export function pickChatAction(positionals: readonly string[]): ChatAction {
   }
 
   if (verb == "download-files") {
-    return pickDownloadFilesAction(positionals.slice(1));
+    return parseDownloadFilesAction(positionals.slice(1));
   }
 
   if (verb == "download-conversation-files") {
-    const conversation = pickActionWord(positionals[1]);
+    const conversation = parseActionWord(positionals[1]);
 
     if (conversation == null) {
       throw new Error("Pass the conversation id or title.");
     }
 
-    const download = pickDownloadFilesAction(positionals.slice(2));
+    const download = parseDownloadFilesAction(positionals.slice(2));
 
     return { ...download, conversation };
   }
 
   if (verb == "wait-images") {
-    const countWord = pickActionWord(positionals[1]);
+    const countWord = parseActionWord(positionals[1]);
     const hasSingleCountWord = positionals.length == 2 && countWord != null;
 
     if (hasSingleCountWord == false) {
@@ -246,10 +246,10 @@ export function pickChatAction(positionals: readonly string[]): ChatAction {
 }
 
 // The words after the verb: the directory, then the image ids to save.
-function pickDownloadFilesAction(
+function parseDownloadFilesAction(
   downloadWords: readonly string[],
 ): Extract<ChatAction, { name: "download-files" }> {
-  const directory = pickActionWord(downloadWords[0]);
+  const directory = parseActionWord(downloadWords[0]);
   const isDirectoryBlank = directory == null;
 
   if (isDirectoryBlank) {
@@ -353,7 +353,7 @@ function joinActionWords(words: readonly string[]): string {
   return words.join(" ").trim();
 }
 
-function pickActionWord(word: string | undefined): string | null {
+function parseActionWord(word: string | undefined): string | null {
   if (word == null) {
     return null;
   }

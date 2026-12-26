@@ -6,7 +6,7 @@ import {
   type DesignFormat,
   type DesignTurn,
 } from "@/providers/design/action.ts";
-import { pickPathSegment } from "@/providers/shared/conversation-url.ts";
+import { parsePathSegment } from "@/providers/shared/conversation-url.ts";
 
 const MOVED_NOTICE =
   "Claude Design moved into Claude on December 14, 2026, so this command is gone.";
@@ -36,7 +36,7 @@ const REPLACED_COMMANDS: Record<string, string> = {
   share: "Share the design in Claude.",
 };
 
-export function pickDesignAction(
+export function parseDesignAction(
   words: readonly string[],
   turn: DesignTurn,
 ): DesignAction {
@@ -44,21 +44,21 @@ export function pickDesignAction(
 
   switch (actionName) {
     case "list":
-      return pickList(actionWords);
+      return parseList(actionWords);
     case "create":
-      return pickCreate(actionWords, turn);
+      return parseCreate(actionWords, turn);
     case "send":
-      return pickSend(actionWords, turn);
+      return parseSend(actionWords, turn);
     case "open":
-      return { name: "open", designId: pickDesignId(actionWords[0]) };
+      return { name: "open", designId: parseDesignId(actionWords[0]) };
     case "export":
-      return pickExport(actionWords);
+      return parseExport(actionWords);
     default:
       throw createUnknownActionError(actionName);
   }
 }
 
-function pickList(actionWords: readonly string[]): DesignAction {
+function parseList(actionWords: readonly string[]): DesignAction {
   if (actionWords.length > 0) {
     throw new Error(
       "bridge design list takes no words. It shows every design.",
@@ -68,7 +68,7 @@ function pickList(actionWords: readonly string[]): DesignAction {
   return { name: "list" };
 }
 
-function pickCreate(
+function parseCreate(
   actionWords: readonly string[],
   turn: DesignTurn,
 ): DesignAction {
@@ -81,11 +81,11 @@ function pickCreate(
   return { name: "create", prompt, turn };
 }
 
-function pickSend(
+function parseSend(
   actionWords: readonly string[],
   turn: DesignTurn,
 ): DesignAction {
-  const designId = pickDesignId(actionWords[0]);
+  const designId = parseDesignId(actionWords[0]);
   const message = actionWords.slice(1).join(" ").trim();
 
   if (message.length == 0) {
@@ -97,9 +97,9 @@ function pickSend(
   return { name: "send", designId, message, turn };
 }
 
-function pickExport(actionWords: readonly string[]): DesignAction {
-  const designId = pickDesignId(actionWords[0]);
-  const format = pickFormat(actionWords[1]);
+function parseExport(actionWords: readonly string[]): DesignAction {
+  const designId = parseDesignId(actionWords[0]);
+  const format = parseFormat(actionWords[1]);
   const directory = actionWords.slice(2).join(" ").trim();
 
   if (directory.length == 0) {
@@ -111,7 +111,7 @@ function pickExport(actionWords: readonly string[]): DesignAction {
   return { name: "export", designId, format, directory };
 }
 
-function pickFormat(formatWord: string | undefined): DesignFormat {
+function parseFormat(formatWord: string | undefined): DesignFormat {
   for (const format of DESIGN_FORMATS) {
     if (format == formatWord?.toLowerCase()) {
       return format;
@@ -122,7 +122,7 @@ function pickFormat(formatWord: string | undefined): DesignFormat {
 }
 
 // A design is named by its id or by its link, https://claude.ai/artifact/<id>.
-function pickDesignId(designWord: string | undefined): string {
+function parseDesignId(designWord: string | undefined): string {
   const design = designWord?.trim() ?? "";
 
   if (design.length == 0) {
@@ -131,7 +131,7 @@ function pickDesignId(designWord: string | undefined): string {
     );
   }
 
-  return pickPathSegment(design, "/artifact/") ?? design;
+  return parsePathSegment(design, "/artifact/") ?? design;
 }
 
 function createUnknownActionError(actionName: string): Error {

@@ -226,7 +226,7 @@ function createChatGptReplyTab(
   let httpIndex = 0;
   const tab = createIdleTab({
     async evaluate(_browserFunction, argument) {
-      const askedCall = pickAskedCall(argument);
+      const askedCall = describeAskedCall(argument);
 
       if (askedCall == null) {
         throw new Error("Only ChatGPT calls are scripted.");
@@ -303,7 +303,7 @@ function createFullHistoryReply(start: number): ChatGptHttp {
   return createHistoryReply(conversations);
 }
 
-function pickAskedCall(argument: unknown): string | undefined {
+function describeAskedCall(argument: unknown): string | undefined {
   if (typeof argument != "object" || argument == null) {
     return undefined;
   }

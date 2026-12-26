@@ -1,7 +1,7 @@
 // Lists the messages on the shown branch of ChatGPT's saved copy, and answers
 // the questions about one message: who wrote it, what it shows, is it over.
 
-import { pickStringField } from "@/providers/chatgpt/message-fields.ts";
+import { parseStringField } from "@/providers/chatgpt/message-fields.ts";
 
 // A real chat stays far below this, so a longer chain means a broken copy.
 const longestMessageChain = 100_000;
@@ -60,20 +60,20 @@ export function listBranchMessages(
       newestFirst.push(message);
     }
 
-    nodeId = pickStringField(Reflect.get(node, "parent"));
+    nodeId = parseStringField(Reflect.get(node, "parent"));
   }
 
   return newestFirst.reverse();
 }
 
-export function pickRole(message: object): string | undefined {
+export function readRole(message: object): string | undefined {
   const author: unknown = Reflect.get(message, "author");
 
   if (typeof author != "object" || author == null) {
     return undefined;
   }
 
-  return pickStringField(Reflect.get(author, "role"));
+  return parseStringField(Reflect.get(author, "role"));
 }
 
 export function isHiddenMessage(message: object): boolean {
@@ -91,7 +91,7 @@ export function isHiddenMessage(message: object): boolean {
 // end_turn is ChatGPT's own word on it; older chats and stopped replies leave it
 // out, so then the kind of message decides.
 export function isAnswerStillComing(newestMessage: object): boolean {
-  const messageStatus = pickStringField(Reflect.get(newestMessage, "status"));
+  const messageStatus = parseStringField(Reflect.get(newestMessage, "status"));
   const isBeingWritten = messageStatus == "in_progress";
 
   if (isBeingWritten) {
@@ -119,12 +119,12 @@ export function isAnswerStillComing(newestMessage: object): boolean {
 // Tool calls, tool output, thinking, and commentary always come before the
 // words ChatGPT shows, so an answer that ends on one of them is not over.
 function isStepBeforeAnswer(message: object): boolean {
-  const isToolOutput = pickRole(message) == "tool";
-  const recipient = pickStringField(Reflect.get(message, "recipient"));
+  const isToolOutput = readRole(message) == "tool";
+  const recipient = parseStringField(Reflect.get(message, "recipient"));
   const isSentToTool = recipient != null && recipient != "all";
   const isCommentary =
-    pickStringField(Reflect.get(message, "channel")) == "commentary";
-  const wordingKind = pickWordingKind(message);
+    parseStringField(Reflect.get(message, "channel")) == "commentary";
+  const wordingKind = readWordingKind(message);
   const isThinking =
     wordingKind == "thoughts" || wordingKind == "reasoning_recap";
 
@@ -133,9 +133,9 @@ function isStepBeforeAnswer(message: object): boolean {
 
 // The words a message adds to the answer the page shows. A hidden message,
 // a prompt, a tool message, and thinking add none.
-export function pickShownAnswerWords(message: object): string {
+export function readShownAnswerWords(message: object): string {
   const isShownWords =
-    pickRole(message) == "assistant" &&
+    readRole(message) == "assistant" &&
     isHiddenMessage(message) == false &&
     isShownAnswerPart(message);
 
@@ -143,38 +143,38 @@ export function pickShownAnswerWords(message: object): string {
     return "";
   }
 
-  return pickMessageWording(message);
+  return readMessageWording(message);
 }
 
 // The answer is what ChatGPT says to the person. Messages sent to a tool,
 // commentary between tool calls, and thinking are not part of it.
 function isShownAnswerPart(message: object): boolean {
-  const recipient = pickStringField(Reflect.get(message, "recipient"));
+  const recipient = parseStringField(Reflect.get(message, "recipient"));
   const isSentToPerson = recipient == null || recipient == "all";
-  const channel = pickStringField(Reflect.get(message, "channel"));
+  const channel = parseStringField(Reflect.get(message, "channel"));
   const isCommentary = channel == "commentary";
 
   return isSentToPerson && isCommentary == false;
 }
 
-function pickWordingKind(message: object): string | undefined {
+function readWordingKind(message: object): string | undefined {
   const messageWording: unknown = Reflect.get(message, "content");
 
   if (typeof messageWording != "object" || messageWording == null) {
     return undefined;
   }
 
-  return pickStringField(Reflect.get(messageWording, "content_type"));
+  return parseStringField(Reflect.get(messageWording, "content_type"));
 }
 
-export function pickMessageWording(message: object): string {
+export function readMessageWording(message: object): string {
   const messageWording: unknown = Reflect.get(message, "content");
 
   if (typeof messageWording != "object" || messageWording == null) {
     return "";
   }
 
-  const wordingKind = pickWordingKind(message);
+  const wordingKind = readWordingKind(message);
   const isWrittenWording =
     wordingKind == "text" || wordingKind == "multimodal_text";
 

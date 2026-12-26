@@ -1,34 +1,34 @@
 import { describe, expect, test } from "vitest";
 import {
-  pickAddedDotTaskAnswer,
-  pickDotListAnswer,
-  pickDotQueueAction,
-  pickDotStatusAnswer,
+  parseAddedDotTaskAnswer,
+  parseDotListAnswer,
+  parseDotQueueAction,
+  parseDotStatusAnswer,
 } from "@/background-chrome/dot/call.ts";
 
-describe("pickDotQueueAction", () => {
+describe("parseDotQueueAction", () => {
   test("reads each action", () => {
     expect(
-      pickDotQueueAction({ name: "add", prompt: "Check the mail." }),
+      parseDotQueueAction({ name: "add", prompt: "Check the mail." }),
     ).toEqual({
       name: "add",
       prompt: "Check the mail.",
     });
     expect(
-      pickDotQueueAction({ name: "status", task: "0123456789ab" }),
+      parseDotQueueAction({ name: "status", task: "0123456789ab" }),
     ).toEqual({
       name: "status",
       task: "0123456789ab",
     });
     expect(
-      pickDotQueueAction({ name: "remove", task: "0123456789ab" }),
+      parseDotQueueAction({ name: "remove", task: "0123456789ab" }),
     ).toEqual({
       name: "remove",
       task: "0123456789ab",
     });
-    expect(pickDotQueueAction({ name: "list" })).toEqual({ name: "list" });
-    expect(pickDotQueueAction({ name: "resume" })).toEqual({ name: "resume" });
-    expect(pickDotQueueAction({ name: "clear" })).toEqual({ name: "clear" });
+    expect(parseDotQueueAction({ name: "list" })).toEqual({ name: "list" });
+    expect(parseDotQueueAction({ name: "resume" })).toEqual({ name: "resume" });
+    expect(parseDotQueueAction({ name: "clear" })).toEqual({ name: "clear" });
   });
 
   test.each([
@@ -42,24 +42,24 @@ describe("pickDotQueueAction", () => {
     ["nothing", undefined],
   ])("refuses a task id with %s", (_caseName, badTaskId) => {
     expect(() =>
-      pickDotQueueAction({ name: "status", task: badTaskId }),
+      parseDotQueueAction({ name: "status", task: badTaskId }),
     ).toThrow("Dot task id it could not read");
     expect(() =>
-      pickDotQueueAction({ name: "remove", task: badTaskId }),
+      parseDotQueueAction({ name: "remove", task: badTaskId }),
     ).toThrow("Dot task id it could not read");
   });
 
   test("refuses an add with no prompt, and an action it does not know", () => {
-    expect(() => pickDotQueueAction({ name: "add" })).toThrow(
+    expect(() => parseDotQueueAction({ name: "add" })).toThrow(
       "without a prompt",
     );
-    expect(() => pickDotQueueAction({ name: "add", prompt: 5 })).toThrow(
+    expect(() => parseDotQueueAction({ name: "add", prompt: 5 })).toThrow(
       "without a prompt",
     );
-    expect(() => pickDotQueueAction({ name: "explode" })).toThrow(
+    expect(() => parseDotQueueAction({ name: "explode" })).toThrow(
       "Dot action it could not read",
     );
-    expect(() => pickDotQueueAction(null)).toThrow(
+    expect(() => parseDotQueueAction(null)).toThrow(
       "Dot action it could not read",
     );
   });
@@ -68,30 +68,32 @@ describe("pickDotQueueAction", () => {
 describe("the answers the background process gives", () => {
   test("reads an added task", () => {
     expect(
-      pickAddedDotTaskAnswer({ task: "0123456789ab", position: 2 }),
+      parseAddedDotTaskAnswer({ task: "0123456789ab", position: 2 }),
     ).toEqual({
       task: "0123456789ab",
       position: 2,
     });
-    expect(() => pickAddedDotTaskAnswer({ task: 5 })).toThrow("could not read");
+    expect(() => parseAddedDotTaskAnswer({ task: 5 })).toThrow(
+      "could not read",
+    );
     expect(() =>
-      pickAddedDotTaskAnswer({ task: "../../etc/passwd", position: 1 }),
+      parseAddedDotTaskAnswer({ task: "../../etc/passwd", position: 1 }),
     ).toThrow("could not read");
     expect(() =>
-      pickAddedDotTaskAnswer({ task: "ABCDEF123456", position: 1 }),
+      parseAddedDotTaskAnswer({ task: "ABCDEF123456", position: 1 }),
     ).toThrow("could not read");
   });
 
   test("reads each kind of status", () => {
-    expect(pickDotStatusAnswer({ kind: "missing" })).toEqual({
+    expect(parseDotStatusAnswer({ kind: "missing" })).toEqual({
       kind: "missing",
     });
-    expect(pickDotStatusAnswer({ kind: "busy", reason: "later" })).toEqual({
+    expect(parseDotStatusAnswer({ kind: "busy", reason: "later" })).toEqual({
       kind: "busy",
       reason: "later",
     });
     expect(
-      pickDotStatusAnswer({
+      parseDotStatusAnswer({
         kind: "task",
         status: "done",
         queuePaused: false,
@@ -123,21 +125,21 @@ describe("the answers the background process gives", () => {
 
   test("refuses a status it cannot read", () => {
     expect(() =>
-      pickDotStatusAnswer({
+      parseDotStatusAnswer({
         kind: "task",
         status: "exploded",
         queuePaused: false,
       }),
     ).toThrow("could not read");
-    expect(() => pickDotStatusAnswer({ kind: "task", status: "done" })).toThrow(
-      "could not read",
-    );
-    expect(() => pickDotStatusAnswer(null)).toThrow("could not read");
+    expect(() =>
+      parseDotStatusAnswer({ kind: "task", status: "done" }),
+    ).toThrow("could not read");
+    expect(() => parseDotStatusAnswer(null)).toThrow("could not read");
   });
 
   test("reads a list", () => {
     expect(
-      pickDotListAnswer({
+      parseDotListAnswer({
         queuePaused: true,
         pauseReason: "failed",
         tasks: [{ id: "a", status: "queued", createdAt: 5, promptStart: "p" }],
@@ -148,7 +150,7 @@ describe("the answers the background process gives", () => {
       tasks: [{ id: "a", status: "queued", createdAt: 5, promptStart: "p" }],
     });
     expect(() =>
-      pickDotListAnswer({ queuePaused: true, tasks: [{ id: 1 }] }),
+      parseDotListAnswer({ queuePaused: true, tasks: [{ id: 1 }] }),
     ).toThrow("could not read");
   });
 });

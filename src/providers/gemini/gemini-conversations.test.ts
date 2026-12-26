@@ -2,14 +2,14 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { gemini } from "./gemini.ts";
 
-describe("pickGeminiConversationId", () => {
+describe("gemini.parseConversationId", () => {
   test("reads the id after /app/", () => {
-    const id = gemini.pickConversationId(
+    const id = gemini.parseConversationId(
       "https://gemini.google.com/app/kept?hl=en",
     );
 
     expect(id).toBe("kept");
-    expect(gemini.pickConversationId("https://gemini.google.com/app")).toBe(
+    expect(gemini.parseConversationId("https://gemini.google.com/app")).toBe(
       undefined,
     );
   });
@@ -17,7 +17,7 @@ describe("pickGeminiConversationId", () => {
 
 describe("conversationFromGeminiLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = gemini.pickConversationFromLink(
+    const conversation = gemini.parseConversationFromLink(
       "/app/abc",
       "Hello\n  there",
     );

@@ -5,7 +5,7 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   openChatAddress,
-  pickPathSegment,
+  parsePathSegment,
 } from "@/providers/shared/conversation-url.ts";
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
@@ -29,7 +29,7 @@ export async function listConversations(
   const conversations: SidebarConversation[] = [];
 
   for (const link of links) {
-    const conversation = pickArenaConversation(link.href, link.title);
+    const conversation = parseArenaConversation(link.href, link.title);
 
     if (conversation == null) {
       continue;
@@ -63,7 +63,7 @@ export async function openConversation(
   const hasChatId = chatId.length > 0;
 
   if (hasChatId) {
-    const fromUrl = pickArenaConversationId(chatId);
+    const fromUrl = parseArenaConversationId(chatId);
 
     if (fromUrl != null) {
       chatId = fromUrl;
@@ -73,7 +73,7 @@ export async function openConversation(
     return;
   }
 
-  const openId = pickArenaConversationId(page.url());
+  const openId = parseArenaConversationId(page.url());
 
   if (openId != null) {
     return;
@@ -83,7 +83,7 @@ export async function openConversation(
 }
 
 async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
-  const openId = pickArenaConversationId(page.url());
+  const openId = parseArenaConversationId(page.url());
 
   if (openId == chatId) {
     const turns = await page.count("ol .prose");
@@ -195,11 +195,11 @@ async function waitForArenaTurn(page: ChromeTab): Promise<void> {
   }
 }
 
-export function pickArenaConversation(
+export function parseArenaConversation(
   href: string,
   sidebarTitle: string,
 ): SidebarConversation | undefined {
-  const fromUrl = pickArenaConversationId(href);
+  const fromUrl = parseArenaConversationId(href);
 
   if (fromUrl == null) {
     return undefined;
@@ -219,10 +219,10 @@ export function pickArenaConversation(
   };
 }
 
-export function pickArenaConversationId(
+export function parseArenaConversationId(
   conversationUrl: string,
 ): string | undefined {
-  return pickPathSegment(conversationUrl, CONVERSATION_MARKER);
+  return parsePathSegment(conversationUrl, CONVERSATION_MARKER);
 }
 
 function clickArenaSidebarChat(chatId: string): boolean {

@@ -9,7 +9,7 @@ import {
   dotTaskStatusNames,
 } from "@/background-chrome/dot/task.ts";
 import type { DotAnswer } from "@/chat/dot/answer.ts";
-import { pickOwnField } from "@/common/own-field.ts";
+import { readOwnField } from "@/common/own-field.ts";
 
 export type DotQueueAction =
   | { name: "add"; prompt: string }
@@ -52,8 +52,8 @@ export interface DotListAnswer {
 
 // A task id is checked here, where it arrives, so a path or a long string never
 // reaches a file name.
-export function pickDotQueueAction(unparsedAction: unknown): DotQueueAction {
-  const actionName = pickOwnField(unparsedAction, "name");
+export function parseDotQueueAction(unparsedAction: unknown): DotQueueAction {
+  const actionName = readOwnField(unparsedAction, "name");
 
   if (actionName == "list") {
     return { name: "list" };
@@ -68,7 +68,7 @@ export function pickDotQueueAction(unparsedAction: unknown): DotQueueAction {
   }
 
   if (actionName == "add") {
-    const prompt = pickOwnField(unparsedAction, "prompt");
+    const prompt = readOwnField(unparsedAction, "prompt");
 
     if (typeof prompt != "string") {
       throw new Error(
@@ -80,11 +80,11 @@ export function pickDotQueueAction(unparsedAction: unknown): DotQueueAction {
   }
 
   if (actionName == "status") {
-    return { name: "status", task: pickTaskId(unparsedAction) };
+    return { name: "status", task: parseTaskId(unparsedAction) };
   }
 
   if (actionName == "remove") {
-    return { name: "remove", task: pickTaskId(unparsedAction) };
+    return { name: "remove", task: parseTaskId(unparsedAction) };
   }
 
   throw new Error(
@@ -92,8 +92,8 @@ export function pickDotQueueAction(unparsedAction: unknown): DotQueueAction {
   );
 }
 
-function pickTaskId(unparsedAction: unknown): string {
-  const task = pickOwnField(unparsedAction, "task");
+function parseTaskId(unparsedAction: unknown): string {
+  const task = readOwnField(unparsedAction, "task");
   const isTaskId = typeof task == "string" && dotTaskIdPattern.test(task);
 
   if (isTaskId == false) {
@@ -105,11 +105,11 @@ function pickTaskId(unparsedAction: unknown): string {
   return task;
 }
 
-export function pickAddedDotTaskAnswer(
+export function parseAddedDotTaskAnswer(
   unparsedAnswer: unknown,
 ): AddedDotTaskAnswer {
-  const task = pickOwnField(unparsedAnswer, "task");
-  const position = pickOwnField(unparsedAnswer, "position");
+  const task = readOwnField(unparsedAnswer, "task");
+  const position = readOwnField(unparsedAnswer, "position");
 
   const isTaskId = typeof task == "string" && dotTaskIdPattern.test(task);
 
@@ -122,15 +122,15 @@ export function pickAddedDotTaskAnswer(
   return { task, position };
 }
 
-export function pickDotStatusAnswer(unparsedAnswer: unknown): DotStatusAnswer {
-  const kind = pickOwnField(unparsedAnswer, "kind");
+export function parseDotStatusAnswer(unparsedAnswer: unknown): DotStatusAnswer {
+  const kind = readOwnField(unparsedAnswer, "kind");
 
   if (kind == "missing") {
     return { kind: "missing" };
   }
 
   if (kind == "busy") {
-    const reason = pickOwnField(unparsedAnswer, "reason");
+    const reason = readOwnField(unparsedAnswer, "reason");
 
     if (typeof reason != "string") {
       return unreadableStatus();
@@ -139,11 +139,11 @@ export function pickDotStatusAnswer(unparsedAnswer: unknown): DotStatusAnswer {
     return { kind: "busy", reason };
   }
 
-  const status = pickOwnField(unparsedAnswer, "status");
-  const queuePaused = pickOwnField(unparsedAnswer, "queuePaused");
-  const pauseReason = pickOwnField(unparsedAnswer, "pauseReason");
-  const answer = pickOwnField(unparsedAnswer, "answer");
-  const error = pickOwnField(unparsedAnswer, "error");
+  const status = readOwnField(unparsedAnswer, "status");
+  const queuePaused = readOwnField(unparsedAnswer, "queuePaused");
+  const pauseReason = readOwnField(unparsedAnswer, "pauseReason");
+  const answer = readOwnField(unparsedAnswer, "answer");
+  const error = readOwnField(unparsedAnswer, "error");
   const isStatusKnown =
     typeof status == "string" && dotTaskStatusNames.includes(status);
 
@@ -159,16 +159,16 @@ export function pickDotStatusAnswer(unparsedAnswer: unknown): DotStatusAnswer {
     kind: "task",
     status: status as DotTaskStatus,
     queuePaused,
-    pauseReason: pickWordsOrNull(pauseReason),
-    answer: pickDotAnswer(answer),
-    error: pickWordsOrNull(error),
+    pauseReason: parseWordsOrNull(pauseReason),
+    answer: parseDotAnswer(answer),
+    error: parseWordsOrNull(error),
   };
 }
 
-export function pickDotListAnswer(unparsedAnswer: unknown): DotListAnswer {
-  const queuePaused = pickOwnField(unparsedAnswer, "queuePaused");
-  const pauseReason = pickOwnField(unparsedAnswer, "pauseReason");
-  const listedTasks = pickOwnField(unparsedAnswer, "tasks");
+export function parseDotListAnswer(unparsedAnswer: unknown): DotListAnswer {
+  const queuePaused = readOwnField(unparsedAnswer, "queuePaused");
+  const pauseReason = readOwnField(unparsedAnswer, "pauseReason");
+  const listedTasks = readOwnField(unparsedAnswer, "tasks");
 
   if (typeof queuePaused != "boolean" || Array.isArray(listedTasks) == false) {
     throw new Error(
@@ -179,10 +179,10 @@ export function pickDotListAnswer(unparsedAnswer: unknown): DotListAnswer {
   const tasks: DotTaskSummary[] = [];
 
   for (const listedTask of listedTasks) {
-    const id = pickOwnField(listedTask, "id");
-    const status = pickOwnField(listedTask, "status");
-    const createdAt = pickOwnField(listedTask, "createdAt");
-    const promptStart = pickOwnField(listedTask, "promptStart");
+    const id = readOwnField(listedTask, "id");
+    const status = readOwnField(listedTask, "status");
+    const createdAt = readOwnField(listedTask, "createdAt");
+    const promptStart = readOwnField(listedTask, "promptStart");
     const isSummary =
       typeof id == "string" &&
       typeof status == "string" &&
@@ -204,14 +204,14 @@ export function pickDotListAnswer(unparsedAnswer: unknown): DotListAnswer {
     });
   }
 
-  return { queuePaused, pauseReason: pickWordsOrNull(pauseReason), tasks };
+  return { queuePaused, pauseReason: parseWordsOrNull(pauseReason), tasks };
 }
 
-export function pickDotCount(
+export function parseDotCount(
   unparsedAnswer: unknown,
   countName: string,
 ): number {
-  const count = pickOwnField(unparsedAnswer, countName);
+  const count = readOwnField(unparsedAnswer, countName);
 
   if (typeof count != "number") {
     throw new Error(
@@ -228,7 +228,7 @@ function unreadableStatus(): never {
   );
 }
 
-function pickWordsOrNull(candidate: unknown): string | null {
+function parseWordsOrNull(candidate: unknown): string | null {
   if (typeof candidate == "string") {
     return candidate;
   }
@@ -236,16 +236,16 @@ function pickWordsOrNull(candidate: unknown): string | null {
   return null;
 }
 
-function pickDotAnswer(answerFields: unknown): DotAnswer | null {
+function parseDotAnswer(answerFields: unknown): DotAnswer | null {
   if (answerFields == null) {
     return null;
   }
 
-  const words = pickOwnField(answerFields, "words");
-  const choices = pickOwnField(answerFields, "choices");
-  const messageIds = pickOwnField(answerFields, "messageIds");
-  const wasCut = pickOwnField(answerFields, "wasCut");
-  const pageUrl = pickOwnField(answerFields, "pageUrl");
+  const words = readOwnField(answerFields, "words");
+  const choices = readOwnField(answerFields, "choices");
+  const messageIds = readOwnField(answerFields, "messageIds");
+  const wasCut = readOwnField(answerFields, "wasCut");
+  const pageUrl = readOwnField(answerFields, "pageUrl");
 
   if (typeof words != "string" || typeof pageUrl != "string") {
     return unreadableStatus();

@@ -6,7 +6,7 @@ const labelPrefixLength = 12;
 
 export const FLOW_HOME_URL = "https://flow.google.com/";
 
-export function pickFlowName(address: string): string {
+export function parseFlowName(address: string): string {
   const studioAddress = new URL(address);
   const pathNames = studioAddress.pathname.split("/");
   let flowName = "";
@@ -34,14 +34,14 @@ export function pickFlowName(address: string): string {
   return flowName;
 }
 
-export function pickFlowLabel(flowName: string): string {
+export function capitalizeFlowName(flowName: string): string {
   const firstLetter = flowName.slice(0, 1).toUpperCase();
   const remainingLetters = flowName.slice(1).toLowerCase();
 
   return `${firstLetter}${remainingLetters}`;
 }
 
-export function pickClipId(mediaUrl: string): string {
+export function parseClipId(mediaUrl: string): string {
   const parsedMediaUrl = new URL(mediaUrl, "https://flow.google.com/");
   // A redirect url names the media. Example: "?name=abc-123" -> "abc-123".
   const clipName = parsedMediaUrl.searchParams.get("name");
@@ -84,7 +84,7 @@ export function createClipUrl(clipId: string): string {
 
 // Reads the project id from a Flow project link.
 // Example: "/project/abc/edit/def" -> "abc".
-export function pickProjectId(href: string): string {
+export function parseProjectId(href: string): string {
   const projectPath = new URL(href, "https://labs.google/").pathname;
   const pathParts = projectPath.split("/");
   const projectIndex = pathParts.indexOf("project");
@@ -102,7 +102,7 @@ export function pickProjectId(href: string): string {
   return projectId;
 }
 
-export function pickUploadStem(imagePath: string): string {
+export function getShortUploadName(imagePath: string): string {
   const fileName = basename(imagePath);
   const dot = fileName.lastIndexOf(".");
   let stem = fileName;

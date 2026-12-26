@@ -6,7 +6,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   openChatAddress,
-  pickPathSegment,
+  parsePathSegment,
 } from "@/providers/shared/conversation-url.ts";
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
@@ -27,7 +27,7 @@ export async function listConversations(
   const seenTitles = new Set<string>();
 
   for (const sidebarChat of sidebarChats) {
-    const conversation = pickDuckConversation(sidebarChat.title);
+    const conversation = parseDuckConversation(sidebarChat.title);
 
     if (conversation == null) {
       continue;
@@ -212,7 +212,7 @@ function clickSidebarChat(chat: {
   return false;
 }
 
-export function pickDuckConversation(
+export function parseDuckConversation(
   sidebarTitle: string,
 ): SidebarConversation | undefined {
   const title = collapsePageWords(sidebarTitle);
@@ -233,17 +233,17 @@ export function pickDuckConversation(
   };
 }
 
-export function pickDuckConversationId(
+export function parseDuckConversationId(
   conversationUrl: string,
 ): string | undefined {
-  const fromQuery = pickChatIdQuery(conversationUrl);
+  const fromQuery = parseChatIdQuery(conversationUrl);
 
   if (fromQuery != null) {
     return fromQuery;
   }
 
   if (conversationUrl.includes("duck.ai")) {
-    return pickPathSegment(conversationUrl, "/chat/");
+    return parsePathSegment(conversationUrl, "/chat/");
   }
 
   if (conversationUrl.startsWith("http://")) {
@@ -259,7 +259,7 @@ export function pickDuckConversationId(
 
 export function getDuckChatAddress(conversationId: string): string | undefined {
   if (conversationId.includes("duck.ai")) {
-    const chatId = pickDuckConversationId(conversationId);
+    const chatId = parseDuckConversationId(conversationId);
 
     if (chatId == null) {
       return undefined;
@@ -275,7 +275,7 @@ export function getDuckChatAddress(conversationId: string): string | undefined {
   return `https://duck.ai/chat?chatID=${encodeURIComponent(conversationId)}`;
 }
 
-function pickChatIdQuery(pageAddress: string): string | undefined {
+function parseChatIdQuery(pageAddress: string): string | undefined {
   const marker = "chatID=";
   const markerIndex = pageAddress.indexOf(marker);
 

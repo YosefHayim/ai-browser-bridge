@@ -1,25 +1,27 @@
 import { describe, expect, test } from "vitest";
-import { pickDesignAction } from "@/providers/design/parse-action.ts";
+import { parseDesignAction } from "@/providers/design/parse-action.ts";
 
-describe("pickDesignAction", () => {
+describe("parseDesignAction", () => {
   test("a new design uses every word as the prompt, with the chosen model", () => {
     const turn = { model: "Sonnet", reasoning: "Low" };
 
-    expect(pickDesignAction(["create", "A", "landing", "page"], turn)).toEqual({
-      name: "create",
-      prompt: "A landing page",
-      turn,
-    });
+    expect(parseDesignAction(["create", "A", "landing", "page"], turn)).toEqual(
+      {
+        name: "create",
+        prompt: "A landing page",
+        turn,
+      },
+    );
   });
 
   test("a design can be named by its id or by its link", () => {
     const designLink = "https://claude.ai/artifact/N5kZvkp44X51Y6?org=1";
 
-    expect(pickDesignAction(["open", "N5kZvkp44X51Y6"], {})).toEqual({
+    expect(parseDesignAction(["open", "N5kZvkp44X51Y6"], {})).toEqual({
       name: "open",
       designId: "N5kZvkp44X51Y6",
     });
-    expect(pickDesignAction(["open", designLink], {})).toEqual({
+    expect(parseDesignAction(["open", designLink], {})).toEqual({
       name: "open",
       designId: "N5kZvkp44X51Y6",
     });
@@ -27,7 +29,7 @@ describe("pickDesignAction", () => {
 
   test("a change names the design first and the change after it", () => {
     expect(
-      pickDesignAction(["send", "design-1", "Make", "it", "red"], {}),
+      parseDesignAction(["send", "design-1", "Make", "it", "red"], {}),
     ).toEqual({
       name: "send",
       designId: "design-1",
@@ -38,7 +40,7 @@ describe("pickDesignAction", () => {
 
   test("an export folder can have spaces in its name", () => {
     expect(
-      pickDesignAction(["export", "design-1", "PDF", "My", "designs"], {}),
+      parseDesignAction(["export", "design-1", "PDF", "My", "designs"], {}),
     ).toEqual({
       name: "export",
       designId: "design-1",
@@ -57,7 +59,7 @@ describe("pickDesignAction", () => {
     { words: ["list", "landing"], problem: "takes no words" },
     { words: [], problem: "Use bridge design list, create" },
   ])("$words stops and says what is missing", ({ words, problem }) => {
-    expect(() => pickDesignAction(words, {})).toThrow(problem);
+    expect(() => parseDesignAction(words, {})).toThrow(problem);
   });
 
   test.each([
@@ -68,7 +70,7 @@ describe("pickDesignAction", () => {
   ])(
     "the old $oldCommand command says what to use now",
     ({ oldCommand, replacement }) => {
-      const readOldCommand = () => pickDesignAction([oldCommand, "p1"], {});
+      const readOldCommand = () => parseDesignAction([oldCommand, "p1"], {});
 
       expect(readOldCommand).toThrow("Claude Design moved into Claude");
       expect(readOldCommand).toThrow(replacement);

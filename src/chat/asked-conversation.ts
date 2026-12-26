@@ -35,7 +35,7 @@ export async function findAskedConversationId(
     await requireSignIn(provider, page);
   }
 
-  const namedConversation = pickNamedConversation(
+  const namedConversation = findNamedConversation(
     listedConversations,
     askedChat,
   );
@@ -53,7 +53,7 @@ export async function findAskedConversationId(
 }
 
 // The whole id or title wins. A part of a title counts only when one chat has it.
-function pickNamedConversation(
+function findNamedConversation(
   conversations: readonly SidebarConversation[],
   askedChat: string,
 ): SidebarConversation | undefined {

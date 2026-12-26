@@ -2,7 +2,7 @@
 
 import type { ChromeAddress } from "@/background-chrome/call.ts";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
-import { pickOwnField } from "@/common/own-field.ts";
+import { readOwnField } from "@/common/own-field.ts";
 
 export const settingsFileName = "queue.json";
 export const unreadableSettingsReason =
@@ -29,10 +29,10 @@ export function parseDotQueueSettings(
     return null;
   }
 
-  const isPaused = pickOwnField(settingsFields, "isPaused");
-  const pauseReason = pickOwnField(settingsFields, "pauseReason");
-  const nextSendAt = pickOwnField(settingsFields, "nextSendAt");
-  const address = pickAddress(pickOwnField(settingsFields, "address"));
+  const isPaused = readOwnField(settingsFields, "isPaused");
+  const pauseReason = readOwnField(settingsFields, "pauseReason");
+  const nextSendAt = readOwnField(settingsFields, "nextSendAt");
+  const address = parseAddress(readOwnField(settingsFields, "address"));
 
   if (typeof isPaused != "boolean") {
     return null;
@@ -63,10 +63,10 @@ export function parseDotQueueSettings(
 // The same checks the background process applies to an address in a call, so a
 // file someone edited cannot point the background process at a Chrome that is
 // not on this computer.
-function pickAddress(addressFields: unknown): ChromeAddress | null {
-  const cdpUrl = pickOwnField(addressFields, "cdpUrl");
-  const debugPort = pickOwnField(addressFields, "debugPort");
-  const provider = pickOwnField(addressFields, "provider");
+function parseAddress(addressFields: unknown): ChromeAddress | null {
+  const cdpUrl = readOwnField(addressFields, "cdpUrl");
+  const debugPort = readOwnField(addressFields, "debugPort");
+  const provider = readOwnField(addressFields, "provider");
   const address: ChromeAddress = {};
 
   if (typeof addressFields != "object" || addressFields == null) {

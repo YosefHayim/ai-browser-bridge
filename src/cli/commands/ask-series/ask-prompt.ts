@@ -2,14 +2,14 @@
 
 import { askBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { createAskRequest } from "@/cli/commands/ask/request.ts";
-import type { pickTimeout } from "@/cli/commands/ask/timeout.ts";
+import type { readTimeout } from "@/cli/commands/ask/timeout.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import type { SeriesAnswer } from "./ask-in-order.ts";
-import { pickImageCount, saveLabeledImages } from "./images.ts";
+import { getImageCount, saveLabeledImages } from "./images.ts";
 import type { SeriesPrompt } from "./load-prompts.ts";
 import {
   createProgressFailure,
@@ -21,7 +21,7 @@ import {
 export interface SeriesRun {
   flags: CliOptionValues;
   settings: ResolvedSettings;
-  timeoutMs: ReturnType<typeof pickTimeout>;
+  timeoutMs: ReturnType<typeof readTimeout>;
   progressPath: string;
   progress: SeriesProgress;
   startingConversation: string | null;
@@ -57,7 +57,7 @@ async function sendPrompt(
   seriesPrompt: SeriesPrompt,
   promptText: string,
 ): Promise<string> {
-  const target = pickSeriesTarget(run.flags, seriesPrompt);
+  const target = createSeriesTarget(run.flags, seriesPrompt);
   let conversationId: string | undefined;
   let startNew = false;
 
@@ -83,7 +83,7 @@ async function sendPrompt(
   );
 
   const conversationUrl = chromeAnswer.reply.conversationUrl;
-  const repliedConversationId = pickConversationIdFromUrl(conversationUrl);
+  const repliedConversationId = parseConversationIdFromUrl(conversationUrl);
 
   if (repliedConversationId == null) {
     throw new Error("ChatGPT did not open a conversation for this prompt.");
@@ -95,7 +95,7 @@ async function sendPrompt(
   return chromeAnswer.reply.reply;
 }
 
-function pickSeriesTarget(
+function createSeriesTarget(
   flags: CliOptionValues,
   seriesPrompt: SeriesPrompt,
 ): AskTarget {
@@ -110,7 +110,7 @@ function pickSeriesTarget(
   }
 
   const filePaths = seriesPrompt.filePaths;
-  const isImagePrompt = pickImageCount(flags, seriesPrompt) > 0;
+  const isImagePrompt = getImageCount(flags, seriesPrompt) > 0;
   const hasFilePaths = filePaths != null;
 
   if (isImagePrompt || hasFilePaths) {
@@ -128,7 +128,7 @@ async function saveImages(
   run: SeriesRun,
   seriesPrompt: SeriesPrompt,
 ): Promise<string[]> {
-  const imageCount = pickImageCount(run.flags, seriesPrompt);
+  const imageCount = getImageCount(run.flags, seriesPrompt);
 
   if (run.imageFolder == null || imageCount == 0) {
     return [];
@@ -151,7 +151,7 @@ async function saveImages(
 
     return files;
   } catch (error) {
-    const reason = pickErrorReason(error);
+    const reason = getErrorReason(error);
 
     throw new Error(
       `The answer to "${seriesPrompt.label}" is kept, but its images were not saved. Run it again without --new to save only the images. If ChatGPT drew fewer images, set "images" for this prompt to that number in the list first. Reason: ${reason}`,

@@ -46,7 +46,7 @@ describe("GoogleFlow", () => {
 
     expect(page.visits).toContain("https://flow.google.com/");
     expect(page.isPromptShown).toBe(true);
-    expect(page.pickedFiles).toEqual(["start-frame.png"]);
+    expect(page.chosenFiles).toEqual(["start-frame.png"]);
     expect(page.clicks).toContain(
       'mat-dialog-actions button:has-text("I agree")',
     );
@@ -68,7 +68,7 @@ describe("GoogleFlow", () => {
     const refused = new ScriptedFlowPage();
 
     refused.isFramesComposerShown = false;
-    refused.canPickFiles = false;
+    refused.canChooseFiles = false;
 
     await expect(
       flow.generateClip(refused, "a cat surfing", "start-frame.png"),
@@ -86,7 +86,7 @@ describe("GoogleFlow", () => {
       "start-frame.png",
     );
 
-    expect(page.pickedFiles).toEqual(["start-frame.png"]);
+    expect(page.chosenFiles).toEqual(["start-frame.png"]);
     expect(page.isVideoChosen).toBe(true);
     expect(clip.id).toBe("clip-new");
   }, 30_000);

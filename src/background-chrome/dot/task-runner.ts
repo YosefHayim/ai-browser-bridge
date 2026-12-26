@@ -20,7 +20,7 @@ const PACING_CHECK_MILLISECONDS = 5_000;
 export interface DotRunnerTools {
   clock: ReplyClock;
   timeoutMs: number;
-  pickPacingMilliseconds(): number;
+  choosePacingMilliseconds(): number;
   // Opens Dot in a tab of its own, with the live status listener started.
   openSession(address: ChromeAddress): Promise<DotSession>;
 }
@@ -173,7 +173,7 @@ export class DotTaskRunner {
     taskId: string,
     ending: DotTaskEnding,
   ): Promise<boolean> {
-    const pacing = this.tools.pickPacingMilliseconds();
+    const pacing = this.tools.choosePacingMilliseconds();
 
     if (ending.kind == "done") {
       await queue.markDone(taskId, ending.answer);

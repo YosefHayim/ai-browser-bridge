@@ -15,7 +15,7 @@ import {
   largestChoiceCount,
   largestMessageCount,
 } from "@/chat/dot/answer.ts";
-import { pickOwnField } from "@/common/own-field.ts";
+import { readOwnField } from "@/common/own-field.ts";
 
 export function parseDotTaskFile(
   fileWords: string,
@@ -29,11 +29,11 @@ export function parseDotTaskFile(
     return null;
   }
 
-  const id = pickOwnField(taskFields, "id");
-  const prompt = pickOwnField(taskFields, "prompt");
-  const status = pickOwnField(taskFields, "status");
-  const times = pickTimes(pickOwnField(taskFields, "times"));
-  const progress = pickProgress(pickOwnField(taskFields, "progress"));
+  const id = readOwnField(taskFields, "id");
+  const prompt = readOwnField(taskFields, "prompt");
+  const status = readOwnField(taskFields, "status");
+  const times = parseTimes(readOwnField(taskFields, "times"));
+  const progress = parseProgress(readOwnField(taskFields, "progress"));
 
   // The id inside the file must be the id in its name.
   const isIdOfFile = id == fileTaskId && dotTaskIdPattern.test(fileTaskId);
@@ -71,10 +71,10 @@ export function parseDotTaskFile(
   };
 }
 
-function pickTimes(timesFields: unknown): DotTaskTimes | null {
-  const createdAt = pickOwnField(timesFields, "createdAt");
-  const sentAt = pickOwnField(timesFields, "sentAt");
-  const endedAt = pickOwnField(timesFields, "endedAt");
+function parseTimes(timesFields: unknown): DotTaskTimes | null {
+  const createdAt = readOwnField(timesFields, "createdAt");
+  const sentAt = readOwnField(timesFields, "sentAt");
+  const endedAt = readOwnField(timesFields, "endedAt");
 
   if (typeof createdAt != "number" || Number.isFinite(createdAt) == false) {
     return null;
@@ -93,10 +93,10 @@ function pickTimes(timesFields: unknown): DotTaskTimes | null {
   return times;
 }
 
-function pickProgress(progressFields: unknown): DotTaskProgress | null {
-  const ourMessageId = pickOwnField(progressFields, "ourMessageId");
-  const answerFields = pickOwnField(progressFields, "answer");
-  const error = pickOwnField(progressFields, "error");
+function parseProgress(progressFields: unknown): DotTaskProgress | null {
+  const ourMessageId = readOwnField(progressFields, "ourMessageId");
+  const answerFields = readOwnField(progressFields, "answer");
+  const error = readOwnField(progressFields, "error");
   const progress: DotTaskProgress = {};
 
   if (typeof ourMessageId == "string") {
@@ -108,7 +108,7 @@ function pickProgress(progressFields: unknown): DotTaskProgress | null {
   }
 
   if (answerFields != null) {
-    const answer = pickAnswer(answerFields);
+    const answer = parseAnswer(answerFields);
 
     if (answer == null) {
       return null;
@@ -120,18 +120,18 @@ function pickProgress(progressFields: unknown): DotTaskProgress | null {
   return progress;
 }
 
-function pickAnswer(answerFields: unknown): DotAnswer | null {
-  const words = pickOwnField(answerFields, "words");
-  const choices = pickWordList(
-    pickOwnField(answerFields, "choices"),
+function parseAnswer(answerFields: unknown): DotAnswer | null {
+  const words = readOwnField(answerFields, "words");
+  const choices = parseWordList(
+    readOwnField(answerFields, "choices"),
     largestChoiceCount,
   );
-  const messageIds = pickWordList(
-    pickOwnField(answerFields, "messageIds"),
+  const messageIds = parseWordList(
+    readOwnField(answerFields, "messageIds"),
     largestMessageCount,
   );
-  const wasCut = pickOwnField(answerFields, "wasCut");
-  const pageUrl = pickOwnField(answerFields, "pageUrl");
+  const wasCut = readOwnField(answerFields, "wasCut");
+  const pageUrl = readOwnField(answerFields, "pageUrl");
 
   if (typeof words != "string") {
     return null;
@@ -152,7 +152,7 @@ function pickAnswer(answerFields: unknown): DotAnswer | null {
   return { words, choices, messageIds, wasCut, pageUrl };
 }
 
-function pickWordList(
+function parseWordList(
   listedWords: unknown,
   largestCount: number,
 ): string[] | null {

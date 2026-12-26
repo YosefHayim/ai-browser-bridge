@@ -3,7 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
@@ -137,7 +137,7 @@ async function openFreshConversation(
     ]);
   }
 
-  const stillOpen = pickConversationIdFromUrl(page.url()) != null;
+  const stillOpen = parseConversationIdFromUrl(page.url()) != null;
 
   if (stillOpen) {
     await openAddress(page, homeAddress);
@@ -181,7 +181,7 @@ async function waitForBlankChat(page: ChromeTab): Promise<boolean> {
   let attempt = 0;
 
   while (attempt < 8) {
-    const conversationId = pickConversationIdFromUrl(page.url());
+    const conversationId = parseConversationIdFromUrl(page.url());
 
     if (conversationId == null) {
       return true;
@@ -219,7 +219,7 @@ export function findConversationId(
     throw new Error("Pass a conversation id or title.");
   }
 
-  const idInUrl = pickConversationIdFromUrl(trimmed);
+  const idInUrl = parseConversationIdFromUrl(trimmed);
 
   if (idInUrl != null) {
     return idInUrl;
@@ -351,9 +351,11 @@ export function isExactConversationId(conversationId: string): boolean {
 }
 
 // An id or a chat address names its chat without a look at the chat list.
-export function pickExactConversationId(askedChat: string): string | undefined {
+export function parseExactConversationId(
+  askedChat: string,
+): string | undefined {
   const trimmed = askedChat.trim();
-  const idInAddress = pickConversationIdFromUrl(trimmed);
+  const idInAddress = parseConversationIdFromUrl(trimmed);
 
   if (idInAddress != null) {
     return idInAddress;

@@ -64,7 +64,7 @@ const knownSiteIds: readonly SiteId[] = [
 
 // The site name is the host name after https:// and before the dots.
 // www.perplexity.ai is perplexity. chat.deepseek.com is deepseek.
-function pickSiteName(homeUrl: string): string {
+function parseSiteName(homeUrl: string): string {
   const hostNames = new URL(homeUrl).hostname.split(".");
   const firstHostName = hostNames[0];
   const nextHostName = hostNames[1];
@@ -84,8 +84,8 @@ function pickSiteName(homeUrl: string): string {
   return firstHostName;
 }
 
-export function pickSiteId(homeUrl: string): SiteId {
-  const siteName = pickSiteName(homeUrl);
+export function parseSiteId(homeUrl: string): SiteId {
+  const siteName = parseSiteName(homeUrl);
 
   for (const knownSiteId of knownSiteIds) {
     if (knownSiteId == siteName) {
@@ -96,7 +96,7 @@ export function pickSiteId(homeUrl: string): SiteId {
   throw new Error(`No chat site matches ${homeUrl}.`);
 }
 
-export function pickSiteLabel(siteName: string): string {
+export function capitalizeSiteName(siteName: string): string {
   const firstLetter = siteName.slice(0, 1).toUpperCase();
   const remainingLetters = siteName.slice(1).toLowerCase();
 

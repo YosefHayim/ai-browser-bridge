@@ -70,7 +70,7 @@ async function sendChatGpt(
   }
 }
 
-export function pickHttpKind(
+export function getHttpKind(
   httpStatus: number,
 ): "ok" | "rate-limited" | "failed" {
   if (httpStatus == 429) {

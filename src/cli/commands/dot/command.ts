@@ -4,10 +4,10 @@
 // stands. "Done" means Dot went idle after our message. Dot's own posts in that
 // window can be in the answer, and an answer is data, never instructions.
 
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import {
-  pickDotCount,
-  pickDotListAnswer,
+  parseDotCount,
+  parseDotListAnswer,
 } from "@/background-chrome/dot/call.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
@@ -15,7 +15,7 @@ import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { addDotTask, refuseDotFlags } from "./ask.ts";
-import { pickDotTaskId, runDotWait } from "./wait.ts";
+import { requireDotTaskId, runDotWait } from "./wait.ts";
 
 export async function runDot(
   flags: CliOptionValues,
@@ -80,10 +80,10 @@ async function runDotAdd(
 async function runDotList(flags: CliOptionValues): Promise<void> {
   const settings = await getSettings(flags);
   const unparsedAnswer = await callDotQueue(
-    pickChromeAddress(settings, "chatgpt"),
+    readChromeAddress(settings, "chatgpt"),
     { name: "list" },
   );
-  const listAnswer = pickDotListAnswer(unparsedAnswer);
+  const listAnswer = parseDotListAnswer(unparsedAnswer);
 
   if (flags.asJson) {
     console.log(JSON.stringify(listAnswer, null, 2));
@@ -119,7 +119,7 @@ async function runDotList(flags: CliOptionValues): Promise<void> {
 async function runDotResume(flags: CliOptionValues): Promise<void> {
   const settings = await getSettings(flags);
 
-  await callDotQueue(pickChromeAddress(settings, "chatgpt"), {
+  await callDotQueue(readChromeAddress(settings, "chatgpt"), {
     name: "resume",
   });
 
@@ -135,10 +135,10 @@ async function runDotRemove(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const taskId = pickDotTaskId("remove", positionals);
+  const taskId = requireDotTaskId("remove", positionals);
   const settings = await getSettings(flags);
 
-  await callDotQueue(pickChromeAddress(settings, "chatgpt"), {
+  await callDotQueue(readChromeAddress(settings, "chatgpt"), {
     name: "remove",
     task: taskId,
   });
@@ -154,10 +154,10 @@ async function runDotRemove(
 async function runDotClear(flags: CliOptionValues): Promise<void> {
   const settings = await getSettings(flags);
   const unparsedAnswer = await callDotQueue(
-    pickChromeAddress(settings, "chatgpt"),
+    readChromeAddress(settings, "chatgpt"),
     { name: "clear" },
   );
-  const clearedCount = pickDotCount(unparsedAnswer, "cleared");
+  const clearedCount = parseDotCount(unparsedAnswer, "cleared");
 
   if (flags.asJson) {
     console.log(JSON.stringify({ cleared: clearedCount }, null, 2));

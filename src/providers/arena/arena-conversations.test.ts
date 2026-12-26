@@ -2,24 +2,24 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   openConversation,
-  pickArenaConversation,
-  pickArenaConversationId,
+  parseArenaConversation,
+  parseArenaConversationId,
 } from "./arena-conversations.ts";
 
-describe("pickArenaConversationId", () => {
+describe("parseArenaConversationId", () => {
   test("reads the id after /c/", () => {
-    const id = pickArenaConversationId("https://arena.ai/c/kept?x=1");
+    const id = parseArenaConversationId("https://arena.ai/c/kept?x=1");
 
     expect(id).toBe("kept");
     expect(
-      pickArenaConversationId("https://arena.ai/code/direct"),
+      parseArenaConversationId("https://arena.ai/code/direct"),
     ).toBeUndefined();
   });
 });
 
-describe("pickArenaConversation", () => {
+describe("parseArenaConversation", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = pickArenaConversation("/c/abc", "Hello\n  there");
+    const conversation = parseArenaConversation("/c/abc", "Hello\n  there");
 
     expect(conversation).toEqual({
       id: "abc",

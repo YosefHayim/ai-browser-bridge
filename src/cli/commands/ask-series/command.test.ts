@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
 import { askSeriesInOrder } from "./ask-in-order.ts";
-import { listImageFileNames, pickSavedFilePaths } from "./images.ts";
+import { listImageFileNames, parseSavedFilePaths } from "./images.ts";
 import {
   isSafeFileLabel,
   loadPromptSeries,
@@ -12,9 +12,9 @@ import {
 } from "./load-prompts.ts";
 import {
   createBridgeFolderIgnore,
+  getProgressPath,
   listRemainingPrompts,
   loadSeriesProgress,
-  pickProgressPath,
   type SeriesProgress,
 } from "./progress.ts";
 
@@ -157,21 +157,20 @@ describe("listImageFileNames", () => {
   });
 });
 
-describe("pickSavedFilePaths", () => {
+describe("parseSavedFilePaths", () => {
   test("orders the saved paths by the requested image ids", () => {
     const unparsedAnswer = [
       { id: "image-2", filePath: "/out/image-2.png" },
       { id: "image-1", filePath: "/out/image-1.webp" },
     ];
 
-    expect(pickSavedFilePaths(unparsedAnswer, ["image-1", "image-2"])).toEqual([
-      "/out/image-1.webp",
-      "/out/image-2.png",
-    ]);
+    expect(parseSavedFilePaths(unparsedAnswer, ["image-1", "image-2"])).toEqual(
+      ["/out/image-1.webp", "/out/image-2.png"],
+    );
   });
 
   test("fails when the background process did not save a requested image", () => {
-    expect(() => pickSavedFilePaths(null, ["image-1"])).toThrow(
+    expect(() => parseSavedFilePaths(null, ["image-1"])).toThrow(
       "ChatGPT did not save image-1.",
     );
   });
@@ -189,7 +188,7 @@ describe("listRemainingPrompts", () => {
     progress.finished.push({ label: "a", reply: "done", files: [] });
 
     const remainingLabels = listRemainingPrompts(series, progress).map(
-      function pickLabel(seriesPrompt) {
+      function getLabel(seriesPrompt) {
         return seriesPrompt.label;
       },
     );
@@ -201,7 +200,7 @@ describe("listRemainingPrompts", () => {
 describe("loadSeriesProgress", () => {
   test("starts empty when no progress was saved", async () => {
     const listPath = await createListFile([]);
-    const progressPath = pickProgressPath(join(listPath, ".."), listPath);
+    const progressPath = getProgressPath(join(listPath, ".."), listPath);
 
     await expect(loadSeriesProgress(progressPath)).resolves.toEqual(
       createEmptyProgress(),
@@ -209,8 +208,8 @@ describe("loadSeriesProgress", () => {
   });
 
   test("gives each list its own progress file", () => {
-    const firstPath = pickProgressPath("/repo", "/lists/first.json");
-    const secondPath = pickProgressPath("/repo", "/lists/second.json");
+    const firstPath = getProgressPath("/repo", "/lists/first.json");
+    const secondPath = getProgressPath("/repo", "/lists/second.json");
 
     expect(firstPath.startsWith("/repo/.bridge/ask-series/")).toBe(true);
     expect(firstPath).not.toBe(secondPath);

@@ -3,16 +3,16 @@
 // time runs out.
 
 import type { ReplyStatusRequest } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { getReplyStatusFromBackgroundChrome } from "@/background-chrome/send-call.ts";
 import {
   type FinishedReply,
-  pickAnswerPath,
-  pickReplyNoticeTargets,
+  readReplyNoticeTargets,
+  requireAnswerPath,
   sendReplyNotices,
 } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import {
   removeControlCharacters,
@@ -23,8 +23,8 @@ import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversat
 import type { ReplyStatus } from "@/providers/chatgpt/reply-status.ts";
 import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
-import { pickTimeout } from "./ask/timeout.ts";
-import { pickExactConversationId } from "./retry.ts";
+import { readTimeout } from "./ask/timeout.ts";
+import { requireExactConversationId } from "./retry.ts";
 
 export const defaultWaitTimeoutMilliseconds = 1_800_000;
 // A reply on its way is checked this often.
@@ -92,7 +92,7 @@ export async function waitForReply(
         throw error;
       }
 
-      const reason = pickErrorReason(error);
+      const reason = getErrorReason(error);
 
       console.error(
         removeTerminalControls(
@@ -196,7 +196,7 @@ export async function runWait(
 ): Promise<void> {
   requireChatGptCommand("wait", flags.provider);
 
-  const conversationId = pickExactConversationId("wait", positionals);
+  const conversationId = requireExactConversationId("wait", positionals);
   const isUnsavedChat = conversationId.startsWith(unsavedConversationPrefix);
 
   if (isUnsavedChat) {
@@ -205,23 +205,23 @@ export async function runWait(
     );
   }
 
-  let timeoutMs = pickTimeout(flags.timeout);
+  let timeoutMs = readTimeout(flags.timeout);
 
   if (timeoutMs == null) {
     timeoutMs = defaultWaitTimeoutMilliseconds;
   }
 
-  const noticeTargets = await pickReplyNoticeTargets(flags);
+  const noticeTargets = await readReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
   if (flags.out != null) {
-    answerPath = await pickAnswerPath(flags.out);
+    answerPath = await requireAnswerPath(flags.out);
   }
 
   const settings = await getSettings(flags);
   const statusCall: ReplyStatusRequest = {
     kind: "reply-status",
-    address: pickChromeAddress(settings, "chatgpt"),
+    address: readChromeAddress(settings, "chatgpt"),
     query: conversationId,
   };
 
@@ -290,7 +290,7 @@ export async function reportWaitEnding(
         } catch (error: unknown) {
           console.error(
             removeTerminalControls(
-              `Could not save the answer to ${answerPath}: ${pickErrorReason(error)}`,
+              `Could not save the answer to ${answerPath}: ${getErrorReason(error)}`,
             ),
           );
         }
