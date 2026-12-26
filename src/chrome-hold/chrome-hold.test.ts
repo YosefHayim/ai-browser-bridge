@@ -2,7 +2,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { PlaywrightChromeController } from "@/browser/attach-chrome.ts";
+import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { HoldingBrowser } from "@/chat/holding-browser.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   ChromeHold,
@@ -14,6 +17,7 @@ import {
   sendHoldCall,
 } from "./chrome-hold.ts";
 import { DotQueueRunner } from "./dot-queue-runner.ts";
+import type { HoldAddress } from "./hold-call.ts";
 
 class HeardProgress extends ReplyListener {
   readonly lines: string[] = [];
@@ -423,6 +427,109 @@ describe("parseHoldCall dot", () => {
     });
 
     expect(() => parseHoldCall(dotLine)).toThrow("not on this computer");
+  });
+});
+
+// Stands in for one Chrome. It keeps its address each time a command uses it.
+class AddressedChrome extends HoldingBrowser {
+  leave: () => void = function stayConnected() {};
+  private readonly address: string;
+  private readonly usedAddresses: string[];
+
+  constructor(address: string, usedAddresses: string[]) {
+    super();
+    this.address = address;
+    this.usedAddresses = usedAddresses;
+  }
+
+  override async focusOpenPage(): Promise<ChromeTab | null> {
+    this.usedAddresses.push(this.address);
+
+    return null;
+  }
+
+  override onDisconnected(listener: () => void): void {
+    this.leave = listener;
+  }
+}
+
+describe("ChromeHold with more than one Chrome", () => {
+  const firstChrome = "http://127.0.0.1:9441";
+  const secondChrome = "http://127.0.0.1:9442";
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function watchChromes() {
+    const connectedChromes: AddressedChrome[] = [];
+    const usedAddresses: string[] = [];
+
+    vi.spyOn(PlaywrightChromeController, "connect").mockImplementation(
+      async function connectFakeChrome(settings) {
+        const chrome = new AddressedChrome(
+          settings.cdpUrl ?? "",
+          usedAddresses,
+        );
+
+        connectedChromes.push(chrome);
+
+        return chrome as unknown as PlaywrightChromeController;
+      },
+    );
+
+    const hold = new ChromeHold(Object.create(DotQueueRunner.prototype));
+
+    // A retry only looks for an open tab, so it shows which Chrome was used.
+    async function useChrome(address: HoldAddress): Promise<void> {
+      await expect(
+        hold.runHoldCall({
+          kind: "retry",
+          address,
+          query: "6a1f0c3e-1b2c-4d5e-8f90-123456789abc",
+        }),
+      ).rejects.toThrow("No open tab shows this conversation.");
+    }
+
+    return { connectedChromes, usedAddresses, useChrome };
+  }
+
+  test("each command uses the Chrome it names", async () => {
+    const chromes = watchChromes();
+
+    await chromes.useChrome({ cdpUrl: firstChrome });
+    await chromes.useChrome({ debugPort: 9442 });
+    await chromes.useChrome({ cdpUrl: firstChrome });
+
+    expect(chromes.usedAddresses).toEqual([
+      firstChrome,
+      secondChrome,
+      firstChrome,
+    ]);
+  });
+
+  test("commands that name the same Chrome share one connection", async () => {
+    const chromes = watchChromes();
+
+    await Promise.all([
+      chromes.useChrome({ cdpUrl: firstChrome }),
+      chromes.useChrome({ debugPort: 9441 }),
+      chromes.useChrome({ cdpUrl: `${firstChrome}/` }),
+    ]);
+
+    expect(chromes.connectedChromes).toHaveLength(1);
+  });
+
+  test("only the Chrome that closed is connected again", async () => {
+    const chromes = watchChromes();
+
+    await chromes.useChrome({ cdpUrl: firstChrome });
+    await chromes.useChrome({ cdpUrl: secondChrome });
+    chromes.connectedChromes[0]?.leave();
+    await chromes.useChrome({ cdpUrl: firstChrome });
+    await chromes.useChrome({ cdpUrl: secondChrome });
+
+    expect(chromes.connectedChromes).toHaveLength(3);
   });
 });
 

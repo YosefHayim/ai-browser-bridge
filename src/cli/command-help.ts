@@ -213,7 +213,11 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
   design: {
     summary: "Drive Claude Design: projects, conversations, files, share.",
     usageLines: [
-      "bridge design <action> [words] [--file <path>] [--out <folder>]",
+      "bridge design <action> [words]",
+      "bridge design create <name> [--prompt <words>] [--template <name>] [--file <path>] [--timeout <ms>]",
+      "bridge design send <project> <message> [--conversation <id>] [--file <path>] [--timeout <ms>]",
+      "bridge design choose-model <model> [--effort <name>]",
+      "bridge design put-files <project> --file <path>",
     ],
   },
   skill: {

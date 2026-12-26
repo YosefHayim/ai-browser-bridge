@@ -3,6 +3,7 @@
 
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { refuseUnusedOptions } from "./command-options.ts";
 
 export type CliCommandName =
   | "doctor"
@@ -134,6 +135,8 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
       "--dry-run only works with bridge projects file. Nothing was changed.",
     );
   }
+
+  refuseUnusedOptions(command as CliCommandName, Object.keys(parsed.values));
 
   return {
     command: command as CliCommandName,
