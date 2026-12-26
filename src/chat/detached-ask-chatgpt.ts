@@ -239,19 +239,19 @@ function pickFailedCheck(
   throw new Error(`${checkedPart} answered HTTP ${httpStatus}.`);
 }
 
-// Reads what the hold sent back for a detached ask. Anything else stops the
-// command, so a broken reply is never printed as a conversation id.
-export function pickDetachedAsk(heldMessage: unknown): DetachedAsk {
+// Reads what the background process sent back for a detached ask. Anything else
+// stops the command, so a broken reply is never printed as a conversation id.
+export function pickDetachedAsk(unparsedAnswer: unknown): DetachedAsk {
   const unreadableAsk = new Error(
-    "Chrome hold sent a detached ask it could not read.",
+    "Background Chrome process sent a detached ask it could not read.",
   );
 
-  if (typeof heldMessage != "object" || heldMessage == null) {
+  if (typeof unparsedAnswer != "object" || unparsedAnswer == null) {
     throw unreadableAsk;
   }
 
-  const conversation: unknown = Reflect.get(heldMessage, "conversation");
-  const url: unknown = Reflect.get(heldMessage, "url");
+  const conversation: unknown = Reflect.get(unparsedAnswer, "conversation");
+  const url: unknown = Reflect.get(unparsedAnswer, "url");
   const hasConversationId =
     typeof conversation == "string" && isExactConversationId(conversation);
   const hasUrl = typeof url == "string" && URL.canParse(url);

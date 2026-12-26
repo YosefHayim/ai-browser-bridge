@@ -4,9 +4,9 @@
 // --markdown, and --last, --out, and --json on ChatGPT, read ChatGPT's saved markdown copy instead of the page.
 
 import { resolve } from "node:path";
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { ThreadCall } from "@/chrome-hold/hold-call.ts";
+import type { ThreadCall } from "@/background-chrome/call.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import {
@@ -39,7 +39,7 @@ export async function runThread(
 
   const call: ThreadCall = {
     kind: "thread",
-    address: pickHoldAddress(settings, flags.provider),
+    address: pickChromeAddress(settings, flags.provider),
   };
 
   if (query.length > 0) {
@@ -55,8 +55,8 @@ export async function runThread(
     call.readsSavedCopy = true;
   }
 
-  const holdAnswer = await callThroughChromeHold(call);
-  const turns = pickPageTurns(holdAnswer.heldMessage);
+  const chromeAnswer = await callBackgroundChrome(call);
+  const turns = pickPageTurns(chromeAnswer.unparsedAnswer);
   const threadWords = describeAskedTurns(flags, turns, site.label);
 
   if (flags.out != null) {
@@ -109,24 +109,28 @@ function describeAskedTurns(
   return describePageThread(turns);
 }
 
-function pickPageTurns(heldTurns: unknown): PageTurn[] {
-  if (Array.isArray(heldTurns) == false) {
-    throw new Error("Chrome hold returned an unexpected thread.");
+function pickPageTurns(unparsedTurns: unknown): PageTurn[] {
+  if (Array.isArray(unparsedTurns) == false) {
+    throw new Error("Background Chrome process returned an unexpected thread.");
   }
 
   const turns: PageTurn[] = [];
 
-  for (const heldTurn of heldTurns) {
-    if (typeof heldTurn != "object" || heldTurn == null) {
-      throw new Error("Chrome hold returned an unexpected thread.");
+  for (const unparsedTurn of unparsedTurns) {
+    if (typeof unparsedTurn != "object" || unparsedTurn == null) {
+      throw new Error(
+        "Background Chrome process returned an unexpected thread.",
+      );
     }
 
-    const speaker = Reflect.get(heldTurn, "speaker");
-    const turnWords = Reflect.get(heldTurn, "text");
-    const answerStatus: unknown = Reflect.get(heldTurn, "status");
+    const speaker = Reflect.get(unparsedTurn, "speaker");
+    const turnWords = Reflect.get(unparsedTurn, "text");
+    const answerStatus: unknown = Reflect.get(unparsedTurn, "status");
 
     if (typeof speaker != "string" || typeof turnWords != "string") {
-      throw new Error("Chrome hold returned an unexpected thread.");
+      throw new Error(
+        "Background Chrome process returned an unexpected thread.",
+      );
     }
 
     const turn: PageTurn = { speaker, text: turnWords };
@@ -140,10 +144,12 @@ function pickPageTurns(heldTurns: unknown): PageTurn[] {
         turn.status = answerStatus;
         break;
       case "failed": {
-        const failedReply: unknown = Reflect.get(heldTurn, "error");
+        const failedReply: unknown = Reflect.get(unparsedTurn, "error");
 
         if (typeof failedReply != "string") {
-          throw new Error("Chrome hold returned an unexpected thread.");
+          throw new Error(
+            "Background Chrome process returned an unexpected thread.",
+          );
         }
 
         turn.status = "failed";
@@ -151,7 +157,9 @@ function pickPageTurns(heldTurns: unknown): PageTurn[] {
         break;
       }
       default:
-        throw new Error("Chrome hold returned an unexpected thread.");
+        throw new Error(
+          "Background Chrome process returned an unexpected thread.",
+        );
     }
 
     turns.push(turn);

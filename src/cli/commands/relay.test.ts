@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { askBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
-import { askThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { SiteId } from "@/providers/sites/chat-site.ts";
 import {
@@ -21,12 +21,12 @@ import {
   type SideAsk,
 } from "./relay.ts";
 
-// The Chrome hold is the boundary to the real browser tabs. Every other export
-// of the module stays real.
-vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
-  const chromeHoldModule = await importOriginal();
+// The background Chrome process is the boundary to the real browser tabs. Every
+// other export of the module stays real.
+vi.mock(import("@/background-chrome/send-call.ts"), async (importOriginal) => {
+  const sendCallModule = await importOriginal();
 
-  return { ...chromeHoldModule, askThroughChromeHold: vi.fn() };
+  return { ...sendCallModule, askBackgroundChrome: vi.fn() };
 });
 
 // Stands in for the browser: each site answers from its own list of replies,
@@ -414,7 +414,7 @@ describe("relay settings", () => {
 });
 
 describe("runRelay", () => {
-  const heldAsk = vi.mocked(askThroughChromeHold);
+  const askRequest = vi.mocked(askBackgroundChrome);
   const chatBySite = new Map<string, { site: SiteId; conversationUrl: string }>(
     [
       [
@@ -441,7 +441,7 @@ describe("runRelay", () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    heldAsk.mockReset();
+    askRequest.mockReset();
     process.exitCode = exitCodeBefore;
     await rm(transcriptFolder, { recursive: true, force: true });
   });
@@ -453,9 +453,9 @@ describe("runRelay", () => {
   // Each site answers from its own list, from one fixed chat address.
   function answerFromScript(repliesBySite: Map<string, string[]>) {
     return async function answerAsScripted(
-      _request: Parameters<typeof askThroughChromeHold>[0],
-      _listener: Parameters<typeof askThroughChromeHold>[1],
-      provider: Parameters<typeof askThroughChromeHold>[2],
+      _request: Parameters<typeof askBackgroundChrome>[0],
+      _listener: Parameters<typeof askBackgroundChrome>[1],
+      provider: Parameters<typeof askBackgroundChrome>[2],
     ) {
       const siteName = provider ?? "none";
       const reply = repliesBySite.get(siteName)?.shift();
@@ -471,7 +471,7 @@ describe("runRelay", () => {
           reply,
           conversationUrl: siteChat.conversationUrl,
         },
-        openedHold: false,
+        startedProcess: false,
       };
     };
   }
@@ -495,7 +495,7 @@ describe("runRelay", () => {
     );
     const printed = vi.spyOn(console, "log").mockImplementation(() => {});
 
-    heldAsk.mockImplementation(async (request, listener, provider) => {
+    askRequest.mockImplementation(async (request, listener, provider) => {
       const savedTranscript = await readSavedTranscript(transcriptPath);
       let savedRounds = 0;
 
@@ -519,7 +519,7 @@ describe("runRelay", () => {
       ["Tabs or spaces?"],
     );
 
-    const sentAsks = heldAsk.mock.calls.map(function pickSentAsk(call) {
+    const sentAsks = askRequest.mock.calls.map(function pickSentAsk(call) {
       const [request, , provider] = call;
 
       return {
@@ -571,7 +571,7 @@ describe("runRelay", () => {
 
       return true;
     });
-    heldAsk.mockImplementation(
+    askRequest.mockImplementation(
       answerFromScript(
         new Map([["chatgpt", ["Tabs.\u202e\u001b]0;title\u0007"]]]),
       ),

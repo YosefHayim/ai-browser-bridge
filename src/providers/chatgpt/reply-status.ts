@@ -263,22 +263,26 @@ function countShownPrompts(): number | null {
   ).length;
 }
 
-// Reads the status the hold sent back. Every kind is checked field by field, so
-// a broken or unknown reply stops wait instead of being taken as an answer.
-export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
+// Reads the status the background process sent back. Every kind is checked
+// field by field, so a broken or unknown reply stops wait instead of being
+// taken as an answer.
+export function pickReplyStatus(unparsedAnswer: unknown): ReplyStatus {
   const unreadableStatus = new Error(
-    "Chrome hold sent a wait status it could not read.",
+    "Background Chrome process sent a wait status it could not read.",
   );
 
-  if (typeof heldMessage != "object" || heldMessage == null) {
+  if (typeof unparsedAnswer != "object" || unparsedAnswer == null) {
     throw unreadableStatus;
   }
 
-  const kind: unknown = Reflect.get(heldMessage, "kind");
+  const kind: unknown = Reflect.get(unparsedAnswer, "kind");
 
   switch (kind) {
     case "pending": {
-      const canSeeFailure: unknown = Reflect.get(heldMessage, "canSeeFailure");
+      const canSeeFailure: unknown = Reflect.get(
+        unparsedAnswer,
+        "canSeeFailure",
+      );
 
       if (typeof canSeeFailure != "boolean") {
         throw unreadableStatus;
@@ -287,7 +291,7 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
       return { kind: "pending", canSeeFailure };
     }
     case "done": {
-      const answer: unknown = Reflect.get(heldMessage, "answer");
+      const answer: unknown = Reflect.get(unparsedAnswer, "answer");
 
       if (typeof answer != "string") {
         throw unreadableStatus;
@@ -296,7 +300,7 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
       return { kind: "done", answer };
     }
     case "failed": {
-      const error: unknown = Reflect.get(heldMessage, "error");
+      const error: unknown = Reflect.get(unparsedAnswer, "error");
 
       if (typeof error != "string") {
         throw unreadableStatus;
@@ -307,7 +311,7 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
     case "missing":
       return { kind: "missing" };
     case "busy": {
-      const reason: unknown = Reflect.get(heldMessage, "reason");
+      const reason: unknown = Reflect.get(unparsedAnswer, "reason");
 
       if (typeof reason != "string") {
         throw unreadableStatus;
@@ -318,7 +322,7 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
     case "signed-out":
       return { kind: "signed-out" };
     case "refused": {
-      const httpStatus: unknown = Reflect.get(heldMessage, "httpStatus");
+      const httpStatus: unknown = Reflect.get(unparsedAnswer, "httpStatus");
 
       if (Number.isInteger(httpStatus) == false) {
         throw unreadableStatus;
@@ -327,7 +331,7 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
       return { kind: "refused", httpStatus: Number(httpStatus) };
     }
     case "session-refused": {
-      const httpStatus: unknown = Reflect.get(heldMessage, "httpStatus");
+      const httpStatus: unknown = Reflect.get(unparsedAnswer, "httpStatus");
 
       if (Number.isInteger(httpStatus) == false) {
         throw unreadableStatus;

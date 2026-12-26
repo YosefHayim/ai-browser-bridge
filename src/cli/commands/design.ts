@@ -1,9 +1,9 @@
-// Runs one Claude Design operation through the shared Chrome hold.
-// Design is not a chat site, so a chat provider is refused.
+// Runs one Claude Design operation through the shared background Chrome
+// process. Design is not a chat site, so a chat provider is refused.
 
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { DesignRequest } from "@/chrome-hold/hold-call.ts";
+import type { DesignRequest } from "@/background-chrome/call.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
@@ -12,7 +12,7 @@ import {
   type DesignActionExtras,
   pickDesignAction,
 } from "@/providers/design/design-action.ts";
-import { describeHoldAnswer } from "./print-held.ts";
+import { describeAnswer } from "./print-answer.ts";
 
 export async function runDesignCommand(
   flags: CliOptionValues,
@@ -40,7 +40,7 @@ export async function runDesignCommand(
   const settings = await getSettings(flags);
   const call: DesignRequest = {
     kind: "design",
-    address: pickHoldAddress(settings),
+    address: pickChromeAddress(settings),
     designWords,
   };
 
@@ -68,10 +68,10 @@ export async function runDesignCommand(
     call.designWaitMilliseconds = extras.waitMilliseconds;
   }
 
-  const holdAnswer = await callThroughChromeHold(call);
+  const chromeAnswer = await callBackgroundChrome(call);
 
   process.stdout.write(
-    describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
+    describeAnswer(chromeAnswer.unparsedAnswer, flags.asJson),
   );
 }
 

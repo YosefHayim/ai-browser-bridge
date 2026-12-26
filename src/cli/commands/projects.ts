@@ -2,8 +2,8 @@
 // A dry run prints the matches and moves nothing. Delete confirms on the projects page.
 // Ctrl+C during filing pauses it after the chat being moved.
 
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import {
@@ -41,13 +41,13 @@ export async function runProjects(
     process.once("SIGINT", pauseFiling);
   }
 
-  const holdAnswer = await callThroughChromeHold({
+  const chromeAnswer = await callBackgroundChrome({
     kind: "projects",
-    address: pickHoldAddress(settings),
+    address: pickChromeAddress(settings),
     action,
   });
 
-  const projectReport = pickProjectReport(holdAnswer.heldMessage);
+  const projectReport = pickProjectReport(chromeAnswer.unparsedAnswer);
 
   if (flags.asJson) {
     console.log(JSON.stringify(projectReport, null, 2));
@@ -59,7 +59,8 @@ export async function runProjects(
   );
 }
 
-// Quitting closes the hold socket, and the hold stops before the next move.
+// Quitting closes the socket, and the background process stops before the next
+// move.
 function pauseFiling(): void {
   process.stderr.write(
     "Pausing. The chat being moved finishes, then filing stops. Run it again to continue.\n",
@@ -138,15 +139,17 @@ export function pickProjectCommand(
   throw new Error("Use list, create, rename, or file.");
 }
 
-function pickProjectReport(heldReport: unknown): ProjectReport {
-  if (typeof heldReport != "object" || heldReport == null) {
-    throw new Error("Chrome hold returned an unexpected project report.");
+function pickProjectReport(unparsedReport: unknown): ProjectReport {
+  if (typeof unparsedReport != "object" || unparsedReport == null) {
+    throw new Error(
+      "Background Chrome process returned an unexpected project report.",
+    );
   }
 
-  const projects = Reflect.get(heldReport, "projects");
-  const filedChats = Reflect.get(heldReport, "matches");
-  const skipped = Reflect.get(heldReport, "skipped");
-  const moved = Reflect.get(heldReport, "moved");
+  const projects = Reflect.get(unparsedReport, "projects");
+  const filedChats = Reflect.get(unparsedReport, "matches");
+  const skipped = Reflect.get(unparsedReport, "skipped");
+  const moved = Reflect.get(unparsedReport, "moved");
   const unexpected =
     Array.isArray(projects) == false ||
     Array.isArray(filedChats) == false ||
@@ -154,7 +157,9 @@ function pickProjectReport(heldReport: unknown): ProjectReport {
     Array.isArray(moved) == false;
 
   if (unexpected) {
-    throw new Error("Chrome hold returned an unexpected project report.");
+    throw new Error(
+      "Background Chrome process returned an unexpected project report.",
+    );
   }
 
   const projectReport: ProjectReport = {
@@ -163,7 +168,7 @@ function pickProjectReport(heldReport: unknown): ProjectReport {
     skipped: skipped.map(pickSkip),
     moved: moved.map(pickChatFiling),
   };
-  const notice = Reflect.get(heldReport, "notice");
+  const notice = Reflect.get(unparsedReport, "notice");
 
   if (typeof notice == "string") {
     projectReport.notice = notice;
@@ -172,39 +177,43 @@ function pickProjectReport(heldReport: unknown): ProjectReport {
   return projectReport;
 }
 
-function pickProject(heldProject: unknown): ChatProject {
-  const id = pickField(heldProject, "id");
-  const projectName = pickField(heldProject, "name");
+function pickProject(unparsedProject: unknown): ChatProject {
+  const id = pickField(unparsedProject, "id");
+  const projectName = pickField(unparsedProject, "name");
 
   return { id, name: projectName };
 }
 
-function pickChatFiling(heldFiling: unknown): ChatFiling {
+function pickChatFiling(unparsedFiling: unknown): ChatFiling {
   return {
-    chatId: pickField(heldFiling, "chatId"),
-    title: pickField(heldFiling, "title"),
-    projectId: pickField(heldFiling, "projectId"),
-    projectName: pickField(heldFiling, "projectName"),
+    chatId: pickField(unparsedFiling, "chatId"),
+    title: pickField(unparsedFiling, "title"),
+    projectId: pickField(unparsedFiling, "projectId"),
+    projectName: pickField(unparsedFiling, "projectName"),
   };
 }
 
-function pickSkip(heldSkip: unknown): FileSkip {
+function pickSkip(unparsedSkip: unknown): FileSkip {
   return {
-    chatId: pickField(heldSkip, "chatId"),
-    title: pickField(heldSkip, "title"),
-    reason: pickField(heldSkip, "reason"),
+    chatId: pickField(unparsedSkip, "chatId"),
+    title: pickField(unparsedSkip, "title"),
+    reason: pickField(unparsedSkip, "reason"),
   };
 }
 
-function pickField(heldObject: unknown, key: string): string {
-  if (typeof heldObject != "object" || heldObject == null) {
-    throw new Error("Chrome hold returned an unexpected project report.");
+function pickField(unparsedFields: unknown, key: string): string {
+  if (typeof unparsedFields != "object" || unparsedFields == null) {
+    throw new Error(
+      "Background Chrome process returned an unexpected project report.",
+    );
   }
 
-  const field = Reflect.get(heldObject, key);
+  const field = Reflect.get(unparsedFields, key);
 
   if (typeof field != "string") {
-    throw new Error("Chrome hold returned an unexpected project report.");
+    throw new Error(
+      "Background Chrome process returned an unexpected project report.",
+    );
   }
 
   return field;

@@ -1,22 +1,22 @@
-// Asks each task in one list through the same Chrome hold as ask.
-// Tasks run at the same time, at most four at once. A new ChatGPT task gets
-// its own tab, so up to three ChatGPT chats can reply at once; other tasks for
-// the same site wait their turn in the hold. With --detach, each ChatGPT task
-// is only sent, and its conversation id prints. Answers print as a JSON array
-// in list order. With --out <folder>, each answer is saved as <label>.md and
-// only a short summary of each task prints.
+// Asks each task in one list through the same background Chrome process as ask.
+// Tasks run at the same time, at most four at once. A new ChatGPT task gets its
+// own tab, so up to three ChatGPT chats can reply at once; other tasks for the
+// same site wait their turn in the background process. With --detach, each
+// ChatGPT task is only sent, and its conversation id prints. Answers print as a
+// JSON array in list order. With --out <folder>, each answer is saved as
+// <label>.md and only a short summary of each task prints.
 
 import type { Stats } from "node:fs";
 import { lstat, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import type { AskRequest } from "@/background-chrome/call.ts";
+import {
+  askBackgroundChrome,
+  askBackgroundChromeDetached,
+} from "@/background-chrome/send-call.ts";
+import { startBackgroundChromeIfClosed } from "@/background-chrome/start-process.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
-import {
-  askDetachedThroughChromeHold,
-  askThroughChromeHold,
-  startChromeHoldIfClosed,
-} from "@/chrome-hold/chrome-hold.ts";
-import type { HeldAsk } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { createPrivateFolder } from "@/common/private-folder.ts";
@@ -26,7 +26,7 @@ import type { ChatSite } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { CliOptionValues } from "../parse-args.ts";
-import { createHeldAsk, pickTimeout } from "./ask.ts";
+import { createAskRequest, pickTimeout } from "./ask.ts";
 
 export interface AskManyTask {
   label: string | null;
@@ -109,8 +109,8 @@ export async function runAskMany(
 
   const settings = await getSettings(flags);
 
-  function createTaskAsk(task: AskManyTask): HeldAsk {
-    const heldAsk = createHeldAsk(
+  function createTaskAsk(task: AskManyTask): AskRequest {
+    const askRequest = createAskRequest(
       settings,
       task.prompt,
       timeoutMs,
@@ -120,9 +120,9 @@ export async function runAskMany(
     );
 
     if (isDetached) {
-      heldAsk.limits.detach = true;
+      askRequest.limits.detach = true;
 
-      return heldAsk;
+      return askRequest;
     }
 
     // Only a new chat can reply in its own tab: an open chat lives in the
@@ -130,27 +130,27 @@ export async function runAskMany(
     const repliesInOwnTab = task.provider == "chatgpt" && task.startNew;
 
     if (repliesInOwnTab) {
-      heldAsk.limits.separateTab = true;
+      askRequest.limits.separateTab = true;
     }
 
-    return heldAsk;
+    return askRequest;
   }
 
   async function askOne(task: AskManyTask): Promise<ChatReply> {
-    const holdAnswer = await askThroughChromeHold(
+    const chromeAnswer = await askBackgroundChrome(
       createTaskAsk(task),
       undefined,
       task.provider,
     );
 
-    return holdAnswer.reply;
+    return chromeAnswer.reply;
   }
 
   async function sendOne(task: AskManyTask): Promise<DetachedAsk> {
-    return await askDetachedThroughChromeHold(createTaskAsk(task));
+    return await askBackgroundChromeDetached(createTaskAsk(task));
   }
 
-  await startChromeHoldIfClosed();
+  await startBackgroundChromeIfClosed();
 
   let answers: AskManyAnswer[] | DetachedTaskAnswer[];
 

@@ -42,7 +42,7 @@ export class SteppedDotClock implements ReplyClock {
   currentTime = testStartTime;
   readonly pauses: number[] = [];
   // While a gate is set, a pause waits for it. A test uses it to look at the
-  // hold's answers in the middle of a task.
+  // background process's answers in the middle of a task.
   pauseGate: Promise<void> | null = null;
   // Told of every pause, so a test can see what the page was doing during it.
   onPause: (() => void) | null = null;

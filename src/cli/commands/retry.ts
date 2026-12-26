@@ -1,10 +1,10 @@
 // Runs the retry command: clicks ChatGPT's Retry button on a failed reply and
 // prints the new answer the same way ask does.
 
+import type { RetryRequest } from "@/background-chrome/call.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { retryInBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import { retryThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { RetryRequest } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
@@ -23,7 +23,7 @@ export async function runRetry(
   const settings = await getSettings(flags);
   const call: RetryRequest = {
     kind: "retry",
-    address: pickHoldAddress(settings, "chatgpt"),
+    address: pickChromeAddress(settings, "chatgpt"),
     query: conversationId,
   };
 
@@ -36,9 +36,9 @@ export async function runRetry(
   waitingDots.start();
 
   try {
-    const holdAnswer = await retryThroughChromeHold(call);
+    const chromeAnswer = await retryInBackgroundChrome(call);
 
-    console.log(JSON.stringify(holdAnswer.reply, null, 2));
+    console.log(JSON.stringify(chromeAnswer.reply, null, 2));
   } finally {
     waitingDots.stop();
   }

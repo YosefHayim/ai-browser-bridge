@@ -447,8 +447,8 @@ describe("isChatGptConversationTab", () => {
 });
 
 describe("pickReplyStatus", () => {
-  test("reads every status the Chrome hold sends", () => {
-    const heldStatuses = [
+  test("reads every status the background Chrome process sends", () => {
+    const unparsedStatuses = [
       { kind: "pending", canSeeFailure: false },
       { kind: "done", answer: "Hello there." },
       { kind: "failed", error: "ChatGPT failed to reply: Busy." },
@@ -459,8 +459,8 @@ describe("pickReplyStatus", () => {
       { kind: "session-refused", httpStatus: 403 },
     ];
 
-    for (const heldStatus of heldStatuses) {
-      expect(pickReplyStatus(heldStatus)).toEqual(heldStatus);
+    for (const unparsedStatus of unparsedStatuses) {
+      expect(pickReplyStatus(unparsedStatus)).toEqual(unparsedStatus);
     }
   });
 
@@ -478,7 +478,7 @@ describe("pickReplyStatus", () => {
 
     for (const unreadableStatus of unreadableStatuses) {
       expect(() => pickReplyStatus(unreadableStatus)).toThrow(
-        "Chrome hold sent a wait status it could not read.",
+        "Background Chrome process sent a wait status it could not read.",
       );
     }
   });

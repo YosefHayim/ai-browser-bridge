@@ -214,7 +214,9 @@ describe("waitForReply when reads fail", () => {
       readCount += 1;
 
       if (readCount <= failureCount) {
-        throw new Error(`Chrome hold closed before a reply (${readCount}).`);
+        throw new Error(
+          `Background Chrome process closed before a reply (${readCount}).`,
+        );
       }
 
       return done;
@@ -236,7 +238,7 @@ describe("waitForReply when reads fail", () => {
 
     await expect(
       waitForReply(createFailingReader(5), 600_000, new SteppedClock()),
-    ).rejects.toThrow("Chrome hold closed before a reply (5).");
+    ).rejects.toThrow("Background Chrome process closed before a reply (5).");
   });
 
   test("counts only failed reads in a row", async () => {
@@ -259,7 +261,9 @@ describe("waitForReply when reads fail", () => {
         return Promise.resolve(busy);
       }
 
-      return Promise.reject(new Error("Chrome hold closed before a reply."));
+      return Promise.reject(
+        new Error("Background Chrome process closed before a reply."),
+      );
     }
 
     await expect(

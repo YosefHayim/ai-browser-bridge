@@ -1,4 +1,5 @@
-// Checks that desk words become the ChatGPT action the hold will run.
+// Checks that desk words become the ChatGPT action the background process will
+// run.
 
 import { describe, expect, test } from "vitest";
 import { pickChatDeskAction } from "./chat-desk.ts";

@@ -158,18 +158,18 @@ describe("listImageFileNames", () => {
 
 describe("pickSavedFilePaths", () => {
   test("orders the saved paths by the requested image ids", () => {
-    const heldMessage = [
+    const unparsedAnswer = [
       { id: "image-2", filePath: "/out/image-2.png" },
       { id: "image-1", filePath: "/out/image-1.webp" },
     ];
 
-    expect(pickSavedFilePaths(heldMessage, ["image-1", "image-2"])).toEqual([
+    expect(pickSavedFilePaths(unparsedAnswer, ["image-1", "image-2"])).toEqual([
       "/out/image-1.webp",
       "/out/image-2.png",
     ]);
   });
 
-  test("fails when the hold did not save a requested image", () => {
+  test("fails when the background process did not save a requested image", () => {
     expect(() => pickSavedFilePaths(null, ["image-1"])).toThrow(
       "ChatGPT did not save image-1.",
     );

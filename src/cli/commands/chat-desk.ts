@@ -1,14 +1,14 @@
-// Runs a ChatGPT desk action through the shared Chrome hold.
+// Runs a ChatGPT desk action through the shared background Chrome process.
 // Projects, conversations, tasks, files, rewind, and the connector each map onto one desk verb.
 
-import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
-import { describeHoldAnswer } from "./print-held.ts";
+import { describeAnswer } from "./print-answer.ts";
 
 export async function runTasks(
   flags: CliOptionValues,
@@ -41,15 +41,15 @@ export async function runConnector(
   if (isCustomConnector) {
     const setup = pickSetupConnectorWords(positionals);
     const settings = await getSettings(flags);
-    const holdAnswer = await callThroughChromeHold({
+    const chromeAnswer = await callBackgroundChrome({
       kind: "desk",
-      address: pickHoldAddress(settings, providerName),
+      address: pickChromeAddress(settings, providerName),
       deskWords: ["setup-connector", ...setup.nameWords],
       connectorUrl: setup.connectorUrl,
     });
 
     process.stdout.write(
-      describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
+      describeAnswer(chromeAnswer.unparsedAnswer, flags.asJson),
     );
 
     return;
@@ -73,14 +73,14 @@ export async function runDesk(
   pickChatDeskAction(deskWords);
 
   const settings = await getSettings(flags);
-  const holdAnswer = await callThroughChromeHold({
+  const chromeAnswer = await callBackgroundChrome({
     kind: "desk",
-    address: pickHoldAddress(settings, flags.provider),
+    address: pickChromeAddress(settings, flags.provider),
     deskWords,
   });
 
   process.stdout.write(
-    describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
+    describeAnswer(chromeAnswer.unparsedAnswer, flags.asJson),
   );
 }
 

@@ -1,8 +1,8 @@
 // The bridge sends to Dot by typing into the page's own message box and
-// pressing Send, so the page passes its own anti-bot checks. No code that
-// talks to ChatGPT or to Dot may call, copy or mention those checks. That is
-// the provider folder, the chat folder that runs a Dot task, and the Chrome
-// hold folder that runs the Dot queue.
+// pressing Send, so the page passes its own anti-bot checks. No code that talks
+// to ChatGPT or to Dot may call, copy or mention those checks. That is the
+// provider folder, the chat folder that runs a Dot task, and the
+// background-chrome folder that runs the Dot queue, with their subfolders.
 
 import { readdir, readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -11,11 +11,11 @@ import { describe, expect, test } from "vitest";
 const watchedFolders = [
   fileURLToPath(new URL("./", import.meta.url)),
   fileURLToPath(new URL("../../chat/", import.meta.url)),
-  fileURLToPath(new URL("../../chrome-hold/", import.meta.url)),
+  fileURLToPath(new URL("../../background-chrome/", import.meta.url)),
 ];
 
 async function listSourceNames(folder: string): Promise<string[]> {
-  const fileNames = await readdir(folder);
+  const fileNames = await readdir(folder, { recursive: true });
 
   return fileNames.filter(function isSourceFile(fileName) {
     return fileName.endsWith(".ts") && fileName.endsWith(".test.ts") == false;

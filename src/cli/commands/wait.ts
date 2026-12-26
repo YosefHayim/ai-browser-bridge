@@ -1,9 +1,10 @@
-// Runs the wait command: asks the Chrome hold again and again where a ChatGPT
-// reply stands, and ends when the reply is done, has failed, or time runs out.
+// Runs the wait command: asks the background Chrome process again and again
+// where a ChatGPT reply stands, and ends when the reply is done, has failed, or
+// time runs out.
 
-import { getReplyStatusThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
-import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { ReplyStatusRequest } from "@/chrome-hold/hold-call.ts";
+import type { ReplyStatusRequest } from "@/background-chrome/call.ts";
+import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { getReplyStatusFromBackgroundChrome } from "@/background-chrome/send-call.ts";
 import {
   type FinishedReply,
   pickAnswerPath,
@@ -33,8 +34,9 @@ const firstBusyPauseMilliseconds = 5_000;
 const longestBusyPauseMilliseconds = 60_000;
 // ChatGPT may take a moment to save a chat that was just sent.
 const missingGraceMilliseconds = 60_000;
-// A read that throws, as when the Chrome hold restarts, is tried again like a
-// busy one. This many failed reads in a row end the wait with the last error.
+// A read that throws, as when the background Chrome process restarts, is tried
+// again like a busy one. This many failed reads in a row end the wait with the
+// last error.
 const longestReadFailureStreak = 5;
 
 const failedReplyExitCode = 2;
@@ -162,8 +164,9 @@ export async function waitForReply(
   }
 }
 
-// One read may hang while the hold is busy with another call, so it races the
-// time left. Null means time ran out first; the losing side is stopped.
+// One read may hang while the background process is busy with another call, so
+// it races the time left. Null means time ran out first; the losing side is
+// stopped.
 async function getReplyStatusBeforeDeadline(
   getReplyStatus: ReplyStatusReader,
   timeLeft: number,
@@ -218,12 +221,12 @@ export async function runWait(
   const settings = await getSettings(flags);
   const statusCall: ReplyStatusRequest = {
     kind: "reply-status",
-    address: pickHoldAddress(settings, "chatgpt"),
+    address: pickChromeAddress(settings, "chatgpt"),
     query: conversationId,
   };
 
   function getConversationReplyStatus(stopSignal: AbortSignal) {
-    return getReplyStatusThroughChromeHold(statusCall, stopSignal);
+    return getReplyStatusFromBackgroundChrome(statusCall, stopSignal);
   }
 
   let waitEnding: WaitEnding;
