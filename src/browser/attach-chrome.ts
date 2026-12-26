@@ -267,16 +267,21 @@ async function openTab({
   }
 
   const browserSession = await browser.newBrowserCDPSession();
-  const openedPage = signedInProfile.waitForEvent("page");
 
-  await browserSession.send("Target.createTarget", {
-    url: "about:blank",
-    newWindow: true,
-    background: true,
-  });
+  // Waiting for both together also ends the wait for a Chrome that never
+  // answers, so the asks behind this one can go on.
+  const [openedPage] = await Promise.all([
+    signedInProfile.waitForEvent("page"),
+    browserSession.send("Target.createTarget", {
+      url: "about:blank",
+      newWindow: true,
+      background: true,
+    }),
+  ]);
+
   await browserSession.detach();
 
-  return await openedPage;
+  return openedPage;
 }
 
 function isHomeAddress(tabUrl: string, homeUrl: string): boolean {

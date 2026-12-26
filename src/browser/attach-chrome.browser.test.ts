@@ -1,15 +1,16 @@
-// Opens tabs for several sites at once in a headless Chrome, the way
-// "bridge ask-many" does. The test skips when Chrome is not installed.
+// Opens tabs for several sites at once, the way "bridge ask-many" does. The
+// test in a real headless Chrome skips when Chrome is not installed.
 
-import { type ChildProcess, spawn } from "node:child_process";
-import { once } from "node:events";
+import { spawn } from "node:child_process";
+import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { createServer, type Server } from "node:http";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { setTimeout as pause } from "node:timers/promises";
+import { type Browser, chromium } from "playwright-core";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { PlaywrightChromeController } from "./attach-chrome.ts";
 import { listChromeExecutablePaths } from "./chrome-doctor.ts";
 
@@ -34,81 +35,148 @@ async function waitForDebugAddress(profileFolder: string): Promise<string> {
       }
     }
 
-    await setTimeout(100);
+    await pause(100);
   }
 
   throw new Error("Chrome did not open its debugging port.");
 }
 
-describe.skipIf(chromePath == null)("asks to several sites at once", () => {
-  let controller: PlaywrightChromeController;
-  let chrome: ChildProcess;
-  let profileFolder: string;
-  let siteServer: Server;
-  let sitePort = 0;
+async function openTestChrome(): Promise<PlaywrightChromeController> {
+  if (chromePath == null) {
+    throw new Error("Chrome is not installed.");
+  }
 
-  beforeAll(async () => {
-    if (chromePath == null) {
-      throw new Error("Chrome is not installed.");
-    }
+  const profileFolder = await mkdtemp(join(tmpdir(), "bridge-tabs-profile-"));
+  const chrome = spawn(chromePath, [
+    "--headless=new",
+    "--remote-debugging-port=0",
+    "--no-first-run",
+    `--user-data-dir=${profileFolder}`,
+    "about:blank",
+  ]);
 
-    // A site takes a moment to answer, so the four openings overlap.
-    siteServer = createServer(async function answerSlowly(_visit, page) {
-      await setTimeout(200);
-      page.end("<title>A chat site</title>");
-    });
-    siteServer.listen(0, "127.0.0.1");
-    await once(siteServer, "listening");
-
-    const siteAddress = siteServer.address();
-
-    if (siteAddress == null || typeof siteAddress == "string") {
-      throw new Error("The test site has no port.");
-    }
-
-    sitePort = siteAddress.port;
-    profileFolder = await mkdtemp(join(tmpdir(), "bridge-tabs-profile-"));
-    chrome = spawn(chromePath, [
-      "--headless=new",
-      "--remote-debugging-port=0",
-      "--no-first-run",
-      `--user-data-dir=${profileFolder}`,
-      "about:blank",
-    ]);
-
-    const endpoint = await waitForDebugAddress(profileFolder);
-
-    controller = await PlaywrightChromeController.connect({ cdpUrl: endpoint });
-  }, 60_000);
-
-  afterAll(async () => {
+  onTestFinished(async function closeTestChrome() {
     const chromeExit = once(chrome, "exit");
 
-    await controller.disconnect();
     chrome.kill();
     await chromeExit;
-    siteServer.closeAllConnections();
-    siteServer.close();
     await rm(profileFolder, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  test("every site gets a tab of its own", async () => {
-    const siteAddresses = ["claude", "gemini", "grok", "deepseek"].map(
-      function getSiteAddress(siteName) {
-        return `http://${siteName}.localhost:${sitePort}/`;
-      },
-    );
+  const endpoint = await waitForDebugAddress(profileFolder);
 
-    const tabs = await Promise.all(
-      siteAddresses.map(function openSite(siteAddress) {
-        return controller.openPage(siteAddress);
-      }),
-    );
+  return await PlaywrightChromeController.connect({ cdpUrl: endpoint });
+}
 
-    const openedAddresses = tabs.map(function getTabAddress(tab) {
-      return tab.url();
+// A site takes a moment to answer, so openings that start together overlap.
+async function startSlowSite(): Promise<number> {
+  const siteServer = createServer(async function answerSlowly(_visit, page) {
+    await pause(200);
+    page.end("<title>A chat site</title>");
+  });
+
+  onTestFinished(function closeSite() {
+    siteServer.closeAllConnections();
+    siteServer.close();
+  });
+
+  siteServer.listen(0, "127.0.0.1");
+  await once(siteServer, "listening");
+
+  const siteAddress = siteServer.address();
+
+  if (siteAddress == null || typeof siteAddress == "string") {
+    throw new Error("The test site has no port.");
+  }
+
+  return siteAddress.port;
+}
+
+// Stands in for a Chrome that refuses its first new tab and opens the next one.
+class RefusingChrome extends EventEmitter {
+  private hasRefusedTab = false;
+
+  contexts() {
+    return [this];
+  }
+
+  pages() {
+    return [];
+  }
+
+  async waitForEvent(): Promise<unknown> {
+    const nextTab = once(this, "page");
+    const tooLate = pause(50).then(function stopWaiting() {
+      throw new Error("No tab opened in time.");
     });
+    const [openedTab] = await Promise.race([nextTab, tooLate]);
 
-    expect(openedAddresses).toEqual(siteAddresses);
+    return openedTab;
+  }
+
+  async newBrowserCDPSession() {
+    return this;
+  }
+
+  async send(): Promise<void> {
+    if (this.hasRefusedTab == false) {
+      this.hasRefusedTab = true;
+      throw new Error("Chrome refused the tab.");
+    }
+
+    this.emit("page", { async goto() {} });
+  }
+
+  async detach() {}
+}
+
+describe("asks to several sites at once", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test.skipIf(chromePath == null)(
+    "every site gets a tab of its own",
+    async () => {
+      const sitePort = await startSlowSite();
+      const controller = await openTestChrome();
+      const siteAddresses = ["claude", "gemini", "grok", "deepseek"].map(
+        function getSiteAddress(siteName) {
+          return `http://${siteName}.localhost:${sitePort}/`;
+        },
+      );
+
+      const tabs = await Promise.all(
+        siteAddresses.map(function openSite(siteAddress) {
+          return controller.openPage(siteAddress);
+        }),
+      );
+
+      const openedAddresses = tabs.map(function getTabAddress(tab) {
+        return tab.url();
+      });
+
+      expect(openedAddresses).toEqual(siteAddresses);
+    },
+    60_000,
+  );
+
+  test("one site whose tab fails to open does not stop the next site", async () => {
+    vi.spyOn(chromium, "connectOverCDP").mockResolvedValue(
+      new RefusingChrome() as unknown as Browser,
+    );
+
+    const controller = await PlaywrightChromeController.connect({});
+    const [claudeTab, geminiTab] = await Promise.allSettled([
+      controller.openPage("https://claude.ai/"),
+      controller.openPage("https://gemini.google.com/"),
+    ]);
+
+    // Long enough for the refused tab's own wait to end. An error that nobody
+    // catches there would stop the background process, and it fails this test.
+    await pause(100);
+
+    expect(claudeTab.status).toBe("rejected");
+    expect(geminiTab.status).toBe("fulfilled");
   });
 });

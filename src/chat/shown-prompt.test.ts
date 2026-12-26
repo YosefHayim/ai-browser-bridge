@@ -103,6 +103,34 @@ A \\*escaped\\* star, a ~~struck~~ word and a bare https://example.com/a_b.`;
     expect(isPromptShown(shownTurn, sentLine)).toBe(false);
   });
 
+  test.each([
+    ["> Terms\n> ---\n> Pay in 30 days", "Terms\nPay in 30 days"],
+    ["> ```ts\n> const answer = 1;\n> ```", "const answer = 1;"],
+    [
+      "See <https://example.com/plan> today",
+      "See https://example.com/plan today",
+    ],
+    [
+      "Explain ![the diagram](https://example.com/a.png)",
+      "Explain\nthe diagram",
+    ],
+    ["Read [Foo](https://example.com/Foo_(bar)) today", "Read Foo today"],
+  ])("finds %j on a page that shows it formatted", (sentPrompt, shownTurn) => {
+    expect(isPromptShown(shownTurn, sentPrompt)).toBe(true);
+  });
+
+  test.each(["---", "[]", "https://"])(
+    "finds the prompt %s, which has only marks",
+    (sentPrompt) => {
+      expect(isPromptShown(`You said ${sentPrompt}`, sentPrompt)).toBe(true);
+      expect(isPromptShown("You said hello", sentPrompt)).toBe(false);
+    },
+  );
+
+  test("refuses an empty prompt", () => {
+    expect(isPromptShown("You said hello", " \n ")).toBe(false);
+  });
+
   test("refuses a prompt that is only lines and table borders", () => {
     expect(isPromptShown("Any earlier --- prompt.", "---\n|---|---|")).toBe(
       false,

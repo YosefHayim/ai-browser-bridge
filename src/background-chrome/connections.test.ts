@@ -1,3 +1,4 @@
+import { setTimeout } from "node:timers/promises";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import type { ChromeAddress } from "@/background-chrome/call.ts";
 import {
@@ -137,6 +138,57 @@ describe("BackgroundChrome with more than one Chrome", () => {
     await chromes.useChrome({ cdpUrl: secondChrome });
 
     expect(chromes.connectedChromes).toHaveLength(3);
+  });
+});
+
+describe("Dot and an ask to ChatGPT at the same time", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Both start on ChatGPT's home page, so together they could take one tab.
+  test("the ask waits until Dot has its tab", async () => {
+    const steps: string[] = [];
+
+    class SlowDotChrome extends FakeChrome {
+      override async openSeparatePage(): Promise<ChromeTab> {
+        steps.push("Dot starts to open its tab");
+        await setTimeout(50);
+        steps.push("Dot is done");
+
+        throw new Error("The test stops Dot here.");
+      }
+
+      override async focusOpenPage(): Promise<ChromeTab | null> {
+        steps.push("the ask looks for its tab");
+
+        return null;
+      }
+    }
+
+    vi.spyOn(PlaywrightChromeController, "connect").mockResolvedValue(
+      new SlowDotChrome() as unknown as PlaywrightChromeController,
+    );
+
+    const backgroundChrome = new BackgroundChrome(
+      Object.create(DotQueueRunner.prototype),
+    );
+    const address = { cdpUrl: "http://127.0.0.1:9441" };
+
+    await Promise.allSettled([
+      backgroundChrome.openDotTab(address),
+      backgroundChrome.runCall({
+        kind: "retry",
+        address,
+        conversationId: "6a1f0c3e-1b2c-4d5e-8f90-123456789abc",
+      }),
+    ]);
+
+    expect(steps).toEqual([
+      "Dot starts to open its tab",
+      "Dot is done",
+      "the ask looks for its tab",
+    ]);
   });
 });
 

@@ -47,9 +47,8 @@ export function isPromptShown(shownTurn: string, prompt: string): boolean {
   const shownWords = getComparedWords(shownTurn);
   let searchFrom = 0;
 
-  // A prompt with no words to look for proves nothing about the page.
   if (promptWordings.length == 0) {
-    return false;
+    return areMarksShown(shownTurn, prompt);
   }
 
   for (const wording of promptWordings) {
@@ -65,6 +64,18 @@ export function isPromptShown(shownTurn: string, prompt: string): boolean {
   return true;
 }
 
+// A prompt such as "---" has no words, so its marks must show as they were sent.
+function areMarksShown(shownTurn: string, prompt: string): boolean {
+  const promptMarks = removeSpaces(prompt);
+
+  // An empty prompt proves nothing about the page.
+  if (promptMarks.length == 0) {
+    return false;
+  }
+
+  return removeSpaces(shownTurn).includes(promptMarks);
+}
+
 // The words that must show on the page: each prompt line, without the parts
 // that a formatted page hides. A line with a link gives one wording before the
 // link's address and one after it.
@@ -72,11 +83,14 @@ function listPromptWordings(prompt: string): string[] {
   const promptWordings: string[] = [];
 
   for (const promptLine of prompt.split("\n")) {
-    if (isLayoutLine(promptLine)) {
+    const unquotedLine = dropQuoteMarks(promptLine);
+
+    if (isLayoutLine(unquotedLine)) {
       continue;
     }
 
-    const lineWords = dropCheckbox(dropListMarker(dropQuoteMarks(promptLine)));
+    const lineWithoutMarker = dropListMarker(unquotedLine);
+    const lineWords = dropCheckbox(lineWithoutMarker);
 
     for (const wordsAroundAddress of splitAtLinkAddresses(lineWords)) {
       const wording = getComparedWords(wordsAroundAddress);
@@ -91,8 +105,11 @@ function listPromptWordings(prompt: string): string[] {
 }
 
 function getComparedWords(words: string): string {
-  // Duck.ai shows "https://example.com" as "example.com".
+  // Duck.ai shows "https://example.com" as "example.com", and other sites show
+  // "<https://example.com>" without its "<" and ">".
   const wordsWithoutScheme = words
+    .replaceAll("<https://", "")
+    .replaceAll("<http://", "")
     .replaceAll("https://", "")
     .replaceAll("http://", "");
   const plainWords = dropFormattingMarks(wordsWithoutScheme);
@@ -145,19 +162,42 @@ function dropCheckbox(lineWords: string): string {
 }
 
 // Pages show "[the plan](https://example.com) today" as "the plan today", so
-// this gives "[the plan" and " today".
+// this gives "[the plan" and " today". An image starts with "![", and some
+// pages keep its "!", so the words before it are a wording of their own.
 function splitAtLinkAddresses(lineWords: string): string[] {
   const [wordsBeforeLink = "", ...linkEndings] = lineWords.split("](");
-  const wordsAroundAddresses = [wordsBeforeLink];
+  const wordsAroundAddresses = wordsBeforeLink.split("![");
 
   for (const linkEnding of linkEndings) {
-    const addressEnd = linkEnding.indexOf(")");
-    const wordsAfterAddress = linkEnding.slice(addressEnd + 1);
+    const wordsAfterAddress = dropLinkAddress(linkEnding);
 
-    wordsAroundAddresses.push(wordsAfterAddress);
+    wordsAroundAddresses.push(...wordsAfterAddress.split("!["));
   }
 
   return wordsAroundAddresses;
+}
+
+// "https://example.com/Foo_(bar)) today" becomes " today". An address can hold
+// brackets of its own, so the link ends at the first ")" that closes none.
+function dropLinkAddress(linkEnding: string): string {
+  const characters = [...linkEnding];
+  let openBracketCount = 0;
+
+  for (const [position, character] of characters.entries()) {
+    if (character == "(") {
+      openBracketCount += 1;
+    }
+
+    if (character == ")" && openBracketCount == 0) {
+      return characters.slice(position + 1).join("");
+    }
+
+    if (character == ")") {
+      openBracketCount -= 1;
+    }
+  }
+
+  return linkEnding;
 }
 
 // Drops the marks a page turns into formatting: "*" and "_" for bold and
