@@ -11,6 +11,7 @@ import {
 import { dotTaskIdPattern } from "@/background-chrome/dot/queue.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { DotAnswer } from "@/chat/dot-answer.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import {
   pickAnswerPath,
   pickReplyNoticeTargets,
@@ -19,7 +20,6 @@ import {
 import { getSettings } from "@/cli/settings.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
 import type { ReplyStatus } from "@/providers/chatgpt/reply-status.ts";
-import type { CliOptionValues } from "../../parse-args.ts";
 import { pickTimeout } from "../ask/timeout.ts";
 import {
   type ReplyStatusReader,

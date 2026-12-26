@@ -5,11 +5,11 @@
 // failure, or on Ctrl+C. The transcript is saved after every reply, so Ctrl+C
 // keeps everything said up to the last finished reply.
 
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { pickAnswerPath } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
-import type { CliOptionValues } from "../../parse-args.ts";
 import { pickTimeout } from "../ask/timeout.ts";
 import {
   createRelaySideAsker,

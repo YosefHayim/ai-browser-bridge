@@ -2,10 +2,10 @@
 // limit. A plan that cannot work is refused here, before anything is sent.
 
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
+import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
 import { openNamedSite } from "@/providers/sites/open-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
-import type { CliOptionValues } from "../../parse-args.ts";
 
 // One site in the talk, and the model and reasoning its new chat starts with.
 export interface RelaySide {
