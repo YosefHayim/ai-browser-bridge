@@ -1,4 +1,4 @@
-// Lists, renames, deletes, extends, reuses and downloads Flow clips.
+// Lists, renames, deletes, reuses and downloads Flow clips, and adds them to a scene.
 
 import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
