@@ -3,13 +3,13 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { runProjectAction } from "@/providers/chatgpt/projects/run-action.ts";
 import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
 import {
   getConversationApiPath,
   requireConversationHttp,
 } from "./conversation-http.ts";
 import { parseMessageFields, pickStringField } from "./message-fields.ts";
-import { runProjectAction } from "./project-list.ts";
 
 export interface HistoryConversation {
   id: string;

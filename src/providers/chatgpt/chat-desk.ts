@@ -2,6 +2,7 @@
 // Each action calls the module that already does that work.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { deleteProject } from "@/providers/chatgpt/projects/delete.ts";
 import { clearComposerFiles } from "./attach-file.ts";
 import {
   archiveConversation,
@@ -10,7 +11,6 @@ import {
   renameConversation,
   searchConversationHistory,
 } from "./change-conversation.ts";
-import { deleteProject } from "./change-project.ts";
 import { turnOnChatConnector } from "./chat-connector.ts";
 import {
   type ConversationFilesRequest,

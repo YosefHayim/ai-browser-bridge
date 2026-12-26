@@ -10,11 +10,11 @@ import {
   type ChatFiling,
   type ChatProject,
   DEFAULT_CHAT_SCROLLS,
-  describeProjectReport,
   type FileSkip,
   type ProjectAction,
   type ProjectReport,
-} from "@/providers/chatgpt/project-list.ts";
+} from "@/providers/chatgpt/projects/action.ts";
+import { describeProjectReport } from "@/providers/chatgpt/projects/report.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { pickProjectDeleteWords, runDesk } from "./chat-desk.ts";
