@@ -3,6 +3,7 @@
 
 import type { Locator, Page, WebSocket } from "playwright-core";
 import { isBridgeChromeShown } from "./bridge-chrome.ts";
+import { saveNextDownload } from "./save-download.ts";
 
 // One frame the page received on a websocket. Playwright gives a string for a
 // text frame and a Buffer for a binary one.
@@ -35,6 +36,11 @@ export interface ChromeTab {
     socketHost: string,
     listener: (frame: WebSocketFrame) => void,
   ): StopListening;
+  // Runs startDownload, then saves the file Chrome downloads into the folder.
+  saveDownload?(
+    directory: string,
+    startDownload: () => Promise<void>,
+  ): Promise<string>;
   evaluate<Argument, Expected>(
     browserFunction: (argument: Argument) => Expected | Promise<Expected>,
     argument?: Argument,
@@ -284,6 +290,25 @@ export class PlaywrightTab implements ChromeTab {
 
       listenedSockets.clear();
     };
+  }
+
+  async saveDownload(
+    directory: string,
+    startDownload: () => Promise<void>,
+  ): Promise<string> {
+    const browser = this.page.context().browser();
+
+    if (browser == null) {
+      throw new Error("This Chrome connection cannot save a download.");
+    }
+
+    const chromeSession = await browser.newBrowserCDPSession();
+
+    try {
+      return await saveNextDownload(chromeSession, directory, startDownload);
+    } finally {
+      await chromeSession.detach();
+    }
   }
 
   async close(): Promise<void> {

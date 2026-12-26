@@ -16,7 +16,6 @@ import {
   pickFields,
   pickFilePaths,
   pickOptionalCdpUrl,
-  pickOptionalNumber,
   pickOptionalPort,
   pickOptionalString,
   pickOptionalWholeNumber,
@@ -32,10 +31,8 @@ import {
   type ProjectAction,
   type ProjectEdit,
 } from "@/providers/chatgpt/projects/action.ts";
-import {
-  type DesignActionExtras,
-  pickDesignAction,
-} from "@/providers/design/design-action.ts";
+import type { DesignTurn } from "@/providers/design/action.ts";
+import { pickDesignAction } from "@/providers/design/parse-action.ts";
 import { pickFlowAction } from "@/providers/flow/parse-action.ts";
 
 export function parseBackgroundChromeCall(
@@ -137,7 +134,7 @@ export function parseBackgroundChromeCall(
       address,
       designAction: pickDesignAction(
         pickWordList(callFields, "designWords"),
-        pickDesignExtras(callFields),
+        pickDesignTurn(callFields),
       ),
     };
   }
@@ -279,44 +276,30 @@ function pickWordList(fields: Record<string, unknown>, key: string): string[] {
   return words;
 }
 
-function pickDesignExtras(fields: Record<string, unknown>): DesignActionExtras {
-  const extras: DesignActionExtras = {};
-  const designPrompt = pickOptionalString(fields, "designPrompt");
-  const designEffort = pickOptionalString(fields, "designEffort");
+function pickDesignTurn(fields: Record<string, unknown>): DesignTurn {
+  const turn: DesignTurn = {};
+  const model = pickOptionalString(fields, "designModel");
+  const reasoning = pickOptionalString(fields, "designReasoning");
   const filePaths = pickFilePaths(fields);
+  const replyTimeoutMs = pickOptionalWholeNumber(fields, "replyTimeoutMs");
 
-  const designTemplate = pickOptionalString(fields, "designTemplate");
-  const designConversation = pickOptionalString(fields, "designConversation");
-  const designWaitMilliseconds = pickOptionalNumber(
-    fields,
-    "designWaitMilliseconds",
-  );
-
-  if (designPrompt != null) {
-    extras.prompt = designPrompt;
+  if (model != null) {
+    turn.model = model;
   }
 
-  if (designEffort != null) {
-    extras.effort = designEffort;
+  if (reasoning != null) {
+    turn.reasoning = reasoning;
   }
 
   if (filePaths != null) {
-    extras.filePaths = filePaths;
+    turn.filePaths = filePaths;
   }
 
-  if (designTemplate != null && designTemplate.length > 0) {
-    extras.template = designTemplate;
+  if (replyTimeoutMs != null) {
+    turn.replyTimeoutMs = replyTimeoutMs;
   }
 
-  if (designConversation != null && designConversation.length > 0) {
-    extras.conversationId = designConversation;
-  }
-
-  if (designWaitMilliseconds != null) {
-    extras.waitMilliseconds = designWaitMilliseconds;
-  }
-
-  return extras;
+  return turn;
 }
 
 function pickProjectAction(unparsedAction: unknown): ProjectAction {

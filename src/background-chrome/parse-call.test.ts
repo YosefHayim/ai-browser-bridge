@@ -75,16 +75,24 @@ describe("parseBackgroundChromeCall", () => {
       JSON.stringify({
         kind: "design",
         designWords: ["create", "Board"],
-        designPrompt: "Make a board",
+        designModel: "Sonnet",
+        designReasoning: "Low",
+        filePaths: ["/tmp/sketch.png"],
+        replyTimeoutMs: 60_000,
       }),
     );
 
     expect(desk).toHaveProperty("deskAction", { name: "list-loose" });
     expect(studio).toHaveProperty("flowAction", { name: "list-clips" });
     expect(canvas).toHaveProperty("designAction", {
-      verb: "create",
-      projectName: "Board",
-      prompt: "Make a board",
+      name: "create",
+      prompt: "Board",
+      turn: {
+        model: "Sonnet",
+        reasoning: "Low",
+        filePaths: ["/tmp/sketch.png"],
+        replyTimeoutMs: 60_000,
+      },
     });
   });
 });

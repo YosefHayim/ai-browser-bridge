@@ -14,6 +14,8 @@ export interface ListedChoiceMenu {
   openSelectors: readonly string[];
   selectedSelector?: string;
   choiceSelector: string;
+  // The row that opens the rest of the choices, such as "More models".
+  moreChoicesRow?: string;
   getNames: (choiceSelector: string) => string[];
   clickName: (listedClick: ListedModelClick) => boolean;
 }
@@ -215,27 +217,17 @@ export async function chooseListedModel(
     throw new Error(`Could not open the ${label} model list.`);
   }
 
-  // The menu paints after the click, and Gemini adds its other rows a moment
-  // after the first one. Read until the asked name shows, or the wait ends.
-  const readDeadline = Date.now() + 2_000;
-  const lockedChoiceName = `${choiceName.trim()}${LOCKED_CHOICE_SUFFIX}`;
-  let names = await page.evaluate(menu.getNames, menu.choiceSelector);
-  let choices = pickMenuNames(names);
+  let choices = await waitForListedName(page, menu, choiceName);
   let chosenName = pickListedMenuName(choices, choiceName);
-  let lockedName = pickListedMenuName(choices, lockedChoiceName);
+  let lockedName = pickLockedMenuName(choices, choiceName);
+  const isNameMissing = chosenName == null && lockedName == null;
 
-  while (Date.now() < readDeadline) {
-    const isAskedNameShown = chosenName != null || lockedName != null;
+  if (isNameMissing && menu.moreChoicesRow != null) {
+    await page.clickText(menu.moreChoicesRow);
 
-    if (isAskedNameShown) {
-      break;
-    }
-
-    await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
-    names = await page.evaluate(menu.getNames, menu.choiceSelector);
-    choices = pickMenuNames(names);
+    choices = await waitForListedName(page, menu, choiceName);
     chosenName = pickListedMenuName(choices, choiceName);
-    lockedName = pickListedMenuName(choices, lockedChoiceName);
+    lockedName = pickLockedMenuName(choices, choiceName);
   }
 
   const isChoiceListEmpty = choices.length == 0;
@@ -299,6 +291,36 @@ export async function chooseListedModel(
     label,
     menu.choiceSelector,
   );
+}
+
+// The menu paints after the click, and Gemini adds its other rows a moment
+// after the first one. Read until the asked name shows, or the wait ends.
+async function waitForListedName(
+  page: ChromeTab,
+  menu: ListedChoiceMenu,
+  choiceName: string,
+): Promise<string[]> {
+  const deadline = Date.now() + 2_000;
+
+  while (true) {
+    const names = await page.evaluate(menu.getNames, menu.choiceSelector);
+    const choices = pickMenuNames(names);
+    const isAskedNameShown =
+      pickListedMenuName(choices, choiceName) != null ||
+      pickLockedMenuName(choices, choiceName) != null;
+
+    if (isAskedNameShown || Date.now() >= deadline) {
+      return choices;
+    }
+
+    await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
+  }
+}
+
+function pickLockedMenuName(choices: readonly string[], choiceName: string) {
+  const lockedChoiceName = `${choiceName.trim()}${LOCKED_CHOICE_SUFFIX}`;
+
+  return pickListedMenuName(choices, lockedChoiceName);
 }
 
 const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;

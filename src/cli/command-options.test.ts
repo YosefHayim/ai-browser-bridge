@@ -81,7 +81,7 @@ describe("options a command does not use", () => {
     { words: ["ask-series", "list.json", "--research"], option: "--research" },
     { words: ["ask-series", "list.json", "--file", "a"], option: "--file" },
     { words: ["relay", "--to", "claude", "--model", "GPT"], option: "--model" },
-    { words: ["design", "download-zip", "p1", "--out", "a"], option: "--out" },
+    { words: ["design", "open", "d1", "--out", "a"], option: "--out" },
     { words: ["rewind", "--prompt", "again"], option: "--prompt" },
   ])("$words stops because of $option", ({ words, option }) => {
     expect(() => parseCli(words)).toThrow(
@@ -138,16 +138,16 @@ describe("options a command does not use", () => {
 describe("options a design action does not use", () => {
   test.each([
     {
-      words: ["conversation", "p1", "--conversation", "c1"],
-      refusal: "design conversation does not take --conversation.",
+      words: ["list", "--model", "Sonnet", "--reasoning", "Low"],
+      refusal: "design list does not take --model, --reasoning.",
     },
     {
-      words: ["send", "p1", "Hello", "--prompt", "Hi", "--effort", "High"],
-      refusal: "design send does not take --prompt, --effort.",
+      words: ["open", "d1", "--file", "a.png"],
+      refusal: "design open does not take --file.",
     },
     {
-      words: ["share", "p1", "link", "view", "--timeout", "5"],
-      refusal: "design share does not take --timeout.",
+      words: ["export", "d1", "pdf", "out", "--timeout", "5"],
+      refusal: "design export does not take --timeout.",
     },
   ])("$words stops before Chrome is used", async ({ words, refusal }) => {
     const command = parseCli(["design", ...words]);

@@ -1,5 +1,5 @@
 // Runs one Claude Design operation through the shared background Chrome
-// process. Design is not a chat site, so a chat provider is refused.
+// process. Design works only in Claude, so a chat provider is refused.
 
 import type { DesignRequest } from "@/background-chrome/call.ts";
 import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
@@ -7,34 +7,31 @@ import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
-import {
-  type DesignAction,
-  type DesignActionExtras,
-  pickDesignAction,
-} from "@/providers/design/design-action.ts";
+import type { DesignAction } from "@/providers/design/action.ts";
+import { pickDesignAction } from "@/providers/design/parse-action.ts";
+import { pickTimeout } from "./ask.ts";
 import { describeAnswer } from "./print-answer.ts";
+
+// export <design> <format> <folder>
+const EXPORT_FOLDER_POSITION = 3;
 
 export async function runDesignCommand(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const isProviderNamed = flags.provider != null && flags.provider.length > 0;
-
-  if (isProviderNamed) {
+  if (flags.provider != null) {
     throw new Error("Design does not take --provider.");
   }
 
-  const extras = pickDesignExtras(flags);
+  // Read the words here too, so a mistake stops before Chrome is used.
+  const action = pickDesignAction(positionals, {});
 
-  const action = pickDesignAction(positionals, extras);
+  refuseTurnFlags(action.name, flags);
 
-  refuseUnusedDesignFlags(action.verb, extras);
-
-  const verb = positionals[0];
   let designWords = positionals;
 
-  if (verb == "download-files" || verb == "download-zip") {
-    designWords = makeFolderWordAbsolute(positionals, 2);
+  if (action.name == "export") {
+    designWords = makeFolderWordAbsolute(positionals, EXPORT_FOLDER_POSITION);
   }
 
   const settings = await getSettings(flags);
@@ -43,29 +40,22 @@ export async function runDesignCommand(
     address: pickChromeAddress(settings),
     designWords,
   };
+  const replyTimeoutMs = pickTimeout(flags.timeout);
 
-  if (extras.prompt != null) {
-    call.designPrompt = extras.prompt;
+  if (flags.model != null) {
+    call.designModel = flags.model;
   }
 
-  if (extras.effort != null) {
-    call.designEffort = extras.effort;
+  if (flags.reasoning != null) {
+    call.designReasoning = flags.reasoning;
   }
 
-  if (extras.filePaths != null) {
-    call.filePaths = extras.filePaths;
+  if (flags.file != null) {
+    call.filePaths = flags.file;
   }
 
-  if (extras.template != null) {
-    call.designTemplate = extras.template;
-  }
-
-  if (extras.conversationId != null) {
-    call.designConversation = extras.conversationId;
-  }
-
-  if (extras.waitMilliseconds != null) {
-    call.designWaitMilliseconds = extras.waitMilliseconds;
+  if (replyTimeoutMs != null) {
+    call.replyTimeoutMs = replyTimeoutMs;
   }
 
   const chromeAnswer = await callBackgroundChrome(call);
@@ -75,113 +65,36 @@ export async function runDesignCommand(
   );
 }
 
-function refuseUnusedDesignFlags(
-  verb: DesignAction["verb"],
-  extras: DesignActionExtras,
+// Only create and send give Claude work to do, so only they take these flags.
+function refuseTurnFlags(
+  actionName: DesignAction["name"],
+  flags: CliOptionValues,
 ): void {
+  if (actionName == "create" || actionName == "send") {
+    return;
+  }
+
   const givenFlags: string[] = [];
 
-  if (extras.prompt != null) {
-    givenFlags.push("--prompt");
+  if (flags.model != null) {
+    givenFlags.push("--model");
   }
 
-  if (extras.effort != null) {
-    givenFlags.push("--effort");
-  }
-
-  if (extras.filePaths != null) {
-    givenFlags.push("--file");
-  }
-
-  if (extras.template != null) {
-    givenFlags.push("--template");
-  }
-
-  if (extras.conversationId != null) {
-    givenFlags.push("--conversation");
-  }
-
-  if (extras.waitMilliseconds != null) {
-    givenFlags.push("--timeout");
-  }
-
-  const usedFlags = listUsedDesignFlags(verb);
-  const unusedFlags = givenFlags.filter(function isUnused(flag) {
-    return usedFlags.includes(flag) == false;
-  });
-
-  if (unusedFlags.length > 0) {
-    throw new Error(
-      `design ${verb} does not take ${unusedFlags.join(", ")}. Nothing was done. Run bridge design --help.`,
-    );
-  }
-}
-
-function listUsedDesignFlags(verb: DesignAction["verb"]): string[] {
-  switch (verb) {
-    case "create":
-      return ["--prompt", "--template", "--file", "--timeout"];
-    case "send":
-      return ["--conversation", "--file", "--timeout"];
-    case "choose-model":
-      return ["--effort"];
-    case "put-files":
-      return ["--file"];
-    default:
-      return [];
-  }
-}
-
-function pickDesignExtras(flags: CliOptionValues): DesignActionExtras {
-  const extras: DesignActionExtras = {};
-  const isPromptSet = flags.prompt != null && flags.prompt.length > 0;
-  const isEffortSet = flags.effort != null && flags.effort.length > 0;
-
-  const isTemplateSet = flags.template != null && flags.template.length > 0;
-  const isConversationSet =
-    flags.conversation != null && flags.conversation.length > 0;
-
-  if (isPromptSet && flags.prompt != null) {
-    extras.prompt = flags.prompt;
-  }
-
-  if (isEffortSet && flags.effort != null) {
-    extras.effort = flags.effort;
+  if (flags.reasoning != null) {
+    givenFlags.push("--reasoning");
   }
 
   if (flags.file != null) {
-    extras.filePaths = flags.file;
+    givenFlags.push("--file");
   }
 
-  if (isTemplateSet && flags.template != null) {
-    extras.template = flags.template;
+  if (flags.timeout != null) {
+    givenFlags.push("--timeout");
   }
 
-  if (isConversationSet && flags.conversation != null) {
-    extras.conversationId = flags.conversation;
+  if (givenFlags.length > 0) {
+    throw new Error(
+      `design ${actionName} does not take ${givenFlags.join(", ")}. Nothing was done. Run bridge design --help.`,
+    );
   }
-
-  const waitMilliseconds = pickDesignWait(flags.timeout);
-
-  if (waitMilliseconds != null) {
-    extras.waitMilliseconds = waitMilliseconds;
-  }
-
-  return extras;
-}
-
-function pickDesignWait(timeout: string | undefined): number | null {
-  if (timeout == null || timeout.length == 0) {
-    return null;
-  }
-
-  const waitMilliseconds = Number(timeout);
-  const isWaitUnusable =
-    Number.isFinite(waitMilliseconds) == false || waitMilliseconds < 0;
-
-  if (isWaitUnusable) {
-    throw new Error("Pass a timeout in milliseconds.");
-  }
-
-  return waitMilliseconds;
 }

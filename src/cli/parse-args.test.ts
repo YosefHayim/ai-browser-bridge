@@ -97,7 +97,7 @@ describe("--dry-run", () => {
       ["projects", "create", "Bridge"],
       ["projects", "rename", "Bridge", "Desk"],
       ["conversations", "archive", "chat-1"],
-      ["design", "delete-project", "project-1"],
+      ["design", "send", "design-1", "Make it red"],
       ["flow", "delete-clip", "clip-1"],
       ["tasks", "create", "Digest", "tomorrow", "Send"],
     ];
@@ -175,12 +175,12 @@ describe("ask tools and project filing", () => {
     ]);
     const canvas = parseCli([
       "design",
-      "choose-model",
+      "create",
+      "A board",
+      "--model",
       "Opus",
-      "--effort",
+      "--reasoning",
       "high",
-      "--prompt",
-      "Make a board",
     ]);
     const tasks = parseCli(["tasks", "create", "Digest", "tomorrow", "Send"]);
 
@@ -188,12 +188,9 @@ describe("ask tools and project filing", () => {
     expect(studio.positionals).toEqual(["generate", "a", "wave"]);
     expect(studio.flags.file).toEqual(["/tmp/start.png"]);
     expect(canvas.command).toBe("design");
-    expect(canvas.flags.effort).toBe("high");
-    expect(canvas.flags.prompt).toBe("Make a board");
-    expect(
-      parseCli(["design", "create", "Deck", "--template", "Slides"]).flags
-        .template,
-    ).toBe("Slides");
+    expect(canvas.positionals).toEqual(["create", "A board"]);
+    expect(canvas.flags.model).toBe("Opus");
+    expect(canvas.flags.reasoning).toBe("high");
     expect(
       parseCli(["flow", "generate", "wave", "--out", "/tmp/clips"]).flags.out,
     ).toBe("/tmp/clips");

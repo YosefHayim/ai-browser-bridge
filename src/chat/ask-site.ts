@@ -24,6 +24,11 @@ export interface SiteAskSetup {
   provider: ChatSite;
 }
 
+interface OpenPageAskSetup {
+  page: ChromeTab;
+  provider: ChatSite;
+}
+
 export async function askSite(
   askServices: SiteAskSetup,
   askRequest: ChatAsk,
@@ -35,16 +40,17 @@ export async function askSite(
     );
   }
 
-  const label = askServices.provider.label;
-
-  refuseBrowserAskTarget(label, askServices.provider.id, target);
+  refuseBrowserAskTarget(
+    askServices.provider.label,
+    askServices.provider.id,
+    target,
+  );
 
   const startNew = askRequest.startNew == true;
-  const isNewChat = startNew;
   const homeUrl = askServices.provider.homeUrl;
   let page: ChromeTab;
 
-  if (isNewChat) {
+  if (startNew) {
     page = await askServices.browser.openPage(homeUrl);
   } else {
     page = await askServices.browser.findOrOpenPage(homeUrl);
@@ -62,6 +68,22 @@ export async function askSite(
 
   await askServices.provider.openConversation(page, conversationId, startNew);
 
+  return await askOnOpenPage(
+    { page, provider: askServices.provider },
+    askRequest,
+    target,
+  );
+}
+
+// Sends the prompt in the chat this page already shows, and waits for the reply.
+export async function askOnOpenPage(
+  askServices: OpenPageAskSetup,
+  askRequest: ChatAsk,
+  target?: AskTarget,
+): Promise<ChatReply> {
+  const page = askServices.page;
+  const label = askServices.provider.label;
+  const startNew = askRequest.startNew == true;
   const signedIn = await askServices.provider.isSignedIn(page);
 
   if (signedIn == false) {
@@ -169,7 +191,7 @@ export async function askSite(
 
   const conversationUrl = page.url();
 
-  if (isNewChat) {
+  if (startNew) {
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
   }
 

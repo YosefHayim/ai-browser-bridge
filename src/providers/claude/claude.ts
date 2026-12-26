@@ -96,6 +96,7 @@ export const claude = new BrowserChat({
     selectedSelector: '[data-testid="model-selector-dropdown"]',
     openSelectors: ['[data-testid="model-selector-dropdown"]'],
     choiceSelector: '[role="menuitem"], [role="menuitemradio"]',
+    moreChoicesRow: "More models",
     getNames: getListedModelNames,
     clickName: clickListedModel,
   },
