@@ -13,7 +13,7 @@ const sharedOptions = [
 ];
 
 const commandOptions: Record<CliCommandName, readonly string[]> = {
-  help: [],
+  help: ["help"],
   doctor: [],
   status: ["provider"],
   ask: [

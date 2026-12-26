@@ -15,7 +15,8 @@ vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
   };
 });
 
-const commandsWithOptions: CliCommandName[] = [
+const commandsInHelp: CliCommandName[] = [
+  "doctor",
   "status",
   "ask",
   "ask-many",
@@ -26,11 +27,15 @@ const commandsWithOptions: CliCommandName[] = [
   "retry",
   "wait",
   "dot",
+  "projects",
+  "tasks",
   "download",
+  "rewind",
   "connector",
   "flow",
   "design",
   "skill",
+  "chrome",
   "cache",
 ];
 
@@ -84,22 +89,32 @@ describe("options a command does not use", () => {
     );
   });
 
+  test.each([
+    ["help", "--help"],
+    ["help", "ask", "-h"],
+  ])("%s %s shows help", (...words) => {
+    expect(parseCli(words).command).toBe("help");
+  });
+
   test("names every option the command does not take", () => {
     expect(() =>
       parseCli(["ask-series", "list.json", "--search", "--mode", "agent"]),
     ).toThrow("bridge ask-series does not take --search, --mode.");
   });
 
-  test.each(commandsWithOptions)(
+  test.each(commandsInHelp)(
     "%s takes every option its help names",
     (commandName) => {
       for (const option of listOptionsInHelp(commandName)) {
-        expect(() => parseCli([commandName, option, "words"])).not.toThrow();
+        // "file" is the projects action that takes --dry-run.
+        const words = [commandName, "file", option, "words"];
+
+        expect(() => parseCli(words)).not.toThrow();
       }
     },
   );
 
-  test.each(commandsWithOptions)(
+  test.each(commandsInHelp)(
     "%s takes the options every command takes",
     (commandName) => {
       const words = [
