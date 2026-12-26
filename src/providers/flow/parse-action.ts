@@ -4,7 +4,6 @@ import type {
   FlowAction,
   FlowClipDelete,
   FlowClipDownload,
-  FlowClipExtend,
   FlowClipGenerate,
   FlowClipList,
   FlowClipRename,
@@ -16,6 +15,7 @@ import type {
   FlowProjectDelete,
   FlowProjectList,
   FlowProjectRename,
+  FlowSceneClip,
 } from "./action.ts";
 
 export function pickFlowAction(
@@ -40,8 +40,12 @@ export function pickFlowAction(
       return pickFlowClipRename(positionals);
     case "delete-clip":
       return pickFlowClipDelete(positionals);
+    case "add-to-scene":
+      return pickFlowSceneClip(positionals);
     case "extend":
-      return pickFlowExtend(positionals);
+      throw new Error(
+        "flow extend never made a clip longer: it only added the clip to a scene. Nothing was changed. Use bridge flow add-to-scene <clip>, or Extend in Flow itself.",
+      );
     case "reuse":
       return pickFlowClipReuse(positionals);
     case "rename-project":
@@ -56,7 +60,7 @@ export function pickFlowAction(
       return pickFlowIngredientClear(positionals);
     default:
       throw new Error(
-        "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.",
+        "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, add-to-scene, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.",
       );
   }
 }
@@ -255,16 +259,10 @@ function pickFlowClipDelete(positionals: readonly string[]): FlowClipDelete {
   return { name: "delete-clip", clipId };
 }
 
-function pickFlowExtend(positionals: readonly string[]): FlowClipExtend {
-  const clipId = pickCommandWord(positionals, 1);
-  const prompt = pickFlowPhrase(positionals.slice(2));
-  const isExtendMissing = clipId == null || prompt == null;
+function pickFlowSceneClip(positionals: readonly string[]): FlowSceneClip {
+  const clipId = pickSoleFlowWord(positionals, "Pass the clip id.");
 
-  if (isExtendMissing) {
-    throw new Error("Pass the clip id and the prompt.");
-  }
-
-  return { name: "extend", clipId, prompt };
+  return { name: "add-to-scene", clipId };
 }
 
 function pickFlowClipReuse(positionals: readonly string[]): FlowClipReuse {

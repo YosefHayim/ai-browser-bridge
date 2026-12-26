@@ -2,9 +2,9 @@
 // It reads the open project and clicks the same studio controls Flow shows.
 
 import {
+  addClipToScene,
   deleteClip,
   downloadClips,
-  extendClip,
   listClips,
   renameClip,
   reuseClip,
@@ -33,7 +33,7 @@ export const flow = {
   downloadClips,
   renameClip,
   deleteClip,
-  extendClip,
+  addClipToScene,
   reuseClip,
   renameProject,
   deleteProject,

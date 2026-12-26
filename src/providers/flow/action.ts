@@ -37,10 +37,9 @@ export interface FlowClipDelete {
   clipId: string;
 }
 
-export interface FlowClipExtend {
-  name: "extend";
+export interface FlowSceneClip {
+  name: "add-to-scene";
   clipId: string;
-  prompt: string;
 }
 
 export interface FlowClipReuse {
@@ -78,7 +77,7 @@ export type FlowAction =
   | FlowClipDownload
   | FlowClipRename
   | FlowClipDelete
-  | FlowClipExtend
+  | FlowSceneClip
   | FlowClipReuse
   | FlowProjectRename
   | FlowProjectDelete

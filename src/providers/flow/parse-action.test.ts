@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { pickFlowAction } from "./parse-action.ts";
 
 const unknownFlowVerb =
-  "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.";
+  "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, add-to-scene, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.";
 
 describe("pickFlowAction", () => {
   test("picks each Flow studio operation", () => {
@@ -53,13 +53,10 @@ describe("pickFlowAction", () => {
       name: "delete-clip",
       clipId: "clip-9",
     });
-    expect(pickFlowAction(["extend", " clip-9 ", " keep ", " going "])).toEqual(
-      {
-        name: "extend",
-        clipId: "clip-9",
-        prompt: "keep going",
-      },
-    );
+    expect(pickFlowAction(["add-to-scene", " clip-9 "])).toEqual({
+      name: "add-to-scene",
+      clipId: "clip-9",
+    });
     expect(pickFlowAction(["reuse", " clip-9 "])).toEqual({
       name: "reuse",
       clipId: "clip-9",
@@ -146,17 +143,9 @@ describe("pickFlowAction", () => {
     expect(() => pickFlowAction(["delete-clip", " "])).toThrow(
       "Pass the clip id.",
     );
-    expect(() => pickFlowAction(["extend"])).toThrow(
-      "Pass the clip id and the prompt.",
-    );
-    expect(() => pickFlowAction(["extend", "clip-9"])).toThrow(
-      "Pass the clip id and the prompt.",
-    );
-    expect(() => pickFlowAction(["extend", " ", "keep going"])).toThrow(
-      "Pass the clip id and the prompt.",
-    );
-    expect(() => pickFlowAction(["extend", "clip-9", "keep", ""])).toThrow(
-      "Pass the clip id and the prompt.",
+    expect(() => pickFlowAction(["add-to-scene"])).toThrow("Pass the clip id.");
+    expect(() => pickFlowAction(["add-to-scene", "clip-9", "more"])).toThrow(
+      "Pass the clip id.",
     );
     expect(() => pickFlowAction(["reuse"])).toThrow("Pass the clip id.");
     expect(() => pickFlowAction(["reuse", "clip-9", "other"])).toThrow(

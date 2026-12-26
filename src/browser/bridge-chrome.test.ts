@@ -22,7 +22,10 @@ describe("listBridgeChromeArguments", () => {
       BRIDGE_DEBUG_PORT,
     );
 
-    expect(profileRoot).toBe("/Users/ada/.ai-browser-bridge/chrome-profile");
+    // Windows writes this path with "\", so join it the way the system does.
+    expect(profileRoot).toBe(
+      join("/Users/ada", ".ai-browser-bridge", "chrome-profile"),
+    );
     expect(chromeArguments).toContain(
       `--remote-debugging-port=${BRIDGE_DEBUG_PORT}`,
     );
