@@ -9,7 +9,7 @@ import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import type { DesignAction } from "@/providers/design/action.ts";
 import { pickDesignAction } from "@/providers/design/parse-action.ts";
-import { pickTimeout } from "./ask.ts";
+import { pickTimeout } from "./ask/timeout.ts";
 import { describeAnswer } from "./print-answer.ts";
 
 // export <design> <format> <folder>
