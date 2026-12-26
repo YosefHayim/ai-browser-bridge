@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import { claude } from "@/providers/claude/claude.ts";
-import type { ListedModelClick } from "@/providers/shared-page/choice-menu.ts";
+import type { ListedModelClick } from "@/providers/shared/choice-menu.ts";
 
 const effortLevels = ["Low", "Medium", "High", "Extra", "Max"];
 

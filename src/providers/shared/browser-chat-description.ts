@@ -2,9 +2,9 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import type { ListedChoiceMenu } from "@/providers/shared-page/choice-menu.ts";
-import type { EffortMenu } from "@/providers/shared-page/choose-effort.ts";
-import type { SidebarLink } from "@/providers/shared-page/sidebar-links.ts";
+import type { ListedChoiceMenu } from "@/providers/shared/choice-menu.ts";
+import type { EffortMenu } from "@/providers/shared/choose-effort.ts";
+import type { SidebarLink } from "@/providers/shared/sidebar-links.ts";
 
 export interface BrowserChatAddress {
   origin: string;

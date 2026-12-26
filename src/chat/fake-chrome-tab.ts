@@ -3,7 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
-export class HoldingPage implements ChromeTab {
+export class FakeChromeTab implements ChromeTab {
   private currentUrl: string;
   private filledText = "";
   wasClosed = false;

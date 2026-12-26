@@ -1,4 +1,5 @@
-// Picks a ChatGPT desk action from the words after the verb and runs it on a Chrome tab.
+// Reads everything bridge can do in ChatGPT besides asking, such as renaming a
+// chat or downloading its files, from the typed words, and runs it on a Chrome tab.
 // Each action calls the module that already does that work.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
@@ -20,9 +21,12 @@ import {
 } from "./download-conversation-files.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 import { rewindLastPrompt } from "./rewind-last-prompt.ts";
-import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
+import {
+  askChatGptToScheduleTask,
+  listScheduledTasks,
+} from "./scheduled-tasks.ts";
 
-export type ChatDeskAction =
+export type ChatAction =
   | { name: "delete-project"; projectName: string }
   | {
       name: "rename-conversation";
@@ -53,16 +57,14 @@ export type ChatDeskAction =
   | { name: "setup-connector"; connectorName: string }
   | { name: "clear-files" };
 
-const unknownDeskVerb =
+const unknownActionVerb =
   "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, download-conversation-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
-export function pickChatDeskAction(
-  positionals: readonly string[],
-): ChatDeskAction {
+export function pickChatAction(positionals: readonly string[]): ChatAction {
   const verb = positionals[0];
 
   if (verb == "delete-project") {
-    const projectName = joinDeskWords(positionals.slice(1));
+    const projectName = joinActionWords(positionals.slice(1));
     const isProjectNameBlank = projectName.length == 0;
 
     if (isProjectNameBlank) {
@@ -73,8 +75,8 @@ export function pickChatDeskAction(
   }
 
   if (verb == "rename-conversation") {
-    const conversationId = pickDeskWord(positionals[1]);
-    const nextTitle = joinDeskWords(positionals.slice(2));
+    const conversationId = pickActionWord(positionals[1]);
+    const nextTitle = joinActionWords(positionals.slice(2));
     const isRenameMissing = conversationId == null || nextTitle.length == 0;
 
     if (isRenameMissing) {
@@ -85,7 +87,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "archive-conversation") {
-    const conversationId = pickDeskWord(positionals[1]);
+    const conversationId = pickActionWord(positionals[1]);
     const isConversationIdMissing =
       positionals.length != 2 || conversationId == null;
 
@@ -97,8 +99,8 @@ export function pickChatDeskAction(
   }
 
   if (verb == "move-conversation") {
-    const conversationId = pickDeskWord(positionals[1]);
-    const projectName = joinDeskWords(positionals.slice(2));
+    const conversationId = pickActionWord(positionals[1]);
+    const projectName = joinActionWords(positionals.slice(2));
     const isMoveMissing = conversationId == null || projectName.length == 0;
 
     if (isMoveMissing) {
@@ -119,7 +121,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "search-history") {
-    const query = joinDeskWords(positionals.slice(1));
+    const query = joinActionWords(positionals.slice(1));
     const isQueryBlank = query.length == 0;
 
     if (isQueryBlank) {
@@ -140,9 +142,9 @@ export function pickChatDeskAction(
   }
 
   if (verb == "create-task") {
-    const title = pickDeskWord(positionals[1]);
-    const when = pickDeskWord(positionals[2]);
-    const prompt = joinDeskWords(positionals.slice(3));
+    const title = pickActionWord(positionals[1]);
+    const when = pickActionWord(positionals[2]);
+    const prompt = joinActionWords(positionals.slice(3));
     const isTaskMissing = title == null || when == null || prompt.length == 0;
 
     if (isTaskMissing) {
@@ -157,7 +159,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "download-conversation-files") {
-    const conversation = pickDeskWord(positionals[1]);
+    const conversation = pickActionWord(positionals[1]);
 
     if (conversation == null) {
       throw new Error("Pass the conversation id or title.");
@@ -169,7 +171,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "wait-images") {
-    const countWord = pickDeskWord(positionals[1]);
+    const countWord = pickActionWord(positionals[1]);
     const hasSingleCountWord = positionals.length == 2 && countWord != null;
 
     if (hasSingleCountWord == false) {
@@ -188,7 +190,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "rewind") {
-    const replacement = joinDeskWords(positionals.slice(1));
+    const replacement = joinActionWords(positionals.slice(1));
     const hasReplacement = replacement.length > 0;
 
     if (hasReplacement) {
@@ -209,7 +211,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "turn-on-connector") {
-    const connectorName = joinDeskWords(positionals.slice(1));
+    const connectorName = joinActionWords(positionals.slice(1));
     const isConnectorNameBlank = connectorName.length == 0;
 
     if (isConnectorNameBlank) {
@@ -220,7 +222,7 @@ export function pickChatDeskAction(
   }
 
   if (verb == "setup-connector") {
-    const connectorName = joinDeskWords(positionals.slice(1));
+    const connectorName = joinActionWords(positionals.slice(1));
     const isConnectorNameBlank = connectorName.length == 0;
 
     if (isConnectorNameBlank) {
@@ -240,14 +242,14 @@ export function pickChatDeskAction(
     return { name: "clear-files" };
   }
 
-  throw new Error(unknownDeskVerb);
+  throw new Error(unknownActionVerb);
 }
 
 // The words after the verb: the directory, then the image ids to save.
 function pickDownloadFilesAction(
   downloadWords: readonly string[],
-): Extract<ChatDeskAction, { name: "download-files" }> {
-  const directory = pickDeskWord(downloadWords[0]);
+): Extract<ChatAction, { name: "download-files" }> {
+  const directory = pickActionWord(downloadWords[0]);
   const isDirectoryBlank = directory == null;
 
   if (isDirectoryBlank) {
@@ -274,7 +276,7 @@ function pickDownloadFilesAction(
   return { name: "download-files", directory };
 }
 
-export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
+export async function runChatAction(page: ChromeTab, action: ChatAction) {
   switch (action.name) {
     case "delete-project":
       return await deleteProject(page, action.projectName);
@@ -299,7 +301,7 @@ export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
     case "list-tasks":
       return await listScheduledTasks(page);
     case "create-task":
-      return await createScheduledTask(
+      return await askChatGptToScheduleTask(
         page,
         action.title,
         action.prompt,
@@ -347,11 +349,11 @@ export async function runChatDesk(page: ChromeTab, action: ChatDeskAction) {
   }
 }
 
-function joinDeskWords(words: readonly string[]): string {
+function joinActionWords(words: readonly string[]): string {
   return words.join(" ").trim();
 }
 
-function pickDeskWord(word: string | undefined): string | null {
+function pickActionWord(word: string | undefined): string | null {
   if (word == null) {
     return null;
   }

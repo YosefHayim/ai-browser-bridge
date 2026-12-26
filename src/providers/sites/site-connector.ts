@@ -1,5 +1,5 @@
 // Adds a custom connector in Claude settings or on Grok's connector page.
-// ChatGPT still turns a connector on inside a chat. That stays a desk action.
+// ChatGPT still turns a connector on inside a chat. That stays a chat action.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 

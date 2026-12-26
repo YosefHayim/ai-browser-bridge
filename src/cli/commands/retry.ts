@@ -7,7 +7,7 @@ import { retryInBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { WaitingDots } from "../waiting-dots.ts";
 import { pickTimeout } from "./ask/timeout.ts";

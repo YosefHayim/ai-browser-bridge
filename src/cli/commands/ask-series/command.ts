@@ -2,7 +2,6 @@
 // Each finished prompt is saved under .bridge/ask-series, so a stopped run
 // continues after the last finished prompt. Images can be saved by label.
 
-import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
@@ -11,11 +10,12 @@ import { pickTimeout } from "@/cli/commands/ask/timeout.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { askSeriesInOrder } from "./ask-in-order.ts";
 import { askPrompt, type SeriesRun } from "./ask-prompt.ts";
 import { loadPromptSeries, type PromptSeries } from "./load-prompts.ts";
 import {
+  deleteSeriesProgress,
   listRemainingPrompts,
   loadSeriesProgress,
   pickProgressPath,
@@ -34,7 +34,24 @@ export async function runAskSeries(
 
   await refuseSecretPromptFiles(flags, series);
 
-  const run = await prepareSeriesRun(flags, listPath);
+  const settings = await getSettings(flags);
+  const timeoutMs = pickTimeout(flags.timeout);
+  const progressPath = pickProgressPath(settings.repoPath, listPath);
+  const startingConversation = pickStartingConversation(flags);
+
+  if (flags.startNew) {
+    await deleteSeriesProgress(progressPath);
+  }
+
+  const run: SeriesRun = {
+    flags,
+    settings,
+    timeoutMs,
+    progressPath,
+    progress: await loadSeriesProgress(progressPath),
+    startingConversation,
+    imageFolder: pickImageFolder(flags),
+  };
 
   refuseConversationWithEarlierWork(run);
   refuseMovedKeptAnswer(series, run.progress);
@@ -88,44 +105,24 @@ async function refuseSecretPromptFiles(
   }
 }
 
-// --new removes the saved progress here, before it is loaded.
-async function prepareSeriesRun(
-  flags: CliOptionValues,
-  listPath: string,
-): Promise<SeriesRun> {
-  const settings = await getSettings(flags);
-  const timeoutMs = pickTimeout(flags.timeout);
-  const progressPath = pickProgressPath(settings.repoPath, listPath);
-  let startingConversation: string | null = null;
-
-  if (flags.conversation != null && flags.conversation.length > 0) {
-    startingConversation = flags.conversation;
-  }
-
-  if (flags.startNew && startingConversation != null) {
-    throw new Error("Pass either --new or --conversation.");
+function pickStartingConversation(flags: CliOptionValues): string | null {
+  if (flags.conversation == null || flags.conversation.length == 0) {
+    return null;
   }
 
   if (flags.startNew) {
-    await rm(progressPath, { force: true });
+    throw new Error("Pass either --new or --conversation.");
   }
 
-  const progress = await loadSeriesProgress(progressPath);
-  let imageFolder: string | null = null;
+  return flags.conversation;
+}
 
-  if (flags.out != null && flags.out.length > 0) {
-    imageFolder = resolve(flags.out);
+function pickImageFolder(flags: CliOptionValues): string | null {
+  if (flags.out == null || flags.out.length == 0) {
+    return null;
   }
 
-  return {
-    flags,
-    settings,
-    timeoutMs,
-    progressPath,
-    progress,
-    startingConversation,
-    imageFolder,
-  };
+  return resolve(flags.out);
 }
 
 function refuseConversationWithEarlierWork(run: SeriesRun): void {

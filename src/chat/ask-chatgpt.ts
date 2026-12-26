@@ -16,7 +16,7 @@ import {
   countLargeImages,
   defaultImageReplyTimeoutMilliseconds,
   waitForImageReply,
-} from "@/providers/shared-page/large-image.ts";
+} from "@/providers/shared/large-image.ts";
 import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 import type { ReplyListener } from "./reply-listener.ts";

@@ -19,9 +19,9 @@ import {
 } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { pickLastAnswer } from "@/providers/chatgpt/saved-conversation/turns.ts";
 import {
-  openNamedSite,
+  getSiteByName,
   requireChatGptCommand,
-} from "@/providers/sites/open-site.ts";
+} from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 
 export async function runThread(
@@ -46,7 +46,7 @@ export async function runThread(
     call.query = query;
   }
 
-  const site = openNamedSite(flags.provider);
+  const site = getSiteByName(flags.provider);
   const isChatGptThread = site.id == "chatgpt";
   const isChatGptJson = flags.asJson && isChatGptThread;
   const isChatGptSavedCopy = isSavedCopyAsked && isChatGptThread;

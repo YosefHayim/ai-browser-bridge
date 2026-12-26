@@ -3,7 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
+import { collapsePageWords } from "@/providers/shared/page-text.ts";
 
 export interface ListedModelClick {
   choiceSelector: string;

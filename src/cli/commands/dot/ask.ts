@@ -21,7 +21,7 @@ import { WaitingDots } from "@/cli/waiting-dots.ts";
 import { pickErrorReason } from "@/common/error-reason.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { refuseWaitFlagsWithoutDetach, saveAskReply } from "../ask/detached.ts";
 import { pickTimeout } from "../ask/timeout.ts";
 import { type WaitEnding, waitForReply } from "../wait.ts";

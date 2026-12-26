@@ -5,7 +5,7 @@
 import { setTimeout } from "node:timers/promises";
 import type {
   AskCall,
-  ChatDeskCall,
+  ChatActionCall,
   ChromeCall,
   ConversationsCall,
   DesignCall,
@@ -31,7 +31,7 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
-import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
+import { runChatAction } from "@/providers/chatgpt/chat-actions.ts";
 import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { chatgpt } from "@/providers/chatgpt/chatgpt-provider.ts";
@@ -48,7 +48,7 @@ import { runDesignAction } from "@/providers/design/run-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/run-action.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 import {
   setupClaudeConnector,
   setupGrokConnector,
@@ -78,11 +78,11 @@ export async function runBackgroundChromeCall(
     case "retry":
       return await retryOpenConversation(browser, call, options);
     case "reply-status":
-      return await readReplyStatus(browser, call);
+      return await readReplyStatusAndCloseDoneTab(browser, call);
     case "projects":
       return await runProjectsCall(browser, call, options);
     case "desk":
-      return await runChatDeskCall(browser, call);
+      return await runChatActionCall(browser, call);
     case "flow":
       return await runFlowCall(browser, call);
     case "design":
@@ -95,7 +95,7 @@ async function sendAsk(
   call: AskCall,
   options: CallOptions,
 ): Promise<unknown> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
   const { prompt, target, limits } = call.ask;
   const ask = createChatAsk(
     prompt,
@@ -130,7 +130,7 @@ async function findConversations(
   browser: AttachedChrome,
   call: ConversationsCall,
 ): Promise<unknown> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
   const search: ConversationSearchRequest = {};
 
   if (call.query != null) {
@@ -144,7 +144,7 @@ async function readThread(
   browser: AttachedChrome,
   call: ThreadCall,
 ): Promise<PageTurn[]> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
   const page = await browser.findOrOpenPage(provider.homeUrl);
 
   if (call.readsSavedCopy == true) {
@@ -219,7 +219,7 @@ async function retryOpenConversation(
   call: RetryCall,
   options: CallOptions,
 ): Promise<ChatReply> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
 
   if (provider.id != "chatgpt") {
     throw new Error("Retry stays on ChatGPT.");
@@ -245,11 +245,11 @@ async function retryOpenConversation(
   );
 }
 
-async function readReplyStatus(
+async function readReplyStatusAndCloseDoneTab(
   browser: AttachedChrome,
   call: ReplyStatusCall,
 ): Promise<unknown> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
 
   if (provider.id != "chatgpt") {
     throw new Error("Wait stays on ChatGPT.");
@@ -269,7 +269,7 @@ async function runProjectsCall(
   call: ProjectsCall,
   options: CallOptions,
 ): Promise<unknown> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
 
   if (provider.id != "chatgpt") {
     throw new Error("Projects stays on ChatGPT.");
@@ -280,15 +280,15 @@ async function runProjectsCall(
   return await runProjectAction(page, call.action, options.pauseSignal);
 }
 
-async function runChatDeskCall(
+async function runChatActionCall(
   browser: AttachedChrome,
-  call: ChatDeskCall,
+  call: ChatActionCall,
 ): Promise<unknown> {
   if (call.deskAction.name == "setup-connector") {
     return await addSiteConnector(browser, call, call.deskAction.connectorName);
   }
 
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
 
   if (provider.id != "chatgpt") {
     throw new Error("ChatGPT desk stays on ChatGPT.");
@@ -296,15 +296,15 @@ async function runChatDeskCall(
 
   const page = await browser.findOrOpenPage(provider.homeUrl);
 
-  return await runChatDesk(page, call.deskAction);
+  return await runChatAction(page, call.deskAction);
 }
 
 async function addSiteConnector(
   browser: AttachedChrome,
-  call: ChatDeskCall,
+  call: ChatActionCall,
   connectorName: string,
 ): Promise<unknown> {
-  const provider = openNamedSite(call.address.provider);
+  const provider = getSiteByName(call.address.provider);
 
   if (provider.id != "claude" && provider.id != "grok") {
     throw new Error(

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
-import { runDownload } from "./chat-desk.ts";
+import { runDownload } from "./chat-actions.ts";
 import { runDesignCommand } from "./design.ts";
 import { runFlowCommand } from "./flow.ts";
 

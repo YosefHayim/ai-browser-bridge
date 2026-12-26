@@ -3,7 +3,7 @@
 
 import type { DotQueueAction } from "@/background-chrome/dot/call.ts";
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
-import type { ChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
+import type { ChatAction } from "@/providers/chatgpt/chat-actions.ts";
 import type { ProjectAction } from "@/providers/chatgpt/projects/action.ts";
 import type { DesignAction } from "@/providers/design/action.ts";
 import type { FlowAction } from "@/providers/flow/action.ts";
@@ -83,7 +83,7 @@ export interface ReplyStatusRequest {
   query: string;
 }
 
-export interface ChatDeskRequest {
+export interface ChatActionRequest {
   kind: "desk";
   address: ChromeAddress;
   deskWords: readonly string[];
@@ -122,10 +122,10 @@ export interface ReplyStatusCall {
   conversationId: string;
 }
 
-export interface ChatDeskCall {
+export interface ChatActionCall {
   kind: "desk";
   address: ChromeAddress;
-  deskAction: ChatDeskAction;
+  deskAction: ChatAction;
   connectorUrl?: string;
 }
 
@@ -149,7 +149,7 @@ export type BackgroundChromeRequest =
   | DotCall
   | RetryRequest
   | ReplyStatusRequest
-  | ChatDeskRequest
+  | ChatActionRequest
   | FlowRequest
   | DesignRequest;
 
@@ -161,7 +161,7 @@ export type ChromeCall =
   | ProjectsCall
   | RetryCall
   | ReplyStatusCall
-  | ChatDeskCall
+  | ChatActionCall
   | FlowCall
   | DesignCall;
 

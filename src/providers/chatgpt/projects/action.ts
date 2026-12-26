@@ -10,14 +10,14 @@ export interface LooseChat {
   title: string;
 }
 
-export interface ChatFiling {
+export interface ChatMove {
   chatId: string;
   title: string;
   projectId: string;
   projectName: string;
 }
 
-export interface FileSkip {
+export interface SkippedChat {
   chatId: string;
   title: string;
   reason: string;
@@ -30,20 +30,20 @@ export interface ProjectEdit {
   dryRun: boolean;
 }
 
-export interface FileChats {
+export interface MoveChatsAction {
   name: "file";
   title?: string;
   dryRun: boolean;
   scrolls: number;
 }
 
-export type ProjectAction = ProjectEdit | FileChats;
+export type ProjectAction = ProjectEdit | MoveChatsAction;
 
 export interface ProjectReport {
   projects: ChatProject[];
-  matches: ChatFiling[];
-  skipped: FileSkip[];
-  moved: ChatFiling[];
+  matches: ChatMove[];
+  skipped: SkippedChat[];
+  moved: ChatMove[];
   notice?: string;
 }
 

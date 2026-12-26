@@ -2,7 +2,7 @@
 // stopped run continues after the last finished prompt.
 
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { pickErrorReason } from "@/common/error-reason.ts";
 import { isMissingFile } from "@/common/is-missing-file.ts";
@@ -52,6 +52,12 @@ export function pickProgressPath(repoPath: string, listPath: string): string {
     .slice(0, 16);
 
   return join(repoPath, ".bridge", "ask-series", `${listKey}.json`);
+}
+
+export async function deleteSeriesProgress(
+  progressPath: string,
+): Promise<void> {
+  await rm(progressPath, { force: true });
 }
 
 export async function loadSeriesProgress(

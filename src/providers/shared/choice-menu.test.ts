@@ -6,7 +6,7 @@ import {
   clickListedModel,
   getListedModelNames,
   type ListedModelClick,
-} from "@/providers/shared-page/choice-menu.ts";
+} from "@/providers/shared/choice-menu.ts";
 
 const claudeChoiceSelector = '[role="menuitem"], [role="menuitemradio"]';
 const duckChoiceSelector =

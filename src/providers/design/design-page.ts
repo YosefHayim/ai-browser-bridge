@@ -2,7 +2,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { pickPathSegment } from "@/providers/shared-page/conversation-url.ts";
+import { pickPathSegment } from "@/providers/shared/conversation-url.ts";
 
 export const DESIGN_LIST_URL = "https://claude.ai/artifacts/design";
 

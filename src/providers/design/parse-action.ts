@@ -6,7 +6,7 @@ import {
   type DesignFormat,
   type DesignTurn,
 } from "@/providers/design/action.ts";
-import { pickPathSegment } from "@/providers/shared-page/conversation-url.ts";
+import { pickPathSegment } from "@/providers/shared/conversation-url.ts";
 
 const MOVED_NOTICE =
   "Claude Design moved into Claude on December 14, 2026, so this command is gone.";

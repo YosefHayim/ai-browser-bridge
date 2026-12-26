@@ -11,7 +11,7 @@ import {
   runLivePage,
   runRewind,
   runTasks,
-} from "@/cli/commands/chat-desk.ts";
+} from "@/cli/commands/chat-actions.ts";
 import { runDesignCommand } from "@/cli/commands/design.ts";
 import { runFlowCommand } from "@/cli/commands/flow.ts";
 import { runConversations } from "@/cli/commands/list-conversations.ts";

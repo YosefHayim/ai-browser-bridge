@@ -7,9 +7,9 @@ import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/shared-page/conversation-url.ts";
-import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
-import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
+} from "@/providers/shared/conversation-url.ts";
+import { collapsePageWords } from "@/providers/shared/page-text.ts";
+import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import { getPageThread } from "./duck-page-thread.ts";
 

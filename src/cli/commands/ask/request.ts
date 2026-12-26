@@ -5,7 +5,7 @@ import type { AskLimits, AskRequest } from "@/background-chrome/call.ts";
 import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 
 export interface AskConversationChoice {
@@ -64,7 +64,7 @@ export function createAskRequest(
 }
 
 export function refuseExtraAskFlags(flags: CliOptionValues): void {
-  const site = openNamedSite(flags.provider);
+  const site = getSiteByName(flags.provider);
   const requestedModel = flags.model;
   const hasModel = requestedModel != null && requestedModel.length > 0;
 

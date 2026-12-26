@@ -13,7 +13,7 @@ import { TerminalReplyPrinter } from "@/cli/commands/terminal-reply.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
 import { WaitingDots } from "@/cli/waiting-dots.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 import {
   type AskConversationChoice,
   createAskRequest,
@@ -49,7 +49,7 @@ export async function runInteractiveAsk({
 
   refuseExtraAskFlags(flags);
 
-  const site = openNamedSite(flags.provider);
+  const site = getSiteByName(flags.provider);
   let promptLabel = "chatgpt";
 
   if (site.id != "chatgpt") {

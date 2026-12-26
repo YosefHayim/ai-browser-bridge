@@ -8,9 +8,9 @@ import { chooseDuckTools } from "@/providers/duck/duck-composer-tools.ts";
 import { gemini } from "@/providers/gemini/gemini.ts";
 import { grok } from "@/providers/grok/grok.ts";
 import { perplexity } from "@/providers/perplexity/perplexity.ts";
-import { attachComposerFile } from "@/providers/shared-page/attach-composer-file.ts";
+import { attachComposerFile } from "@/providers/shared/attach-composer-file.ts";
 import type { SiteId } from "@/providers/sites/chat-site.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 
 export async function chooseSiteTools(
   id: SiteId,
@@ -51,7 +51,7 @@ export async function chooseSiteTools(
     await gemini.prepareFileField(page);
   }
 
-  const site = openNamedSite(id);
+  const site = getSiteByName(id);
 
   await attachComposerFile(page, filePaths, site.label);
 

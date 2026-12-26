@@ -7,7 +7,7 @@ import {
 import { DotQueueRunner } from "@/background-chrome/dot/queue-runner.ts";
 import { PlaywrightChromeController } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { HoldingBrowser } from "@/chat/holding-browser.ts";
+import { FakeChrome } from "@/chat/fake-chrome.ts";
 
 describe("chooseChromeEndpoint", () => {
   test("uses the bridge Chrome instead of the inspect websocket", async () => {
@@ -36,7 +36,7 @@ describe("chooseChromeEndpoint", () => {
 });
 
 // Stands in for one Chrome. It keeps its address each time a command uses it.
-class AddressedChrome extends HoldingBrowser {
+class AddressedChrome extends FakeChrome {
   leave: () => void = function stayConnected() {};
   private readonly address: string;
   private readonly usedAddresses: string[];

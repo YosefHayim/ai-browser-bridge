@@ -12,7 +12,7 @@ import { grok } from "@/providers/grok/grok.ts";
 import { perplexity } from "@/providers/perplexity/perplexity.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
 
-export function openNamedSite(siteName: string | undefined): ChatSite {
+export function getSiteByName(siteName: string | undefined): ChatSite {
   const isChatGptSite =
     siteName == null || siteName.length == 0 || siteName == "chatgpt";
 

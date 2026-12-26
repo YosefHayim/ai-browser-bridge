@@ -1,16 +1,16 @@
 import { describe, expect, test } from "vitest";
 import {
   pickConnectorWords,
-  pickConversationDeskWords,
+  pickConversationActionWords,
   pickDownloadWords,
   pickLivePageWords,
   pickProjectDeleteWords,
   pickRewindWords,
   pickSetupConnectorWords,
   pickTasksWords,
-} from "./chat-desk.ts";
+} from "./chat-actions.ts";
 
-describe("chat desk command words", () => {
+describe("chat action command words", () => {
   test("maps project delete and conversation changes", () => {
     expect(pickProjectDeleteWords(["list"])).toBeUndefined();
     expect(pickProjectDeleteWords(["delete", "Bridge", "desk"])).toEqual([
@@ -18,19 +18,19 @@ describe("chat desk command words", () => {
       "Bridge",
       "desk",
     ]);
-    expect(pickConversationDeskWords(["Bridge notes"])).toBeUndefined();
+    expect(pickConversationActionWords(["Bridge notes"])).toBeUndefined();
     expect(
-      pickConversationDeskWords(["rename", "chat-1", "New", "title"]),
+      pickConversationActionWords(["rename", "chat-1", "New", "title"]),
     ).toEqual(["rename-conversation", "chat-1", "New", "title"]);
-    expect(pickConversationDeskWords(["archive", "chat-1"])).toEqual([
+    expect(pickConversationActionWords(["archive", "chat-1"])).toEqual([
       "archive-conversation",
       "chat-1",
     ]);
     expect(
-      pickConversationDeskWords(["move", "chat-1", "Bridge", "desk"]),
+      pickConversationActionWords(["move", "chat-1", "Bridge", "desk"]),
     ).toEqual(["move-conversation", "chat-1", "Bridge", "desk"]);
-    expect(pickConversationDeskWords(["loose"])).toEqual(["list-loose"]);
-    expect(pickConversationDeskWords(["history", "packing"])).toEqual([
+    expect(pickConversationActionWords(["loose"])).toEqual(["list-loose"]);
+    expect(pickConversationActionWords(["history", "packing"])).toEqual([
       "search-history",
       "packing",
     ]);

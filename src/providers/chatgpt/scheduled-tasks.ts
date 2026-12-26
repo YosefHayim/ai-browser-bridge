@@ -51,7 +51,7 @@ export async function listScheduledTasks(
   return tasks;
 }
 
-export async function createScheduledTask(
+export async function askChatGptToScheduleTask(
   page: ChromeTab,
   title: string,
   prompt: string,

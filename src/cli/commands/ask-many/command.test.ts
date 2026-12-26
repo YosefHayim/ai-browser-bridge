@@ -21,7 +21,7 @@ import {
   type AskManyAnswer,
   askForAnswer,
   askListedTasks,
-  sendForAnswer,
+  sendTaskWithoutWaiting,
 } from "./ask-tasks.ts";
 import { type AskManyTask, loadAskManyTasks } from "./load-tasks.ts";
 
@@ -110,13 +110,13 @@ describe("askForAnswer", () => {
   });
 });
 
-describe("sendForAnswer", () => {
+describe("sendTaskWithoutWaiting", () => {
   test("prints the label, conversation and url of a sent task", async () => {
     const task = createAskManyTask("hello");
 
     task.label = "first";
 
-    const answer = await sendForAnswer(task, async function sendOne() {
+    const answer = await sendTaskWithoutWaiting(task, async function sendOne() {
       return { conversation: "abc", url: "https://chatgpt.com/c/abc" };
     });
 
@@ -129,7 +129,7 @@ describe("sendForAnswer", () => {
   });
 
   test("turns a failed send into a failed answer", async () => {
-    const answer = await sendForAnswer(
+    const answer = await sendTaskWithoutWaiting(
       createAskManyTask("hello"),
       async function sendOne() {
         throw new Error("not saved");
