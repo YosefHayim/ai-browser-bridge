@@ -2,20 +2,21 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test } from "vitest";
+import { askSeriesInOrder } from "./ask-in-order.ts";
+import { listImageFileNames, pickSavedFilePaths } from "./images.ts";
 import {
-  askSeriesInOrder,
-  createBridgeFolderIgnore,
   isSafeFileLabel,
-  listImageFileNames,
-  listRemainingPrompts,
   loadPromptSeries,
-  loadSeriesProgress,
   type PromptSeries,
-  pickProgressPath,
-  pickSavedFilePaths,
-  type SeriesProgress,
   type SeriesPrompt,
-} from "./ask-series.ts";
+} from "./load-prompts.ts";
+import {
+  createBridgeFolderIgnore,
+  listRemainingPrompts,
+  loadSeriesProgress,
+  pickProgressPath,
+  type SeriesProgress,
+} from "./progress.ts";
 
 const createdFolders: string[] = [];
 

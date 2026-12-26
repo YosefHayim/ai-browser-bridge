@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { DotStatusAnswer } from "@/background-chrome/dot/call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
-import { pickReplyStatusOfDotTask, refuseDotFlags } from "./dot.ts";
+import { refuseDotFlags } from "./ask.ts";
+import { pickReplyStatusOfDotTask } from "./wait.ts";
 
 function createAskFlags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {
