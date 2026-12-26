@@ -5,7 +5,7 @@ import type { DotQueueAction } from "@/background-chrome/dot/call.ts";
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import type { ChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import type { ProjectAction } from "@/providers/chatgpt/project-list.ts";
-import type { DesignAction } from "@/providers/design/design-action.ts";
+import type { DesignAction } from "@/providers/design/action.ts";
 import type { FlowAction } from "@/providers/flow/flow-action.ts";
 
 export interface AskLimits {

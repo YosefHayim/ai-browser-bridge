@@ -35,7 +35,7 @@ import {
 import {
   type DesignActionExtras,
   pickDesignAction,
-} from "@/providers/design/design-action.ts";
+} from "@/providers/design/parse-action.ts";
 import { pickFlowAction } from "@/providers/flow/flow-action.ts";
 
 export function parseBackgroundChromeCall(

@@ -47,7 +47,7 @@ import {
   getSavedThread,
 } from "@/providers/chatgpt/saved-conversation.ts";
 import { design } from "@/providers/design/design.ts";
-import { runDesignAction } from "@/providers/design/design-action.ts";
+import { runDesignAction } from "@/providers/design/run-action.ts";
 import { flow } from "@/providers/flow/flow.ts";
 import { runFlowAction } from "@/providers/flow/flow-action.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";

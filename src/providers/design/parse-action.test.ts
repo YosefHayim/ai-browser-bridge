@@ -1,7 +1,10 @@
 // Checks that design command words become one operation and that bad words are refused.
 
 import { describe, expect, test } from "vitest";
-import { type DesignActionExtras, pickDesignAction } from "./design-action.ts";
+import {
+  type DesignActionExtras,
+  pickDesignAction,
+} from "@/providers/design/parse-action.ts";
 
 const unknownDesignVerbSentence =
   "Use status, list-projects, catalog, choose-model, open, create, send, conversation, new-conversation, open-conversation, rename-conversation, rename-project, duplicate, star, unstar, design-systems, delete-project, list-files, put-files, delete-files, download-files, download-zip, or share.";
