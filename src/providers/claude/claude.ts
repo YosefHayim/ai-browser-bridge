@@ -43,6 +43,12 @@ export const claude = new BrowserChat({
 
         if (insideUser != null) continue;
 
+        const parent = answerNode.parentElement;
+
+        if (parent != null && parent.closest(".standard-markdown") != null) {
+          continue;
+        }
+
         const reply = window.bridgeReadAnswerWords(answerNode);
         const isReplyBlank = reply.length == 0;
 

@@ -13,16 +13,6 @@ import {
 // A reply counts as finished only when it is still the same after this wait.
 const FINISHED_REPLY_RECHECK_MILLISECONDS = 1_500;
 
-export async function getUniqueReplies(
-  page: ChromeTab,
-  getInPage: () => string[],
-): Promise<string[]> {
-  const replies = await getAnswerWordsFromPage(page, getInPage);
-  const uniqueReplies = new Set(replies.map(tidyAnswerWords));
-
-  return [...uniqueReplies];
-}
-
 export async function getSettledReplies(
   page: ChromeTab,
   getInPage: () => string[],
@@ -245,7 +235,9 @@ async function getReplySnapshot(
   getInPage: () => string[],
 ): Promise<string[] | undefined> {
   try {
-    return await getUniqueReplies(page, getInPage);
+    const replies = await getAnswerWordsFromPage(page, getInPage);
+
+    return replies.map(tidyAnswerWords);
   } catch (error) {
     if (isNavigationError(error) == false) throw error;
 

@@ -114,6 +114,23 @@ describe("waitForSettledReply", () => {
     expect(reply).toBe("Done.");
   });
 
+  test("returns a new reply that says the same as the one before it", async () => {
+    showStopNodes([]);
+
+    const reply = await waitForSettledReply(
+      createReplyPage(),
+      function getEqualReplies() {
+        return ["AGREED", "AGREED"];
+      },
+      ["AGREED"],
+      3_000,
+      undefined,
+      "Arena",
+    );
+
+    expect(reply).toBe("AGREED");
+  });
+
   test("keeps waiting while a visible Stop button shows", async () => {
     showStopNodes([{ isVisible: true }]);
 
