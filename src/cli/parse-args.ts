@@ -1,6 +1,7 @@
 // Reads the bridge command and its flags from the terminal.
 // The first word chooses the command, and later words are that command's own text.
 
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 export type CliCommandName =
@@ -125,6 +126,14 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
   const isHelpAsked = parsed.values.help == true && command != "help";
 
   if (isHelpAsked) return { command: "help", flags, positionals: [command] };
+
+  const canPreview = command == "projects" && commandWords[0] == "file";
+
+  if (flags.dryRun == true && canPreview == false) {
+    throw new Error(
+      "--dry-run only works with bridge projects file. Nothing was changed.",
+    );
+  }
 
   return {
     command: command as CliCommandName,
@@ -362,7 +371,9 @@ function setFileFlag(
   for (const filePath of parsedFile) {
     if (filePath.length == 0) continue;
 
-    filePaths.push(filePath);
+    // The file that is checked for secrets is then the file that is sent,
+    // whatever folder the background process runs in.
+    filePaths.push(resolve(filePath));
   }
 
   if (filePaths.length == 0) return;

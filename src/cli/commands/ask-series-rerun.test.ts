@@ -1,0 +1,200 @@
+// Runs the whole ask-series command, with only the browser faked.
+// ChatGPT draws a picture for every prompt it gets, so sending one twice costs the user.
+
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative } from "node:path";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  askThroughChromeHold,
+  callThroughChromeHold,
+  type HoldCall,
+} from "@/chrome-hold/chrome-hold.ts";
+import { parseCli } from "@/cli/parse-args.ts";
+import { pickProgressPath, runAskSeries } from "./ask-series.ts";
+
+vi.mock(import("@/chrome-hold/chrome-hold.ts"), async (importOriginal) => {
+  const chromeHoldModule = await importOriginal();
+
+  return {
+    ...chromeHoldModule,
+    askThroughChromeHold: vi.fn(),
+    callThroughChromeHold: vi.fn(),
+    startChromeHoldIfClosed: vi.fn(),
+  };
+});
+
+// The command waits up to a minute for an image. Each pause moves the clock at once.
+vi.mock(import("node:timers/promises"), async (importOriginal) => {
+  const timersModule = await importOriginal();
+
+  return {
+    ...timersModule,
+    setTimeout: vi.fn(async (milliseconds?: number) => {
+      vi.setSystemTime(Date.now() + (milliseconds ?? 0));
+    }) as typeof timersModule.setTimeout,
+  };
+});
+
+describe("an ask-series that saves images", () => {
+  let userFolder = "";
+  let sentPrompts: string[] = [];
+  let isImageSavingBroken = false;
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    userFolder = await mkdtemp(join(tmpdir(), "ask-series-rerun-"));
+    sentPrompts = [];
+    isImageSavingBroken = false;
+
+    vi.mocked(askThroughChromeHold).mockImplementation(async (ask) => {
+      sentPrompts.push(ask.prompt);
+
+      return {
+        openedHold: false,
+        reply: {
+          provider: "chatgpt",
+          reply: `answer to ${ask.prompt}`,
+          conversationUrl: "https://chatgpt.com/c/book",
+        },
+      };
+    });
+    vi.mocked(callThroughChromeHold).mockImplementation(async (call) => {
+      if (isImageSavingBroken) {
+        throw new Error("ChatGPT files returned HTTP 500.");
+      }
+
+      return { openedHold: false, heldMessage: await saveFakeImages(call) };
+    });
+
+    await writeFile(
+      join(userFolder, "book.json"),
+      JSON.stringify([
+        { label: "cover", prompt: "draw the cover" },
+        { label: "page-1", prompt: "draw page one" },
+      ]),
+    );
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    await rm(userFolder, { recursive: true, force: true });
+  });
+
+  async function saveFakeImages(call: HoldCall) {
+    const [, , imageFolder, ...imageIds] = call.deskWords ?? [];
+
+    if (imageFolder == null) {
+      throw new Error("The command named no folder for its images.");
+    }
+
+    await mkdir(imageFolder, { recursive: true });
+
+    const savedFiles: { id: string; filePath: string }[] = [];
+
+    for (const imageId of imageIds) {
+      const filePath = join(imageFolder, `${imageId}.png`);
+
+      await writeFile(filePath, imageId);
+      savedFiles.push({ id: imageId, filePath });
+    }
+
+    return savedFiles;
+  }
+
+  async function runBookSeries(
+    imageFolder = join(userFolder, "images"),
+  ): Promise<void> {
+    const command = parseCli([
+      "ask-series",
+      join(userFolder, "book.json"),
+      "--repo",
+      userFolder,
+      "--image",
+      "--out",
+      imageFolder,
+    ]);
+
+    await runAskSeries(command.flags, command.positionals);
+  }
+
+  test("sends every prompt only once and saves the missing image", async () => {
+    isImageSavingBroken = true;
+
+    await expect(runBookSeries()).rejects.toThrow("HTTP 500");
+
+    isImageSavingBroken = false;
+
+    await runBookSeries();
+
+    expect(sentPrompts).toEqual(["draw the cover", "draw page one"]);
+
+    const imageFolder = join(userFolder, "images");
+
+    expect(await readdir(imageFolder)).toEqual(["cover.png", "page-1.png"]);
+    expect(await readFile(join(imageFolder, "cover.png"), "utf8")).toBe(
+      "image-1",
+    );
+    expect(await readFile(join(imageFolder, "page-1.png"), "utf8")).toBe(
+      "image-2",
+    );
+  });
+
+  test("tells the user that the answer is kept and how to go on", async () => {
+    isImageSavingBroken = true;
+
+    await expect(runBookSeries()).rejects.toThrow(
+      'The answer to "cover" is kept, but its images were not saved',
+    );
+    await expect(runBookSeries()).rejects.toThrow("Run the same command again");
+    expect(sentPrompts).toEqual(["draw the cover"]);
+  });
+
+  test("saves the images in the folder the user is in", async () => {
+    const imageFolder = join(userFolder, "images");
+
+    await runBookSeries(relative(process.cwd(), imageFolder));
+
+    const imageCalls = vi.mocked(callThroughChromeHold).mock.calls;
+
+    expect(imageCalls[0]?.[0].deskWords).toEqual([
+      "download-conversation-files",
+      "book",
+      imageFolder,
+      "image-1",
+    ]);
+  });
+
+  test("continues a list whose progress an older version saved", async () => {
+    const progressPath = pickProgressPath(
+      userFolder,
+      join(userFolder, "book.json"),
+    );
+
+    await mkdir(join(userFolder, ".bridge", "ask-series"), { recursive: true });
+    await writeFile(
+      progressPath,
+      JSON.stringify({
+        conversationId: "book",
+        conversationUrl: "https://chatgpt.com/c/book",
+        finished: [{ label: "cover", reply: "done", files: [] }],
+        savedImageCount: 1,
+        isFiled: false,
+      }),
+    );
+
+    await runBookSeries();
+
+    expect(sentPrompts).toEqual(["draw page one"]);
+  });
+});

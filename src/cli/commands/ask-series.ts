@@ -15,6 +15,7 @@ import {
 } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
+import { pickErrorReason } from "@/common/error-reason.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import type { CliOptionValues } from "../parse-args.ts";
@@ -39,17 +40,23 @@ export interface FinishedPrompt {
   files: readonly string[];
 }
 
+// ChatGPT answered this prompt, but its images are not saved yet.
+export interface AnswerWaitingForImages {
+  label: string;
+  reply: string;
+}
+
 export interface SeriesProgress {
   conversationId: string | null;
   conversationUrl: string | null;
   finished: FinishedPrompt[];
+  answerWaitingForImages: AnswerWaitingForImages | null;
   savedImageCount: number;
   isFiled: boolean;
 }
 
 export interface SeriesAnswer {
   reply: string;
-  conversationUrl: string;
   files: readonly string[];
 }
 
@@ -90,7 +97,11 @@ export async function runAskSeries(
 
   const progress = await loadSeriesProgress(progressPath);
   const hasSavedConversation = progress.conversationId != null;
-  const imageFolder = flags.out;
+  let imageFolder: string | null = null;
+
+  if (flags.out != null && flags.out.length > 0) {
+    imageFolder = resolve(flags.out);
+  }
 
   if (hasStartingConversation && hasSavedConversation) {
     throw new Error(
@@ -107,10 +118,10 @@ export async function runAskSeries(
     );
   }
 
-  async function askPrompt(
+  async function sendPrompt(
     seriesPrompt: SeriesPrompt,
     promptText: string,
-  ): Promise<SeriesAnswer> {
+  ): Promise<string> {
     const target = pickSeriesTarget(flags, seriesPrompt);
     var conversationId: string | undefined;
     var startNew = false;
@@ -146,25 +157,67 @@ export async function runAskSeries(
     progress.conversationId = repliedConversationId;
     progress.conversationUrl = conversationUrl;
 
-    const imageCount = pickImageCount(flags, seriesPrompt);
-    var files: string[] = [];
+    return holdAnswer.reply.reply;
+  }
 
-    if (imageFolder != null && imageCount > 0) {
-      files = await saveLabeledImages(settings, {
-        conversationId: repliedConversationId,
+  async function saveImages(seriesPrompt: SeriesPrompt): Promise<string[]> {
+    const imageCount = pickImageCount(flags, seriesPrompt);
+
+    if (imageFolder == null || imageCount == 0) {
+      return [];
+    }
+
+    if (progress.conversationId == null) {
+      throw createProgressFailure();
+    }
+
+    try {
+      const files = await saveLabeledImages(settings, {
+        conversationId: progress.conversationId,
         folder: imageFolder,
         label: seriesPrompt.label,
         firstImageNumber: progress.savedImageCount + 1,
         imageCount,
       });
-      progress.savedImageCount += imageCount;
-    }
 
-    return { reply: holdAnswer.reply.reply, conversationUrl, files };
+      progress.savedImageCount += imageCount;
+
+      return files;
+    } catch (error) {
+      const reason = pickErrorReason(error);
+
+      throw new Error(
+        `The answer to "${seriesPrompt.label}" is kept, but its images were not saved. Run the same command again to save only the images. If ChatGPT drew no image, run it without --out. Reason: ${reason}`,
+        { cause: error },
+      );
+    }
   }
 
   async function saveProgress(): Promise<void> {
     await saveSeriesProgress(progressPath, progress);
+  }
+
+  // The answer is saved before its images, so a run that stops between the two
+  // never sends the same prompt again.
+  async function askPrompt(
+    seriesPrompt: SeriesPrompt,
+    promptText: string,
+  ): Promise<SeriesAnswer> {
+    let answer = progress.answerWaitingForImages;
+
+    if (answer == null || answer.label != seriesPrompt.label) {
+      const reply = await sendPrompt(seriesPrompt, promptText);
+
+      answer = { label: seriesPrompt.label, reply };
+      progress.answerWaitingForImages = answer;
+      await saveProgress();
+    }
+
+    const files = await saveImages(seriesPrompt);
+
+    progress.answerWaitingForImages = null;
+
+    return { reply: answer.reply, files };
   }
 
   await startChromeHoldIfClosed();
@@ -455,6 +508,7 @@ export async function loadSeriesProgress(
       conversationId: null,
       conversationUrl: null,
       finished: [],
+      answerWaitingForImages: null,
       savedImageCount: 0,
       isFiled: false,
     };
@@ -488,6 +542,7 @@ function pickSavedProgress(savedFields: object): SeriesProgress {
     conversationId: null,
     conversationUrl: null,
     finished: [],
+    answerWaitingForImages: pickAnswerWaitingForImages(savedFields),
     savedImageCount: 0,
     isFiled: Reflect.get(savedFields, "isFiled") == true,
   };
@@ -531,6 +586,30 @@ function pickSavedProgress(savedFields: object): SeriesProgress {
   }
 
   return progress;
+}
+
+// Progress saved by an older version has no such answer.
+function pickAnswerWaitingForImages(
+  savedFields: object,
+): AnswerWaitingForImages | null {
+  const answerFields = Reflect.get(savedFields, "answerWaitingForImages");
+
+  if (answerFields == null) {
+    return null;
+  }
+
+  if (typeof answerFields != "object") {
+    throw createProgressFailure();
+  }
+
+  const label = Reflect.get(answerFields, "label");
+  const reply = Reflect.get(answerFields, "reply");
+
+  if (typeof label != "string" || typeof reply != "string") {
+    throw createProgressFailure();
+  }
+
+  return { label, reply };
 }
 
 function createProgressFailure(): Error {
@@ -739,7 +818,7 @@ function pickPromptFilePaths(
       );
     }
 
-    filePaths.push(filePath);
+    filePaths.push(resolve(filePath));
   }
 
   if (filePaths.length == 0) return null;

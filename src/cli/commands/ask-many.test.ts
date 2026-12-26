@@ -164,7 +164,7 @@ describe("loadAskManyTasks", () => {
             search: false,
             image: false,
             research: false,
-            filePaths: ["notes.txt"],
+            filePaths: [join(process.cwd(), "notes.txt")],
           },
         },
       },
@@ -251,7 +251,7 @@ describe("loadAskManyTasks", () => {
           search: true,
           image: false,
           research: false,
-          filePaths: ["notes.txt"],
+          filePaths: [join(process.cwd(), "notes.txt")],
         },
       },
     ]);
