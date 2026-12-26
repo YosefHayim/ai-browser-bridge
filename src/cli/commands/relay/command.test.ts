@@ -567,6 +567,79 @@ describe("runRelay", () => {
     expect(process.exitCode).toBe(exitCodeBefore);
   });
 
+  test("prints the talk and blames the transcript, not the site, when it cannot be saved", async () => {
+    const printedParts: string[] = [];
+    const answerAsScripted = answerFromScript(
+      new Map([
+        ["chatgpt", ["Tabs."]],
+        ["claude", ["Spaces."]],
+      ]),
+    );
+
+    vi.spyOn(process.stdout, "write").mockImplementation((printedPart) => {
+      printedParts.push(String(printedPart));
+
+      return true;
+    });
+    askRequest.mockImplementation(async (request, listener, provider) => {
+      if (provider == "claude") {
+        await rm(transcriptFolder, { recursive: true });
+      }
+
+      return answerAsScripted(request, listener, provider);
+    });
+
+    await runRelay(
+      { ...createRelayFlags(), out: join(transcriptFolder, "talk.md") },
+      ["Tabs or spaces?"],
+    );
+
+    const printedTalk = printedParts.join("");
+
+    expect(printedTalk).toContain("## Round 1: Chatgpt\n\nTabs.");
+    expect(printedTalk).toContain("## Round 1: Claude\n\nSpaces.");
+    expect(printedTalk).toContain(
+      "Stopped in round 1 because the transcript could not be saved.",
+    );
+    expect(printedTalk).not.toContain("Claude failed");
+    expect(askRequest).toHaveBeenCalledTimes(2);
+    expect(process.exitCode).toBe(1);
+  });
+
+  test("prints the talk and how it ended when the last save fails", async () => {
+    const printedParts: string[] = [];
+    const answerAsScripted = answerFromScript(
+      new Map([["chatgpt", ["Tabs."]]]),
+    );
+
+    vi.spyOn(process.stdout, "write").mockImplementation((printedPart) => {
+      printedParts.push(String(printedPart));
+
+      return true;
+    });
+    askRequest.mockImplementation(async (request, listener, provider) => {
+      if (provider == "claude") {
+        await rm(transcriptFolder, { recursive: true });
+      }
+
+      return answerAsScripted(request, listener, provider);
+    });
+
+    await expect(
+      runRelay(
+        { ...createRelayFlags(), out: join(transcriptFolder, "talk.md") },
+        ["Tabs or spaces?"],
+      ),
+    ).rejects.toThrow("The transcript could not be saved");
+
+    const printedTalk = printedParts.join("");
+
+    expect(printedTalk).toContain("## Round 1: Chatgpt\n\nTabs.");
+    expect(printedTalk).toContain(
+      "Error: Claude failed in round 1: claude is not signed in.",
+    );
+  });
+
   test("prints the talk without terminal controls and exits 1 when a side fails", async () => {
     const printedParts: string[] = [];
 

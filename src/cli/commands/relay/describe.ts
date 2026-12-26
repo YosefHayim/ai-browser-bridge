@@ -37,6 +37,8 @@ function describeStopReason(plan: RelayPlan, ending: RelayEnding): string {
       return `Stopped at the round limit (${plan.roundLimit}) without agreement.`;
     case "failed":
       return `Stopped in round ${ending.rounds} because a site failed.`;
+    case "save-failed":
+      return `Stopped in round ${ending.rounds} because the transcript could not be saved.`;
   }
 }
 

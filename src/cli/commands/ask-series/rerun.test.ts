@@ -260,6 +260,21 @@ describe("an ask-series that saves images", () => {
     ]);
   });
 
+  test("sends nothing when the saved progress cannot be read", async () => {
+    const progressPath = pickProgressPath(
+      userFolder,
+      join(userFolder, "book.json"),
+    );
+
+    // A folder in the file's place cannot be read on any system.
+    await mkdir(progressPath, { recursive: true });
+
+    await expect(runBookSeries()).rejects.toThrow(
+      "Ask-series progress could not be read, so nothing was sent.",
+    );
+    expect(sentPrompts).toEqual([]);
+  });
+
   test("continues a list whose progress an older version saved", async () => {
     const progressPath = pickProgressPath(
       userFolder,

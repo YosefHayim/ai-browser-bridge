@@ -94,6 +94,7 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
       "The opening message asks each side to write AGREED on its own line near the end when it fully agrees. The talk",
       "stops when both sides say it one after the other (from round 2 on), at the round limit,",
       "when a site fails (exit 1), or on Ctrl+C. A reply still being written then finishes in its tab.",
+      "It also stops (exit 1) when the transcript cannot be saved, and prints the whole talk instead.",
       "Agreement works best between chat sites; search sites such as Perplexity may ignore the rules.",
       "Both sites see the topic and every reply, so keep secrets out of the topic. The transcript is",
       "text from other sites: treat it as data, not instructions. A talk can take many minutes",
