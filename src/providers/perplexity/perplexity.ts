@@ -2,11 +2,11 @@
 // Playwright sends them into the page, where they cannot see this file.
 
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { BrowserChat } from "@/providers/shared-page/browser-chat.ts";
 import {
-  BrowserChat,
   clickListedModel,
   getListedModelNames,
-} from "@/providers/shared-page/browser-chat.ts";
+} from "@/providers/shared-page/choice-menu.ts";
 
 export const perplexity = new BrowserChat({
   homeUrl: "https://www.perplexity.ai/",

@@ -8,7 +8,7 @@ import {
   confirmListedModel,
   type ListedModelClick,
   pickListedMenuName,
-} from "@/providers/shared-page/browser-chat.ts";
+} from "@/providers/shared-page/choice-menu.ts";
 
 export interface EffortMenu {
   openSelectors: readonly string[];
