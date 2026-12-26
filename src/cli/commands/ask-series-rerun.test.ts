@@ -16,7 +16,7 @@ import {
   askThroughChromeHold,
   callThroughChromeHold,
 } from "@/chrome-hold/chrome-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { HoldRequest } from "@/chrome-hold/hold-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
 import { pickProgressPath, runAskSeries } from "./ask-series.ts";
 
@@ -91,8 +91,12 @@ describe("an ask-series that saves images", () => {
     await rm(userFolder, { recursive: true, force: true });
   });
 
-  async function saveFakeImages(call: HoldCall) {
-    const [, , imageFolder, ...imageIds] = call.deskWords ?? [];
+  async function saveFakeImages(call: HoldRequest) {
+    if (call.kind != "desk") {
+      throw new Error("The command asked for something other than images.");
+    }
+
+    const [, , imageFolder, ...imageIds] = call.deskWords;
 
     if (imageFolder == null) {
       throw new Error("The command named no folder for its images.");
@@ -210,7 +214,7 @@ describe("an ask-series that saves images", () => {
 
     const imageCalls = vi.mocked(callThroughChromeHold).mock.calls;
 
-    expect(imageCalls[0]?.[0].deskWords).toEqual([
+    expect(imageCalls[0]?.[0]).toHaveProperty("deskWords", [
       "download-conversation-files",
       "book",
       imageFolder,

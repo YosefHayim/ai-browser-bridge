@@ -4,7 +4,7 @@
 import { resolve } from "node:path";
 import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { FlowRequest } from "@/chrome-hold/hold-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
@@ -45,7 +45,7 @@ export async function runFlowCommand(
   }
 
   const settings = await getSettings(flags);
-  const call: HoldCall = {
+  const call: FlowRequest = {
     kind: "flow",
     address: pickHoldAddress(settings),
     flowWords,

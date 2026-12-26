@@ -1,5 +1,5 @@
-// Describes one request sent to the open Chrome connection.
-// Ask, search, the live thread, and projects share that connection.
+// Describes what a command sends to the open Chrome connection, and what the
+// hold runs once it has read that request.
 
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import type { DotHoldAction } from "@/chrome-hold/dot-hold-call.ts";
@@ -32,42 +32,142 @@ export interface HoldAddress {
   provider?: string;
 }
 
-export interface HoldCall {
-  kind:
-    | "ask"
-    | "conversations"
-    | "thread"
-    | "projects"
-    | "desk"
-    | "flow"
-    | "design"
-    | "retry"
-    | "reply-status"
-    | "dot";
+// These calls are sent and run in the same shape.
+
+export interface AskCall {
+  kind: "ask";
   address: HoldAddress;
-  ask?: HeldAsk;
+  ask: HeldAsk;
+}
+
+export interface ConversationsCall {
+  kind: "conversations";
+  address: HoldAddress;
   query?: string;
-  // Thread only: read ChatGPT's saved markdown copy instead of the page.
+}
+
+export interface ThreadCall {
+  kind: "thread";
+  address: HoldAddress;
+  query?: string;
+  // Read ChatGPT's saved markdown copy instead of the page.
   readsSavedCopy?: boolean;
-  // Retry only: how long to wait for the new answer.
+}
+
+export interface ProjectsCall {
+  kind: "projects";
+  address: HoldAddress;
+  action: ProjectAction;
+}
+
+export interface DotCall {
+  kind: "dot";
+  address: HoldAddress;
+  dot: DotHoldAction;
+}
+
+// These requests carry the typed words, and the hold reads them into a call. A
+// hold that is busy with a Dot task keeps running its older code, so the field
+// names of a request stay as they are.
+
+export interface RetryRequest {
+  kind: "retry";
+  address: HoldAddress;
+  query: string;
   replyTimeoutMs?: number;
-  action?: ProjectAction;
-  deskWords?: readonly string[];
-  flowWords?: readonly string[];
-  designWords?: readonly string[];
+}
+
+export interface ReplyStatusRequest {
+  kind: "reply-status";
+  address: HoldAddress;
+  query: string;
+}
+
+export interface ChatDeskRequest {
+  kind: "desk";
+  address: HoldAddress;
+  deskWords: readonly string[];
+  connectorUrl?: string;
+}
+
+export interface FlowRequest {
+  kind: "flow";
+  address: HoldAddress;
+  flowWords: readonly string[];
+  filePaths?: readonly string[];
+  flowDirectory?: string;
+}
+
+export interface DesignRequest {
+  kind: "design";
+  address: HoldAddress;
+  designWords: readonly string[];
   filePaths?: readonly string[];
   designPrompt?: string;
   designEffort?: string;
   designTemplate?: string;
   designConversation?: string;
   designWaitMilliseconds?: number;
-  connectorUrl?: string;
-  flowDirectory?: string;
-  desk?: ChatDeskAction;
-  studio?: FlowAction;
-  designAction?: DesignAction;
-  dot?: DotHoldAction;
 }
+
+export interface RetryCall {
+  kind: "retry";
+  address: HoldAddress;
+  conversationId: string;
+  // How long to wait for the new answer.
+  replyTimeoutMs?: number;
+}
+
+export interface ReplyStatusCall {
+  kind: "reply-status";
+  address: HoldAddress;
+  conversationId: string;
+}
+
+export interface ChatDeskCall {
+  kind: "desk";
+  address: HoldAddress;
+  deskAction: ChatDeskAction;
+  connectorUrl?: string;
+}
+
+export interface FlowCall {
+  kind: "flow";
+  address: HoldAddress;
+  flowAction: FlowAction;
+}
+
+export interface DesignCall {
+  kind: "design";
+  address: HoldAddress;
+  designAction: DesignAction;
+}
+
+export type HoldRequest =
+  | AskCall
+  | ConversationsCall
+  | ThreadCall
+  | ProjectsCall
+  | DotCall
+  | RetryRequest
+  | ReplyStatusRequest
+  | ChatDeskRequest
+  | FlowRequest
+  | DesignRequest;
+
+// Every call that needs a Chrome tab. The Dot queue answers its own calls.
+export type ChromeCall =
+  | AskCall
+  | ConversationsCall
+  | ThreadCall
+  | ProjectsCall
+  | RetryCall
+  | ReplyStatusCall
+  | ChatDeskCall
+  | FlowCall
+  | DesignCall;
+
+export type HoldCall = ChromeCall | DotCall;
 
 export interface HoldAnswer {
   openedHold: boolean;

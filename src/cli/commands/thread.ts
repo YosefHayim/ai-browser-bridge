@@ -6,7 +6,7 @@
 import { resolve } from "node:path";
 import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { ThreadCall } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import {
@@ -37,7 +37,7 @@ export async function runThread(
     requireChatGptCommand("thread --markdown", flags.provider);
   }
 
-  const call: HoldCall = {
+  const call: ThreadCall = {
     kind: "thread",
     address: pickHoldAddress(settings, flags.provider),
   };

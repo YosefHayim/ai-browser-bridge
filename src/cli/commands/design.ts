@@ -3,7 +3,7 @@
 
 import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { DesignRequest } from "@/chrome-hold/hold-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
@@ -38,7 +38,7 @@ export async function runDesignCommand(
   }
 
   const settings = await getSettings(flags);
-  const call: HoldCall = {
+  const call: DesignRequest = {
     kind: "design",
     address: pickHoldAddress(settings),
     designWords,

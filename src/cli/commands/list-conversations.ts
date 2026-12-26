@@ -3,7 +3,7 @@
 
 import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { ConversationsCall } from "@/chrome-hold/hold-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
@@ -23,7 +23,7 @@ export async function runConversations(
 
   const settings = await getSettings(flags);
   const query = pickConversationQuery(positionals, flags.fuzzy);
-  const call: HoldCall = {
+  const call: ConversationsCall = {
     kind: "conversations",
     address: pickHoldAddress(settings, flags.provider),
   };

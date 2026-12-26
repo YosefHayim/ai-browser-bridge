@@ -57,10 +57,18 @@ import {
   pickDotPacingMilliseconds,
 } from "./dot-queue-runner.ts";
 import type {
+  ChatDeskCall,
+  ConversationsCall,
   HeldAsk,
   HoldAddress,
   HoldAnswer,
   HoldCall,
+  HoldRequest,
+  ReplyStatusCall,
+  ReplyStatusRequest,
+  RetryCall,
+  RetryRequest,
+  ThreadCall,
 } from "./hold-call.ts";
 import {
   type ChromeHoldLocation,
@@ -102,15 +110,11 @@ export class ChromeHold {
     // Queue calls are answered from memory and the queue's files. They take no
     // lane and open no Chrome, so a waiting command never queues behind a task.
     if (call.kind == "dot") {
-      if (call.dot == null) {
-        throw new Error("Chrome hold received a Dot call it could not read.");
-      }
-
       return await this.dotQueue.answerDotCall(call.dot, call.address);
     }
 
     const usesSeparateTab =
-      call.kind == "ask" && call.ask?.limits.separateTab == true;
+      call.kind == "ask" && call.ask.limits.separateTab == true;
     const turn = await this.siteLanes.takeTurn(
       pickSiteLane(call),
       usesSeparateTab,
@@ -119,13 +123,11 @@ export class ChromeHold {
     try {
       const browser = await this.openBrowser(call.address);
 
-      return await runHoldWork(
-        browser,
-        call,
+      return await runHoldWork(browser, call, {
         listener,
         pauseSignal,
-        turn.passTurn,
-      );
+        passTurn: turn.passTurn,
+      });
     } finally {
       turn.finish();
     }
@@ -392,10 +394,10 @@ export async function askDetachedThroughChromeHold(
 }
 
 export async function retryThroughChromeHold(
-  call: HoldCall,
+  request: RetryRequest,
   listener?: ReplyListener,
 ): Promise<HeldAskAnswer> {
-  const holdAnswer = await callThroughChromeHold(call, listener);
+  const holdAnswer = await callThroughChromeHold(request, listener);
 
   return {
     reply: pickChatReply(pickReplyFields(holdAnswer.heldMessage)),
@@ -406,10 +408,14 @@ export async function retryThroughChromeHold(
 // The stop signal closes the hold socket, so a wait that ran out of time can
 // end while the hold is still busy with an earlier call.
 export async function getReplyStatusThroughChromeHold(
-  call: HoldCall,
+  request: ReplyStatusRequest,
   stopSignal: AbortSignal,
 ): Promise<ReplyStatus> {
-  const holdAnswer = await callThroughChromeHold(call, undefined, stopSignal);
+  const holdAnswer = await callThroughChromeHold(
+    request,
+    undefined,
+    stopSignal,
+  );
 
   return pickReplyStatus(holdAnswer.heldMessage);
 }
@@ -431,7 +437,7 @@ export async function callDotThroughChromeHold(
 }
 
 export async function callThroughChromeHold(
-  call: HoldCall,
+  request: HoldRequest,
   listener?: ReplyListener,
   stopSignal?: AbortSignal,
 ): Promise<HoldAnswer> {
@@ -474,7 +480,7 @@ export async function callThroughChromeHold(
   try {
     const holdReply = await sendHoldCallToCurrentHold(
       openSocket,
-      call,
+      request,
       listener,
       openFreshHoldSocket,
     );
@@ -843,11 +849,11 @@ export function parseHoldCall(callLine: string): HoldCall {
   }
 
   if (callKind == "conversations") {
-    return pickQueryCall("conversations", address, callFields);
+    return pickConversationsCall(address, callFields);
   }
 
   if (callKind == "thread") {
-    return pickQueryCall("thread", address, callFields);
+    return pickThreadCall(address, callFields);
   }
 
   if (callKind == "retry") {
@@ -871,10 +877,10 @@ export function parseHoldCall(callLine: string): HoldCall {
   }
 
   if (callKind == "desk") {
-    const deskCall: HoldCall = {
+    const deskCall: ChatDeskCall = {
       kind: "desk",
       address,
-      desk: pickChatDeskAction(pickWordList(callFields, "deskWords")),
+      deskAction: pickChatDeskAction(pickWordList(callFields, "deskWords")),
     };
     const connectorUrl = pickOptionalString(callFields, "connectorUrl");
 
@@ -889,7 +895,7 @@ export function parseHoldCall(callLine: string): HoldCall {
     return {
       kind: "flow",
       address,
-      studio: pickFlowAction(
+      flowAction: pickFlowAction(
         pickWordList(callFields, "flowWords"),
         pickFilePaths(callFields),
         pickOptionalString(callFields, "flowDirectory"),
@@ -915,7 +921,7 @@ export function parseHoldCall(callLine: string): HoldCall {
 function pickRetryCall(
   address: HoldAddress,
   fields: Record<string, unknown>,
-): HoldCall {
+): RetryCall {
   const conversationId = fields["query"];
   const isConversationId =
     typeof conversationId == "string" && isExactConversationId(conversationId);
@@ -924,7 +930,7 @@ function pickRetryCall(
     throw new Error("Chrome hold received a retry without a conversation id.");
   }
 
-  const retryCall: HoldCall = { kind: "retry", address, query: conversationId };
+  const retryCall: RetryCall = { kind: "retry", address, conversationId };
   const replyTimeoutMs = pickOptionalWholeNumber(fields, "replyTimeoutMs");
 
   if (replyTimeoutMs != null) {
@@ -938,7 +944,7 @@ function pickRetryCall(
 function pickReplyStatusCall(
   address: HoldAddress,
   fields: Record<string, unknown>,
-): HoldCall {
+): ReplyStatusCall {
   const conversationId = fields["query"];
   const isSavedConversationId =
     typeof conversationId == "string" &&
@@ -949,7 +955,7 @@ function pickReplyStatusCall(
     throw new Error("Chrome hold received a wait without a conversation id.");
   }
 
-  return { kind: "reply-status", address, query: conversationId };
+  return { kind: "reply-status", address, conversationId };
 }
 
 function pickWordList(fields: Record<string, unknown>, key: string): string[] {
@@ -1012,28 +1018,40 @@ function pickDesignExtras(fields: Record<string, unknown>): DesignActionExtras {
   return extras;
 }
 
-function pickQueryCall(
-  callKind: "conversations" | "thread",
+function pickConversationsCall(
   address: HoldAddress,
-  callFields: Record<string, unknown>,
-): HoldCall {
-  const call: HoldCall = { kind: callKind, address };
-  const query = pickOptionalString(callFields, "query");
+  fields: Record<string, unknown>,
+): ConversationsCall {
+  const conversationsCall: ConversationsCall = {
+    kind: "conversations",
+    address,
+  };
+  const query = pickOptionalString(fields, "query");
 
   if (query != null) {
-    call.query = query;
+    conversationsCall.query = query;
   }
 
-  const readsSavedCopy =
-    callKind == "thread" &&
-    // biome-ignore lint/plugin: only a real true asks for the saved copy, not "1" or 1
-    callFields["readsSavedCopy"] === true;
+  return conversationsCall;
+}
 
-  if (readsSavedCopy) {
-    call.readsSavedCopy = true;
+function pickThreadCall(
+  address: HoldAddress,
+  fields: Record<string, unknown>,
+): ThreadCall {
+  const threadCall: ThreadCall = { kind: "thread", address };
+  const query = pickOptionalString(fields, "query");
+
+  if (query != null) {
+    threadCall.query = query;
   }
 
-  return call;
+  // biome-ignore lint/plugin: only a real true asks for the saved copy, not "1" or 1
+  if (fields["readsSavedCopy"] === true) {
+    threadCall.readsSavedCopy = true;
+  }
+
+  return threadCall;
 }
 
 function pickHoldAddress(unparsedAddress: unknown): HoldAddress {

@@ -4,7 +4,7 @@
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { retryThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { RetryRequest } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
@@ -21,7 +21,7 @@ export async function runRetry(
   const conversationId = pickExactConversationId("retry", positionals);
   const timeoutMs = pickTimeout(flags.timeout);
   const settings = await getSettings(flags);
-  const call: HoldCall = {
+  const call: RetryRequest = {
     kind: "retry",
     address: pickHoldAddress(settings, "chatgpt"),
     query: conversationId,
