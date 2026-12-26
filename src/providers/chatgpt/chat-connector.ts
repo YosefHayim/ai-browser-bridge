@@ -26,7 +26,9 @@ export async function turnOnChatConnector(
 
   const alreadyOn = await page.evaluate(getComposerConnector, trimmedName);
 
-  if (alreadyOn == "shown") return;
+  if (alreadyOn == "shown") {
+    return;
+  }
 
   const opened = await page.clickFirst(plusButtons);
 
@@ -47,7 +49,9 @@ export async function turnOnChatConnector(
   while (Date.now() < chipDeadline) {
     const chip = await page.evaluate(getComposerConnector, trimmedName);
 
-    if (chip == "shown") return;
+    if (chip == "shown") {
+      return;
+    }
 
     await setTimeout(connectorChipPollMilliseconds);
   }
@@ -61,7 +65,9 @@ function getComposerConnector(connectorName: string): string {
   // An enabled connector shows as its name on a label in the composer form.
   const composerForm = document.querySelector("form");
 
-  if (composerForm == null) return "missing";
+  if (composerForm == null) {
+    return "missing";
+  }
 
   const labels = composerForm.querySelectorAll("span");
   let labelName = "";
@@ -69,7 +75,9 @@ function getComposerConnector(connectorName: string): string {
   for (const label of labels) {
     labelName = (label.textContent ?? "").replaceAll("\n", " ").trim();
 
-    if (labelName == connectorName) return "shown";
+    if (labelName == connectorName) {
+      return "shown";
+    }
   }
 
   return "missing";
@@ -86,12 +94,19 @@ function clickConnectorButton(connectorName: string): string {
   for (const connectorButton of connectorButtons) {
     buttonName = connectorButton.getAttribute("aria-label") ?? "";
 
-    if (buttonName.length == 0) buttonName = connectorButton.textContent ?? "";
+    if (buttonName.length == 0) {
+      buttonName = connectorButton.textContent ?? "";
+    }
 
     buttonName = buttonName.replaceAll("\n", " ").trim();
 
-    if (buttonName.includes(connectorName) == false) continue;
-    if (connectorButton instanceof HTMLElement) connectorButton.click();
+    if (buttonName.includes(connectorName) == false) {
+      continue;
+    }
+
+    if (connectorButton instanceof HTMLElement) {
+      connectorButton.click();
+    }
 
     return "clicked";
   }

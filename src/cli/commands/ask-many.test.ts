@@ -32,7 +32,9 @@ describe("askListedTasks", () => {
       async function answerTask(task) {
         const isSlowTask = task.prompt == "slow";
 
-        if (isSlowTask) await setTimeout(20);
+        if (isSlowTask) {
+          await setTimeout(20);
+        }
 
         return task.prompt;
       },

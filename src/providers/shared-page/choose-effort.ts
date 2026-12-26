@@ -28,8 +28,8 @@ const EFFORT_POLL_MILLISECONDS = 250;
 export function getEffortLevels(levelSelector: string): string[] {
   const levels: string[] = [];
   const levelNodes = document.querySelectorAll(levelSelector);
-  var innerNode: Element | null = null;
-  var levelName = "";
+  let innerNode: Element | null = null;
+  let levelName = "";
 
   for (const levelNode of levelNodes) {
     // The name is the first innermost element. A badge such as "Recommended" comes after it.
@@ -41,7 +41,9 @@ export function getEffortLevels(levelSelector: string): string[] {
 
     levelName = (innerNode.textContent ?? "").trim();
 
-    if (levelName.length == 0) continue;
+    if (levelName.length == 0) {
+      continue;
+    }
 
     levels.push(levelName);
   }
@@ -53,8 +55,8 @@ export function getEffortLevels(levelSelector: string): string[] {
 // Keep every helper inline so no nested named function is rewritten during bundling.
 export function clickEffortLevel(listedClick: ListedModelClick): boolean {
   const levelNodes = document.querySelectorAll(listedClick.choiceSelector);
-  var innerNode: Element | null = null;
-  var levelName = "";
+  let innerNode: Element | null = null;
+  let levelName = "";
 
   for (const levelNode of levelNodes) {
     innerNode = levelNode;
@@ -65,8 +67,13 @@ export function clickEffortLevel(listedClick: ListedModelClick): boolean {
 
     levelName = (innerNode.textContent ?? "").trim();
 
-    if (levelName != listedClick.choiceName) continue;
-    if (levelNode instanceof HTMLElement == false) continue;
+    if (levelName != listedClick.choiceName) {
+      continue;
+    }
+
+    if (levelNode instanceof HTMLElement == false) {
+      continue;
+    }
 
     levelNode.click();
 
@@ -132,7 +139,9 @@ async function acceptHeavyLevelWarning(
 ): Promise<void> {
   const hasWarning = levelsWithWarning.includes(chosenLevel.toLowerCase());
 
-  if (hasWarning == false) return;
+  if (hasWarning == false) {
+    return;
+  }
 
   const buttonName = JSON.stringify(`Use ${chosenLevel}`);
   const buttonSelectors = [
@@ -144,7 +153,9 @@ async function acceptHeavyLevelWarning(
   while (Date.now() < deadline) {
     const didAccept = await page.clickFirst(buttonSelectors);
 
-    if (didAccept) return;
+    if (didAccept) {
+      return;
+    }
 
     await setTimeout(EFFORT_POLL_MILLISECONDS);
   }
@@ -160,7 +171,9 @@ async function openModelMenu(
   while (Date.now() < deadline) {
     const didOpen = await page.clickFirst(menu.openSelectors);
 
-    if (didOpen) return;
+    if (didOpen) {
+      return;
+    }
 
     await setTimeout(EFFORT_POLL_MILLISECONDS);
   }
@@ -183,7 +196,9 @@ async function openEffortSubmenu(
     if (hasSubmenu) {
       const didOpen = await page.clickText(menu.submenuName);
 
-      if (didOpen) return;
+      if (didOpen) {
+        return;
+      }
     }
 
     await setTimeout(EFFORT_POLL_MILLISECONDS);
@@ -201,7 +216,7 @@ async function readEffortLevels(
   menu: EffortMenu,
 ): Promise<string[]> {
   const deadline = Date.now() + EFFORT_READ_WAIT_MILLISECONDS;
-  var levels = await page.evaluate(getEffortLevels, menu.levelSelector);
+  let levels = await page.evaluate(getEffortLevels, menu.levelSelector);
 
   while (levels.length == 0 && Date.now() < deadline) {
     await setTimeout(EFFORT_POLL_MILLISECONDS);

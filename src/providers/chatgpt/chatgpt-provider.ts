@@ -95,7 +95,9 @@ export class ChatGptProvider implements ChatGptPage {
   async isSignedIn(page: ChromeTab): Promise<boolean> {
     const isHomePage = page.url().startsWith(this.homeUrl);
 
-    if (isHomePage == false) return false;
+    if (isHomePage == false) {
+      return false;
+    }
 
     const conversationCount = await page.count('nav a[href^="/c/"]');
 

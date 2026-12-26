@@ -39,7 +39,9 @@ export async function stopBridgeChrome(): Promise<BridgeChromeStop> {
     const portStatus = await getBridgePortStatus();
     const isPortClosed = portStatus == "closed";
 
-    if (isPortClosed) return { stoppedCount: processIds.length };
+    if (isPortClosed) {
+      return { stoppedCount: processIds.length };
+    }
 
     await setTimeout(stopPollMilliseconds);
   }
@@ -62,7 +64,9 @@ export function findBridgeChromeProcessIds(
     const processLine = listedLine.trim();
     const firstSpace = processLine.indexOf(" ");
 
-    if (firstSpace < 0) continue;
+    if (firstSpace < 0) {
+      continue;
+    }
 
     const processId = Number(processLine.slice(0, firstSpace));
     const commandLine = processLine.slice(firstSpace + 1);

@@ -19,6 +19,11 @@
     "indentStyle": "space",
     "lineWidth": 80
   },
+  "plugins": [
+    "./biome-plugins/no-ternary.grit",
+    "./biome-plugins/no-strict-equality.grit",
+    "./biome-plugins/no-re-exports.grit"
+  ],
   "linter": {
     "rules": {
       "complexity": {
@@ -35,13 +40,16 @@
         "noNamespace": "error",
         "useArrayLiterals": "error",
         "useAsConstAssertion": "error",
+        "useBlockStatements": "error",
+        "useConst": "error",
         "useNodejsImportProtocol": "error"
       },
       "suspicious": {
         "noDoubleEquals": "off",
         "noExplicitAny": "error",
         "noTsIgnore": "error",
-        "noUnusedExpressions": "error"
+        "noUnusedExpressions": "error",
+        "noVar": "error"
       }
     }
   },

@@ -36,7 +36,9 @@ export function isImageAssetPart(part: unknown): boolean {
 }
 
 export function pickStringField(field: unknown): string | undefined {
-  if (typeof field != "string") return undefined;
+  if (typeof field != "string") {
+    return undefined;
+  }
 
   return field;
 }

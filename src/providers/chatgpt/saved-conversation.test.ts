@@ -741,12 +741,17 @@ function createMessage(message: SavedMessage): Record<string, unknown> {
     channel: message.channel ?? null,
     metadata: { is_visually_hidden_from_conversation: message.hidden ?? false },
   };
+  // biome-ignore lint/plugin: a test can set end_turn to null
   const hasEndTurn = message.endTurn !== undefined;
 
-  if (message.id != null) savedMessage["id"] = message.id;
+  if (message.id != null) {
+    savedMessage["id"] = message.id;
+  }
 
   // Older chats have no end_turn at all, so it is left out unless a test sets it.
-  if (hasEndTurn) savedMessage["end_turn"] = message.endTurn;
+  if (hasEndTurn) {
+    savedMessage["end_turn"] = message.endTurn;
+  }
 
   return savedMessage;
 }
@@ -790,7 +795,9 @@ function createSavedChatTab(
         } as never;
       }
 
-      if (askedCall == null) return [] as never;
+      if (askedCall == null) {
+        return [] as never;
+      }
 
       asked.push(askedCall);
 
@@ -798,7 +805,9 @@ function createSavedChatTab(
 
       httpIndex += 1;
 
-      if (httpReply == null) throw new Error("No scripted ChatGPT reply.");
+      if (httpReply == null) {
+        throw new Error("No scripted ChatGPT reply.");
+      }
 
       return { kind: "answered", http: httpReply } as never;
     },
@@ -808,13 +817,17 @@ function createSavedChatTab(
 }
 
 function pickAskedCall(argument: unknown): string | undefined {
-  if (typeof argument != "object" || argument == null) return undefined;
+  if (typeof argument != "object" || argument == null) {
+    return undefined;
+  }
 
   const method = Reflect.get(argument, "method");
   const apiPath = Reflect.get(argument, "apiPath");
   const isApiCall = typeof method == "string" && typeof apiPath == "string";
 
-  if (isApiCall == false) return undefined;
+  if (isApiCall == false) {
+    return undefined;
+  }
 
   return `${method} ${apiPath}`;
 }

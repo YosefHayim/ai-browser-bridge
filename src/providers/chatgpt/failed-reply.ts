@@ -38,12 +38,16 @@ export async function getFailedReply(
   try {
     banner = await page.evaluate(getFailedReplyBanner, skipsShownAlerts);
   } catch (error) {
-    if (isNavigationError(error)) return null;
+    if (isNavigationError(error)) {
+      return null;
+    }
 
     throw error;
   }
 
-  if (banner == null) return null;
+  if (banner == null) {
+    return null;
+  }
 
   // The page script can change what comes back, so the banner is checked before it is read.
   const isReadableBanner =
@@ -87,7 +91,9 @@ export function describeFailedReply(
   const failure = `ChatGPT failed to reply: ${pageMessage}`;
   const canReadUrl = URL.canParse(conversationUrl);
 
-  if (canReadUrl == false) return failure;
+  if (canReadUrl == false) {
+    return failure;
+  }
 
   // The id is read from the path alone, like the tab retry looks for, so
   // "?q=/c/<id>" never names a chat that retry would not find.
@@ -96,7 +102,9 @@ export function describeFailedReply(
   const hasRetryableId =
     conversationId != null && isExactConversationId(conversationId);
 
-  if (hasRetryableId == false) return failure;
+  if (hasRetryableId == false) {
+    return failure;
+  }
 
   return `${failure} Run "bridge retry ${conversationId}" to try again.`;
 }
@@ -105,7 +113,9 @@ export function describeFailedReply(
 export async function refuseFailedReply(page: ChromeTab): Promise<void> {
   const failedReply = await getFailedReply(page, true);
 
-  if (failedReply == null) return;
+  if (failedReply == null) {
+    return;
+  }
 
   throw new Error(describeFailedReply(failedReply.message, page.url()));
 }
@@ -116,7 +126,9 @@ export async function markShownFailedReplies(page: ChromeTab): Promise<void> {
   try {
     await page.evaluate(markShownAlerts);
   } catch (error) {
-    if (isNavigationError(error)) return;
+    if (isNavigationError(error)) {
+      return;
+    }
 
     throw error;
   }
@@ -133,7 +145,9 @@ export async function clickFailedReplyRetry(
   const retryMark = randomUUID();
   const clickStep = await page.evaluate(clickRetryOnFailedReply, retryMark);
 
-  if (clickStep != "clicked") throwRetryFailure(clickStep);
+  if (clickStep != "clicked") {
+    throwRetryFailure(clickStep);
+  }
 
   const startDeadline = Math.min(
     deadline,
@@ -148,10 +162,14 @@ export async function clickFailedReplyRetry(
     try {
       isRetriedAlertShown = await page.evaluate(hasRetriedAlert, retryMark);
     } catch (error) {
-      if (isNavigationError(error) == false) throw error;
+      if (isNavigationError(error) == false) {
+        throw error;
+      }
     }
 
-    if (isRetriedAlertShown == false) return;
+    if (isRetriedAlertShown == false) {
+      return;
+    }
   }
 
   throw new Error(
@@ -172,71 +190,89 @@ function getFailedReplyBanner(skipsShownAlerts: boolean): FailedReply | null {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   // Only the conversation counts, so a toast elsewhere on the page is never read as a failed reply.
-  var conversation = document.querySelector(
+  const conversation = document.querySelector(
     "[data-chatgpt-conversation-selection-target]",
   );
 
-  if (conversation == null) return null;
+  if (conversation == null) {
+    return null;
+  }
 
-  var prompts = conversation.querySelectorAll(
+  const prompts = conversation.querySelectorAll(
     '[data-content-search-unit-key$=":user"]',
   );
-  var lastPrompt = prompts.item(prompts.length - 1);
+  const lastPrompt = prompts.item(prompts.length - 1);
 
-  if (lastPrompt == null) return null;
+  if (lastPrompt == null) {
+    return null;
+  }
 
-  var alerts = conversation.querySelectorAll('[role="alert"]');
-  var banner: Element | null = null;
-  var isAfterPrompt = false;
-  var isShownBefore = false;
-  var hasRetryButton = false;
+  const alerts = conversation.querySelectorAll('[role="alert"]');
+  let banner: Element | null = null;
+  let isAfterPrompt = false;
+  let isShownBefore = false;
+  let hasRetryButton = false;
 
   for (const alert of alerts) {
     // An alert marked before the prompt was sent belongs to an older reply.
     isShownBefore = skipsShownAlerts && alert.hasAttribute("data-bridge-seen");
 
-    if (isShownBefore) continue;
+    if (isShownBefore) {
+      continue;
+    }
 
     // Only ChatGPT's own Retry button makes an alert a failed reply. Another
     // alert with a button may be a notice next to a good answer.
     hasRetryButton = false;
 
     for (const button of alert.querySelectorAll("button")) {
-      if ((button.textContent ?? "").trim() == "Retry") hasRetryButton = true;
+      if ((button.textContent ?? "").trim() == "Retry") {
+        hasRetryButton = true;
+      }
     }
 
-    if (hasRetryButton == false) continue;
+    if (hasRetryButton == false) {
+      continue;
+    }
 
     isAfterPrompt =
       (lastPrompt.compareDocumentPosition(alert) &
         Node.DOCUMENT_POSITION_FOLLOWING) !=
       0;
 
-    if (isAfterPrompt == false) continue;
+    if (isAfterPrompt == false) {
+      continue;
+    }
 
     banner = alert;
   }
 
-  if (banner == null) return null;
+  if (banner == null) {
+    return null;
+  }
 
   // The message without the Retry label: "No response from ChatGPT. Check your connection."
-  var bannerCopy = banner.cloneNode(true);
+  const bannerCopy = banner.cloneNode(true);
 
-  if (bannerCopy instanceof Element == false) return null;
+  if (bannerCopy instanceof Element == false) {
+    return null;
+  }
 
-  for (const button of bannerCopy.querySelectorAll("button")) button.remove();
+  for (const button of bannerCopy.querySelectorAll("button")) {
+    button.remove();
+  }
 
   // The prompt is read the way the thread reads it, so the two can be compared.
-  var promptNode =
+  const promptNode =
     lastPrompt.querySelector("[data-thread-reading-passage]") ?? lastPrompt;
-  var spacedWordings = [
+  const spacedWordings = [
     bannerCopy.textContent ?? "",
     promptNode.textContent ?? "",
   ];
-  var collapsedWordings: string[] = [];
-  var collapsedWords = "";
-  var wasPreviousSpace = false;
-  var isSpace = false;
+  const collapsedWordings: string[] = [];
+  let collapsedWords = "";
+  let wasPreviousSpace = false;
+  let isSpace = false;
 
   for (const spacedWords of spacedWordings) {
     collapsedWords = "";
@@ -250,7 +286,9 @@ function getFailedReplyBanner(skipsShownAlerts: boolean): FailedReply | null {
         continue;
       }
 
-      if (wasPreviousSpace) collapsedWords += " ";
+      if (wasPreviousSpace) {
+        collapsedWords += " ";
+      }
 
       wasPreviousSpace = false;
       collapsedWords += character;
@@ -259,7 +297,7 @@ function getFailedReplyBanner(skipsShownAlerts: boolean): FailedReply | null {
     collapsedWordings.push(collapsedWords);
   }
 
-  var promptWords = collapsedWordings[1] ?? "";
+  let promptWords = collapsedWordings[1] ?? "";
 
   if (promptWords.startsWith("You said:")) {
     promptWords = promptWords.slice("You said:".length).trim();
@@ -267,31 +305,37 @@ function getFailedReplyBanner(skipsShownAlerts: boolean): FailedReply | null {
 
   // An answer unit after the prompt with any words means ChatGPT wrote part of
   // the reply before it failed. The alert itself is left out of those words.
-  var units = conversation.querySelectorAll("[data-content-search-unit-key]");
-  var hasAnswerAfterPrompt = false;
-  var isAnswerUnit = false;
-  var isUnitAfterPrompt = false;
-  var unitCopy: Node | null = null;
-  var answerNode: Element | null = null;
-  var answerWords = "";
+  const units = conversation.querySelectorAll("[data-content-search-unit-key]");
+  let hasAnswerAfterPrompt = false;
+  let isAnswerUnit = false;
+  let isUnitAfterPrompt = false;
+  let unitCopy: Node | null = null;
+  let answerNode: Element | null = null;
+  let answerWords = "";
 
   for (const unit of units) {
     isAnswerUnit = (
       unit.getAttribute("data-content-search-unit-key") ?? ""
     ).endsWith(":assistant");
 
-    if (isAnswerUnit == false) continue;
+    if (isAnswerUnit == false) {
+      continue;
+    }
 
     isUnitAfterPrompt =
       (lastPrompt.compareDocumentPosition(unit) &
         Node.DOCUMENT_POSITION_FOLLOWING) !=
       0;
 
-    if (isUnitAfterPrompt == false) continue;
+    if (isUnitAfterPrompt == false) {
+      continue;
+    }
 
     unitCopy = unit.cloneNode(true);
 
-    if (unitCopy instanceof Element == false) continue;
+    if (unitCopy instanceof Element == false) {
+      continue;
+    }
 
     for (const alert of unitCopy.querySelectorAll('[role="alert"]')) {
       alert.remove();
@@ -319,9 +363,11 @@ function getFailedReplyBanner(skipsShownAlerts: boolean): FailedReply | null {
 
 function markShownAlerts(): number {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  var alerts = document.querySelectorAll('[role="alert"]');
+  const alerts = document.querySelectorAll('[role="alert"]');
 
-  for (const alert of alerts) alert.setAttribute("data-bridge-seen", "");
+  for (const alert of alerts) {
+    alert.setAttribute("data-bridge-seen", "");
+  }
 
   return alerts.length;
 }
@@ -331,48 +377,59 @@ function clickRetryOnFailedReply(retryMark: string): RetryClickStep {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   // The banner is found the same way getFailedReplyBanner finds it, every alert
   // counted, and the button is clicked in this same call, so the page cannot change in between.
-  var conversation = document.querySelector(
+  const conversation = document.querySelector(
     "[data-chatgpt-conversation-selection-target]",
   );
 
-  if (conversation == null) return "missing-banner";
+  if (conversation == null) {
+    return "missing-banner";
+  }
 
-  var prompts = conversation.querySelectorAll(
+  const prompts = conversation.querySelectorAll(
     '[data-content-search-unit-key$=":user"]',
   );
-  var lastPrompt = prompts.item(prompts.length - 1);
+  const lastPrompt = prompts.item(prompts.length - 1);
 
-  if (lastPrompt == null) return "missing-banner";
+  if (lastPrompt == null) {
+    return "missing-banner";
+  }
 
-  var alerts = conversation.querySelectorAll('[role="alert"]');
-  var banner: Element | null = null;
-  var retryButton: HTMLButtonElement | null = null;
-  var alertRetryButton: HTMLButtonElement | null = null;
-  var isAfterPrompt = false;
+  const alerts = conversation.querySelectorAll('[role="alert"]');
+  let banner: Element | null = null;
+  let retryButton: HTMLButtonElement | null = null;
+  let alertRetryButton: HTMLButtonElement | null = null;
+  let isAfterPrompt = false;
 
   for (const alert of alerts) {
     // Only the button labeled exactly Retry. Any other button could do something else.
     alertRetryButton = null;
 
     for (const button of alert.querySelectorAll("button")) {
-      if ((button.textContent ?? "").trim() == "Retry")
+      if ((button.textContent ?? "").trim() == "Retry") {
         alertRetryButton = button;
+      }
     }
 
-    if (alertRetryButton == null) continue;
+    if (alertRetryButton == null) {
+      continue;
+    }
 
     isAfterPrompt =
       (lastPrompt.compareDocumentPosition(alert) &
         Node.DOCUMENT_POSITION_FOLLOWING) !=
       0;
 
-    if (isAfterPrompt == false) continue;
+    if (isAfterPrompt == false) {
+      continue;
+    }
 
     banner = alert;
     retryButton = alertRetryButton;
   }
 
-  if (banner == null || retryButton == null) return "missing-banner";
+  if (banner == null || retryButton == null) {
+    return "missing-banner";
+  }
 
   // Seen, so the reply wait does not stop on this old error while ChatGPT retries.
   banner.setAttribute("data-bridge-seen", "");
@@ -384,11 +441,12 @@ function clickRetryOnFailedReply(retryMark: string): RetryClickStep {
 
 function hasRetriedAlert(retryMark: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  var retriedAlerts = document.querySelectorAll("[data-bridge-retried]");
+  const retriedAlerts = document.querySelectorAll("[data-bridge-retried]");
 
   for (const retriedAlert of retriedAlerts) {
-    if (retriedAlert.getAttribute("data-bridge-retried") == retryMark)
+    if (retriedAlert.getAttribute("data-bridge-retried") == retryMark) {
       return true;
+    }
   }
 
   return false;

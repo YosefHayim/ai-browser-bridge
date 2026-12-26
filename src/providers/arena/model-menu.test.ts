@@ -77,7 +77,9 @@ describe("chooseArenaModel", () => {
         isModelListOpen = false;
       },
       async count() {
-        if (isModelListOpen) return 1;
+        if (isModelListOpen) {
+          return 1;
+        }
 
         return 0;
       },
@@ -107,7 +109,9 @@ describe("chooseArenaModel", () => {
         isModelListOpen = false;
       },
       async count() {
-        if (isModelListOpen) return 1;
+        if (isModelListOpen) {
+          return 1;
+        }
 
         return 0;
       },

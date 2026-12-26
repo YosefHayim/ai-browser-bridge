@@ -87,16 +87,22 @@ export async function runAskMany(
   const isDetached = flags.detach == true;
   const timeoutMs = pickTimeout(flags.timeout);
 
-  if (isDetached) refuseUndetachableTasks(tasks, timeoutMs);
+  if (isDetached) {
+    refuseUndetachableTasks(tasks, timeoutMs);
+  }
 
   const answerFolder = pickAnswerFolder(flags.out, isDetached);
 
-  if (answerFolder != null) await prepareAnswerFolder(tasks, answerFolder);
+  if (answerFolder != null) {
+    await prepareAnswerFolder(tasks, answerFolder);
+  }
 
   for (const task of tasks) {
     const filePaths = task.target.tools?.filePaths;
 
-    if (filePaths == null) continue;
+    if (filePaths == null) {
+      continue;
+    }
 
     await refuseSecretFiles(filePaths, flags.allowSecretFile ?? false);
   }
@@ -123,7 +129,9 @@ export async function runAskMany(
     // shared tab, and another site has no tab of its own.
     const repliesInOwnTab = task.provider == "chatgpt" && task.startNew;
 
-    if (repliesInOwnTab) heldAsk.limits.separateTab = true;
+    if (repliesInOwnTab) {
+      heldAsk.limits.separateTab = true;
+    }
 
     return heldAsk;
   }
@@ -185,7 +193,9 @@ function pickExitCode(answers: readonly { ok: boolean }[]): number {
     return answer.ok == false;
   });
 
-  if (hasFailedAnswer) return 1;
+  if (hasFailedAnswer) {
+    return 1;
+  }
 
   return 0;
 }
@@ -195,7 +205,9 @@ function pickAnswerFolder(
   outFlag: string | undefined,
   isDetached: boolean,
 ): string | null {
-  if (outFlag == null) return null;
+  if (outFlag == null) {
+    return null;
+  }
 
   if (isDetached) {
     throw new Error(
@@ -357,14 +369,23 @@ export async function saveAnswerInFolder(
     ok: isSaved,
   };
 
-  if (filePath != null) summary.file = filePath;
+  if (filePath != null) {
+    summary.file = filePath;
+  }
+
   // A reply that could not be saved stays in the summary, so it is not lost.
-  if (unsavedReply != null) summary.reply = unsavedReply;
+  if (unsavedReply != null) {
+    summary.reply = unsavedReply;
+  }
+
   if (answer.conversationUrl != null) {
     summary.conversationUrl = answer.conversationUrl;
   }
 
-  if (saveFailure != null) summary.error = saveFailure;
+  if (saveFailure != null) {
+    summary.error = saveFailure;
+  }
+
   if (saveFailure == null && answer.error != null) {
     summary.error = answer.error;
   }
@@ -392,7 +413,9 @@ function refuseUndetachableTasks(
     const hasChosenChat = task.startNew || task.target.query != null;
     const isDetachable = task.provider == "chatgpt" && hasChosenChat;
 
-    if (isDetachable) continue;
+    if (isDetachable) {
+      continue;
+    }
 
     throw new Error(
       `ask-many --detach task ${taskNumber} needs ChatGPT and "new": true or a "conversation". Nothing was sent.`,
@@ -417,7 +440,9 @@ export async function askListedTasks<TaskAnswer>(
 
       nextIndex += 1;
 
-      if (task == null) continue;
+      if (task == null) {
+        continue;
+      }
 
       answers[taskIndex] = await answerTask(task);
     }
@@ -484,13 +509,17 @@ export async function sendForAnswer(
 
 // The label shows only when the task named one.
 function pickLabelField(task: AskManyTask): { label?: string } {
-  if (task.label == null) return {};
+  if (task.label == null) {
+    return {};
+  }
 
   return { label: task.label };
 }
 
 function pickErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    return error.message;
+  }
 
   return String(error);
 }
@@ -605,12 +634,19 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
   refuseSiteTool(site.label, site.id, "model", model != null);
   refuseSiteTool(site.label, site.id, "reasoning", reasoning != null);
 
-  if (model != null) target.model = model;
-  if (reasoning != null) target.reasoning = reasoning;
+  if (model != null) {
+    target.model = model;
+  }
+
+  if (reasoning != null) {
+    target.reasoning = reasoning;
+  }
 
   const tools = pickTaskTools(taskFields, site, taskNumber);
 
-  if (tools != null) target.tools = tools;
+  if (tools != null) {
+    target.tools = tools;
+  }
 
   return {
     label: pickTaskWord(taskFields, "label", taskNumber),
@@ -639,11 +675,15 @@ function pickTaskTools(
 
   const hasTool = hasFile || search || research;
 
-  if (hasTool == false) return null;
+  if (hasTool == false) {
+    return null;
+  }
 
   const tools: AskTools = { search, image: false, research };
 
-  if (filePaths != null) tools.filePaths = filePaths;
+  if (filePaths != null) {
+    tools.filePaths = filePaths;
+  }
 
   return tools;
 }
@@ -673,7 +713,9 @@ function pickTaskWord(
 ): string | null {
   const taskWord = taskFields[fieldName];
 
-  if (taskWord == null) return null;
+  if (taskWord == null) {
+    return null;
+  }
 
   const isTaskWord = typeof taskWord == "string" && taskWord.length > 0;
 
@@ -691,7 +733,9 @@ function pickTaskFilePaths(
   listedPaths: unknown,
   taskNumber: number,
 ): readonly string[] | null {
-  if (listedPaths == null) return null;
+  if (listedPaths == null) {
+    return null;
+  }
 
   if (Array.isArray(listedPaths) == false) {
     throw new Error(

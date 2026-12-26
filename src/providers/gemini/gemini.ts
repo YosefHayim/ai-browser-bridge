@@ -41,9 +41,9 @@ export const gemini = new BrowserChat({
       const assistantSelector =
         "model-response, message-content, .model-response-text, .response-content";
       const answerNodes = document.querySelectorAll(assistantSelector);
-      var reply = "";
-      var ancestor: Element | null = null;
-      var heading = "gemini said";
+      let reply = "";
+      let ancestor: Element | null = null;
+      const heading = "gemini said";
 
       for (const answerNode of answerNodes) {
         ancestor = answerNode.parentElement;
@@ -52,17 +52,23 @@ export const gemini = new BrowserChat({
           continue;
         }
 
-        if (answerNode.closest(userSelector) != null) continue;
+        if (answerNode.closest(userSelector) != null) {
+          continue;
+        }
 
         // The action row (Copy, Good response) arrives when the answer is finished.
         const responseNode = answerNode.closest("model-response");
 
-        if (responseNode == null) continue;
+        if (responseNode == null) {
+          continue;
+        }
 
         const hasActionRow =
           responseNode.querySelector("message-actions") != null;
 
-        if (hasActionRow == false) continue;
+        if (hasActionRow == false) {
+          continue;
+        }
 
         reply = window.bridgeReadAnswerWords(answerNode);
 
@@ -76,10 +82,14 @@ export const gemini = new BrowserChat({
 
         const isReplyBlank = reply.length == 0;
 
-        if (isReplyBlank) continue;
+        if (isReplyBlank) {
+          continue;
+        }
 
         // Search paints this status, then replaces it with the answer.
-        if (reply.toLowerCase() == "searching the web") continue;
+        if (reply.toLowerCase() == "searching the web") {
+          continue;
+        }
 
         replies.push(reply);
       }
@@ -97,17 +107,19 @@ export const gemini = new BrowserChat({
       const turnNodes = document.querySelectorAll(
         `${userSelector}, ${assistantSelector}`,
       );
-      var speaker = "";
-      var turnWords = "";
-      var ancestor: Element | null = null;
-      var heading = "gemini said";
+      let speaker = "";
+      let turnWords = "";
+      let ancestor: Element | null = null;
+      const heading = "gemini said";
 
       for (const turnNode of turnNodes) {
         const isUser = turnNode.matches(userSelector);
 
         ancestor = turnNode.parentElement;
 
-        if (isUser == false && turnNode.closest(userSelector) != null) continue;
+        if (isUser == false && turnNode.closest(userSelector) != null) {
+          continue;
+        }
 
         if (
           isUser &&
@@ -127,7 +139,9 @@ export const gemini = new BrowserChat({
 
         speaker = "Gemini";
 
-        if (isUser) speaker = "You";
+        if (isUser) {
+          speaker = "You";
+        }
 
         turnWords = window.bridgeReadAnswerWords(turnNode);
 
@@ -136,7 +150,9 @@ export const gemini = new BrowserChat({
           isUser == false &&
           turnWords.slice(0, heading.length).toLowerCase() == heading;
 
-        if (isHeadingPrefix) turnWords = turnWords.slice(heading.length).trim();
+        if (isHeadingPrefix) {
+          turnWords = turnWords.slice(heading.length).trim();
+        }
 
         turns.push({ speaker, text: turnWords });
       }
@@ -162,7 +178,9 @@ export const gemini = new BrowserChat({
           '[aria-label="Upload and tools"]',
         );
 
-        if (button instanceof HTMLElement == false) return false;
+        if (button instanceof HTMLElement == false) {
+          return false;
+        }
 
         button.click();
 
@@ -189,15 +207,21 @@ export const gemini = new BrowserChat({
               continue;
             }
 
-            if (wasPreviousSpace && choiceLabel.length > 0) choiceLabel += " ";
+            if (wasPreviousSpace && choiceLabel.length > 0) {
+              choiceLabel += " ";
+            }
 
             wasPreviousSpace = false;
             choiceLabel += character;
           }
 
-          if (choiceLabel.toLowerCase() != expected) continue;
+          if (choiceLabel.toLowerCase() != expected) {
+            continue;
+          }
 
-          if (menuChoice.getAttribute("aria-checked") == "true") return "on";
+          if (menuChoice.getAttribute("aria-checked") == "true") {
+            return "on";
+          }
 
           return "off";
         }
@@ -237,23 +261,29 @@ function getGeminiModeNames(choiceSelector: string): string[] {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const names: string[] = [];
   const modeNodes = document.querySelectorAll(choiceSelector);
-  var modeName = "";
+  let modeName = "";
 
   for (const modeNode of modeNodes) {
     const nameNode = modeNode.querySelector("gem-menu-item-content span");
 
-    if (nameNode == null) continue;
+    if (nameNode == null) {
+      continue;
+    }
 
     modeName = (nameNode.textContent ?? "").trim();
 
     const isModeNameBlank = modeName.length == 0;
 
-    if (isModeNameBlank) continue;
+    if (isModeNameBlank) {
+      continue;
+    }
 
     const isLocked =
       modeNode.querySelector('mat-icon[fonticon="lock"]') != null;
 
-    if (isLocked) modeName += " (locked)";
+    if (isLocked) {
+      modeName += " (locked)";
+    }
 
     names.push(modeName);
   }
@@ -265,19 +295,26 @@ function clickGeminiMode(listedClick: ListedModelClick): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const modeNodes = document.querySelectorAll(listedClick.choiceSelector);
-  var modeName = "";
+  let modeName = "";
 
   for (const modeNode of modeNodes) {
     const nameNode = modeNode.querySelector("gem-menu-item-content span");
 
-    if (nameNode == null) continue;
+    if (nameNode == null) {
+      continue;
+    }
 
     modeName = (nameNode.textContent ?? "").trim();
 
     // A locked mode is listed as "<name> (locked)", so its bare name never
     // matches here. chooseListedModel refuses it before any click.
-    if (modeName != listedClick.choiceName) continue;
-    if (modeNode instanceof HTMLElement == false) continue;
+    if (modeName != listedClick.choiceName) {
+      continue;
+    }
+
+    if (modeNode instanceof HTMLElement == false) {
+      continue;
+    }
 
     modeNode.click();
 

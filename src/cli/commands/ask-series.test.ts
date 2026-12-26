@@ -270,7 +270,9 @@ describe("askSeriesInOrder", () => {
 
           const isFailingPrompt = seriesPrompt.label == "b";
 
-          if (isFailingPrompt) throw new Error("b failed");
+          if (isFailingPrompt) {
+            throw new Error("b failed");
+          }
 
           return {
             reply: "ok",

@@ -38,7 +38,9 @@ function createEffortPage(
       return true;
     },
     async count() {
-      if (hasEffortItem) return 1;
+      if (hasEffortItem) {
+        return 1;
+      }
 
       return 0;
     },

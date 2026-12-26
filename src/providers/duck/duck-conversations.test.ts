@@ -82,7 +82,9 @@ class VisitingPage implements ChromeTab {
   }
 
   async count(selector: string): Promise<number> {
-    if (selector.includes("user-message")) return this.userMessages;
+    if (selector.includes("user-message")) {
+      return this.userMessages;
+    }
 
     return 0;
   }

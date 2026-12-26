@@ -1,11 +1,9 @@
 // Lists ChatGPT conversations from the terminal.
 // A fuzzy query ranks titles. rename, archive, move, loose, and history use the desk.
 
-import {
-  callThroughChromeHold,
-  type HoldCall,
-} from "@/chrome-hold/chrome-hold.ts";
+import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
@@ -30,7 +28,9 @@ export async function runConversations(
     address: pickHoldAddress(settings, flags.provider),
   };
 
-  if (query != null && query.length > 0) call.query = query;
+  if (query != null && query.length > 0) {
+    call.query = query;
+  }
 
   const holdAnswer = await callThroughChromeHold(call);
   const conversations = pickConversationList(holdAnswer.heldMessage);
@@ -53,9 +53,13 @@ function pickConversationQuery(
 ): string | undefined {
   const queryFromArguments = positionals.join(" ").trim();
 
-  if (queryFromArguments.length > 0) return queryFromArguments;
+  if (queryFromArguments.length > 0) {
+    return queryFromArguments;
+  }
 
-  if (fuzzy != null && fuzzy.length > 0) return fuzzy;
+  if (fuzzy != null && fuzzy.length > 0) {
+    return fuzzy;
+  }
 
   return undefined;
 }
@@ -89,7 +93,9 @@ function pickConversation(heldConversation: unknown): SidebarConversation {
 
   let conversationHref = "";
 
-  if (typeof href == "string") conversationHref = href;
+  if (typeof href == "string") {
+    conversationHref = href;
+  }
 
   const conversation: SidebarConversation = {
     id,
@@ -98,7 +104,9 @@ function pickConversation(heldConversation: unknown): SidebarConversation {
   };
   const score = Reflect.get(heldConversation, "score");
 
-  if (typeof score == "number") conversation.score = score;
+  if (typeof score == "number") {
+    conversation.score = score;
+  }
 
   return conversation;
 }

@@ -5,8 +5,13 @@ export function removeTerminalControls(printable: string): string {
   let safeCharacters = "";
 
   for (const character of printable) {
-    if (isControlCharacter(character)) continue;
-    if (isDirectionControl(character)) continue;
+    if (isControlCharacter(character)) {
+      continue;
+    }
+
+    if (isDirectionControl(character)) {
+      continue;
+    }
 
     safeCharacters += character;
   }
@@ -20,7 +25,9 @@ export function removeControlCharacters(printable: string): string {
   let safeCharacters = "";
 
   for (const character of printable) {
-    if (isControlCharacter(character)) continue;
+    if (isControlCharacter(character)) {
+      continue;
+    }
 
     safeCharacters += character;
   }
@@ -30,8 +37,13 @@ export function removeControlCharacters(printable: string): string {
 
 // Line breaks and tabs stay. Every other control character goes.
 function isControlCharacter(character: string): boolean {
-  if (character == "\n") return false;
-  if (character == "\t") return false;
+  if (character == "\n") {
+    return false;
+  }
+
+  if (character == "\t") {
+    return false;
+  }
 
   const code = character.codePointAt(0) ?? 0;
   // \u0000 to \u001f: C0 controls, including ESC (\u001b) and carriage return.

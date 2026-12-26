@@ -29,7 +29,9 @@ export function getWebhookUrlSetting(): string | undefined {
   const webhookUrl = process.env[webhookUrlVariable];
   const hasWebhookUrl = webhookUrl != null && webhookUrl.length > 0;
 
-  if (hasWebhookUrl == false) return undefined;
+  if (hasWebhookUrl == false) {
+    return undefined;
+  }
 
   return webhookUrl;
 }

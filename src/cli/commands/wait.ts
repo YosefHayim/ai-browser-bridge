@@ -1,11 +1,9 @@
 // Runs the wait command: asks the Chrome hold again and again where a ChatGPT
 // reply stands, and ends when the reply is done, has failed, or time runs out.
 
-import {
-  getReplyStatusThroughChromeHold,
-  type HoldCall,
-} from "@/chrome-hold/chrome-hold.ts";
+import { getReplyStatusThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import {
   type FinishedReply,
   pickAnswerPath,
@@ -70,7 +68,9 @@ export async function waitForReply(
     const timeLeft = deadline - clock.now();
     const isOutOfTime = timeLeft <= 0;
 
-    if (isOutOfTime) return { kind: "timeout", canSeeFailure };
+    if (isOutOfTime) {
+      return { kind: "timeout", canSeeFailure };
+    }
 
     let replyStatus: ReplyStatus | null;
 
@@ -86,7 +86,9 @@ export async function waitForReply(
 
       const hasFailedTooOften = readFailureStreak >= longestReadFailureStreak;
 
-      if (hasFailedTooOften) throw error;
+      if (hasFailedTooOften) {
+        throw error;
+      }
 
       const reason = pickErrorReason(error);
 
@@ -98,7 +100,9 @@ export async function waitForReply(
       replyStatus = { kind: "busy", reason };
     }
 
-    if (replyStatus == null) return { kind: "timeout", canSeeFailure };
+    if (replyStatus == null) {
+      return { kind: "timeout", canSeeFailure };
+    }
 
     let nextPauseMilliseconds = pendingPauseMilliseconds;
 
@@ -120,7 +124,9 @@ export async function waitForReply(
           `ChatGPT's sign-in check answered HTTP ${replyStatus.httpStatus}. Open ChatGPT in Chrome, check it works, then run bridge wait <id> again.`,
         );
       case "missing": {
-        if (firstMissingAt == null) firstMissingAt = clock.now();
+        if (firstMissingAt == null) {
+          firstMissingAt = clock.now();
+        }
 
         const isMissingTooLong =
           clock.now() - firstMissingAt >= missingGraceMilliseconds;
@@ -198,12 +204,16 @@ export async function runWait(
 
   let timeoutMs = pickTimeout(flags.timeout);
 
-  if (timeoutMs == null) timeoutMs = defaultWaitTimeoutMilliseconds;
+  if (timeoutMs == null) {
+    timeoutMs = defaultWaitTimeoutMilliseconds;
+  }
 
   const noticeTargets = await pickReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
-  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    answerPath = await pickAnswerPath(flags.out);
+  }
 
   const settings = await getSettings(flags);
   const statusCall: HoldCall = {
@@ -263,7 +273,9 @@ export async function reportWaitEnding(
 
       const hasNoAnswerText = waitEnding.answer.trim().length == 0;
 
-      if (hasNoAnswerText) console.error("The reply had no text.");
+      if (hasNoAnswerText) {
+        console.error("The reply had no text.");
+      }
 
       if (answerPath != null) {
         try {

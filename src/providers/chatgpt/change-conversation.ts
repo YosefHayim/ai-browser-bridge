@@ -38,7 +38,9 @@ export async function renameConversation(
   const trimmedTitle = nextTitle.trim();
   const isTitleBlank = trimmedTitle.length == 0;
 
-  if (isTitleBlank) throw new Error("Pass the new title.");
+  if (isTitleBlank) {
+    throw new Error("Pass the new title.");
+  }
 
   const apiPath = getConversationApiPath(id);
   const renameHttp = await patchChatGpt(
@@ -95,7 +97,9 @@ export async function moveConversation(
   const trimmedName = projectName.trim();
   const isNameBlank = trimmedName.length == 0;
 
-  if (isNameBlank) throw new Error("Pass the project name.");
+  if (isNameBlank) {
+    throw new Error("Pass the project name.");
+  }
 
   const projectId = await findProjectId(page, trimmedName);
   const apiPath = getConversationApiPath(id);
@@ -106,7 +110,9 @@ export async function moveConversation(
   const currentProjectId = pickTemplateId(currentHttp.bodyText);
   const isAlreadyFiled = currentProjectId == projectId;
 
-  if (isAlreadyFiled) return;
+  if (isAlreadyFiled) {
+    return;
+  }
 
   const moveHttp = await patchChatGpt(
     page,
@@ -135,7 +141,9 @@ export async function listLooseConversations(
   const looseConversations: HistoryConversation[] = [];
 
   for (const conversation of history) {
-    if (conversation.inProject) continue;
+    if (conversation.inProject) {
+      continue;
+    }
 
     looseConversations.push(pickHistoryConversation(conversation));
   }
@@ -150,7 +158,9 @@ export async function searchConversationHistory(
   const needle = query.trim().toLowerCase();
   const isQueryBlank = needle.length == 0;
 
-  if (isQueryBlank) return [];
+  if (isQueryBlank) {
+    return [];
+  }
 
   const history = await listHistory(page);
   const foundConversations: HistoryConversation[] = [];
@@ -160,7 +170,9 @@ export async function searchConversationHistory(
     const isTitleHit = title.includes(needle);
     const isIdHit = conversation.id.toLowerCase() == needle;
 
-    if (isTitleHit == false && isIdHit == false) continue;
+    if (isTitleHit == false && isIdHit == false) {
+      continue;
+    }
 
     foundConversations.push(pickHistoryConversation(conversation));
   }
@@ -179,7 +191,9 @@ async function findProjectId(
   const projectIds: string[] = [];
 
   for (const project of projectReport.projects) {
-    if (project.name != projectName) continue;
+    if (project.name != projectName) {
+      continue;
+    }
 
     projectIds.push(project.id);
   }
@@ -187,7 +201,9 @@ async function findProjectId(
   const projectId = projectIds[0];
   const isProjectMissing = projectId == null;
 
-  if (isProjectMissing) throw new Error(`No project ${projectName}.`);
+  if (isProjectMissing) {
+    throw new Error(`No project ${projectName}.`);
+  }
 
   const hasSeveralProjects = projectIds.length > 1;
 
@@ -229,7 +245,9 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
     const historyPage = pickHistoryPage(http.bodyText);
 
     for (const conversation of historyPage.conversations) {
-      if (seenIds.has(conversation.id)) continue;
+      if (seenIds.has(conversation.id)) {
+        continue;
+      }
 
       seenIds.add(conversation.id);
       conversations.push(conversation);
@@ -241,7 +259,9 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
 
     const isLastPage = pageCount < historyPageSize;
 
-    if (isLastPage) return conversations;
+    if (isLastPage) {
+      return conversations;
+    }
 
     await setTimeout(historyPauseMilliseconds);
   }
@@ -265,7 +285,9 @@ function requireConversationId(conversationId: string): string {
   const trimmed = conversationId.trim();
   const isIdBlank = trimmed.length == 0;
 
-  if (isIdBlank) throw new Error("Pass a conversation id.");
+  if (isIdBlank) {
+    throw new Error("Pass a conversation id.");
+  }
 
   return trimmed;
 }
@@ -291,7 +313,9 @@ function pickHistoryPage(httpMessage: string): {
 
     const conversation = pickListedConversation(listedConversation);
 
-    if (conversation == null) continue;
+    if (conversation == null) {
+      continue;
+    }
 
     conversations.push(conversation);
   }
@@ -308,11 +332,15 @@ function pickListedConversation(
 
   const id = pickStringField(Reflect.get(listedConversation, "id"));
 
-  if (id == null) return undefined;
+  if (id == null) {
+    return undefined;
+  }
 
   const isIdBlank = id.length == 0;
 
-  if (isIdBlank) return undefined;
+  if (isIdBlank) {
+    return undefined;
+  }
 
   const title = pickStringField(Reflect.get(listedConversation, "title")) ?? "";
   const templateId = pickStringField(
@@ -323,7 +351,9 @@ function pickListedConversation(
   // A project template id starts with g-p-. A missing id is still loose.
   const isFiled = templateId?.startsWith("g-p-") == true;
 
-  if (isFiled) inProject = true;
+  if (isFiled) {
+    inProject = true;
+  }
 
   return {
     id,
@@ -337,7 +367,9 @@ function pickTitle(httpMessage: string): string {
   const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
   const title = pickStringField(conversationFields["title"]);
 
-  if (title == null) return "";
+  if (title == null) {
+    return "";
+  }
 
   return title;
 }
@@ -345,7 +377,7 @@ function pickTitle(httpMessage: string): string {
 function isArchived(httpMessage: string): boolean {
   const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
 
-  // Strict, so only a real true counts, not "1" or 1.
+  // biome-ignore lint/plugin: only a real true counts, not "1" or 1
   return conversationFields["is_archived"] === true;
 }
 
@@ -355,7 +387,9 @@ function pickTemplateId(httpMessage: string): string {
     conversationFields["conversation_template_id"],
   );
 
-  if (templateId == null) return "";
+  if (templateId == null) {
+    return "";
+  }
 
   return templateId;
 }

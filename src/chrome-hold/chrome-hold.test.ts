@@ -203,7 +203,9 @@ describe("sendHoldCall", () => {
     try {
       const socket = await openHoldSocket(socketPath);
 
-      if (socket == null) throw new Error("The hold socket did not open.");
+      if (socket == null) {
+        throw new Error("The hold socket did not open.");
+      }
 
       const heldMessage = await sendHoldCall(
         socket,

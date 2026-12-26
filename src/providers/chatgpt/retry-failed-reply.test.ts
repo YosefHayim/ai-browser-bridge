@@ -32,7 +32,9 @@ function createFailedChatTab(failedChat: FailedChat): ChromeTab {
         case "hasRetriedAlert":
           return false as never;
         case "getFailedReplyBanner":
-          if (isRetried) return null as never;
+          if (isRetried) {
+            return null as never;
+          }
 
           return {
             message: pageMessage,
@@ -40,14 +42,18 @@ function createFailedChatTab(failedChat: FailedChat): ChromeTab {
             hasAnswerAfterPrompt: failedChat.hasAnswerAfterPrompt,
           } as never;
         default: {
-          if (isRetried == false) return failedChat.repliesBeforeRetry as never;
+          if (isRetried == false) {
+            return failedChat.repliesBeforeRetry as never;
+          }
 
           readsAfterRetry += 1;
 
           const isPageUnchanged =
             readsAfterRetry <= failedChat.unchangedReadsAfterRetry;
 
-          if (isPageUnchanged) return failedChat.repliesBeforeRetry as never;
+          if (isPageUnchanged) {
+            return failedChat.repliesBeforeRetry as never;
+          }
 
           return failedChat.repliesAfterRetry as never;
         }

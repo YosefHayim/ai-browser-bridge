@@ -38,7 +38,9 @@ describe.skipIf(hasChrome == false)("bridgeReadAnswerWords in Chrome", () => {
   let browser: Awaited<ReturnType<typeof chromium.launch>>;
 
   beforeAll(async () => {
-    if (chromePath == null) throw new Error("Chrome is not installed.");
+    if (chromePath == null) {
+      throw new Error("Chrome is not installed.");
+    }
 
     browser = await chromium.launch({ executablePath: chromePath });
   });
@@ -57,7 +59,9 @@ describe.skipIf(hasChrome == false)("bridgeReadAnswerWords in Chrome", () => {
       return await page.evaluate(function readAnswerNode() {
         const answerNode = document.querySelector("#answer");
 
-        if (answerNode == null) return "";
+        if (answerNode == null) {
+          return "";
+        }
 
         return window.bridgeReadAnswerWords(answerNode);
       });
@@ -132,7 +136,9 @@ describe.skipIf(hasChrome == false)("bridgeReadAnswerWords in Chrome", () => {
       const result = await page.evaluate(function readAndLook() {
         const answerNode = document.querySelector("#answer");
 
-        if (answerNode == null) return null;
+        if (answerNode == null) {
+          return null;
+        }
 
         const words = window.bridgeReadAnswerWords(answerNode);
 

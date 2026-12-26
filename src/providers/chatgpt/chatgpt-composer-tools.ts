@@ -16,15 +16,25 @@ export async function chooseAskTools(
   page: ChromeTab,
   tools: AskTools | undefined,
 ): Promise<void> {
-  if (tools == null) return;
+  if (tools == null) {
+    return;
+  }
 
-  if (tools.search) await choosePlusTool(page, "Web search");
-  if (tools.image) await choosePlusTool(page, "Create image");
-  if (tools.research) await choosePlusTool(page, "Deep research");
+  if (tools.search) {
+    await choosePlusTool(page, "Web search");
+  }
+
+  if (tools.image) {
+    await choosePlusTool(page, "Create image");
+  }
+
+  if (tools.research) {
+    await choosePlusTool(page, "Deep research");
+  }
 }
 
 async function choosePlusTool(page: ChromeTab, label: string): Promise<void> {
-  var opened = await page.clickFirst(plusButtons);
+  let opened = await page.clickFirst(plusButtons);
 
   if (opened == false) {
     const clicked = await page.evaluate(clickPlusLabel, "Add files and more");
@@ -53,7 +63,9 @@ async function choosePlusTool(page: ChromeTab, label: string): Promise<void> {
 
   const composerToolStatus = await page.evaluate(getComposerTool, label);
 
-  if (composerToolStatus == "shown") return;
+  if (composerToolStatus == "shown") {
+    return;
+  }
 
   throw new Error(
     `Could not see ${label} on the ChatGPT composer. ${composerToolStatus}`,
@@ -62,29 +74,41 @@ async function choosePlusTool(page: ChromeTab, label: string): Promise<void> {
 
 function focusComposer(): void {
   const composerFields = document.querySelectorAll("[contenteditable='true']");
-  var chosen: HTMLElement | null = null;
+  let chosen: HTMLElement | null = null;
 
   for (const composerField of composerFields) {
-    if (composerField instanceof HTMLElement == false) continue;
-    if (composerField.closest("[role='menu']") != null) continue;
+    if (composerField instanceof HTMLElement == false) {
+      continue;
+    }
+
+    if (composerField.closest("[role='menu']") != null) {
+      continue;
+    }
 
     chosen = composerField;
   }
 
-  if (chosen == null) return;
+  if (chosen == null) {
+    return;
+  }
 
   chosen.click();
 }
 
 function clickPlusLabel(label: string): boolean {
   const plusButtons = document.querySelectorAll("button");
-  var buttonName = "";
+  let buttonName = "";
 
   for (const plusButton of plusButtons) {
     buttonName = plusButton.getAttribute("aria-label") ?? "";
 
-    if (buttonName != label) continue;
-    if (plusButton instanceof HTMLElement) plusButton.click();
+    if (buttonName != label) {
+      continue;
+    }
+
+    if (plusButton instanceof HTMLElement) {
+      plusButton.click();
+    }
 
     return true;
   }
@@ -99,30 +123,38 @@ function clickPlusMenuTool(label: string): string {
   const menuControls = document.querySelectorAll(
     "[role='menuitem'], [role='option'], button, a, div",
   );
-  var controlName = "";
-  var controlNotes = "";
-  var notedCount = 0;
-  var menuTool: HTMLElement | null = null;
-  var menuToolLength = 0;
-  var exact: HTMLElement | null = null;
-  var isPlusTool = false;
+  let controlName = "";
+  let controlNotes = "";
+  let notedCount = 0;
+  let menuTool: HTMLElement | null = null;
+  let menuToolLength = 0;
+  let exact: HTMLElement | null = null;
+  let isPlusTool = false;
 
   for (const menuControl of menuControls) {
-    if (menuControl instanceof HTMLElement == false) continue;
+    if (menuControl instanceof HTMLElement == false) {
+      continue;
+    }
 
     controlName = menuControl.getAttribute("aria-label") ?? "";
 
     const isControlNameBlank = controlName.length == 0;
 
-    if (isControlNameBlank) controlName = menuControl.textContent ?? "";
+    if (isControlNameBlank) {
+      controlName = menuControl.textContent ?? "";
+    }
 
     controlName = controlName.replaceAll("\n", " ").trim();
 
-    if (controlName.includes(label) == false) continue;
+    if (controlName.includes(label) == false) {
+      continue;
+    }
 
     const isControlNameTooLong = controlName.length > label.length + 48;
 
-    if (isControlNameTooLong) continue;
+    if (isControlNameTooLong) {
+      continue;
+    }
 
     const isNoteRoomLeft = notedCount < 6;
 
@@ -131,27 +163,43 @@ function clickPlusMenuTool(label: string): string {
       notedCount += 1;
     }
 
-    if (controlName == label) exact = menuControl;
+    if (controlName == label) {
+      exact = menuControl;
+    }
 
     isPlusTool = controlName.includes("Visualize anything");
 
-    if (isPlusTool == false)
+    if (isPlusTool == false) {
       isPlusTool = controlName.includes("Find real-time");
-    if (isPlusTool == false)
+    }
+
+    if (isPlusTool == false) {
       isPlusTool = controlName.includes("Get a detailed report");
-    if (isPlusTool == false) continue;
+    }
+
+    if (isPlusTool == false) {
+      continue;
+    }
+
     const isLongerThanChosenTool = controlName.length >= menuToolLength;
 
-    if (menuTool != null && isLongerThanChosenTool) continue;
+    if (menuTool != null && isLongerThanChosenTool) {
+      continue;
+    }
 
     menuTool = menuControl;
     menuToolLength = controlName.length;
   }
 
-  var chosen = menuTool;
+  let chosen = menuTool;
 
-  if (chosen == null) chosen = exact;
-  if (chosen == null) return `missing${controlNotes}`;
+  if (chosen == null) {
+    chosen = exact;
+  }
+
+  if (chosen == null) {
+    return `missing${controlNotes}`;
+  }
 
   chosen.click();
 
@@ -165,35 +213,49 @@ function getComposerTool(label: string): string {
   const form = document.querySelector("form");
   const scope = form?.parentElement ?? document.body;
   const toolControls = scope.querySelectorAll("button, span, div");
-  var controlNotes = "";
-  var controlName = "";
-  var notedCount = 0;
-  var isPlusTool = false;
+  let controlNotes = "";
+  let controlName = "";
+  let notedCount = 0;
+  let isPlusTool = false;
 
   for (const toolControl of toolControls) {
-    if (toolControl.closest("[role='menu']") != null) continue;
+    if (toolControl.closest("[role='menu']") != null) {
+      continue;
+    }
 
     controlName = toolControl.getAttribute("aria-label") ?? "";
 
     const isControlNameBlank = controlName.length == 0;
 
-    if (isControlNameBlank) controlName = toolControl.textContent ?? "";
+    if (isControlNameBlank) {
+      controlName = toolControl.textContent ?? "";
+    }
 
     controlName = controlName.replaceAll("\n", " ").trim();
 
-    if (controlName.includes(label) == false) continue;
+    if (controlName.includes(label) == false) {
+      continue;
+    }
 
     const isControlNameTooLong = controlName.length > label.length + 40;
 
-    if (isControlNameTooLong) continue;
+    if (isControlNameTooLong) {
+      continue;
+    }
 
     isPlusTool = controlName.includes("Visualize anything");
 
-    if (isPlusTool == false)
+    if (isPlusTool == false) {
       isPlusTool = controlName.includes("Find real-time");
-    if (isPlusTool == false)
+    }
+
+    if (isPlusTool == false) {
       isPlusTool = controlName.includes("Get a detailed report");
-    if (isPlusTool) continue;
+    }
+
+    if (isPlusTool) {
+      continue;
+    }
 
     return "shown";
   }
@@ -201,19 +263,25 @@ function getComposerTool(label: string): string {
   const buttons = scope.querySelectorAll("button");
 
   for (const button of buttons) {
-    if (notedCount == 6) break;
+    if (notedCount == 6) {
+      break;
+    }
 
     controlName = button.getAttribute("aria-label") ?? "";
 
     const isControlNameBlank = controlName.length == 0;
 
-    if (isControlNameBlank) controlName = button.textContent ?? "";
+    if (isControlNameBlank) {
+      controlName = button.textContent ?? "";
+    }
 
     controlName = controlName.replaceAll("\n", " ").trim();
 
     const isControlNameStillBlank = controlName.length == 0;
 
-    if (isControlNameStillBlank) continue;
+    if (isControlNameStillBlank) {
+      continue;
+    }
 
     controlNotes += ` [${controlName.slice(0, 40)}]`;
     notedCount += 1;
@@ -224,9 +292,9 @@ function getComposerTool(label: string): string {
 
 function getPlusButtons(): string {
   const forms = document.querySelectorAll("form");
-  var formNotes = `forms ${forms.length}`;
-  var buttonName = "";
-  var testId = "";
+  let formNotes = `forms ${forms.length}`;
+  let buttonName = "";
+  let testId = "";
 
   for (const form of forms) {
     const buttons = form.querySelectorAll("button");

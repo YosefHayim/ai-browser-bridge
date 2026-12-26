@@ -38,7 +38,9 @@ function getArenaFailure(): string | null {
   for (const paragraph of paragraphs) {
     const paragraphWords = paragraph.textContent ?? "";
 
-    if (paragraphWords.includes(failureMessage)) return paragraphWords.trim();
+    if (paragraphWords.includes(failureMessage)) {
+      return paragraphWords.trim();
+    }
   }
 
   return null;
@@ -49,32 +51,58 @@ function getArenaReplies(): string[] {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const replies: string[] = [];
   const proseNodes = document.querySelectorAll(".prose");
-  var reply = "";
+  let reply = "";
 
   for (const proseNode of proseNodes) {
-    if (proseNode.closest(".self-end") != null) continue;
-    if (proseNode.closest(".items-end") != null) continue;
-    if (proseNode.closest(".editor-content") != null) continue;
-    if (proseNode.closest("[role='dialog']") != null) continue;
+    if (proseNode.closest(".self-end") != null) {
+      continue;
+    }
+
+    if (proseNode.closest(".items-end") != null) {
+      continue;
+    }
+
+    if (proseNode.closest(".editor-content") != null) {
+      continue;
+    }
+
+    if (proseNode.closest("[role='dialog']") != null) {
+      continue;
+    }
 
     const parent = proseNode.parentElement;
 
-    if (parent != null && parent.closest(".prose") != null) continue;
+    if (parent != null && parent.closest(".prose") != null) {
+      continue;
+    }
 
     const proseBounds = proseNode.getBoundingClientRect();
 
     const isBoxHidden = proseBounds.width < 1 || proseBounds.height < 1;
 
-    if (isBoxHidden) continue;
+    if (isBoxHidden) {
+      continue;
+    }
 
     reply = window.bridgeReadAnswerWords(proseNode);
 
     const isReplyBlank = reply.length == 0;
 
-    if (isReplyBlank) continue;
-    if (reply == "Generating") continue;
-    if (reply == "Generating...") continue;
-    if (reply == "Generating response") continue;
+    if (isReplyBlank) {
+      continue;
+    }
+
+    if (reply == "Generating") {
+      continue;
+    }
+
+    if (reply == "Generating...") {
+      continue;
+    }
+
+    if (reply == "Generating response") {
+      continue;
+    }
 
     replies.push(reply);
   }

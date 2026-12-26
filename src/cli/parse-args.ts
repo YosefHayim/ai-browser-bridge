@@ -116,17 +116,23 @@ export function parseCli(argv: string[]): ParsedCliInvocation {
   const command = parsed.positionals[0];
   const isCommandMissing = command == null;
 
-  if (isCommandMissing) return { command: "help", flags, positionals: [] };
+  if (isCommandMissing) {
+    return { command: "help", flags, positionals: [] };
+  }
 
   const isKnownCommand = commandNames.includes(command as CliCommandName);
 
-  if (isKnownCommand == false) throw createUsageFailure();
+  if (isKnownCommand == false) {
+    throw createUsageFailure();
+  }
 
   // Drop the command so each command receives only its own arguments.
   const commandWords = parsed.positionals.slice(1);
   const isHelpAsked = parsed.values.help == true && command != "help";
 
-  if (isHelpAsked) return { command: "help", flags, positionals: [command] };
+  if (isHelpAsked) {
+    return { command: "help", flags, positionals: [command] };
+  }
 
   const canPreview = command == "projects" && commandWords[0] == "file";
 
@@ -150,11 +156,15 @@ export function pickHelpTopic(
 ): CliCommandName | null {
   const topic = positionals[0];
 
-  if (topic == null) return null;
+  if (topic == null) {
+    return null;
+  }
 
   const isKnownTopic = commandNames.includes(topic as CliCommandName);
 
-  if (isKnownTopic == false) throw createUsageFailure();
+  if (isKnownTopic == false) {
+    throw createUsageFailure();
+  }
 
   return topic as CliCommandName;
 }
@@ -166,7 +176,9 @@ function parseBridgeArgs(argv: string[]) {
   } catch (error: unknown) {
     let message = String(error);
 
-    if (error instanceof Error) message = error.message;
+    if (error instanceof Error) {
+      message = error.message;
+    }
 
     throw new Error(`${message} Run bridge --help.`);
   }
@@ -233,7 +245,9 @@ export function pickPromptInvocation(
   const promptFromArguments = invocation.positionals.join(" ").trim();
   const isPromptProvided = promptFromArguments.length > 0;
 
-  if (isPromptProvided) return promptFromArguments;
+  if (isPromptProvided) {
+    return promptFromArguments;
+  }
 
   return invocation.flags.prompt;
 }
@@ -367,19 +381,25 @@ function setFileFlag(
   flags: CliOptionValues,
   parsedFile: string[] | undefined,
 ): void {
-  if (parsedFile == null) return;
+  if (parsedFile == null) {
+    return;
+  }
 
   const filePaths: string[] = [];
 
   for (const filePath of parsedFile) {
-    if (filePath.length == 0) continue;
+    if (filePath.length == 0) {
+      continue;
+    }
 
     // The file that is checked for secrets is then the file that is sent,
     // whatever folder the background process runs in.
     filePaths.push(resolve(filePath));
   }
 
-  if (filePaths.length == 0) return;
+  if (filePaths.length == 0) {
+    return;
+  }
 
   flags.file = filePaths;
 }
@@ -389,7 +409,9 @@ function setStringFlag(
   name: StringFlagName,
   flagSetting: string | undefined,
 ): void {
-  if (flagSetting == null) return;
+  if (flagSetting == null) {
+    return;
+  }
 
   flags[name] = flagSetting;
 }

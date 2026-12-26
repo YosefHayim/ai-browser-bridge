@@ -5,7 +5,9 @@ import { SiteLanes } from "./site-lanes.ts";
 
 // Lets every waiting promise step run before the test looks again.
 async function settlePromises(): Promise<void> {
-  for (let step = 0; step < 10; step += 1) await Promise.resolve();
+  for (let step = 0; step < 10; step += 1) {
+    await Promise.resolve();
+  }
 }
 
 describe("SiteLanes", () => {

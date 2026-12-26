@@ -114,7 +114,9 @@ export async function runRelay(
   const timeoutMs = pickTimeout(flags.timeout);
   let transcriptPath: string | null = null;
 
-  if (flags.out != null) transcriptPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    transcriptPath = await pickAnswerPath(flags.out);
+  }
 
   const settings = await getSettings(flags);
 
@@ -157,7 +159,9 @@ export async function runRelay(
 
   const ending = await relayConversation(plan, askRelaySide, saveRelayMessage);
 
-  if (ending.stopReason == "failed") process.exitCode = 1;
+  if (ending.stopReason == "failed") {
+    process.exitCode = 1;
+  }
 
   if (transcriptPath == null) {
     process.stdout.write(
@@ -248,7 +252,9 @@ export async function relayConversation(
         const hasSideAgreed = isAgreementReply(latestReply);
         const haveBothAgreed = hasSideAgreed && hasEarlierSideAgreed;
 
-        if (haveBothAgreed) return createEnding("agreed");
+        if (haveBothAgreed) {
+          return createEnding("agreed");
+        }
 
         hasEarlierSideAgreed = hasSideAgreed;
       }
@@ -274,7 +280,9 @@ async function askInChat(
   const isFirstAsk = chat.conversationId == null;
   let target: AskTarget = {};
 
-  if (isFirstAsk) target = chat.side.firstTarget;
+  if (isFirstAsk) {
+    target = chat.side.firstTarget;
+  }
 
   const chatReply = await askRelaySide({
     site: chat.side.site,
@@ -285,7 +293,9 @@ async function askInChat(
   const reply = chatReply.reply.trim();
   const isReplyEmpty = reply.length == 0;
 
-  if (isReplyEmpty) throw new Error("the reply was empty.");
+  if (isReplyEmpty) {
+    throw new Error("the reply was empty.");
+  }
 
   // Without the chat id, the next message could land in another chat.
   const conversationId = findRelayConversationId(
@@ -318,7 +328,9 @@ export function findRelayConversationId(
   site: SiteId,
   conversationUrl: string,
 ): string | undefined {
-  if (site == "chatgpt") return pickConversationIdFromUrl(conversationUrl);
+  if (site == "chatgpt") {
+    return pickConversationIdFromUrl(conversationUrl);
+  }
 
   return findSiteConversationId(site, conversationUrl);
 }
@@ -343,7 +355,9 @@ export function isAgreementReply(reply: string): boolean {
   for (const line of reply.split("\n")) {
     const trimmedLine = line.trim();
 
-    if (trimmedLine.length > 0) filledLines.push(trimmedLine);
+    if (trimmedLine.length > 0) {
+      filledLines.push(trimmedLine);
+    }
   }
 
   const lastLines = filledLines.slice(-agreementLineCount);
@@ -375,12 +389,16 @@ function pickRelayTopic(
 ): string {
   const typedTopic = positionals.join(" ").trim();
 
-  if (typedTopic.length > 0) return typedTopic;
+  if (typedTopic.length > 0) {
+    return typedTopic;
+  }
 
   const promptFlag = flags.prompt?.trim();
   const hasPromptFlag = promptFlag != null && promptFlag.length > 0;
 
-  if (hasPromptFlag) return promptFlag;
+  if (hasPromptFlag) {
+    return promptFlag;
+  }
 
   throw new Error(
     'relay needs a topic, such as bridge relay --to claude "Tabs or spaces?".',
@@ -412,8 +430,13 @@ export function pickRelaySide(
   refuseSiteTool(site.label, site.id, "model", hasModel);
   refuseSiteTool(site.label, site.id, "reasoning", hasReasoning);
 
-  if (hasModel) firstTarget.model = modelName;
-  if (hasReasoning) firstTarget.reasoning = reasoningLevel;
+  if (hasModel) {
+    firstTarget.model = modelName;
+  }
+
+  if (hasReasoning) {
+    firstTarget.reasoning = reasoningLevel;
+  }
 
   return { site: site.id, label: site.label, firstTarget };
 }
@@ -430,13 +453,17 @@ export function refuseOneSiteRelay(plan: RelayPlan): void {
 }
 
 export function pickRoundLimit(typedLimit: string | undefined): number {
-  if (typedLimit == null) return defaultRoundLimit;
+  if (typedLimit == null) {
+    return defaultRoundLimit;
+  }
 
   const roundLimit = Number(typedLimit);
   const isWholeNumber = Number.isInteger(roundLimit);
   const isInRange = roundLimit >= 1 && roundLimit <= largestRoundLimit;
 
-  if (isWholeNumber && isInRange) return roundLimit;
+  if (isWholeNumber && isInRange) {
+    return roundLimit;
+  }
 
   throw new Error(
     `--turns takes a whole number from 1 to ${largestRoundLimit}.`,
@@ -450,7 +477,9 @@ function describeRelayMessage(message: RelayMessage): string {
 function describeRelayEnding(plan: RelayPlan, ending: RelayEnding): string {
   const endingLines = ["## Ended", "", describeStopReason(plan, ending)];
 
-  if (ending.error != null) endingLines.push(`Error: ${ending.error}`);
+  if (ending.error != null) {
+    endingLines.push(`Error: ${ending.error}`);
+  }
 
   for (const chat of ending.chats) {
     endingLines.push(
@@ -479,9 +508,13 @@ export function describeTranscript(
 ): string {
   let transcript = `# Relay: ${plan.opener.label} and ${plan.answerer.label}\n\nTopic: ${removeControlCharacters(plan.topic)}\n\n`;
 
-  for (const message of messages) transcript += describeRelayMessage(message);
+  for (const message of messages) {
+    transcript += describeRelayMessage(message);
+  }
 
-  if (ending != null) transcript += describeRelayEnding(plan, ending);
+  if (ending != null) {
+    transcript += describeRelayEnding(plan, ending);
+  }
 
   return transcript;
 }

@@ -18,7 +18,9 @@ const roomId = testDotIds.roomId;
 function pickTurnStatus(hearings: DotFrameHearing[]): string | null {
   const hearing = hearings[0];
 
-  if (hearing == null || hearing.kind != "turn") return null;
+  if (hearing == null || hearing.kind != "turn") {
+    return null;
+  }
 
   return hearing.turn.turnStatus;
 }

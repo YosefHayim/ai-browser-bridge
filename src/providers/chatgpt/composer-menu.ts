@@ -43,10 +43,12 @@ export async function getComposerMenu(
   page: ChromeTab,
   menu: ComposerMenu,
 ): Promise<string[]> {
-  var menus = await getMountedMenus(page, menu);
-  var choices = menus[menu];
+  let menus = await getMountedMenus(page, menu);
+  let choices = menus[menu];
 
-  if (choices.length > 0) return choices;
+  if (choices.length > 0) {
+    return choices;
+  }
 
   await page.clickFirst(pickerTriggers);
   await setTimeout(300);
@@ -62,10 +64,10 @@ export async function chooseComposerOption(
   menu: ComposerMenu,
   choiceName: string,
 ): Promise<void> {
-  var menus = await getMountedMenus(page, menu);
-  var choices = menus[menu];
-  var chosenChoice = pickListedMenuName(choices, choiceName);
-  var didClick = false;
+  let menus = await getMountedMenus(page, menu);
+  let choices = menus[menu];
+  let chosenChoice = pickListedMenuName(choices, choiceName);
+  let didClick = false;
 
   if (chosenChoice == null) {
     await page.clickFirst(pickerTriggers);
@@ -124,7 +126,9 @@ export function requireComposerChoice(
 ): string {
   const chosenChoice = pickListedMenuName(choices, requested);
 
-  if (chosenChoice != null) return chosenChoice;
+  if (chosenChoice != null) {
+    return chosenChoice;
+  }
 
   if (choices.length == 0) {
     throw new Error(
@@ -147,7 +151,9 @@ function describeMissingChoice(
 }
 
 function getComposerMenuLabel(menu: ComposerMenu): string {
-  if (menu == "model") return "model";
+  if (menu == "model") {
+    return "model";
+  }
 
   return "reasoning level";
 }
@@ -157,7 +163,7 @@ async function getMountedMenus(
   menu: ComposerMenu,
 ): Promise<ComposerMenus> {
   const model = await page.evaluate(getListedModelNames, modelChoiceSelector);
-  var reasoning = await page.evaluate(
+  let reasoning = await page.evaluate(
     getListedModelNames,
     reasoningChoiceSelector,
   );
@@ -175,25 +181,33 @@ async function choosePowerLevel(
 ): Promise<boolean> {
   const start = await page.evaluate(getPowerLevel);
 
-  if (start == null) return false;
+  if (start == null) {
+    return false;
+  }
 
   const wanted = choiceName.toLocaleLowerCase();
 
-  if (start.name.toLocaleLowerCase() == wanted) return true;
+  if (start.name.toLocaleLowerCase() == wanted) {
+    return true;
+  }
 
-  var current = start;
-  var found = false;
+  let current = start;
+  let found = false;
 
   while (found == false && current.now > current.min) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowLeft");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
     found = current.name.toLocaleLowerCase() == wanted;
@@ -202,30 +216,40 @@ async function choosePowerLevel(
   while (found == false && current.now < current.max) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowRight");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
     found = current.name.toLocaleLowerCase() == wanted;
   }
 
-  if (found) return true;
+  if (found) {
+    return true;
+  }
 
   while (current.now > start.now) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowLeft");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
   }
@@ -233,13 +257,17 @@ async function choosePowerLevel(
   while (current.now < start.now) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowRight");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
   }
@@ -250,21 +278,27 @@ async function choosePowerLevel(
 async function listPowerLevels(page: ChromeTab): Promise<string[]> {
   const start = await page.evaluate(getPowerLevel);
 
-  if (start == null) return [];
+  if (start == null) {
+    return [];
+  }
 
   const levels: string[] = [];
-  var current = start;
+  let current = start;
 
   while (current.now > current.min) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowLeft");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
   }
@@ -274,13 +308,17 @@ async function listPowerLevels(page: ChromeTab): Promise<string[]> {
   while (current.now < current.max) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowRight");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
     levels.push(current.name);
@@ -289,13 +327,17 @@ async function listPowerLevels(page: ChromeTab): Promise<string[]> {
   while (current.now > start.now) {
     const moved = await page.evaluate(pressPowerArrow, "ArrowLeft");
 
-    if (moved == false) break;
+    if (moved == false) {
+      break;
+    }
 
     await setTimeout(150);
 
     const next = await page.evaluate(getPowerLevel);
 
-    if (next == null || next.now == current.now) break;
+    if (next == null || next.now == current.now) {
+      break;
+    }
 
     current = next;
   }
@@ -313,25 +355,30 @@ function getPowerLevel(): {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const slider = document.querySelector("[role='slider']");
 
-  if (slider == null) return null;
+  if (slider == null) {
+    return null;
+  }
 
   const now = Number(slider.getAttribute("aria-valuenow"));
   const min = Number(slider.getAttribute("aria-valuemin"));
   const max = Number(slider.getAttribute("aria-valuemax"));
   const statuses = document.querySelectorAll("[role='status']");
-  var statusWords = "";
+  let statusWords = "";
 
   for (const status of statuses) {
     const candidate = status.textContent ?? "";
 
     // "High, 3 of 3." A loading status such as "Loading chats" has no comma.
-    if (candidate.includes(",") == false) continue;
+    if (candidate.includes(",") == false) {
+      continue;
+    }
 
     statusWords = candidate;
     break;
   }
-  var name = "";
-  var wasPreviousSpace = false;
+
+  let name = "";
+  let wasPreviousSpace = false;
 
   for (const character of statusWords) {
     const isSpace = " \n\r\t\f\v\u00a0".includes(character);
@@ -341,7 +388,9 @@ function getPowerLevel(): {
       continue;
     }
 
-    if (wasPreviousSpace) name += " ";
+    if (wasPreviousSpace) {
+      name += " ";
+    }
 
     wasPreviousSpace = false;
     name += character;
@@ -349,12 +398,25 @@ function getPowerLevel(): {
 
   const comma = name.indexOf(",");
 
-  if (comma > 0) name = name.slice(0, comma);
+  if (comma > 0) {
+    name = name.slice(0, comma);
+  }
 
-  if (name.length == 0) return null;
-  if (Number.isFinite(now) == false) return null;
-  if (Number.isFinite(min) == false) return null;
-  if (Number.isFinite(max) == false) return null;
+  if (name.length == 0) {
+    return null;
+  }
+
+  if (Number.isFinite(now) == false) {
+    return null;
+  }
+
+  if (Number.isFinite(min) == false) {
+    return null;
+  }
+
+  if (Number.isFinite(max) == false) {
+    return null;
+  }
 
   return { name, now, min, max };
 }
@@ -364,11 +426,15 @@ function pressPowerArrow(key: string): boolean {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const slider = document.querySelector("[role='slider']");
 
-  if (slider == null) return false;
+  if (slider == null) {
+    return false;
+  }
 
   const target = slider.parentElement;
 
-  if (target instanceof HTMLElement == false) return false;
+  if (target instanceof HTMLElement == false) {
+    return false;
+  }
 
   target.focus();
   target.dispatchEvent(

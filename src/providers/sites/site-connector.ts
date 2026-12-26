@@ -64,7 +64,9 @@ export async function setupClaudeConnector(
 
   const alreadyListed = await page.evaluate(isPhraseOnPage, connectorName);
 
-  if (alreadyListed == true) return { ready: true };
+  if (alreadyListed == true) {
+    return { ready: true };
+  }
 
   const openedAdd = await page.clickFirst([CLAUDE_ADD_CONNECTOR]);
 
@@ -92,7 +94,9 @@ export async function setupClaudeConnector(
 
   const added = await page.clickFirst(SUBMIT_BUTTONS);
 
-  if (added == false) throw new Error("Claude: Add was not found.");
+  if (added == false) {
+    throw new Error("Claude: Add was not found.");
+  }
 
   await page.clickFirst(CONFIRM_BUTTONS);
   await page.clickFirst([CONNECTOR_CLOSE]);
@@ -145,7 +149,9 @@ export async function setupGrokConnector(
 
   const added = await page.clickFirst(SUBMIT_BUTTONS);
 
-  if (added == false) throw new Error("Grok: Add was not found.");
+  if (added == false) {
+    throw new Error("Grok: Add was not found.");
+  }
 
   await page.clickFirst(CONFIRM_BUTTONS);
   await page.goto(GROK_HOME_URL);
@@ -159,7 +165,9 @@ function pickConnectorHost(connectorUrl: string): string {
   } catch (error) {
     const isAddressInvalid = error instanceof TypeError;
 
-    if (isAddressInvalid) return "";
+    if (isAddressInvalid) {
+      return "";
+    }
 
     throw error;
   }
@@ -182,8 +190,13 @@ function isConnectorOnPage(sought: {
   // Grok's installed row shows the server host, not only the typed name.
   const pageCopy = document.body?.textContent ?? "";
 
-  if (pageCopy.includes(sought.connectorName)) return true;
-  if (sought.connectorHost.length == 0) return false;
+  if (pageCopy.includes(sought.connectorName)) {
+    return true;
+  }
+
+  if (sought.connectorHost.length == 0) {
+    return false;
+  }
 
   return pageCopy.includes(sought.connectorHost);
 }

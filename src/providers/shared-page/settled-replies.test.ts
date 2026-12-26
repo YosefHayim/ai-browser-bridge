@@ -52,7 +52,9 @@ function createReplyPage() {
       const isReaderInstall =
         browserFunction.name == "installAnswerWordsReader";
 
-      if (isReaderInstall) return undefined as never;
+      if (isReaderInstall) {
+        return undefined as never;
+      }
 
       return (await browserFunction(argument as never)) as never;
     },

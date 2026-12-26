@@ -136,8 +136,9 @@ describe("waitForReply", () => {
       function pickSavedChatAttempt() {
         const answerStatus = savedAnswerStatuses.shift();
 
-        if (answerStatus == null)
+        if (answerStatus == null) {
           throw new Error("The saved copy was read too often.");
+        }
 
         return createSavedChatAttempt(answerStatus);
       },

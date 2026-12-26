@@ -93,8 +93,13 @@ function readTaskStatuses(): string[] {
   const statuses: string[] = [];
 
   for (const fileName of readdirSync(queueFolder)) {
-    if (fileName == "queue.json") continue;
-    if (fileName.endsWith(".json") == false) continue;
+    if (fileName == "queue.json") {
+      continue;
+    }
+
+    if (fileName.endsWith(".json") == false) {
+      continue;
+    }
 
     const fields = JSON.parse(
       readFileSync(join(queueFolder, fileName), "utf8"),
@@ -419,9 +424,17 @@ describe("DotQueueRunner", () => {
       });
     };
     world.beforeListCall = function loseTheConnectionAfterCompleted() {
-      if (hasCompleted == false) return;
-      if (world.listAttempts.length > 0) return;
-      if (world.listCallCount > 40) return;
+      if (hasCompleted == false) {
+        return;
+      }
+
+      if (world.listAttempts.length > 0) {
+        return;
+      }
+
+      if (world.listCallCount > 40) {
+        return;
+      }
 
       world.listAttempts.push(unreachable, unreachable, unreachable);
     };

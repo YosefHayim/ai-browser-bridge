@@ -11,7 +11,9 @@ describe("setupClaudeConnector", () => {
       async clickFirst(selectors) {
         const selector = selectors[0];
 
-        if (selector != null) clicked.push(selector);
+        if (selector != null) {
+          clicked.push(selector);
+        }
 
         return true;
       },

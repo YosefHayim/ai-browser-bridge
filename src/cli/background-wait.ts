@@ -45,8 +45,9 @@ export async function startBackgroundWait(
     // other users cannot read it, instead of on the command line.
     delete waitEnvironment[webhookUrlVariable];
 
-    if (webhookUrl != null)
+    if (webhookUrl != null) {
       waitEnvironment[webhookUrlVariable] = webhookUrl.href;
+    }
 
     const waitRun = spawn(process.execPath, listWaitArguments(waitRequest), {
       detached: true,
@@ -71,18 +72,29 @@ export function listWaitArguments(
   const waitArguments = [...listBridgeEntry(), ...commandWords];
   const { timeoutMs, answerPath, noticeTargets, settings } = waitRequest;
 
-  if (timeoutMs != null) waitArguments.push(`--timeout=${timeoutMs}`);
-  if (answerPath != null) waitArguments.push(`--out=${answerPath}`);
+  if (timeoutMs != null) {
+    waitArguments.push(`--timeout=${timeoutMs}`);
+  }
+
+  if (answerPath != null) {
+    waitArguments.push(`--out=${answerPath}`);
+  }
+
   if (noticeTargets.onDoneProgram != null) {
     waitArguments.push(`--on-done=${noticeTargets.onDoneProgram}`);
   }
-  if (noticeTargets.sendsAnswerToWebhook)
+
+  if (noticeTargets.sendsAnswerToWebhook) {
     waitArguments.push("--webhook-answer");
+  }
+
   if (settings.debugPort != null) {
     waitArguments.push(`--debug-port=${settings.debugPort}`);
   }
-  if (settings.cdpUrl != null)
+
+  if (settings.cdpUrl != null) {
     waitArguments.push(`--cdp-url=${settings.cdpUrl}`);
+  }
 
   // "--" ends the flags, so the id can never be read as one.
   waitArguments.push("--", waitRequest.conversation);

@@ -16,14 +16,37 @@ export function openNamedSite(siteName: string | undefined): ChatSite {
   const isChatGptSite =
     siteName == null || siteName.length == 0 || siteName == "chatgpt";
 
-  if (isChatGptSite) return chatgpt;
-  if (siteName == "claude") return claude;
-  if (siteName == "gemini") return gemini;
-  if (siteName == "grok") return grok;
-  if (siteName == "perplexity") return perplexity;
-  if (siteName == "deepseek") return deepseek;
-  if (siteName == "duck") return duck;
-  if (siteName == "arena") return arena;
+  if (isChatGptSite) {
+    return chatgpt;
+  }
+
+  if (siteName == "claude") {
+    return claude;
+  }
+
+  if (siteName == "gemini") {
+    return gemini;
+  }
+
+  if (siteName == "grok") {
+    return grok;
+  }
+
+  if (siteName == "perplexity") {
+    return perplexity;
+  }
+
+  if (siteName == "deepseek") {
+    return deepseek;
+  }
+
+  if (siteName == "duck") {
+    return duck;
+  }
+
+  if (siteName == "arena") {
+    return arena;
+  }
 
   throw new Error(
     "Use chatgpt, claude, gemini, grok, perplexity, deepseek, duck, or arena.",
@@ -36,8 +59,13 @@ export function requireChatGptCommand(
 ): void {
   const isProviderMissing = provider == null || provider.length == 0;
 
-  if (isProviderMissing) return;
-  if (provider == "chatgpt") return;
+  if (isProviderMissing) {
+    return;
+  }
+
+  if (provider == "chatgpt") {
+    return;
+  }
 
   throw new Error(`${command} stays on ChatGPT.`);
 }

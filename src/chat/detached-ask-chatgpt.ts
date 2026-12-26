@@ -78,7 +78,9 @@ async function listSavedPromptIds(
   );
   const isNotSavedYet = conversationHttp.status == 404;
 
-  if (isNotSavedYet) return [];
+  if (isNotSavedYet) {
+    return [];
+  }
 
   const isSuccess =
     conversationHttp.status >= 200 && conversationHttp.status < 300;
@@ -118,7 +120,9 @@ export async function waitForSavedPrompt(
 
     const isSaved = lastCheck == "saved";
 
-    if (isSaved) return;
+    if (isSaved) {
+      return;
+    }
 
     pauseMilliseconds = pickSavedCheckPause(lastCheck, pauseMilliseconds);
 
@@ -145,7 +149,9 @@ export function pickSavedCheckPause(
 ): number {
   const isRateLimited = lastCheck == "rate-limited";
 
-  if (isRateLimited == false) return firstSavedCheckPauseMilliseconds;
+  if (isRateLimited == false) {
+    return firstSavedCheckPauseMilliseconds;
+  }
 
   return Math.min(
     previousPauseMilliseconds * 2,
@@ -164,7 +170,9 @@ async function checkSavedPrompt(
     attempt = await tryGetChatGpt(page, getConversationApiPath(conversationId));
   } catch (error: unknown) {
     // ChatGPT can move the tab to the new chat's address while the call runs.
-    if (isNavigationError(error)) return "not-saved";
+    if (isNavigationError(error)) {
+      return "not-saved";
+    }
 
     throw error;
   }
@@ -183,7 +191,9 @@ async function checkSavedPrompt(
   // ChatGPT saves a new chat a moment after the prompt is sent.
   const isNotSavedYet = attempt.http.status == 404;
 
-  if (isNotSavedYet) return "not-saved";
+  if (isNotSavedYet) {
+    return "not-saved";
+  }
 
   const isSuccess = pickHttpKind(attempt.http.status) == "ok";
 
@@ -198,7 +208,9 @@ async function checkSavedPrompt(
     return promptIdsBefore.includes(promptId) == false;
   });
 
-  if (hasNewPrompt) return "saved";
+  if (hasNewPrompt) {
+    return "saved";
+  }
 
   return "not-saved";
 }
@@ -211,7 +223,9 @@ function pickFailedCheck(
 ): SavedPromptCheck {
   const isRateLimited = httpStatus == 429;
 
-  if (isRateLimited) return "rate-limited";
+  if (isRateLimited) {
+    return "rate-limited";
+  }
 
   const failedStatus = pickFailedHttpStatus(httpStatus);
 
@@ -242,7 +256,9 @@ export function pickDetachedAsk(heldMessage: unknown): DetachedAsk {
     typeof conversation == "string" && isExactConversationId(conversation);
   const hasUrl = typeof url == "string" && URL.canParse(url);
 
-  if (hasConversationId == false || hasUrl == false) throw unreadableAsk;
+  if (hasConversationId == false || hasUrl == false) {
+    throw unreadableAsk;
+  }
 
   return { conversation, url };
 }

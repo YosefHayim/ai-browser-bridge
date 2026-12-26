@@ -32,7 +32,9 @@ async function listNamesThatMention(
   for (const sourceName of sourceNames) {
     const sourceWords = await readFile(`${folder}${sourceName}`, "utf8");
 
-    if (mentions(sourceWords)) mentioningNames.push(`${folder}${sourceName}`);
+    if (mentions(sourceWords)) {
+      mentioningNames.push(`${folder}${sourceName}`);
+    }
   }
 
   return mentioningNames;

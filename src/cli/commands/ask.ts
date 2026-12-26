@@ -9,11 +9,10 @@ import {
   rememberConversation,
 } from "@/chat/remembered-conversation.ts";
 import {
-  type AskLimits,
   askDetachedThroughChromeHold,
   askThroughChromeHold,
-  type HeldAsk,
 } from "@/chrome-hold/chrome-hold.ts";
+import type { AskLimits, HeldAsk } from "@/chrome-hold/hold-call.ts";
 import {
   type BackgroundWaitRequest,
   startBackgroundWait,
@@ -54,7 +53,9 @@ export function pickAskConversation(
     throw new Error("Pass either --new or --conversation.");
   }
 
-  if (hasConversation) return { conversationId, startNew: flags.startNew };
+  if (hasConversation) {
+    return { conversationId, startNew: flags.startNew };
+  }
 
   return { startNew: flags.startNew };
 }
@@ -97,7 +98,9 @@ export async function runAsk(
   const conversationChoice = pickAskConversation(flags);
   let answerPath: string | undefined;
 
-  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    answerPath = await pickAnswerPath(flags.out);
+  }
 
   const settings = await getSettings(flags);
   const hasProvidedPrompt = providedPrompt != null;
@@ -154,7 +157,9 @@ async function runDetachedAsk(
 ): Promise<void> {
   requireChatGptCommand("ask --detach", flags.provider);
 
-  if (prompt == null) throw new Error("ask --detach needs a prompt.");
+  if (prompt == null) {
+    throw new Error("ask --detach needs a prompt.");
+  }
 
   const conversationChoice = pickAskConversation(flags);
   const hasConversation = conversationChoice.conversationId != null;
@@ -177,7 +182,9 @@ async function runDetachedAsk(
   const noticeTargets = await pickReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
-  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    answerPath = await pickAnswerPath(flags.out);
+  }
 
   const startsBackgroundWait =
     answerPath != null || hasReplyNoticeTarget(noticeTargets);
@@ -225,8 +232,13 @@ async function runDetachedAsk(
       settings,
     };
 
-    if (timeoutMs != null) waitRequest.timeoutMs = timeoutMs;
-    if (answerPath != null) waitRequest.answerPath = answerPath;
+    if (timeoutMs != null) {
+      waitRequest.timeoutMs = timeoutMs;
+    }
+
+    if (answerPath != null) {
+      waitRequest.answerPath = answerPath;
+    }
 
     waitLog = await startBackgroundWait(waitRequest);
   } catch (error: unknown) {
@@ -268,7 +280,9 @@ export async function saveAskReply(
     conversationUrl: reply.conversationUrl,
   };
 
-  if (reply.choices != null) savedReply.choices = reply.choices;
+  if (reply.choices != null) {
+    savedReply.choices = reply.choices;
+  }
 
   console.log(JSON.stringify(savedReply));
 }
@@ -296,14 +310,14 @@ async function runInteractiveAsk(
   flags: CliOptionValues,
 ): Promise<void> {
   const active: RememberedConversation = {};
-  var pendingQuery = conversationChoice.conversationId;
-  var startNew = conversationChoice.startNew;
-  var conversationId: string | undefined;
+  let pendingQuery = conversationChoice.conversationId;
+  let startNew = conversationChoice.startNew;
+  let conversationId: string | undefined;
 
   refuseExtraAskFlags(flags);
 
   const site = openNamedSite(flags.provider);
-  var promptLabel = "chatgpt";
+  let promptLabel = "chatgpt";
 
   if (site.id != "chatgpt") {
     promptLabel = site.id;
@@ -317,7 +331,9 @@ async function runInteractiveAsk(
     const typedPrompt = (await readline.question(`${promptLabel}> `)).trim();
     const isExitRequested = isExitPrompt(typedPrompt);
 
-    if (isExitRequested) break;
+    if (isExitRequested) {
+      break;
+    }
 
     const isNewConversation = typedPrompt == "/new";
 
@@ -330,7 +346,9 @@ async function runInteractiveAsk(
 
     const isPromptEmpty = typedPrompt.length == 0;
 
-    if (isPromptEmpty) continue;
+    if (isPromptEmpty) {
+      continue;
+    }
 
     const turnStartsNew = startNew;
     const target = pickAskTarget(flags, {
@@ -374,7 +392,9 @@ async function runInteractiveAsk(
     } catch (error) {
       let message = String(error);
 
-      if (error instanceof Error) message = error.message;
+      if (error instanceof Error) {
+        message = error.message;
+      }
 
       console.error({ error: message });
     } finally {
@@ -393,10 +413,21 @@ export function createHeldAsk(
 ): HeldAsk {
   const limits: AskLimits = { startNew };
 
-  if (timeoutMs != null) limits.timeoutMs = timeoutMs;
-  if (conversationId != null) limits.conversationId = conversationId;
-  if (settings.cdpUrl != null) limits.cdpUrl = settings.cdpUrl;
-  if (settings.debugPort != null) limits.debugPort = settings.debugPort;
+  if (timeoutMs != null) {
+    limits.timeoutMs = timeoutMs;
+  }
+
+  if (conversationId != null) {
+    limits.conversationId = conversationId;
+  }
+
+  if (settings.cdpUrl != null) {
+    limits.cdpUrl = settings.cdpUrl;
+  }
+
+  if (settings.debugPort != null) {
+    limits.debugPort = settings.debugPort;
+  }
 
   return {
     prompt,
@@ -446,7 +477,9 @@ function pickAskTarget(
     target.reasoning = flags.reasoning;
   }
 
-  if (flags.stop == true) target.stop = true;
+  if (flags.stop == true) {
+    target.stop = true;
+  }
 
   if (flags.mode != null && flags.mode.length > 0) {
     target.mode = flags.mode;
@@ -456,11 +489,15 @@ function pickAskTarget(
   const hasQuery =
     conversationChoice.startNew == false && query != null && query.length > 0;
 
-  if (hasQuery) target.query = query;
+  if (hasQuery) {
+    target.query = query;
+  }
 
   const tools = pickAskTools(flags);
 
-  if (tools != null) target.tools = tools;
+  if (tools != null) {
+    target.tools = tools;
+  }
 
   return target;
 }
@@ -474,7 +511,9 @@ function pickAskTools(flags: CliOptionValues): AskTools | undefined {
     flags.research == true ||
     hasFile;
 
-  if (hasTool == false) return undefined;
+  if (hasTool == false) {
+    return undefined;
+  }
 
   const tools: AskTools = {
     search: flags.search == true,
@@ -482,7 +521,9 @@ function pickAskTools(flags: CliOptionValues): AskTools | undefined {
     research: flags.research == true,
   };
 
-  if (hasFile && filePaths != null) tools.filePaths = filePaths;
+  if (hasFile && filePaths != null) {
+    tools.filePaths = filePaths;
+  }
 
   return tools;
 }
@@ -493,8 +534,13 @@ function isHeadlessWithoutPrompt(
 ): boolean {
   const hasPrompt = prompt != null;
 
-  if (hasPrompt) return false;
-  if (isForScripts) return true;
+  if (hasPrompt) {
+    return false;
+  }
+
+  if (isForScripts) {
+    return true;
+  }
 
   return process.stdin.isTTY == false;
 }
@@ -502,32 +548,44 @@ function isHeadlessWithoutPrompt(
 function isExitPrompt(prompt: string): boolean {
   const isExitCommand = prompt == "/exit";
 
-  if (isExitCommand) return true;
+  if (isExitCommand) {
+    return true;
+  }
 
   return prompt == "/quit";
 }
 
 function pickProvidedPrompt(candidate: string | undefined): string | undefined {
-  if (candidate == null) return undefined;
+  if (candidate == null) {
+    return undefined;
+  }
 
   const isEmpty = candidate.length == 0;
 
-  if (isEmpty) return undefined;
+  if (isEmpty) {
+    return undefined;
+  }
 
   return candidate;
 }
 
 export function pickTimeout(candidate: string | undefined): number | undefined {
-  if (candidate == null) return undefined;
+  if (candidate == null) {
+    return undefined;
+  }
 
   const timeoutMs = Number(candidate);
   const isInteger = Number.isInteger(timeoutMs);
 
-  if (isInteger == false) throw new Error(`Invalid timeout: ${candidate}`);
+  if (isInteger == false) {
+    throw new Error(`Invalid timeout: ${candidate}`);
+  }
 
   const isPositive = timeoutMs > 0;
 
-  if (isPositive == false) throw new Error(`Invalid timeout: ${candidate}`);
+  if (isPositive == false) {
+    throw new Error(`Invalid timeout: ${candidate}`);
+  }
 
   return timeoutMs;
 }

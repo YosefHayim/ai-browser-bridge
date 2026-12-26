@@ -60,7 +60,9 @@ const server = createServer(acceptHeldAsk);
 try {
   await listen(server, socketPath);
 } catch (error) {
-  if (!isAddressTaken(error)) throw error;
+  if (!isAddressTaken(error)) {
+    throw error;
+  }
 
   await listenOverCrashedHold();
 }
@@ -68,7 +70,9 @@ try {
 // The private folder is what keeps other users out; the socket mode backs it
 // up. A Windows named pipe has no file mode. Its default access lets only this
 // user, administrators, and the system connect to it to send requests.
-if (!isNamedPipe) await chmod(socketPath, ownerOnlySocketMode);
+if (!isNamedPipe) {
+  await chmod(socketPath, ownerOnlySocketMode);
+}
 
 // A task that was working when the last hold stopped is watched again. Nothing
 // new is sent until a command adds a task, resumes the queue, or waits.
@@ -98,21 +102,27 @@ function leaveWhenRetiredAndIdle(): void {
   const isRetiredAndIdle =
     isRetiring && activeCallCount == 0 && isQueueBusy == false;
 
-  if (isRetiredAndIdle) process.exit(0);
+  if (isRetiredAndIdle) {
+    process.exit(0);
+  }
 }
 
 // After an upgrade this hold would keep running old code. It stops taking new
 // connections, frees its socket for the new hold, and leaves when its calls end.
 async function retireHold(): Promise<void> {
   // A second outdated call must not remove the socket the new hold now listens on.
-  if (isRetiring) return;
+  if (isRetiring) {
+    return;
+  }
 
   isRetiring = true;
   server.close();
   // A newer hold takes over the queue, so the lock is freed here.
   await hold.dotQueue.retire();
 
-  if (!isNamedPipe) await rm(socketPath, { force: true });
+  if (!isNamedPipe) {
+    await rm(socketPath, { force: true });
+  }
 }
 
 async function answerHeldAsk(socket: Socket): Promise<void> {
@@ -147,8 +157,11 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
     if (mustRetire) {
       await retireHold();
       sendHoldAnswer(socket, { holdOutdated: true });
+
       // Leaving before the socket closes could drop the answer.
-      if (!socket.destroyed) await once(socket, "close");
+      if (!socket.destroyed) {
+        await once(socket, "close");
+      }
 
       return;
     }
@@ -158,18 +171,24 @@ async function answerHeldAsk(socket: Socket): Promise<void> {
     const reply = await hold.runHoldCall(request, forwarder, pause.signal);
     let storedReply = reply;
 
-    if (reply == null) storedReply = null;
+    if (reply == null) {
+      storedReply = null;
+    }
 
     answer = { result: storedReply };
 
     // Ask and retry send a whole reply, which the command reads as it is.
     const isChatReply = request.kind == "ask" || request.kind == "retry";
 
-    if (isChatReply) answer = reply;
+    if (isChatReply) {
+      answer = reply;
+    }
   } catch (error) {
     let message = String(error);
 
-    if (error instanceof Error) message = error.message;
+    if (error instanceof Error) {
+      message = error.message;
+    }
 
     answer = { error: message };
   }
@@ -188,14 +207,18 @@ async function listenOverCrashedHold(): Promise<void> {
     process.exit(0);
   }
 
-  if (isNamedPipe) process.exit(0);
+  if (isNamedPipe) {
+    process.exit(0);
+  }
 
   await rm(socketPath, { force: true });
 
   try {
     await listen(server, socketPath);
   } catch (error) {
-    if (isAddressTaken(error)) process.exit(0);
+    if (isAddressTaken(error)) {
+      process.exit(0);
+    }
 
     throw error;
   }

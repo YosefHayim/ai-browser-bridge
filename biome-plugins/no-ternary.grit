@@ -1,0 +1,5 @@
+language js
+
+JsConditionalExpression() as $ternary where {
+  register_diagnostic(span=$ternary, message="No ternaries. Use an if with an early return, or && in JSX.")
+}

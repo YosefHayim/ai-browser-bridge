@@ -32,22 +32,31 @@ export const perplexity = new BrowserChat({
       // Keep every helper inline so no nested named function is rewritten during bundling.
       const replies: string[] = [];
       const answerNodes = document.querySelectorAll(".prose");
-      var reply = "";
-      var ancestor: Element | null = null;
+      let reply = "";
+      let ancestor: Element | null = null;
 
       for (const answerNode of answerNodes) {
         ancestor = answerNode.parentElement;
 
-        if (answerNode.closest("h1") != null) continue;
-        if (answerNode.closest('[class*="user-bubble"]') != null) continue;
+        if (answerNode.closest("h1") != null) {
+          continue;
+        }
 
-        if (ancestor != null && ancestor.closest(".prose") != null) continue;
+        if (answerNode.closest('[class*="user-bubble"]') != null) {
+          continue;
+        }
+
+        if (ancestor != null && ancestor.closest(".prose") != null) {
+          continue;
+        }
 
         reply = window.bridgeReadAnswerWords(answerNode);
 
         const isReplyBlank = reply.length == 0;
 
-        if (isReplyBlank) continue;
+        if (isReplyBlank) {
+          continue;
+        }
 
         replies.push(reply);
       }
@@ -61,8 +70,8 @@ export const perplexity = new BrowserChat({
       const turnNodes = document.querySelectorAll(
         '[class*="user-bubble"], .prose',
       );
-      var speaker = "";
-      var ancestor: Element | null = null;
+      let speaker = "";
+      let ancestor: Element | null = null;
 
       for (const turnNode of turnNodes) {
         const isUser = turnNode.matches('[class*="user-bubble"]');
@@ -94,7 +103,9 @@ export const perplexity = new BrowserChat({
 
         speaker = "Perplexity";
 
-        if (isUser) speaker = "You";
+        if (isUser) {
+          speaker = "You";
+        }
 
         turns.push({ speaker, text: window.bridgeReadAnswerWords(turnNode) });
       }
@@ -113,13 +124,19 @@ export const perplexity = new BrowserChat({
           const buttons = document.querySelectorAll("button");
 
           for (const button of buttons) {
-            if (button.getAttribute("aria-label") != label) continue;
+            if (button.getAttribute("aria-label") != label) {
+              continue;
+            }
 
             const pressed = button.getAttribute("aria-pressed");
 
-            if (pressed == null) continue;
+            if (pressed == null) {
+              continue;
+            }
 
-            if (pressed == "true") return "on";
+            if (pressed == "true") {
+              return "on";
+            }
 
             return "off";
           }
@@ -136,9 +153,17 @@ export const perplexity = new BrowserChat({
         // Keep every helper inline so no nested named function is rewritten during bundling.
         const pageCopy = (document.body?.textContent ?? "").toLowerCase();
 
-        if (pageCopy.includes("per month") == false) return "closed";
-        if (pageCopy.includes("perplexity max")) return "open";
-        if (pageCopy.includes("billed yearly")) return "open";
+        if (pageCopy.includes("per month") == false) {
+          return "closed";
+        }
+
+        if (pageCopy.includes("perplexity max")) {
+          return "open";
+        }
+
+        if (pageCopy.includes("billed yearly")) {
+          return "open";
+        }
 
         return "closed";
       },
@@ -148,9 +173,17 @@ export const perplexity = new BrowserChat({
         const chipNodes = document.querySelectorAll("button, div, span");
 
         for (const chipNode of chipNodes) {
-          if (chipNode.closest("[role='menu']") != null) continue;
-          if (chipNode.closest("[role='dialog']") != null) continue;
-          if (chipNode.closest("[role='alertdialog']") != null) continue;
+          if (chipNode.closest("[role='menu']") != null) {
+            continue;
+          }
+
+          if (chipNode.closest("[role='dialog']") != null) {
+            continue;
+          }
+
+          if (chipNode.closest("[role='alertdialog']") != null) {
+            continue;
+          }
 
           // Collapse a line break in the chip label to one space.
           let chipLabel = "";
@@ -164,17 +197,24 @@ export const perplexity = new BrowserChat({
               continue;
             }
 
-            if (wasPreviousSpace && chipLabel.length > 0) chipLabel += " ";
+            if (wasPreviousSpace && chipLabel.length > 0) {
+              chipLabel += " ";
+            }
 
             wasPreviousSpace = false;
             chipLabel += character;
           }
+
           const isChipLabelOutOfRange =
             chipLabel.length == 0 || chipLabel.length > 40;
 
-          if (isChipLabelOutOfRange) continue;
-          if (chipLabel.toLowerCase().includes("deep research") == false)
+          if (isChipLabelOutOfRange) {
             continue;
+          }
+
+          if (chipLabel.toLowerCase().includes("deep research") == false) {
+            continue;
+          }
 
           return "shown";
         }

@@ -147,7 +147,9 @@ export async function runFlowAction(page: ChromeTab, action: FlowAction) {
       );
       const directory = action.directory;
 
-      if (directory == null || directory.length == 0) return clip;
+      if (directory == null || directory.length == 0) {
+        return clip;
+      }
 
       const written = await flow.downloadClips(page, directory, clip.id);
 
@@ -196,7 +198,9 @@ function runFlowDownload(
 function pickFlowPhrase(words: readonly string[]): string | null {
   const isPhraseMissing = words.length == 0;
 
-  if (isPhraseMissing) return null;
+  if (isPhraseMissing) {
+    return null;
+  }
 
   const phraseWords: string[] = [];
 
@@ -204,7 +208,9 @@ function pickFlowPhrase(words: readonly string[]): string | null {
     const trimmedWord = word.trim();
     const isBlankWord = trimmedWord.length == 0;
 
-    if (isBlankWord) return null;
+    if (isBlankWord) {
+      return null;
+    }
 
     phraseWords.push(trimmedWord);
   }
@@ -218,12 +224,16 @@ function pickCommandWord(
 ): string | null {
   const word = positionals[wordIndex];
 
-  if (word == null) return null;
+  if (word == null) {
+    return null;
+  }
 
   const trimmedWord = word.trim();
   const isBlankWord = trimmedWord.length == 0;
 
-  if (isBlankWord) return null;
+  if (isBlankWord) {
+    return null;
+  }
 
   return trimmedWord;
 }
@@ -323,7 +333,9 @@ function pickFlowGenerate(
 function pickFlowModelChoice(positionals: readonly string[]): FlowModelChoice {
   const modelName = pickFlowPhrase(positionals.slice(1));
 
-  if (modelName == null) throw new Error("Pass the model name.");
+  if (modelName == null) {
+    throw new Error("Pass the model name.");
+  }
 
   return { name: "choose-model", modelName };
 }

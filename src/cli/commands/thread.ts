@@ -4,11 +4,9 @@
 // --markdown, and --last, --out, and --json on ChatGPT, read ChatGPT's saved markdown copy instead of the page.
 
 import { resolve } from "node:path";
-import {
-  callThroughChromeHold,
-  type HoldCall,
-} from "@/chrome-hold/chrome-hold.ts";
+import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import {
@@ -44,14 +42,18 @@ export async function runThread(
     address: pickHoldAddress(settings, flags.provider),
   };
 
-  if (query.length > 0) call.query = query;
+  if (query.length > 0) {
+    call.query = query;
+  }
 
   const site = openNamedSite(flags.provider);
   const isChatGptThread = site.id == "chatgpt";
   const isChatGptJson = flags.asJson && isChatGptThread;
   const isChatGptSavedCopy = isSavedCopyAsked && isChatGptThread;
 
-  if (isChatGptSavedCopy || isChatGptJson) call.readsSavedCopy = true;
+  if (isChatGptSavedCopy || isChatGptJson) {
+    call.readsSavedCopy = true;
+  }
 
   const holdAnswer = await callThroughChromeHold(call);
   const turns = pickPageTurns(holdAnswer.heldMessage);
@@ -64,7 +66,9 @@ export async function runThread(
 
     let savedPart = "thread";
 
-    if (flags.last == true) savedPart = "answer";
+    if (flags.last == true) {
+      savedPart = "answer";
+    }
 
     console.log(
       removeTerminalControls(`Saved the ${savedPart} to ${filePath}.`),
@@ -83,7 +87,9 @@ function describeAskedTurns(
   if (flags.last == true) {
     const lastAnswer = pickLastAnswer(turns, siteLabel);
 
-    if (flags.asJson) return `${JSON.stringify(lastAnswer, null, 2)}\n`;
+    if (flags.asJson) {
+      return `${JSON.stringify(lastAnswer, null, 2)}\n`;
+    }
 
     const isStillReplying = lastAnswer.status == "replying";
 
@@ -96,7 +102,9 @@ function describeAskedTurns(
     return `${lastAnswer.text}\n`;
   }
 
-  if (flags.asJson) return `${JSON.stringify(turns, null, 2)}\n`;
+  if (flags.asJson) {
+    return `${JSON.stringify(turns, null, 2)}\n`;
+  }
 
   return describePageThread(turns);
 }

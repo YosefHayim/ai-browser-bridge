@@ -42,7 +42,7 @@ export async function askSite(
   const startNew = askRequest.startNew == true;
   const isNewChat = startNew;
   const homeUrl = askServices.provider.homeUrl;
-  var page: ChromeTab;
+  let page: ChromeTab;
 
   if (isNewChat) {
     page = await askServices.browser.openPage(homeUrl);
@@ -132,14 +132,21 @@ export async function askSite(
   const previousReplies = await askServices.provider.getReplies(page);
   let imagesBefore = 0;
 
-  if (target?.tools?.image) imagesBefore = await countLargeImages(page);
+  if (target?.tools?.image) {
+    imagesBefore = await countLargeImages(page);
+  }
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
-  var timeoutMs = 300_000;
+  let timeoutMs = 300_000;
 
-  if (target?.tools?.image) timeoutMs = defaultImageReplyTimeoutMilliseconds;
-  if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
+  if (target?.tools?.image) {
+    timeoutMs = defaultImageReplyTimeoutMilliseconds;
+  }
+
+  if (askRequest.timeoutMs != null) {
+    timeoutMs = askRequest.timeoutMs;
+  }
 
   let reply = "";
 
@@ -162,8 +169,9 @@ export async function askSite(
 
   const conversationUrl = page.url();
 
-  if (isNewChat)
+  if (isNewChat) {
     await requirePromptOnPage(askServices.provider, page, askRequest.prompt);
+  }
 
   return {
     provider: askServices.provider.id,
@@ -177,7 +185,9 @@ export function refuseBrowserAskTarget(
   id: SiteId,
   target: AskTarget | undefined,
 ): void {
-  if (target == null) return;
+  if (target == null) {
+    return;
+  }
 
   const requestedModel = target.model;
   const hasModel = requestedModel != null && requestedModel.length > 0;
@@ -195,7 +205,9 @@ export function refuseBrowserAskTarget(
 
   refuseSiteTool(label, id, "mode", hasMode);
 
-  if (target.tools == null) return;
+  if (target.tools == null) {
+    return;
+  }
 
   const filePaths = target.tools.filePaths;
   const hasFile = filePaths != null && filePaths.length > 0;
@@ -212,29 +224,52 @@ export function findSiteConversationId(
   id: SiteId,
   pageAddress: string,
 ): string | undefined {
-  if (id == "duck") return pickDuckConversationId(pageAddress);
+  if (id == "duck") {
+    return pickDuckConversationId(pageAddress);
+  }
 
   // A new Perplexity chat uses /session/. Older chats still use /search/.
   if (id == "perplexity") {
     const fromSession = pickPathSegment(pageAddress, "/session/");
 
-    if (fromSession != null) return fromSession;
+    if (fromSession != null) {
+      return fromSession;
+    }
   }
 
   const marker = getConversationMarker(id);
 
-  if (marker == null) return undefined;
+  if (marker == null) {
+    return undefined;
+  }
 
   return pickPathSegment(pageAddress, marker);
 }
 
 function getConversationMarker(id: SiteId): string | undefined {
-  if (id == "claude") return "/chat/";
-  if (id == "gemini") return "/app/";
-  if (id == "grok") return "/c/";
-  if (id == "perplexity") return "/search/";
-  if (id == "deepseek") return "/a/chat/s/";
-  if (id == "arena") return "/c/";
+  if (id == "claude") {
+    return "/chat/";
+  }
+
+  if (id == "gemini") {
+    return "/app/";
+  }
+
+  if (id == "grok") {
+    return "/c/";
+  }
+
+  if (id == "perplexity") {
+    return "/search/";
+  }
+
+  if (id == "deepseek") {
+    return "/a/chat/s/";
+  }
+
+  if (id == "arena") {
+    return "/c/";
+  }
 
   return undefined;
 }

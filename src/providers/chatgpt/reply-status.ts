@@ -102,7 +102,9 @@ export function isChatGptConversationTab(
   tabUrl: string,
   conversationId: string,
 ): boolean {
-  if (isChatGptTab(tabUrl) == false) return false;
+  if (isChatGptTab(tabUrl) == false) {
+    return false;
+  }
 
   return pickConversationIdFromUrl(new URL(tabUrl).pathname) == conversationId;
 }
@@ -110,7 +112,9 @@ export function isChatGptConversationTab(
 function isChatGptTab(tabUrl: string): boolean {
   const canReadUrl = URL.canParse(tabUrl);
 
-  if (canReadUrl == false) return false;
+  if (canReadUrl == false) {
+    return false;
+  }
 
   return new URL(tabUrl).origin == new URL(chatgpt.homeUrl).origin;
 }
@@ -123,12 +127,16 @@ async function getSavedReplyStatus(
   // A chat ChatGPT has not saved yet has no saved copy.
   const isNotSavedYet = conversationHttp.status == 404;
 
-  if (isNotSavedYet) return { kind: "missing" };
+  if (isNotSavedYet) {
+    return { kind: "missing" };
+  }
 
   const isSuccess =
     conversationHttp.status >= 200 && conversationHttp.status < 300;
 
-  if (isSuccess == false) return pickFailedHttpStatus(conversationHttp.status);
+  if (isSuccess == false) {
+    return pickFailedHttpStatus(conversationHttp.status);
+  }
 
   const conversationFields = parseMessageFields(
     conversationHttp.bodyText,
@@ -149,7 +157,9 @@ async function getSavedReplyStatus(
       );
       const hasFailedOnPage = tabStatus.kind == "failed";
 
-      if (hasFailedOnPage) return tabStatus;
+      if (hasFailedOnPage) {
+        return tabStatus;
+      }
 
       return { kind: "done", answer: newestReply.answer };
     }
@@ -183,16 +193,22 @@ async function getOpenTabStatus(
     return isChatGptConversationTab(tabUrl, conversationId);
   });
 
-  if (chatTab == null) return { kind: "pending", canSeeFailure: false };
+  if (chatTab == null) {
+    return { kind: "pending", canSeeFailure: false };
+  }
 
   const shownPromptCount = await countTabPrompts(chatTab);
   const isTabUpToDate = shownPromptCount == savedPromptCount;
 
-  if (isTabUpToDate == false) return { kind: "pending", canSeeFailure: false };
+  if (isTabUpToDate == false) {
+    return { kind: "pending", canSeeFailure: false };
+  }
 
   const failedReply = await getFailedReply(chatTab, false);
 
-  if (failedReply == null) return { kind: "pending", canSeeFailure: true };
+  if (failedReply == null) {
+    return { kind: "pending", canSeeFailure: true };
+  }
 
   const isFailureOfNewestPrompt =
     collapseSpaces(failedReply.prompt) == collapseSpaces(newestPrompt);
@@ -215,14 +231,18 @@ async function countTabPrompts(chatTab: ChromeTab): Promise<number | null> {
   try {
     shownPromptCount = await chatTab.evaluate(countShownPrompts);
   } catch (error: unknown) {
-    if (isNavigationError(error)) return null;
+    if (isNavigationError(error)) {
+      return null;
+    }
 
     throw error;
   }
 
   const isCount = Number.isInteger(shownPromptCount);
 
-  if (isCount == false) return null;
+  if (isCount == false) {
+    return null;
+  }
 
   return Number(shownPromptCount);
 }
@@ -230,11 +250,13 @@ async function countTabPrompts(chatTab: ChromeTab): Promise<number | null> {
 function countShownPrompts(): number | null {
   // Playwright sends this function into the page, so it uses nothing from outside.
   // The same prompt marks the failed reply banner reads.
-  var conversation = document.querySelector(
+  const conversation = document.querySelector(
     "[data-chatgpt-conversation-selection-target]",
   );
 
-  if (conversation == null) return null;
+  if (conversation == null) {
+    return null;
+  }
 
   return conversation.querySelectorAll(
     '[data-content-search-unit-key$=":user"]',
@@ -248,8 +270,9 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
     "Chrome hold sent a wait status it could not read.",
   );
 
-  if (typeof heldMessage != "object" || heldMessage == null)
+  if (typeof heldMessage != "object" || heldMessage == null) {
     throw unreadableStatus;
+  }
 
   const kind: unknown = Reflect.get(heldMessage, "kind");
 
@@ -257,21 +280,27 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
     case "pending": {
       const canSeeFailure: unknown = Reflect.get(heldMessage, "canSeeFailure");
 
-      if (typeof canSeeFailure != "boolean") throw unreadableStatus;
+      if (typeof canSeeFailure != "boolean") {
+        throw unreadableStatus;
+      }
 
       return { kind: "pending", canSeeFailure };
     }
     case "done": {
       const answer: unknown = Reflect.get(heldMessage, "answer");
 
-      if (typeof answer != "string") throw unreadableStatus;
+      if (typeof answer != "string") {
+        throw unreadableStatus;
+      }
 
       return { kind: "done", answer };
     }
     case "failed": {
       const error: unknown = Reflect.get(heldMessage, "error");
 
-      if (typeof error != "string") throw unreadableStatus;
+      if (typeof error != "string") {
+        throw unreadableStatus;
+      }
 
       return { kind: "failed", error };
     }
@@ -280,7 +309,9 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
     case "busy": {
       const reason: unknown = Reflect.get(heldMessage, "reason");
 
-      if (typeof reason != "string") throw unreadableStatus;
+      if (typeof reason != "string") {
+        throw unreadableStatus;
+      }
 
       return { kind: "busy", reason };
     }
@@ -289,14 +320,18 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
     case "refused": {
       const httpStatus: unknown = Reflect.get(heldMessage, "httpStatus");
 
-      if (Number.isInteger(httpStatus) == false) throw unreadableStatus;
+      if (Number.isInteger(httpStatus) == false) {
+        throw unreadableStatus;
+      }
 
       return { kind: "refused", httpStatus: Number(httpStatus) };
     }
     case "session-refused": {
       const httpStatus: unknown = Reflect.get(heldMessage, "httpStatus");
 
-      if (Number.isInteger(httpStatus) == false) throw unreadableStatus;
+      if (Number.isInteger(httpStatus) == false) {
+        throw unreadableStatus;
+      }
 
       return { kind: "session-refused", httpStatus: Number(httpStatus) };
     }
@@ -311,11 +346,15 @@ export function pickReplyStatus(heldMessage: unknown): ReplyStatus {
 export function pickFailedHttpStatus(httpStatus: number): ReplyStatus {
   const isSignInNeeded = httpStatus == 401;
 
-  if (isSignInNeeded) return { kind: "signed-out" };
+  if (isSignInNeeded) {
+    return { kind: "signed-out" };
+  }
 
   const isPassing = httpStatus == 408 || httpStatus == 429 || httpStatus >= 500;
 
-  if (isPassing) return { kind: "busy", reason: `HTTP ${httpStatus}` };
+  if (isPassing) {
+    return { kind: "busy", reason: `HTTP ${httpStatus}` };
+  }
 
   return { kind: "refused", httpStatus };
 }

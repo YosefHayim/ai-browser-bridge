@@ -304,14 +304,21 @@ export class ClaudeDesign {
       const titleWords = (await page.evaluate(getDesignProjectTitle)).trim();
       const modelWords = (await page.evaluate(getDesignModelLabel)).trim();
 
-      if (titleWords.length > 0) projectTitle = titleWords;
-      if (modelWords.length > 0) model = modelWords;
+      if (titleWords.length > 0) {
+        projectTitle = titleWords;
+      }
+
+      if (modelWords.length > 0) {
+        model = modelWords;
+      }
     }
 
     const stopCount = await page.count(STOP_CONTROL);
     let availableCommands: readonly string[] = HOME_COMMANDS;
 
-    if (pageKind == "project") availableCommands = PROJECT_COMMANDS;
+    if (pageKind == "project") {
+      availableCommands = PROJECT_COMMANDS;
+    }
 
     return {
       place: { pageKind, url: pageUrl, projectId, projectTitle },
@@ -328,7 +335,9 @@ export class ClaudeDesign {
   ): Promise<DesignProject[]> {
     let projectQuery: string | null = null;
 
-    if (query != null) projectQuery = query;
+    if (query != null) {
+      projectQuery = query;
+    }
 
     return await listProjectsByKind(
       page,
@@ -356,11 +365,15 @@ export class ClaudeDesign {
     await requireModelPick(page, wanted);
     await confirmModelSwitch(page);
 
-    if (effort != null && effort.length > 0) await pickEffort(page, effort);
+    if (effort != null && effort.length > 0) {
+      await pickEffort(page, effort);
+    }
 
     const shownModel = (await page.evaluate(getDesignModelLabel)).trim();
 
-    if (shownModel.length == 0) return wanted;
+    if (shownModel.length == 0) {
+      return wanted;
+    }
 
     return shownModel;
   }
@@ -447,7 +460,9 @@ export class ClaudeDesign {
     const sent: DesignSentMessage = { projectId, message };
     const waitMilliseconds = request?.waitMilliseconds ?? 0;
 
-    if (waitMilliseconds <= 0) return sent;
+    if (waitMilliseconds <= 0) {
+      return sent;
+    }
 
     const replyCopy = await waitForDesignReply(
       page,
@@ -457,7 +472,9 @@ export class ClaudeDesign {
       waitMilliseconds,
     );
 
-    if (replyCopy != null) sent.replyCopy = replyCopy;
+    if (replyCopy != null) {
+      sent.replyCopy = replyCopy;
+    }
 
     return sent;
   }
@@ -495,7 +512,9 @@ export class ClaudeDesign {
       const loaded = await getProjectDocument(page, projectId);
       const createdId = findNewConversationId(loaded.documentFields, knownIds);
 
-      if (createdId != null) return createdId;
+      if (createdId != null) {
+        return createdId;
+      }
     }
 
     throw new Error(
@@ -517,7 +536,9 @@ export class ClaudeDesign {
       conversationId,
     );
 
-    if (didChange == false) return;
+    if (didChange == false) {
+      return;
+    }
 
     await saveDesignDocument(page, projectId, loaded);
     await reloadOpenProject(page, projectId);
@@ -541,14 +562,20 @@ export class ClaudeDesign {
     const listed = reply["designSystems"];
     const savedIds: string[] = [];
 
-    if (Array.isArray(listed) == false) return savedIds;
+    if (Array.isArray(listed) == false) {
+      return savedIds;
+    }
 
     for (const designSystem of listed) {
-      if (isPlainObject(designSystem) == false) continue;
+      if (isPlainObject(designSystem) == false) {
+        continue;
+      }
 
       const savedId = pickStringField(designSystem["dsProjectId"]);
 
-      if (savedId != null && savedId.length > 0) savedIds.push(savedId);
+      if (savedId != null && savedId.length > 0) {
+        savedIds.push(savedId);
+      }
     }
 
     return savedIds;
@@ -649,7 +676,9 @@ export class ClaudeDesign {
   ): Promise<void> {
     let isFavorite = true;
 
-    if (favorite == false) isFavorite = false;
+    if (favorite == false) {
+      isFavorite = false;
+    }
 
     await postDesign(page, "SetProjectFavorite", {
       projectId,
@@ -734,7 +763,9 @@ export class ClaudeDesign {
   ): Promise<string[]> {
     let requestedPaths: readonly string[] | null = null;
 
-    if (filePaths != null && filePaths.length > 0) requestedPaths = filePaths;
+    if (filePaths != null && filePaths.length > 0) {
+      requestedPaths = filePaths;
+    }
 
     if (requestedPaths != null) {
       for (const projectPath of requestedPaths) {
@@ -749,7 +780,9 @@ export class ClaudeDesign {
       const storedPaths: string[] = [];
 
       for (const file of files) {
-        if (file.kind != "file") continue;
+        if (file.kind != "file") {
+          continue;
+        }
 
         storedPaths.push(file.path);
       }
@@ -790,7 +823,9 @@ export class ClaudeDesign {
   ): Promise<string> {
     const pageUrl = page.url();
 
-    if (isClaudeHost(pageUrl) == false) await page.goto(DESIGN_HOME_URL);
+    if (isClaudeHost(pageUrl) == false) {
+      await page.goto(DESIGN_HOME_URL);
+    }
 
     const organizationUuid = await page.evaluate(getDesignOrganization);
 
@@ -847,7 +882,9 @@ export class ClaudeDesign {
 
       reportedAccess = sharing.access;
 
-      if (sharing.permission != null) reportedPermission = sharing.permission;
+      if (sharing.permission != null) {
+        reportedPermission = sharing.permission;
+      }
     }
 
     return {
@@ -866,18 +903,22 @@ function getDesignOrganization(): string {
   // document.cookie can see lastActiveOrg only when the page itself can read that cookie.
   const cookieHeader = document.cookie;
   const cookieParts = cookieHeader.split(";");
-  var organizationUuid = "";
-  var organizationCookie = "";
+  let organizationUuid = "";
+  let organizationCookie = "";
 
   for (const cookiePart of cookieParts) {
     const trimmedPart = cookiePart.trim();
     const separatorIndex = trimmedPart.indexOf("=");
 
-    if (separatorIndex <= 0) continue;
+    if (separatorIndex <= 0) {
+      continue;
+    }
 
     const cookieName = trimmedPart.slice(0, separatorIndex);
 
-    if (cookieName != "lastActiveOrg") continue;
+    if (cookieName != "lastActiveOrg") {
+      continue;
+    }
 
     organizationCookie = trimmedPart.slice(separatorIndex + 1);
 
@@ -886,7 +927,9 @@ function getDesignOrganization(): string {
     } catch (error) {
       const isUriError = error instanceof URIError;
 
-      if (isUriError == false) throw error;
+      if (isUriError == false) {
+        throw error;
+      }
 
       organizationUuid = organizationCookie;
     }
@@ -926,8 +969,8 @@ async function downloadDesignZip(call: DesignZipCall): Promise<DesignZipReply> {
     headers: { "x-organization-uuid": call.organizationUuid },
   });
   const fileBytes = new Uint8Array(await reply.arrayBuffer());
-  var binaryCharacters = "";
-  var byteIndex = 0;
+  let binaryCharacters = "";
+  let byteIndex = 0;
 
   while (byteIndex < fileBytes.length) {
     const fileByte = fileBytes[byteIndex] ?? 0;
@@ -944,7 +987,9 @@ function getDesignProjectTitle(): string {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const titleNode = document.querySelector('[data-testid="project-title"]');
 
-  if (titleNode == null) return "";
+  if (titleNode == null) {
+    return "";
+  }
 
   return (titleNode.textContent ?? "").trim();
 }
@@ -952,12 +997,12 @@ function getDesignProjectTitle(): string {
 function getDesignModelLabel(): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  var labelNode = document.querySelector('button[title="Change model"]');
-  var shownWords = "";
-  var compact = "";
-  var line = "";
-  var modelName = "";
-  var nameStart = 0;
+  let labelNode = document.querySelector('button[title="Change model"]');
+  let shownWords = "";
+  let compact = "";
+  let line = "";
+  let modelName = "";
+  let nameStart = 0;
   const lines: string[] = [];
 
   if (labelNode == null) {
@@ -979,7 +1024,9 @@ function getDesignModelLabel(): string {
       for (const character of shownWords) {
         const isSpace = " \n\r\t".includes(character);
 
-        if (isSpace) continue;
+        if (isSpace) {
+          continue;
+        }
 
         compact += character;
       }
@@ -987,14 +1034,18 @@ function getDesignModelLabel(): string {
       const isModelButton =
         compact.slice(0, 5).toLowerCase() == "model" && compact.length > 5;
 
-      if (isModelButton == false) continue;
+      if (isModelButton == false) {
+        continue;
+      }
 
       labelNode = button;
       break;
     }
   }
 
-  if (labelNode == null) return "";
+  if (labelNode == null) {
+    return "";
+  }
 
   const spacedWords = labelNode.textContent ?? "";
 
@@ -1004,7 +1055,9 @@ function getDesignModelLabel(): string {
     if (isLineBreak) {
       const trimmedLine = line.trim();
 
-      if (trimmedLine.length > 0) lines.push(trimmedLine);
+      if (trimmedLine.length > 0) {
+        lines.push(trimmedLine);
+      }
 
       line = "";
       continue;
@@ -1015,7 +1068,9 @@ function getDesignModelLabel(): string {
 
   const lastLine = line.trim();
 
-  if (lastLine.length > 0) lines.push(lastLine);
+  if (lastLine.length > 0) {
+    lines.push(lastLine);
+  }
 
   const openingLine = lines[0];
 
@@ -1025,7 +1080,9 @@ function getDesignModelLabel(): string {
 
   modelName = lines.join(" · ");
 
-  if (modelName.slice(0, 5).toLowerCase() != "model") return modelName;
+  if (modelName.slice(0, 5).toLowerCase() != "model") {
+    return modelName;
+  }
 
   nameStart = 5;
 
@@ -1033,7 +1090,9 @@ function getDesignModelLabel(): string {
     const mark = modelName[nameStart];
     const isSeparator = mark == " " || mark == "·" || mark == "\t";
 
-    if (isSeparator == false) break;
+    if (isSeparator == false) {
+      break;
+    }
 
     nameStart += 1;
   }
@@ -1048,7 +1107,7 @@ function listDesignMenuLabels(): string[] {
   const menuNodes = document.querySelectorAll(
     '[role="menu"] [role^="menuitem"]',
   );
-  var firstLine = "";
+  let firstLine = "";
 
   for (const menuNode of menuNodes) {
     const spacedWords = menuNode.textContent ?? "";
@@ -1056,14 +1115,18 @@ function listDesignMenuLabels(): string[] {
     firstLine = "";
 
     for (const character of spacedWords) {
-      if (character == "\n" || character == "\r") break;
+      if (character == "\n" || character == "\r") {
+        break;
+      }
 
       firstLine += character;
     }
 
     const trimmedLine = firstLine.trim();
 
-    if (trimmedLine.length == 0) continue;
+    if (trimmedLine.length == 0) {
+      continue;
+    }
 
     labels.push(trimmedLine);
   }
@@ -1076,41 +1139,57 @@ function getDesignProjectUrl(projectId: string): string {
 }
 
 function isClaudeHost(pageUrl: string): boolean {
-  if (URL.canParse(pageUrl) == false) return false;
+  if (URL.canParse(pageUrl) == false) {
+    return false;
+  }
 
   return new URL(pageUrl).hostname == "claude.ai";
 }
 
 function pickProjectId(pageUrl: string): string | null {
-  if (URL.canParse(pageUrl) == false) return null;
+  if (URL.canParse(pageUrl) == false) {
+    return null;
+  }
 
   const parsedUrl = new URL(pageUrl);
 
-  if (parsedUrl.hostname != "claude.ai") return null;
+  if (parsedUrl.hostname != "claude.ai") {
+    return null;
+  }
 
   // A project URL looks like https://claude.ai/design/p/abc-123.
   const projectPrefix = "/design/p/";
   const isProjectPath = parsedUrl.pathname.startsWith(projectPrefix);
 
-  if (isProjectPath == false) return null;
+  if (isProjectPath == false) {
+    return null;
+  }
 
   const pathAfterPrefix = parsedUrl.pathname.slice(projectPrefix.length);
   const projectId = pathAfterPrefix.split("/")[0];
 
-  if (projectId == null || projectId.length == 0) return null;
+  if (projectId == null || projectId.length == 0) {
+    return null;
+  }
 
   return projectId;
 }
 
 function pickDesignPageKind(pageUrl: string): DesignPageKind {
-  if (isClaudeHost(pageUrl) == false) return "other";
+  if (isClaudeHost(pageUrl) == false) {
+    return "other";
+  }
 
-  if (pickProjectId(pageUrl) != null) return "project";
+  if (pickProjectId(pageUrl) != null) {
+    return "project";
+  }
 
   const pathname = new URL(pageUrl).pathname;
   const isDesignPath = pathname == "/design" || pathname.startsWith("/design/");
 
-  if (isDesignPath) return "home";
+  if (isDesignPath) {
+    return "home";
+  }
 
   return "other";
 }
@@ -1126,13 +1205,17 @@ function isPlainObject(
 }
 
 function pickStringField(field: unknown): string | null {
-  if (typeof field != "string") return null;
+  if (typeof field != "string") {
+    return null;
+  }
 
   return field;
 }
 
 function pickBooleanField(field: unknown): boolean | null {
-  if (typeof field != "boolean") return null;
+  if (typeof field != "boolean") {
+    return null;
+  }
 
   return field;
 }
@@ -1163,7 +1246,9 @@ function pickServiceFailure(
   } catch (error) {
     const isSyntaxError = error instanceof SyntaxError;
 
-    if (isSyntaxError == false) throw error;
+    if (isSyntaxError == false) {
+      throw error;
+    }
   }
 
   return new Error(
@@ -1178,7 +1263,9 @@ async function postDesign(
 ): Promise<Record<string, unknown>> {
   const pageUrl = page.url();
 
-  if (isClaudeHost(pageUrl) == false) await page.goto(DESIGN_HOME_URL);
+  if (isClaudeHost(pageUrl) == false) {
+    await page.goto(DESIGN_HOME_URL);
+  }
 
   const organizationUuid = await page.evaluate(getDesignOrganization);
 
@@ -1211,7 +1298,9 @@ async function postDesign(
   } catch (error) {
     const isSyntaxError = error instanceof SyntaxError;
 
-    if (isSyntaxError == false) throw error;
+    if (isSyntaxError == false) {
+      throw error;
+    }
 
     throw new Error(
       `${DESIGN_LABEL} ${methodName}: unexpected reply shape (not JSON).`,
@@ -1228,7 +1317,9 @@ async function postDesign(
 }
 
 function pickProjectKind(wireType: string | null): DesignProjectKind {
-  if (wireType == "PROJECT_TYPE_DESIGN_SYSTEM") return "design-systems";
+  if (wireType == "PROJECT_TYPE_DESIGN_SYSTEM") {
+    return "design-systems";
+  }
 
   return "projects";
 }
@@ -1237,7 +1328,9 @@ function pickSharing(sharingFields: Record<string, unknown>): DesignSharing {
   const scope = pickStringField(sharingFields["scope"]);
   let access: DesignShareAccess = "private";
 
-  if (scope == "SCOPE_ORG") access = "workspace";
+  if (scope == "SCOPE_ORG") {
+    access = "workspace";
+  }
 
   const wirePermission = pickStringField(sharingFields["linkPermission"]);
   let permission: DesignSharePermission | null = null;
@@ -1271,12 +1364,16 @@ function pickListedProject(
   const nameWords = pickStringField(projectFields["name"]);
   let name = "Untitled";
 
-  if (nameWords != null && nameWords.length > 0) name = nameWords;
+  if (nameWords != null && nameWords.length > 0) {
+    name = nameWords;
+  }
 
   const sharingField = projectFields["sharing"];
   let sharing: DesignSharing | null = null;
 
-  if (isPlainObject(sharingField)) sharing = pickSharing(sharingField);
+  if (isPlainObject(sharingField)) {
+    sharing = pickSharing(sharingField);
+  }
 
   return {
     id,
@@ -1299,15 +1396,17 @@ async function listProjectsByKind(
   limit: number,
 ): Promise<DesignProject[]> {
   const projects: DesignProject[] = [];
-  var cursor = "";
-  var pageCount = 0;
+  let cursor = "";
+  let pageCount = 0;
 
   while (pageCount < MAX_LIST_PAGES) {
     pageCount += 1;
 
     const callFields: Record<string, unknown> = { cursor };
 
-    if (query != null) callFields["q"] = query;
+    if (query != null) {
+      callFields["q"] = query;
+    }
 
     const reply = await postDesign(page, "ListProjects", callFields);
     const listed = reply["items"];
@@ -1326,18 +1425,27 @@ async function listProjectsByKind(
 
         const project = pickListedProject(projectWire);
 
-        if (project.kind != kind) continue;
+        if (project.kind != kind) {
+          continue;
+        }
 
         projects.push(project);
 
-        if (projects.length >= limit) return projects;
+        if (projects.length >= limit) {
+          return projects;
+        }
       }
     }
 
     const replyCursor = pickStringField(reply["cursor"]);
 
-    if (replyCursor == null || replyCursor.length == 0) return projects;
-    if (replyCursor == cursor) return projects;
+    if (replyCursor == null || replyCursor.length == 0) {
+      return projects;
+    }
+
+    if (replyCursor == cursor) {
+      return projects;
+    }
 
     cursor = replyCursor;
   }
@@ -1360,14 +1468,20 @@ function pickEffortNames(presetFields: Record<string, unknown>): string[] {
   const listedEfforts = presetFields["effortOptions"];
   const effortNames: string[] = [];
 
-  if (Array.isArray(listedEfforts) == false) return effortNames;
+  if (Array.isArray(listedEfforts) == false) {
+    return effortNames;
+  }
 
   for (const effortOption of listedEfforts) {
-    if (isPlainObject(effortOption) == false) continue;
+    if (isPlainObject(effortOption) == false) {
+      continue;
+    }
 
     const effortName = pickStringField(effortOption["name"]);
 
-    if (effortName == null || effortName.length == 0) continue;
+    if (effortName == null || effortName.length == 0) {
+      continue;
+    }
 
     effortNames.push(effortName);
   }
@@ -1381,12 +1495,16 @@ function pickDesignModel(
 ): DesignModel | null {
   const id = pickStringField(presetFields["id"]);
 
-  if (id == null || id.length == 0) return null;
+  if (id == null || id.length == 0) {
+    return null;
+  }
 
   const labelWords = pickStringField(presetFields["label"]);
   let label = id;
 
-  if (labelWords != null && labelWords.length > 0) label = labelWords;
+  if (labelWords != null && labelWords.length > 0) {
+    label = labelWords;
+  }
 
   return {
     id,
@@ -1403,14 +1521,20 @@ async function listDesignModels(page: ChromeTab): Promise<DesignModel[]> {
   const models: DesignModel[] = [];
   const defaultPresetId = pickStringField(reply["defaultModelId"]);
 
-  if (Array.isArray(listed) == false) return models;
+  if (Array.isArray(listed) == false) {
+    return models;
+  }
 
   for (const presetWire of listed) {
-    if (isPlainObject(presetWire) == false) continue;
+    if (isPlainObject(presetWire) == false) {
+      continue;
+    }
 
     const designModel = pickDesignModel(presetWire, defaultPresetId);
 
-    if (designModel == null) continue;
+    if (designModel == null) {
+      continue;
+    }
 
     models.push(designModel);
   }
@@ -1454,7 +1578,9 @@ function getPlainDesignLabel(label: string): string {
     // "Résumé" loses its accent and becomes "resume".
     const isAccentMark = character >= "\u0300" && character <= "\u036f";
 
-    if (isAccentMark) continue;
+    if (isAccentMark) {
+      continue;
+    }
 
     // "Haiku 4.5" stays "haiku 4.5". Other punctuation becomes a space.
     const isLetter = character >= "a" && character <= "z";
@@ -1466,7 +1592,9 @@ function getPlainDesignLabel(label: string): string {
       continue;
     }
 
-    if (wasPreviousGap && plainLabel.length > 0) plainLabel += " ";
+    if (wasPreviousGap && plainLabel.length > 0) {
+      plainLabel += " ";
+    }
 
     wasPreviousGap = false;
     plainLabel += character;
@@ -1481,18 +1609,26 @@ function findDesignLabel(
 ): string | null {
   const wanted = getPlainDesignLabel(query);
 
-  if (wanted.length == 0) return null;
-
-  for (const label of labels) {
-    if (getPlainDesignLabel(label) == wanted) return label;
+  if (wanted.length == 0) {
+    return null;
   }
 
   for (const label of labels) {
-    if (getPlainDesignLabel(label).startsWith(wanted)) return label;
+    if (getPlainDesignLabel(label) == wanted) {
+      return label;
+    }
   }
 
   for (const label of labels) {
-    if (getPlainDesignLabel(label).includes(wanted)) return label;
+    if (getPlainDesignLabel(label).startsWith(wanted)) {
+      return label;
+    }
+  }
+
+  for (const label of labels) {
+    if (getPlainDesignLabel(label).includes(wanted)) {
+      return label;
+    }
   }
 
   return null;
@@ -1505,13 +1641,17 @@ async function getPresetLabel(
   // A preset id looks like "claude-opus-4-5". The menu shows "Opus 4.5".
   const isPresetId = modelName.toLowerCase().startsWith("claude-");
 
-  if (isPresetId == false) return modelName;
+  if (isPresetId == false) {
+    return modelName;
+  }
 
   const models = await listDesignModels(page);
   const foldedName = modelName.toLowerCase();
 
   for (const designModel of models) {
-    if (designModel.id.toLowerCase() == foldedName) return designModel.label;
+    if (designModel.id.toLowerCase() == foldedName) {
+      return designModel.label;
+    }
   }
 
   return modelName;
@@ -1527,12 +1667,16 @@ async function requireModelMenu(page: ChromeTab): Promise<void> {
   if (hasKnownControl) {
     const didOpen = await page.clickFirst([MODEL_CONTROL, MODEL_TITLE_CONTROL]);
 
-    if (didOpen) return;
+    if (didOpen) {
+      return;
+    }
   }
 
   const didClickModel = await page.evaluate(clickDesignModelControl);
 
-  if (didClickModel == true) return;
+  if (didClickModel == true) {
+    return;
+  }
 
   throw new Error(`${DESIGN_LABEL}: the model control was not found.`);
 }
@@ -1540,8 +1684,8 @@ async function requireModelMenu(page: ChromeTab): Promise<void> {
 function clickDesignModelControl(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  var words = "";
-  var compact = "";
+  let words = "";
+  let compact = "";
 
   for (const button of document.querySelectorAll("button")) {
     words = button.textContent ?? "";
@@ -1550,7 +1694,9 @@ function clickDesignModelControl(): boolean {
     for (const character of words) {
       const isSpace = " \n\r\t".includes(character);
 
-      if (isSpace) continue;
+      if (isSpace) {
+        continue;
+      }
 
       compact += character;
     }
@@ -1558,7 +1704,9 @@ function clickDesignModelControl(): boolean {
     const isModelButton =
       compact.slice(0, 5).toLowerCase() == "model" && compact.length > 5;
 
-    if (isModelButton == false) continue;
+    if (isModelButton == false) {
+      continue;
+    }
 
     button.click();
 
@@ -1571,24 +1719,32 @@ function clickDesignModelControl(): boolean {
 async function hasDesignComposer(page: ChromeTab): Promise<boolean> {
   const homeCount = await page.count(HOME_COMPOSER);
 
-  if (homeCount > 0) return true;
+  if (homeCount > 0) {
+    return true;
+  }
 
   const chatCount = await page.count(CHAT_COMPOSER);
 
-  if (chatCount > 0) return true;
+  if (chatCount > 0) {
+    return true;
+  }
 
   return false;
 }
 
 async function waitForDesignComposer(page: ChromeTab): Promise<boolean> {
-  if (await hasDesignComposer(page)) return true;
+  if (await hasDesignComposer(page)) {
+    return true;
+  }
 
   const deadline = Date.now() + DESIGN_COMPOSER_WAIT_MILLISECONDS;
 
   while (Date.now() < deadline) {
     await setTimeout(DESIGN_COMPOSER_POLL_MILLISECONDS);
 
-    if (await hasDesignComposer(page)) return true;
+    if (await hasDesignComposer(page)) {
+      return true;
+    }
   }
 
   return false;
@@ -1604,15 +1760,22 @@ async function pickShownLabel(
   for (const label of labels) {
     const folded = getPlainDesignLabel(label);
 
-    if (folded == "effort") continue;
-    if (folded == "more models") continue;
+    if (folded == "effort") {
+      continue;
+    }
+
+    if (folded == "more models") {
+      continue;
+    }
 
     choosable.push(label);
   }
 
   const picked = findDesignLabel(wanted, choosable);
 
-  if (picked == null) return false;
+  if (picked == null) {
+    return false;
+  }
 
   return await page.clickText(picked);
 }
@@ -1623,14 +1786,18 @@ async function requireModelPick(
 ): Promise<void> {
   const didPick = await pickShownLabel(page, wanted);
 
-  if (didPick) return;
+  if (didPick) {
+    return;
+  }
 
   const didOpenMore = await page.clickText("More models");
 
   if (didOpenMore) {
     const didPickMore = await pickShownLabel(page, wanted);
 
-    if (didPickMore) return;
+    if (didPickMore) {
+      return;
+    }
   }
 
   const labels = await page.evaluate(listDesignMenuLabels);
@@ -1643,7 +1810,9 @@ async function requireModelPick(
 async function confirmModelSwitch(page: ChromeTab): Promise<void> {
   const confirmCount = await page.count(CONFIRM_CONTROL);
 
-  if (confirmCount == 0) return;
+  if (confirmCount == 0) {
+    return;
+  }
 
   await page.clickFirst([CONFIRM_CONTROL]);
 }
@@ -1687,7 +1856,9 @@ async function openProjectPage(
 ): Promise<void> {
   const openProjectId = pickProjectId(page.url());
 
-  if (openProjectId == projectId) return;
+  if (openProjectId == projectId) {
+    return;
+  }
 
   await page.goto(getDesignProjectUrl(projectId));
 }
@@ -1699,11 +1870,15 @@ async function assertProjectIdle(
   // One tab can see only its own stop control, not a turn in another tab.
   const openProjectId = pickProjectId(page.url());
 
-  if (openProjectId != projectId) return;
+  if (openProjectId != projectId) {
+    return;
+  }
 
   const stopCount = await page.count(STOP_CONTROL);
 
-  if (stopCount == 0) return;
+  if (stopCount == 0) {
+    return;
+  }
 
   throw new Error(
     `${DESIGN_LABEL} project ${projectId} is running a turn — wait for it to finish and retry.`,
@@ -1716,7 +1891,9 @@ async function reloadOpenProject(
 ): Promise<void> {
   const openProjectId = pickProjectId(page.url());
 
-  if (openProjectId != projectId) return;
+  if (openProjectId != projectId) {
+    return;
+  }
 
   await page.goto(page.url());
 }
@@ -1805,7 +1982,9 @@ function pickActiveChatId(
 ): string | null {
   const activeChatFields = documentFields["viewState"];
 
-  if (isPlainObject(activeChatFields) == false) return null;
+  if (isPlainObject(activeChatFields) == false) {
+    return null;
+  }
 
   return pickStringField(activeChatFields["activeChatId"]);
 }
@@ -1814,11 +1993,15 @@ function isOpenChat(
   documentFields: Record<string, unknown>,
   chatId: string | null,
 ): boolean {
-  if (chatId == null) return false;
+  if (chatId == null) {
+    return false;
+  }
 
   const chats = documentFields["chats"];
 
-  if (isPlainObject(chats) == false) return false;
+  if (isPlainObject(chats) == false) {
+    return false;
+  }
 
   return isPlainObject(chats[chatId]);
 }
@@ -1827,14 +2010,20 @@ function listMessages(chatFields: Record<string, unknown>): DesignMessage[] {
   const messages = chatFields["messages"];
   const listed: DesignMessage[] = [];
 
-  if (Array.isArray(messages) == false) return listed;
+  if (Array.isArray(messages) == false) {
+    return listed;
+  }
 
   for (const messageFields of messages) {
-    if (isPlainObject(messageFields) == false) continue;
+    if (isPlainObject(messageFields) == false) {
+      continue;
+    }
 
     const role = pickStringField(messageFields["role"]);
 
-    if (role == null) continue;
+    if (role == null) {
+      continue;
+    }
 
     listed.push({
       id: pickStringField(messageFields["id"]),
@@ -1855,17 +2044,23 @@ function pickConversation(
 ): DesignConversation | null {
   const id = pickStringField(chatFields["id"]);
 
-  if (id == null || id.length == 0) return null;
+  if (id == null || id.length == 0) {
+    return null;
+  }
 
   const titleWords = pickStringField(chatFields["title"]);
   let title = "Chat";
 
-  if (titleWords != null && titleWords.length > 0) title = titleWords;
+  if (titleWords != null && titleWords.length > 0) {
+    title = titleWords;
+  }
 
   const messageList = chatFields["messages"];
   let messageCount = 0;
 
-  if (Array.isArray(messageList)) messageCount = messageList.length;
+  if (Array.isArray(messageList)) {
+    messageCount = messageList.length;
+  }
 
   return {
     id,
@@ -1888,24 +2083,34 @@ function listConversations(
 
   if (isPlainObject(chats)) {
     for (const chatFields of Object.values(chats)) {
-      if (isPlainObject(chatFields) == false) continue;
+      if (isPlainObject(chatFields) == false) {
+        continue;
+      }
 
       const conversation = pickConversation(chatFields, activeChatId, true);
 
-      if (conversation != null) conversations.push(conversation);
+      if (conversation != null) {
+        conversations.push(conversation);
+      }
     }
   }
 
   const closedChats = documentFields["closedChats"];
 
-  if (Array.isArray(closedChats) == false) return conversations;
+  if (Array.isArray(closedChats) == false) {
+    return conversations;
+  }
 
   for (const closedChat of closedChats) {
-    if (isPlainObject(closedChat) == false) continue;
+    if (isPlainObject(closedChat) == false) {
+      continue;
+    }
 
     const conversation = pickConversation(closedChat, activeChatId, false);
 
-    if (conversation != null) conversations.push(conversation);
+    if (conversation != null) {
+      conversations.push(conversation);
+    }
   }
 
   return conversations;
@@ -1917,12 +2122,18 @@ function findClosedChat(
 ): Record<string, unknown> | null {
   const closedChats = documentFields["closedChats"];
 
-  if (Array.isArray(closedChats) == false) return null;
+  if (Array.isArray(closedChats) == false) {
+    return null;
+  }
 
   for (const closedChat of closedChats) {
-    if (isPlainObject(closedChat) == false) continue;
+    if (isPlainObject(closedChat) == false) {
+      continue;
+    }
 
-    if (pickStringField(closedChat["id"]) == conversationId) return closedChat;
+    if (pickStringField(closedChat["id"]) == conversationId) {
+      return closedChat;
+    }
   }
 
   return null;
@@ -1935,15 +2146,21 @@ function findChat(
   const chats = documentFields["chats"];
   let chatId = conversationId;
 
-  if (chatId == null) chatId = pickActiveChatId(documentFields);
+  if (chatId == null) {
+    chatId = pickActiveChatId(documentFields);
+  }
 
   if (chatId == null) {
-    if (isPlainObject(chats) == false) return null;
+    if (isPlainObject(chats) == false) {
+      return null;
+    }
 
     let lastChat: Record<string, unknown> | null = null;
 
     for (const chatFields of Object.values(chats)) {
-      if (isPlainObject(chatFields)) lastChat = chatFields;
+      if (isPlainObject(chatFields)) {
+        lastChat = chatFields;
+      }
     }
 
     return lastChat;
@@ -1952,7 +2169,9 @@ function findChat(
   if (isPlainObject(chats)) {
     const openChat = chats[chatId];
 
-    if (isPlainObject(openChat)) return openChat;
+    if (isPlainObject(openChat)) {
+      return openChat;
+    }
   }
 
   return findClosedChat(documentFields, chatId);
@@ -1962,7 +2181,9 @@ function listLastMessages(
   messages: readonly DesignMessage[],
   limit: number,
 ): DesignMessage[] {
-  if (messages.length <= limit) return [...messages];
+  if (messages.length <= limit) {
+    return [...messages];
+  }
 
   return messages.slice(messages.length - limit);
 }
@@ -1981,7 +2202,9 @@ function parseProjectDocument(
   } catch (error) {
     const isSyntaxError = error instanceof SyntaxError;
 
-    if (isSyntaxError == false) throw error;
+    if (isSyntaxError == false) {
+      throw error;
+    }
 
     throw new Error(`${DESIGN_LABEL} project document was not JSON.`);
   }
@@ -2020,16 +2243,22 @@ function clickDesignTemplate(templateName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll("button[aria-pressed][aria-label]");
-  var buttonLabel = "";
+  let buttonLabel = "";
 
   for (const button of buttons) {
     buttonLabel = button.getAttribute("aria-label") ?? "";
 
-    if (buttonLabel.toLowerCase() != templateName.toLowerCase()) continue;
+    if (buttonLabel.toLowerCase() != templateName.toLowerCase()) {
+      continue;
+    }
 
-    if (button.getAttribute("aria-pressed") == "true") return true;
+    if (button.getAttribute("aria-pressed") == "true") {
+      return true;
+    }
 
-    if (button instanceof HTMLElement) button.click();
+    if (button instanceof HTMLElement) {
+      button.click();
+    }
 
     return true;
   }
@@ -2051,7 +2280,9 @@ async function chooseDesignTemplate(
 
   const clicked = await page.evaluate(clickDesignTemplate, template);
 
-  if (clicked == true) return;
+  if (clicked == true) {
+    return;
+  }
 
   throw new Error(
     `${DESIGN_LABEL}: the "${template}" template is not on the home tray.`,
@@ -2062,7 +2293,9 @@ async function attachDesignFiles(
   page: ChromeTab,
   filePaths: readonly string[] | undefined,
 ): Promise<void> {
-  if (filePaths == null || filePaths.length == 0) return;
+  if (filePaths == null || filePaths.length == 0) {
+    return;
+  }
 
   const importCount = await page.count(IMPORT_BUTTON);
 
@@ -2074,16 +2307,22 @@ async function attachDesignFiles(
       filePaths,
     );
 
-    if (pickedFromMenu == true) return;
+    if (pickedFromMenu == true) {
+      return;
+    }
   }
 
   const picked = await page.pickFiles?.([ATTACH_BUTTON], filePaths);
 
-  if (picked == true) return;
+  if (picked == true) {
+    return;
+  }
 
   const filled = await page.setInputFiles(DESIGN_FILE_FIELD, filePaths);
 
-  if (filled) return;
+  if (filled) {
+    return;
+  }
 
   throw new Error(`${DESIGN_LABEL}: the file chooser was not found.`);
 }
@@ -2091,7 +2330,9 @@ async function attachDesignFiles(
 async function waitForDesignProjectId(page: ChromeTab): Promise<string | null> {
   const openProjectId = pickProjectId(page.url());
 
-  if (openProjectId != null) return openProjectId;
+  if (openProjectId != null) {
+    return openProjectId;
+  }
 
   const deadline = Date.now() + DESIGN_PROJECT_URL_WAIT_MILLISECONDS;
 
@@ -2100,7 +2341,9 @@ async function waitForDesignProjectId(page: ChromeTab): Promise<string | null> {
 
     const projectId = pickProjectId(page.url());
 
-    if (projectId != null) return projectId;
+    if (projectId != null) {
+      return projectId;
+    }
   }
 
   return null;
@@ -2129,7 +2372,9 @@ async function waitForDesignReply(
     const gracePassed =
       Date.now() - startedAt >= DESIGN_TURN_GRACE_MILLISECONDS;
 
-    if (sawStop == false && gracePassed == false) continue;
+    if (sawStop == false && gracePassed == false) {
+      continue;
+    }
 
     const loaded = await getProjectDocument(page, projectId);
     const messageCount = countChatMessages(
@@ -2138,7 +2383,9 @@ async function waitForDesignReply(
     );
     const hasNewMessage = messageCount > earlierCount;
 
-    if (hasNewMessage == false) continue;
+    if (hasNewMessage == false) {
+      continue;
+    }
 
     return getLatestAssistantCopy(loaded.documentFields, conversationId);
   }
@@ -2161,7 +2408,9 @@ async function saveDesignDocument(
     data: encodedEdited,
   };
 
-  if (loaded.version != null) updateFields["expectedVersion"] = loaded.version;
+  if (loaded.version != null) {
+    updateFields["expectedVersion"] = loaded.version;
+  }
 
   await postDesign(page, "UpdateProjectData", updateFields);
 }
@@ -2173,19 +2422,27 @@ function listConversationIds(
   const chats = documentFields["chats"];
 
   if (isPlainObject(chats)) {
-    for (const chatId of Object.keys(chats)) knownIds.push(chatId);
+    for (const chatId of Object.keys(chats)) {
+      knownIds.push(chatId);
+    }
   }
 
   const closedChats = documentFields["closedChats"];
 
-  if (Array.isArray(closedChats) == false) return knownIds;
+  if (Array.isArray(closedChats) == false) {
+    return knownIds;
+  }
 
   for (const closedChat of closedChats) {
-    if (isPlainObject(closedChat) == false) continue;
+    if (isPlainObject(closedChat) == false) {
+      continue;
+    }
 
     const chatId = pickStringField(closedChat["id"]);
 
-    if (chatId != null && chatId.length > 0) knownIds.push(chatId);
+    if (chatId != null && chatId.length > 0) {
+      knownIds.push(chatId);
+    }
   }
 
   return knownIds;
@@ -2197,10 +2454,14 @@ function findNewConversationId(
 ): string | null {
   const chats = documentFields["chats"];
 
-  if (isPlainObject(chats) == false) return null;
+  if (isPlainObject(chats) == false) {
+    return null;
+  }
 
   for (const chatId of Object.keys(chats)) {
-    if (knownIds.includes(chatId)) continue;
+    if (knownIds.includes(chatId)) {
+      continue;
+    }
 
     return chatId;
   }
@@ -2214,11 +2475,15 @@ function countChatMessages(
 ): number {
   const chatFields = findChat(documentFields, conversationId);
 
-  if (chatFields == null) return 0;
+  if (chatFields == null) {
+    return 0;
+  }
 
   const messages = chatFields["messages"];
 
-  if (Array.isArray(messages) == false) return 0;
+  if (Array.isArray(messages) == false) {
+    return 0;
+  }
 
   return messages.length;
 }
@@ -2229,18 +2494,25 @@ function getLatestAssistantCopy(
 ): string | null {
   const chatFields = findChat(documentFields, conversationId);
 
-  if (chatFields == null) return null;
+  if (chatFields == null) {
+    return null;
+  }
 
   const messages = listMessages(chatFields);
-  var index = messages.length - 1;
+  let index = messages.length - 1;
 
   while (index >= 0) {
     const message = messages[index];
 
     index -= 1;
 
-    if (message == null) continue;
-    if (message.role != "assistant") continue;
+    if (message == null) {
+      continue;
+    }
+
+    if (message.role != "assistant") {
+      continue;
+    }
 
     return message.messageCopy;
   }
@@ -2258,7 +2530,9 @@ function activateChat(
     activeChatId == conversationId &&
     isOpenChat(documentFields, conversationId);
 
-  if (isAlreadyOpen) return false;
+  if (isAlreadyOpen) {
+    return false;
+  }
 
   let openChatFields = documentFields["viewState"];
 
@@ -2293,7 +2567,9 @@ function activateChat(
 
   const closedChats = documentFields["closedChats"];
 
-  if (Array.isArray(closedChats) == false) return true;
+  if (Array.isArray(closedChats) == false) {
+    return true;
+  }
 
   const stillClosed: unknown[] = [];
 
@@ -2303,7 +2579,9 @@ function activateChat(
       continue;
     }
 
-    if (pickStringField(closed["id"]) == conversationId) continue;
+    if (pickStringField(closed["id"]) == conversationId) {
+      continue;
+    }
 
     stillClosed.push(closed);
   }
@@ -2348,19 +2626,27 @@ function pickMimeType(filePath: string): string {
   const extension = extname(filePath).toLowerCase();
   const mimeType = MIME_BY_EXTENSION[extension];
 
-  if (mimeType == null) return "application/octet-stream";
+  if (mimeType == null) {
+    return "application/octet-stream";
+  }
 
   return mimeType;
 }
 
 function pickFileSize(sizeField: unknown): number | null {
-  if (typeof sizeField == "number" && Number.isFinite(sizeField))
+  if (typeof sizeField == "number" && Number.isFinite(sizeField)) {
     return sizeField;
-  if (typeof sizeField != "string") return null;
+  }
+
+  if (typeof sizeField != "string") {
+    return null;
+  }
 
   const parsedSize = Number(sizeField);
 
-  if (Number.isFinite(parsedSize) == false) return null;
+  if (Number.isFinite(parsedSize) == false) {
+    return null;
+  }
 
   return parsedSize;
 }
@@ -2378,7 +2664,9 @@ function pickDesignFile(fileFields: Record<string, unknown>): DesignFile {
   let kind = "file";
 
   // An omitted type is a file. Connect JSON leaves the default off the reply.
-  if (kindWords != null && kindWords.length > 0) kind = kindWords;
+  if (kindWords != null && kindWords.length > 0) {
+    kind = kindWords;
+  }
 
   return {
     path,
@@ -2394,8 +2682,8 @@ async function listStoredFiles(
   projectId: string,
 ): Promise<DesignFile[]> {
   const files: DesignFile[] = [];
-  var pageCount = 0;
-  var pageLength = 0;
+  let pageCount = 0;
+  let pageLength = 0;
 
   while (pageCount < MAX_FILE_PAGES) {
     pageCount += 1;
@@ -2424,12 +2712,16 @@ async function listStoredFiles(
       }
     }
 
-    if (pageLength == 0) return files;
+    if (pageLength == 0) {
+      return files;
+    }
 
     const totalField = reply["total"];
 
     if (typeof totalField == "number" && Number.isFinite(totalField)) {
-      if (files.length >= totalField) return files;
+      if (files.length >= totalField) {
+        return files;
+      }
     }
   }
 
@@ -2471,7 +2763,9 @@ function pickStoredFiles(reply: Record<string, unknown>): DesignStoredFile[] {
 function joinDownloadPath(directory: string, projectPath: string): string {
   const target = findPathInsideFolder(directory, projectPath);
 
-  if (target != null) return target;
+  if (target != null) {
+    return target;
+  }
 
   throw new Error(
     `${DESIGN_LABEL} file path escapes the download folder: ${projectPath}`,
@@ -2512,7 +2806,9 @@ function shareWire(
 ): DesignShareWire {
   let scope = "SCOPE_INVITED";
 
-  if (access == "workspace") scope = "SCOPE_ORG";
+  if (access == "workspace") {
+    scope = "SCOPE_ORG";
+  }
 
   switch (permission) {
     case "view":

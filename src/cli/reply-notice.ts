@@ -50,7 +50,9 @@ export async function pickReplyNoticeTargets(
   };
   let typedWebhookUrl = flags.webhook;
 
-  if (typedWebhookUrl == null) typedWebhookUrl = getWebhookUrlSetting();
+  if (typedWebhookUrl == null) {
+    typedWebhookUrl = getWebhookUrlSetting();
+  }
 
   if (typedWebhookUrl != null) {
     noticeTargets.webhookUrl = pickWebhookUrl(typedWebhookUrl);
@@ -107,13 +109,17 @@ export function pickWebhookUrl(typedWebhookUrl: string): URL {
 
   const isHttps = webhookUrl.protocol == "https:";
 
-  if (isHttps) return webhookUrl;
+  if (isHttps) {
+    return webhookUrl;
+  }
 
   const isLoopbackHttp =
     webhookUrl.protocol == "http:" &&
     loopbackHostnames.includes(webhookUrl.hostname);
 
-  if (isLoopbackHttp) return webhookUrl;
+  if (isLoopbackHttp) {
+    return webhookUrl;
+  }
 
   throw new Error(
     "--webhook needs an https address. http works only for localhost.",
@@ -140,11 +146,15 @@ export async function pickOnDoneProgram(typedProgram: string): Promise<string> {
   const program = typedProgram.trim();
   const isProgramMissing = program.length == 0;
 
-  if (isProgramMissing) throw new Error("Pass a program to --on-done.");
+  if (isProgramMissing) {
+    throw new Error("Pass a program to --on-done.");
+  }
 
   const isPath = program.includes("/") || program.includes(sep);
 
-  if (isPath == false) return program;
+  if (isPath == false) {
+    return program;
+  }
 
   const programPath = resolve(program);
 

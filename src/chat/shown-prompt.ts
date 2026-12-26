@@ -20,11 +20,15 @@ export async function requirePromptOnPage(
   const turns = await provider.getThread(page);
 
   for (const turn of turns) {
-    if (turn.speaker != "You") continue;
+    if (turn.speaker != "You") {
+      continue;
+    }
 
     const isSentPrompt = isPromptShown(turn.text, prompt);
 
-    if (isSentPrompt) return;
+    if (isSentPrompt) {
+      return;
+    }
   }
 
   throw new Error(
@@ -49,12 +53,16 @@ export function isPromptShown(shownTurn: string, prompt: string): boolean {
     );
     const isBlankLine = lineWords.length == 0;
 
-    if (isBlankLine) continue;
+    if (isBlankLine) {
+      continue;
+    }
 
     const lineStart = shownWords.indexOf(lineWords, searchFrom);
     const isLineShown = lineStart != -1;
 
-    if (isLineShown == false) return false;
+    if (isLineShown == false) {
+      return false;
+    }
 
     searchFrom = lineStart + lineWords.length;
     checkedLineCount += 1;
@@ -75,7 +83,9 @@ function dropFormattingMarks(words: string): string {
   for (const character of words) {
     const isFormattingMark = "*_`#~".includes(character);
 
-    if (isFormattingMark) continue;
+    if (isFormattingMark) {
+      continue;
+    }
 
     plainWords += character;
   }
@@ -100,17 +110,23 @@ function dropListMarker(promptLine: string): string {
   if (hasNumber) {
     const isNumberMarker = marker == "." || marker == ")";
 
-    if (isNumberMarker == false) return promptLine;
+    if (isNumberMarker == false) {
+      return promptLine;
+    }
   } else {
     const isBulletMarker = marker == "-" || marker == "*" || marker == "+";
 
-    if (isBulletMarker == false) return promptLine;
+    if (isBulletMarker == false) {
+      return promptLine;
+    }
   }
 
   const afterMarker = words[markerEnd + 1] ?? "";
   const isMarkerFollowedBySpace = isWhitespaceCharacter(afterMarker);
 
-  if (isMarkerFollowedBySpace == false) return promptLine;
+  if (isMarkerFollowedBySpace == false) {
+    return promptLine;
+  }
 
   return words.slice(markerEnd + 1);
 }

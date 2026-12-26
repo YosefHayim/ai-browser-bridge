@@ -77,7 +77,9 @@ function pickSiteName(homeUrl: string): string {
   const hasProductHostName =
     nextHostName != null && nextHostName != "com" && nextHostName != "ai";
 
-  if (isSharedHostPrefix && hasProductHostName) return nextHostName;
+  if (isSharedHostPrefix && hasProductHostName) {
+    return nextHostName;
+  }
 
   return firstHostName;
 }
@@ -86,7 +88,9 @@ export function pickSiteId(homeUrl: string): SiteId {
   const siteName = pickSiteName(homeUrl);
 
   for (const knownSiteId of knownSiteIds) {
-    if (knownSiteId == siteName) return knownSiteId;
+    if (knownSiteId == siteName) {
+      return knownSiteId;
+    }
   }
 
   throw new Error(`No chat site matches ${homeUrl}.`);

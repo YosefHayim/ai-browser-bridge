@@ -1,0 +1,6 @@
+language js
+
+JsBinaryExpression() as $comparison where {
+  or { $comparison <: `$left === $right`, $comparison <: `$left !== $right` },
+  register_diagnostic(span=$comparison, message="Use == and != (this project's choice). Use === only when the difference truly matters, with a biome-ignore comment that says why.")
+}

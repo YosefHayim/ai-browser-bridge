@@ -10,10 +10,6 @@ import {
   dotTaskStatusNames,
 } from "./dot-queue.ts";
 
-// The command line checks a task id with the same pattern, and takes it from
-// this file, the one place that names the calls it may send to the hold.
-export { dotTaskIdPattern };
-
 export type DotHoldAction =
   | { name: "add"; prompt: string }
   | { name: "status"; task: string }
@@ -58,9 +54,17 @@ export interface DotListAnswer {
 export function pickDotHoldAction(unparsedAction: unknown): DotHoldAction {
   const actionName = pickOwnField(unparsedAction, "name");
 
-  if (actionName == "list") return { name: "list" };
-  if (actionName == "resume") return { name: "resume" };
-  if (actionName == "clear") return { name: "clear" };
+  if (actionName == "list") {
+    return { name: "list" };
+  }
+
+  if (actionName == "resume") {
+    return { name: "resume" };
+  }
+
+  if (actionName == "clear") {
+    return { name: "clear" };
+  }
 
   if (actionName == "add") {
     const prompt = pickOwnField(unparsedAction, "prompt");
@@ -112,12 +116,16 @@ export function pickAddedDotTaskAnswer(
 export function pickDotStatusAnswer(heldMessage: unknown): DotStatusAnswer {
   const kind = pickOwnField(heldMessage, "kind");
 
-  if (kind == "missing") return { kind: "missing" };
+  if (kind == "missing") {
+    return { kind: "missing" };
+  }
 
   if (kind == "busy") {
     const reason = pickOwnField(heldMessage, "reason");
 
-    if (typeof reason != "string") return unreadableStatus();
+    if (typeof reason != "string") {
+      return unreadableStatus();
+    }
 
     return { kind: "busy", reason };
   }
@@ -130,8 +138,13 @@ export function pickDotStatusAnswer(heldMessage: unknown): DotStatusAnswer {
   const isStatusKnown =
     typeof status == "string" && dotTaskStatusNames.includes(status);
 
-  if (kind != "task" || isStatusKnown == false) return unreadableStatus();
-  if (typeof queuePaused != "boolean") return unreadableStatus();
+  if (kind != "task" || isStatusKnown == false) {
+    return unreadableStatus();
+  }
+
+  if (typeof queuePaused != "boolean") {
+    return unreadableStatus();
+  }
 
   return {
     kind: "task",
@@ -196,13 +209,17 @@ function unreadableStatus(): never {
 }
 
 function pickWordsOrNull(candidate: unknown): string | null {
-  if (typeof candidate == "string") return candidate;
+  if (typeof candidate == "string") {
+    return candidate;
+  }
 
   return null;
 }
 
 function pickDotAnswer(answerFields: unknown): DotAnswer | null {
-  if (answerFields == null) return null;
+  if (answerFields == null) {
+    return null;
+  }
 
   const words = pickOwnField(answerFields, "words");
   const choices = pickOwnField(answerFields, "choices");

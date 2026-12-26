@@ -40,29 +40,65 @@ export function createIdleTab(
     async close() {},
   };
 
-  if (replacements.url != null) tab.url = replacements.url;
-  if (replacements.goto != null) tab.goto = replacements.goto;
-  if (replacements.count != null) tab.count = replacements.count;
-  if (replacements.fill != null) tab.fill = replacements.fill;
-  if (replacements.clickFirst != null) tab.clickFirst = replacements.clickFirst;
-  if (replacements.pressEnter != null) tab.pressEnter = replacements.pressEnter;
+  if (replacements.url != null) {
+    tab.url = replacements.url;
+  }
+
+  if (replacements.goto != null) {
+    tab.goto = replacements.goto;
+  }
+
+  if (replacements.count != null) {
+    tab.count = replacements.count;
+  }
+
+  if (replacements.fill != null) {
+    tab.fill = replacements.fill;
+  }
+
+  if (replacements.clickFirst != null) {
+    tab.clickFirst = replacements.clickFirst;
+  }
+
+  if (replacements.pressEnter != null) {
+    tab.pressEnter = replacements.pressEnter;
+  }
+
   if (replacements.pressEscape != null) {
     tab.pressEscape = replacements.pressEscape;
   }
-  if (replacements.clickLabel != null) tab.clickLabel = replacements.clickLabel;
-  if (replacements.clickText != null) tab.clickText = replacements.clickText;
-  if (replacements.hover != null) tab.hover = replacements.hover;
+
+  if (replacements.clickLabel != null) {
+    tab.clickLabel = replacements.clickLabel;
+  }
+
+  if (replacements.clickText != null) {
+    tab.clickText = replacements.clickText;
+  }
+
+  if (replacements.hover != null) {
+    tab.hover = replacements.hover;
+  }
+
   if (replacements.setInputFiles != null) {
     tab.setInputFiles = replacements.setInputFiles;
   }
+
   if (replacements.bringToFront != null) {
     tab.bringToFront = replacements.bringToFront;
   }
+
   if (replacements.onWebSocketFrame != null) {
     tab.onWebSocketFrame = replacements.onWebSocketFrame;
   }
-  if (replacements.evaluate != null) tab.evaluate = replacements.evaluate;
-  if (replacements.close != null) tab.close = replacements.close;
+
+  if (replacements.evaluate != null) {
+    tab.evaluate = replacements.evaluate;
+  }
+
+  if (replacements.close != null) {
+    tab.close = replacements.close;
+  }
 
   return tab;
 }
@@ -83,13 +119,17 @@ export function createPageFramesTab(
       const isReaderInstall =
         browserFunction.name == "installAnswerWordsReader";
 
-      if (isReaderInstall) return undefined as never;
+      if (isReaderInstall) {
+        return undefined as never;
+      }
 
       const isFailedReplyCheck =
         browserFunction.name == "getFailedReplyBanner" ||
         browserFunction.name == "markShownAlerts";
 
-      if (isFailedReplyCheck) return null as never;
+      if (isFailedReplyCheck) {
+        return null as never;
+      }
 
       const isStopButtonCheck = browserFunction.name == "getLivePageSnapshot";
 

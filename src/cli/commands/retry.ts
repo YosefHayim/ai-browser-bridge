@@ -2,11 +2,9 @@
 // prints the new answer the same way ask does.
 
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import {
-  type HoldCall,
-  retryThroughChromeHold,
-} from "@/chrome-hold/chrome-hold.ts";
+import { retryThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
+import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { isExactConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
@@ -29,7 +27,9 @@ export async function runRetry(
     query: conversationId,
   };
 
-  if (timeoutMs != null) call.replyTimeoutMs = timeoutMs;
+  if (timeoutMs != null) {
+    call.replyTimeoutMs = timeoutMs;
+  }
 
   const waitingDots = new WaitingDots();
 
@@ -65,7 +65,9 @@ export function pickExactConversationId(
   let conversationId = typedConversation;
   const idInUrl = pickConversationIdFromUrl(typedConversation);
 
-  if (idInUrl != null) conversationId = idInUrl;
+  if (idInUrl != null) {
+    conversationId = idInUrl;
+  }
 
   if (isExactConversationId(conversationId) == false) {
     throw new Error(

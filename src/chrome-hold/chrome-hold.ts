@@ -57,7 +57,6 @@ import {
   pickDotPacingMilliseconds,
 } from "./dot-queue-runner.ts";
 import type {
-  AskLimits,
   HeldAsk,
   HoldAddress,
   HoldAnswer,
@@ -71,8 +70,6 @@ import { checkHoldProof } from "./hold-proof.ts";
 import { holdOutdatedMessage } from "./hold-version.ts";
 import { runHoldWork } from "./hold-work.ts";
 import { SiteLanes } from "./site-lanes.ts";
-
-export type { AskLimits, HeldAsk, HoldAnswer, HoldCall };
 
 export interface HeldAskAnswer {
   reply: ChatReply;
@@ -211,8 +208,13 @@ function pickChromeAddress(address: HoldAddress): string {
 
 // Flow and Design have their own tabs. Every chat call uses its site's tab.
 export function pickSiteLane(call: HoldCall): string {
-  if (call.kind == "flow") return "flow";
-  if (call.kind == "design") return "design";
+  if (call.kind == "flow") {
+    return "flow";
+  }
+
+  if (call.kind == "design") {
+    return "design";
+  }
 
   return openNamedSite(call.address.provider).id;
 }
@@ -239,9 +241,13 @@ export async function chooseHoldEndpoint(
   address: HoldAddress,
   startBridge: () => Promise<string> = openBridgeChrome,
 ): Promise<string> {
-  if (address.cdpUrl != null) return address.cdpUrl;
+  if (address.cdpUrl != null) {
+    return address.cdpUrl;
+  }
 
-  if (address.debugPort != null) return `http://127.0.0.1:${address.debugPort}`;
+  if (address.debugPort != null) {
+    return `http://127.0.0.1:${address.debugPort}`;
+  }
 
   return await startBridge();
 }
@@ -280,10 +286,21 @@ export function parseHeldAsk(askLine: string): HeldAsk {
   const cdpUrl = pickOptionalCdpUrl(limits);
   const debugPort = pickOptionalPort(limits, "debugPort");
 
-  if (timeoutMs != null) heldAsk.limits.timeoutMs = timeoutMs;
-  if (conversationId != null) heldAsk.limits.conversationId = conversationId;
-  if (cdpUrl != null) heldAsk.limits.cdpUrl = cdpUrl;
-  if (debugPort != null) heldAsk.limits.debugPort = debugPort;
+  if (timeoutMs != null) {
+    heldAsk.limits.timeoutMs = timeoutMs;
+  }
+
+  if (conversationId != null) {
+    heldAsk.limits.conversationId = conversationId;
+  }
+
+  if (cdpUrl != null) {
+    heldAsk.limits.cdpUrl = cdpUrl;
+  }
+
+  if (debugPort != null) {
+    heldAsk.limits.debugPort = debugPort;
+  }
 
   const detach = limits["detach"];
   const isDetachUnreadable = detach != null && typeof detach != "boolean";
@@ -292,7 +309,9 @@ export function parseHeldAsk(askLine: string): HeldAsk {
     throw new Error("Chrome hold received an ask it could not read.");
   }
 
-  if (detach == true) heldAsk.limits.detach = true;
+  if (detach == true) {
+    heldAsk.limits.detach = true;
+  }
 
   const separateTab = limits["separateTab"];
   const isSeparateTabUnreadable =
@@ -311,7 +330,9 @@ export function parseHeldAsk(askLine: string): HeldAsk {
     );
   }
 
-  if (separateTab == true) heldAsk.limits.separateTab = true;
+  if (separateTab == true) {
+    heldAsk.limits.separateTab = true;
+  }
 
   return heldAsk;
 }
@@ -323,13 +344,19 @@ export async function askThroughChromeHold(
 ): Promise<HeldAskAnswer> {
   const address: HoldAddress = {};
 
-  if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
+  if (request.limits.cdpUrl != null) {
+    address.cdpUrl = request.limits.cdpUrl;
+  }
+
   if (request.limits.debugPort != null) {
     address.debugPort = request.limits.debugPort;
   }
+
   const isProviderNamed = provider != null && provider.length > 0;
 
-  if (isProviderNamed) address.provider = provider;
+  if (isProviderNamed) {
+    address.provider = provider;
+  }
 
   const holdAnswer = await callThroughChromeHold(
     { kind: "ask", address, ask: request },
@@ -347,7 +374,10 @@ export async function askDetachedThroughChromeHold(
 ): Promise<DetachedAsk> {
   const address: HoldAddress = { provider: "chatgpt" };
 
-  if (request.limits.cdpUrl != null) address.cdpUrl = request.limits.cdpUrl;
+  if (request.limits.cdpUrl != null) {
+    address.cdpUrl = request.limits.cdpUrl;
+  }
+
   if (request.limits.debugPort != null) {
     address.debugPort = request.limits.debugPort;
   }
@@ -428,14 +458,18 @@ export async function callThroughChromeHold(
     openedHold = true;
     openSocket = await waitForHoldSocket(holdLocation);
 
-    if (stopSignal?.aborted == true) closeStoppedSocket();
+    if (stopSignal?.aborted == true) {
+      closeStoppedSocket();
+    }
 
     return openSocket;
   }
 
   stopSignal?.addEventListener("abort", closeStoppedSocket, { once: true });
 
-  if (stopSignal?.aborted == true) closeStoppedSocket();
+  if (stopSignal?.aborted == true) {
+    closeStoppedSocket();
+  }
 
   try {
     const holdReply = await sendHoldCallToCurrentHold(
@@ -465,7 +499,9 @@ export async function sendHoldCallToCurrentHold(
     const isHoldOutdated =
       error instanceof Error && error.message == holdOutdatedMessage;
 
-    if (!isHoldOutdated) throw error;
+    if (!isHoldOutdated) {
+      throw error;
+    }
   }
 
   const freshSocket = await openFreshHoldSocket();
@@ -557,7 +593,9 @@ export async function openCheckedHoldSocket(
 ): Promise<Socket | undefined> {
   const socket = await openHoldSocket(holdLocation.socketPath);
 
-  if (socket == null) return undefined;
+  if (socket == null) {
+    return undefined;
+  }
 
   await checkHoldProof(socket, holdLocation.holdKey);
 
@@ -568,7 +606,7 @@ async function waitForHoldSocket(
   holdLocation: ChromeHoldLocation,
 ): Promise<Socket> {
   const deadline = Date.now() + allowWaitMilliseconds;
-  var socket = await openCheckedHoldSocket(holdLocation);
+  let socket = await openCheckedHoldSocket(holdLocation);
 
   while (socket == null && Date.now() < deadline) {
     await setTimeout(200);
@@ -589,10 +627,10 @@ async function getHeldReply(
   socket: Socket,
   listener: ReplyListener | undefined,
 ): Promise<unknown> {
-  var buffer = "";
-  var reply: unknown;
-  var sawReply = false;
-  var newline = -1;
+  let buffer = "";
+  let reply: unknown;
+  let sawReply = false;
+  let newline = -1;
 
   socket.setEncoding("utf8");
 
@@ -616,6 +654,7 @@ async function getHeldReply(
       if (hasHoldLine) {
         const nextReply = applyHoldLine(holdLine, listener);
 
+        // biome-ignore lint/plugin: a reply of null is still a reply
         if (nextReply !== undefined) {
           reply = nextReply;
           sawReply = true;
@@ -644,17 +683,25 @@ function applyHoldLine(
   const error = message["error"];
   const progress = message["progress"];
 
-  if (typeof error == "string") throw new Error(error);
+  if (typeof error == "string") {
+    throw new Error(error);
+  }
 
-  if (message["holdOutdated"] == true) throw new Error(holdOutdatedMessage);
+  if (message["holdOutdated"] == true) {
+    throw new Error(holdOutdatedMessage);
+  }
 
   if (typeof progress == "string") {
-    if (listener != null) void listener.receive(progress);
+    if (listener != null) {
+      void listener.receive(progress);
+    }
 
     return undefined;
   }
 
-  if ("result" in message) return message["result"];
+  if ("result" in message) {
+    return message["result"];
+  }
 
   return message;
 }
@@ -690,7 +737,9 @@ function pickChatReply(message: Record<string, unknown>): ChatReply {
     };
     const choices = pickOptionalWords(message, "choices");
 
-    if (choices != null) chatReply.choices = choices;
+    if (choices != null) {
+      chatReply.choices = choices;
+    }
 
     return chatReply;
   }
@@ -705,7 +754,9 @@ function pickOptionalWords(
 ): string[] | undefined {
   const listedWords = fields[key];
 
-  if (listedWords == null) return undefined;
+  if (listedWords == null) {
+    return undefined;
+  }
 
   if (Array.isArray(listedWords) == false) {
     throw new Error("Chrome hold sent a reply it could not read.");
@@ -732,15 +783,31 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const mode = pickOptionalString(askTargetFields, "mode");
   const stop = askTargetFields["stop"] == true;
 
-  if (query != null) target.query = query;
-  if (model != null) target.model = model;
-  if (reasoning != null) target.reasoning = reasoning;
-  if (mode != null && mode.length > 0) target.mode = mode;
-  if (stop) target.stop = true;
+  if (query != null) {
+    target.query = query;
+  }
+
+  if (model != null) {
+    target.model = model;
+  }
+
+  if (reasoning != null) {
+    target.reasoning = reasoning;
+  }
+
+  if (mode != null && mode.length > 0) {
+    target.mode = mode;
+  }
+
+  if (stop) {
+    target.stop = true;
+  }
 
   const tools = pickAskTools(askTargetFields["tools"]);
 
-  if (tools != null) target.tools = tools;
+  if (tools != null) {
+    target.tools = tools;
+  }
 
   return target;
 }
@@ -764,7 +831,9 @@ export function parseHoldCall(callLine: string): HoldCall {
   if (callKind == null || callKind == "ask") {
     let askMessage: unknown = callFields;
 
-    if (callKind == "ask") askMessage = callFields["ask"];
+    if (callKind == "ask") {
+      askMessage = callFields["ask"];
+    }
 
     return {
       kind: "ask",
@@ -781,7 +850,9 @@ export function parseHoldCall(callLine: string): HoldCall {
     return pickQueryCall("thread", address, callFields);
   }
 
-  if (callKind == "retry") return pickRetryCall(address, callFields);
+  if (callKind == "retry") {
+    return pickRetryCall(address, callFields);
+  }
 
   if (callKind == "reply-status") {
     return pickReplyStatusCall(address, callFields);
@@ -807,7 +878,9 @@ export function parseHoldCall(callLine: string): HoldCall {
     };
     const connectorUrl = pickOptionalString(callFields, "connectorUrl");
 
-    if (connectorUrl != null) deskCall.connectorUrl = connectorUrl;
+    if (connectorUrl != null) {
+      deskCall.connectorUrl = connectorUrl;
+    }
 
     return deskCall;
   }
@@ -854,7 +927,9 @@ function pickRetryCall(
   const retryCall: HoldCall = { kind: "retry", address, query: conversationId };
   const replyTimeoutMs = pickOptionalWholeNumber(fields, "replyTimeoutMs");
 
-  if (replyTimeoutMs != null) retryCall.replyTimeoutMs = replyTimeoutMs;
+  if (replyTimeoutMs != null) {
+    retryCall.replyTimeoutMs = replyTimeoutMs;
+  }
 
   return retryCall;
 }
@@ -910,15 +985,26 @@ function pickDesignExtras(fields: Record<string, unknown>): DesignActionExtras {
     "designWaitMilliseconds",
   );
 
-  if (designPrompt != null) extras.prompt = designPrompt;
-  if (designEffort != null) extras.effort = designEffort;
-  if (filePaths != null) extras.filePaths = filePaths;
+  if (designPrompt != null) {
+    extras.prompt = designPrompt;
+  }
+
+  if (designEffort != null) {
+    extras.effort = designEffort;
+  }
+
+  if (filePaths != null) {
+    extras.filePaths = filePaths;
+  }
+
   if (designTemplate != null && designTemplate.length > 0) {
     extras.template = designTemplate;
   }
+
   if (designConversation != null && designConversation.length > 0) {
     extras.conversationId = designConversation;
   }
+
   if (designWaitMilliseconds != null) {
     extras.waitMilliseconds = designWaitMilliseconds;
   }
@@ -934,19 +1020,26 @@ function pickQueryCall(
   const call: HoldCall = { kind: callKind, address };
   const query = pickOptionalString(callFields, "query");
 
-  if (query != null) call.query = query;
+  if (query != null) {
+    call.query = query;
+  }
 
-  // Strict, so only a real true asks for the saved copy, not "1" or 1.
   const readsSavedCopy =
-    callKind == "thread" && callFields["readsSavedCopy"] === true;
+    callKind == "thread" &&
+    // biome-ignore lint/plugin: only a real true asks for the saved copy, not "1" or 1
+    callFields["readsSavedCopy"] === true;
 
-  if (readsSavedCopy) call.readsSavedCopy = true;
+  if (readsSavedCopy) {
+    call.readsSavedCopy = true;
+  }
 
   return call;
 }
 
 function pickHoldAddress(unparsedAddress: unknown): HoldAddress {
-  if (unparsedAddress == null) return {};
+  if (unparsedAddress == null) {
+    return {};
+  }
 
   const addressFields = pickFields(
     unparsedAddress,
@@ -957,9 +1050,17 @@ function pickHoldAddress(unparsedAddress: unknown): HoldAddress {
   const debugPort = pickOptionalPort(addressFields, "debugPort");
   const provider = pickOptionalString(addressFields, "provider");
 
-  if (cdpUrl != null) address.cdpUrl = cdpUrl;
-  if (debugPort != null) address.debugPort = debugPort;
-  if (provider != null) address.provider = provider;
+  if (cdpUrl != null) {
+    address.cdpUrl = cdpUrl;
+  }
+
+  if (debugPort != null) {
+    address.debugPort = debugPort;
+  }
+
+  if (provider != null) {
+    address.provider = provider;
+  }
 
   return address;
 }
@@ -980,7 +1081,9 @@ function pickProjectAction(unparsedAction: unknown): ProjectAction {
     };
     const title = pickOptionalString(actionFields, "title");
 
-    if (title != null) filing.title = title;
+    if (title != null) {
+      filing.title = title;
+    }
 
     return filing;
   }
@@ -989,33 +1092,59 @@ function pickProjectAction(unparsedAction: unknown): ProjectAction {
   const project = pickOptionalString(actionFields, "project");
   const nextName = pickOptionalString(actionFields, "nextName");
 
-  if (project != null) action.project = project;
-  if (nextName != null) action.nextName = nextName;
+  if (project != null) {
+    action.project = project;
+  }
+
+  if (nextName != null) {
+    action.nextName = nextName;
+  }
 
   return action;
 }
 
 function pickScrolls(unparsedScrolls: unknown): number {
-  if (typeof unparsedScrolls != "number") return DEFAULT_CHAT_SCROLLS;
-  if (Number.isInteger(unparsedScrolls) == false) return DEFAULT_CHAT_SCROLLS;
+  if (typeof unparsedScrolls != "number") {
+    return DEFAULT_CHAT_SCROLLS;
+  }
+
+  if (Number.isInteger(unparsedScrolls) == false) {
+    return DEFAULT_CHAT_SCROLLS;
+  }
+
   const isScrollTooSmall = unparsedScrolls < 1;
 
-  if (isScrollTooSmall) return DEFAULT_CHAT_SCROLLS;
+  if (isScrollTooSmall) {
+    return DEFAULT_CHAT_SCROLLS;
+  }
 
   return unparsedScrolls;
 }
 
 function pickProjectName(unparsedName: unknown): ProjectAction["name"] {
-  if (unparsedName == "list") return "list";
-  if (unparsedName == "create") return "create";
-  if (unparsedName == "rename") return "rename";
-  if (unparsedName == "file") return "file";
+  if (unparsedName == "list") {
+    return "list";
+  }
+
+  if (unparsedName == "create") {
+    return "create";
+  }
+
+  if (unparsedName == "rename") {
+    return "rename";
+  }
+
+  if (unparsedName == "file") {
+    return "file";
+  }
 
   throw new Error("Chrome hold received an unknown project action.");
 }
 
 function pickAskTools(unparsedTools: unknown): AskTools | undefined {
-  if (unparsedTools == null) return undefined;
+  if (unparsedTools == null) {
+    return undefined;
+  }
 
   const toolFields = pickFields(
     unparsedTools,
@@ -1028,7 +1157,9 @@ function pickAskTools(unparsedTools: unknown): AskTools | undefined {
   };
   const filePaths = pickFilePaths(toolFields);
 
-  if (filePaths != null) tools.filePaths = filePaths;
+  if (filePaths != null) {
+    tools.filePaths = filePaths;
+  }
 
   return tools;
 }
@@ -1073,7 +1204,9 @@ function pickFilePaths(
 ): readonly string[] | undefined {
   const listedPaths = fields["filePaths"];
 
-  if (listedPaths == null) return undefined;
+  if (listedPaths == null) {
+    return undefined;
+  }
 
   if (Array.isArray(listedPaths) == false) {
     throw new Error("Chrome hold received filePaths as the wrong type.");
@@ -1089,7 +1222,9 @@ function pickFilePaths(
     filePaths.push(filePath);
   }
 
-  if (filePaths.length == 0) return undefined;
+  if (filePaths.length == 0) {
+    return undefined;
+  }
 
   return filePaths;
 }
@@ -1100,7 +1235,9 @@ function pickOptionalNumber(
 ): number | undefined {
   const field = fields[key];
 
-  if (field == null) return undefined;
+  if (field == null) {
+    return undefined;
+  }
 
   if (typeof field != "number" || Number.isFinite(field) == false) {
     throw new Error(`Chrome hold received ${key} as the wrong type.`);
@@ -1115,7 +1252,10 @@ function pickOptionalString(
 ): string | undefined {
   const field = fields[key];
 
-  if (field == null) return undefined;
+  if (field == null) {
+    return undefined;
+  }
+
   if (typeof field != "string") {
     throw new Error(`Chrome hold received ${key} as the wrong type.`);
   }
@@ -1129,7 +1269,9 @@ function pickOptionalWholeNumber(
 ): number | undefined {
   const field = fields[key];
 
-  if (field == null) return undefined;
+  if (field == null) {
+    return undefined;
+  }
 
   const isPositiveWholeNumber =
     typeof field == "number" && Number.isInteger(field) && field > 0;
@@ -1147,7 +1289,9 @@ function pickOptionalPort(
 ): number | undefined {
   const field = fields[key];
 
-  if (field == null) return undefined;
+  if (field == null) {
+    return undefined;
+  }
 
   const isPort = typeof field == "number" && isPortNumber(field);
 
@@ -1164,7 +1308,9 @@ function pickOptionalCdpUrl(
 ): string | undefined {
   const cdpUrl = pickOptionalString(fields, "cdpUrl");
 
-  if (cdpUrl == null) return undefined;
+  if (cdpUrl == null) {
+    return undefined;
+  }
 
   const isCdpUrlLocal = isLoopbackCdpUrl(cdpUrl);
 

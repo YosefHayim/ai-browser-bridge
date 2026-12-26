@@ -172,7 +172,9 @@ export function createApiMessage(
 ): TestApiMessage {
   let writerId: string = testDotIds.dotAccountId;
 
-  if (isOurs) writerId = testDotIds.ownerAccountId;
+  if (isOurs) {
+    writerId = testDotIds.ownerAccountId;
+  }
 
   return {
     id: messageId,

@@ -17,7 +17,9 @@ export async function createPrivateFolder(folderPath: string): Promise<void> {
   const isFolderCreated = firstCreatedFolder != null;
 
   // A strict umask can remove bits from the mode mkdir was given.
-  if (isFolderCreated) await chmod(folderPath, ownerOnlyFolderMode);
+  if (isFolderCreated) {
+    await chmod(folderPath, ownerOnlyFolderMode);
+  }
 }
 
 export async function createBridgeFolder(folderPath: string): Promise<void> {

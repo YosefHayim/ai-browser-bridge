@@ -18,12 +18,19 @@ export class WaitingDots {
   constructor(terminalStream?: NodeJS.WriteStream) {
     this.terminalStream = process.stdout;
 
-    if (terminalStream != null) this.terminalStream = terminalStream;
+    if (terminalStream != null) {
+      this.terminalStream = terminalStream;
+    }
   }
 
   start(): void {
-    if (this.timer != null) return;
-    if (this.terminalStream.isTTY != true) return;
+    if (this.timer != null) {
+      return;
+    }
+
+    if (this.terminalStream.isTTY != true) {
+      return;
+    }
 
     this.terminalStream.write(hideCursor);
     this.paint();
@@ -44,7 +51,9 @@ export class WaitingDots {
       this.timer = undefined;
     }
 
-    if (this.drawn == false) return;
+    if (this.drawn == false) {
+      return;
+    }
 
     moveCursor(this.terminalStream, 0, -2);
     cursorTo(this.terminalStream, 0);
@@ -55,7 +64,9 @@ export class WaitingDots {
   }
 
   private paint(): void {
-    if (this.drawn) moveCursor(this.terminalStream, 0, -2);
+    if (this.drawn) {
+      moveCursor(this.terminalStream, 0, -2);
+    }
 
     cursorTo(this.terminalStream, 0);
     this.terminalStream.write(getDotPicture(this.frameIndex));
@@ -66,13 +77,15 @@ export class WaitingDots {
 function getDotPicture(step: number): string {
   const lit = new Set<number>();
   const pathLength = dotPath.length;
-  var offset = 0;
-  var cell = 0;
+  let offset = 0;
+  let cell = 0;
 
   while (offset < 3) {
     const place = dotPath[(step + offset) % pathLength];
 
-    if (place != null) lit.add(place);
+    if (place != null) {
+      lit.add(place);
+    }
 
     offset += 1;
   }
@@ -92,7 +105,9 @@ function getDotPicture(step: number): string {
 }
 
 function getDotCell(lit: Set<number>, cell: number): string {
-  if (lit.has(cell)) return "●";
+  if (lit.has(cell)) {
+    return "●";
+  }
 
   return "·";
 }

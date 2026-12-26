@@ -29,7 +29,9 @@ export async function prepareArenaComposer(
 }
 
 function pickArenaModality(tools: AskTools | undefined): string {
-  if (tools == null) return "Text";
+  if (tools == null) {
+    return "Text";
+  }
 
   if (tools.search && tools.image) {
     throw new Error("Arena ask takes --search or --image, not both.");
@@ -38,8 +40,13 @@ function pickArenaModality(tools: AskTools | undefined): string {
   const isSearchOn = tools.search;
   const isImageOn = tools.image;
 
-  if (isSearchOn) return "Web Search";
-  if (isImageOn) return "Image";
+  if (isSearchOn) {
+    return "Web Search";
+  }
+
+  if (isImageOn) {
+    return "Image";
+  }
 
   return "Text";
 }
@@ -47,7 +54,9 @@ function pickArenaModality(tools: AskTools | undefined): string {
 function requireArenaImageFile(filePath: string): void {
   const extension = extname(filePath).toLowerCase();
 
-  if (imageExtensions.includes(extension)) return;
+  if (imageExtensions.includes(extension)) {
+    return;
+  }
 
   throw new Error("Arena file control accepts a png, jpg, or webp image.");
 }
@@ -58,7 +67,9 @@ async function chooseArenaModality(
 ): Promise<void> {
   const current = await page.evaluate(getArenaModality);
 
-  if (current == modality) return;
+  if (current == modality) {
+    return;
+  }
 
   const opened = await page.clickFirst([modalityButton]);
 
@@ -66,7 +77,9 @@ async function chooseArenaModality(
     const mode = await page.evaluate(getArenaMode);
 
     // Agent has no Text, Image, or Web Search switch.
-    if (mode == "Agent" && modality == "Text") return;
+    if (mode == "Agent" && modality == "Text") {
+      return;
+    }
 
     throw new Error(
       'Could not find the Arena Modality button (aria-label "Modality: ...").',
@@ -74,12 +87,14 @@ async function chooseArenaModality(
   }
 
   const choiceDeadline = Date.now() + 2_000;
-  var clicked = false;
+  let clicked = false;
 
   while (Date.now() < choiceDeadline) {
     clicked = await page.evaluate(clickArenaModality, modality);
 
-    if (clicked == true) break;
+    if (clicked == true) {
+      break;
+    }
 
     await setTimeout(200);
   }
@@ -93,7 +108,9 @@ async function chooseArenaModality(
   while (Date.now() < deadline) {
     const currentModality = await page.evaluate(getArenaModality);
 
-    if (currentModality == modality) return;
+    if (currentModality == modality) {
+      return;
+    }
 
     await setTimeout(200);
   }
@@ -106,11 +123,13 @@ function getArenaMode(): string {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const button = document.querySelector('button[aria-label="Mode"]');
 
-  if (button == null) return "";
+  if (button == null) {
+    return "";
+  }
 
   const spacedModeName = button.textContent ?? "";
-  var modeName = "";
-  var wasPreviousSpace = false;
+  let modeName = "";
+  let wasPreviousSpace = false;
 
   for (const character of spacedModeName) {
     const isSpace = " \n\r\t\f\v\u00a0".includes(character);
@@ -120,7 +139,9 @@ function getArenaMode(): string {
       continue;
     }
 
-    if (wasPreviousSpace) modeName += " ";
+    if (wasPreviousSpace) {
+      modeName += " ";
+    }
 
     wasPreviousSpace = false;
     modeName += character;
@@ -132,12 +153,16 @@ function getArenaMode(): string {
 function getArenaModality(): string {
   const button = document.querySelector('button[aria-label^="Modality"]');
 
-  if (button == null) return "";
+  if (button == null) {
+    return "";
+  }
 
   const modalityLabel = button.getAttribute("aria-label") ?? "";
   const prefix = "Modality: ";
 
-  if (modalityLabel.startsWith(prefix) == false) return "";
+  if (modalityLabel.startsWith(prefix) == false) {
+    return "";
+  }
 
   return modalityLabel.slice(prefix.length);
 }
@@ -146,12 +171,12 @@ function clickArenaModality(modalityName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll("[role='dialog'] button");
-  var choiceName = "";
-  var wasPreviousSpace = false;
+  let choiceName = "";
+  let wasPreviousSpace = false;
 
   for (const button of buttons) {
     const title = button.querySelector("p");
-    const spacedChoiceName = title == null ? "" : (title.textContent ?? "");
+    const spacedChoiceName = title?.textContent ?? "";
 
     choiceName = "";
     wasPreviousSpace = false;
@@ -164,14 +189,21 @@ function clickArenaModality(modalityName: string): boolean {
         continue;
       }
 
-      if (wasPreviousSpace) choiceName += " ";
+      if (wasPreviousSpace) {
+        choiceName += " ";
+      }
 
       wasPreviousSpace = false;
       choiceName += character;
     }
 
-    if (choiceName != modalityName) continue;
-    if (button instanceof HTMLElement == false) continue;
+    if (choiceName != modalityName) {
+      continue;
+    }
+
+    if (button instanceof HTMLElement == false) {
+      continue;
+    }
 
     button.click();
 

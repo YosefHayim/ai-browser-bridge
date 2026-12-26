@@ -24,7 +24,9 @@ export class SiteLanes {
   // A call that needs a seat takes it before joining the line, so a call
   // waiting for a seat never holds up the calls behind it.
   async takeTurn(laneName: string, needsSeat: boolean): Promise<LaneTurn> {
-    if (needsSeat) await this.takeSeat(laneName);
+    if (needsSeat) {
+      await this.takeSeat(laneName);
+    }
 
     const previousTurn = this.lastTurns.get(laneName) ?? Promise.resolve();
     let endTurn = markTurnEnded;
@@ -41,24 +43,32 @@ export class SiteLanes {
     let hasFinished = false;
 
     function passTurn(): void {
-      if (hasPassedTurn) return;
+      if (hasPassedTurn) {
+        return;
+      }
 
       hasPassedTurn = true;
       endTurn();
 
       const isLastTurn = siteLanes.lastTurns.get(laneName) == turn;
 
-      if (isLastTurn) siteLanes.lastTurns.delete(laneName);
+      if (isLastTurn) {
+        siteLanes.lastTurns.delete(laneName);
+      }
     }
 
     function finish(): void {
       passTurn();
 
-      if (hasFinished) return;
+      if (hasFinished) {
+        return;
+      }
 
       hasFinished = true;
 
-      if (needsSeat) siteLanes.releaseSeat(laneName);
+      if (needsSeat) {
+        siteLanes.releaseSeat(laneName);
+      }
     }
 
     return { passTurn, finish };
@@ -94,7 +104,9 @@ export class SiteLanes {
     const nextWaiter = waiters?.shift();
     const hasNoMoreWaiters = waiters != null && waiters.length == 0;
 
-    if (hasNoMoreWaiters) this.seatWaiters.delete(laneName);
+    if (hasNoMoreWaiters) {
+      this.seatWaiters.delete(laneName);
+    }
 
     if (nextWaiter != null) {
       nextWaiter();

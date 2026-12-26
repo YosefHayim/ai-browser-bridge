@@ -28,7 +28,9 @@ export async function getLivePageStatus(
   const failedReply = await getFailedReply(page, false);
   let failedReplyMessage: string | null = null;
 
-  if (failedReply != null) failedReplyMessage = failedReply.message;
+  if (failedReply != null) {
+    failedReplyMessage = failedReply.message;
+  }
 
   return {
     streaming: liveSnapshot.streaming,
@@ -68,7 +70,9 @@ function pickLivePageSnapshot(snapshot: unknown): LivePageSnapshot {
   const lines: string[] = [];
 
   for (const noticeLine of noticeLines) {
-    if (typeof noticeLine != "string") continue;
+    if (typeof noticeLine != "string") {
+      continue;
+    }
 
     lines.push(noticeLine);
   }
@@ -121,7 +125,9 @@ function pickLimitNotice(lines: readonly string[]): string | null {
 
     const hasNotice = noticeStart >= 0;
 
-    if (hasNotice) return line.slice(noticeStart, noticeStart + noticeLength);
+    if (hasNotice) {
+      return line.slice(noticeStart, noticeStart + noticeLength);
+    }
   }
 
   return null;
@@ -132,7 +138,9 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const pageElement = document.body;
 
-  if (pageElement == null) return "missing";
+  if (pageElement == null) {
+    return "missing";
+  }
 
   const stopButton = document.querySelector(
     [
@@ -145,7 +153,7 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
   const strip = document.querySelector(
     '[role="group"][aria-label="Generated images"]',
   );
-  var imageNodes: Element[] = [];
+  let imageNodes: Element[] = [];
 
   if (strip != null) {
     imageNodes = Array.from(strip.querySelectorAll("img"));
@@ -157,7 +165,7 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
     );
   }
 
-  var imagesInProgress = 0;
+  let imagesInProgress = 0;
 
   for (const imageNode of imageNodes) {
     const isLoaded =
@@ -165,7 +173,9 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
       imageNode.complete &&
       imageNode.naturalWidth > 0;
 
-    if (isLoaded) continue;
+    if (isLoaded) {
+      continue;
+    }
 
     imagesInProgress += 1;
   }
@@ -174,7 +184,7 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
     '[data-message-author-role="assistant"], [data-markdown-text-style="assistant-message"]',
   );
   const lastAssistant = assistantNodes.item(assistantNodes.length - 1);
-  var assistantLine = "";
+  let assistantLine = "";
 
   if (lastAssistant != null) {
     const spacedAssistant = lastAssistant.textContent ?? "";
@@ -189,7 +199,9 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
         continue;
       }
 
-      if (wasPreviousSpace && assistantLine.length > 0) assistantLine += " ";
+      if (wasPreviousSpace && assistantLine.length > 0) {
+        assistantLine += " ";
+      }
 
       wasPreviousSpace = false;
       assistantLine += character;
@@ -200,13 +212,18 @@ function getLivePageSnapshot(): LivePageSnapshot | "missing" {
 
   const pageLines = (pageElement.textContent ?? "").split("\n");
   const noticeLines: string[] = [];
-  var line = "";
+  let line = "";
 
   for (const pageLine of pageLines) {
     line = pageLine.trim();
 
-    if (line.length == 0) continue;
-    if (line.length >= 200) continue;
+    if (line.length == 0) {
+      continue;
+    }
+
+    if (line.length >= 200) {
+      continue;
+    }
 
     noticeLines.push(line);
   }

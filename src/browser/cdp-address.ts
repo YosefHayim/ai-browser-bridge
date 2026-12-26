@@ -6,7 +6,9 @@ const highestPort = 65535;
 export function isPortNumber(candidate: number): boolean {
   const isWholeNumber = Number.isInteger(candidate);
 
-  if (isWholeNumber == false) return false;
+  if (isWholeNumber == false) {
+    return false;
+  }
 
   return candidate >= 1 && candidate <= highestPort;
 }
@@ -14,7 +16,9 @@ export function isPortNumber(candidate: number): boolean {
 // Accepts http, https, ws, and wss addresses on 127.0.0.1, localhost, or [::1].
 // Another host would send the signed-in session's control across the network.
 export function isLoopbackCdpUrl(candidate: string): boolean {
-  if (URL.canParse(candidate) == false) return false;
+  if (URL.canParse(candidate) == false) {
+    return false;
+  }
 
   const address = new URL(candidate);
   const isKnownProtocol =

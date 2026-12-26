@@ -10,7 +10,9 @@ import { diagnoseChrome } from "@/browser/chrome-doctor.ts";
 export async function runDoctor(): Promise<void> {
   const chromeReport = diagnoseChrome();
 
-  for (const line of chromeReport.guidanceLines) console.log(line);
+  for (const line of chromeReport.guidanceLines) {
+    console.log(line);
+  }
 
   await reportDebugPort();
 }

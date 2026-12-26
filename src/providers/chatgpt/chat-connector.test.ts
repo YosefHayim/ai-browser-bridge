@@ -17,7 +17,9 @@ describe("turnOnChatConnector", () => {
         if (browserFunction.name == "getComposerConnector") {
           reads += 1;
 
-          if (reads == 1) return "missing" as never;
+          if (reads == 1) {
+            return "missing" as never;
+          }
 
           return "shown" as never;
         }

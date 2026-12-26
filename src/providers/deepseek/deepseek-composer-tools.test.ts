@@ -11,7 +11,7 @@ const tools: AskTools = {
 
 describe("chooseDeepSeekTools", () => {
   test("leaves Search alone when it is already on", async () => {
-    var clicks = 0;
+    let clicks = 0;
     const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDeepSeekToggle") {
@@ -29,7 +29,7 @@ describe("chooseDeepSeekTools", () => {
   });
 
   test("clicks Search and checks that it turned on", async () => {
-    var clicks = 0;
+    let clicks = 0;
     const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDeepSeekToggle") {
@@ -37,7 +37,9 @@ describe("chooseDeepSeekTools", () => {
           return true as never;
         }
 
-        if (clicks == 0) return "off" as never;
+        if (clicks == 0) {
+          return "off" as never;
+        }
 
         return "on" as never;
       },

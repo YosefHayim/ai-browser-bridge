@@ -24,7 +24,9 @@ class NavigationPage implements ChromeTab {
   async goto(url: string): Promise<void> {
     this.navigations.push(url);
 
-    if (this.holdUrl) return;
+    if (this.holdUrl) {
+      return;
+    }
 
     this.currentUrl = url;
   }

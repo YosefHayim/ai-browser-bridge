@@ -80,12 +80,16 @@ describe("sendHoldCallToCurrentHold", () => {
     try {
       const outdatedSocket = await openHoldSocket(outdatedPath);
 
-      if (outdatedSocket == null) throw new Error("No socket.");
+      if (outdatedSocket == null) {
+        throw new Error("No socket.");
+      }
 
       async function openFreshSocket() {
         const freshSocket = await openHoldSocket(freshPath);
 
-        if (freshSocket == null) throw new Error("No socket.");
+        if (freshSocket == null) {
+          throw new Error("No socket.");
+        }
 
         return freshSocket;
       }
@@ -123,7 +127,9 @@ describe("sendHoldCallToCurrentHold", () => {
     try {
       const socket = await openHoldSocket(holdPath);
 
-      if (socket == null) throw new Error("No socket.");
+      if (socket == null) {
+        throw new Error("No socket.");
+      }
 
       async function neverOpenFreshSocket(): Promise<never> {
         throw new Error("A fresh hold should not start.");

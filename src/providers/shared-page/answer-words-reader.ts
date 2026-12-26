@@ -23,7 +23,9 @@ export async function getAnswerWordsFromPage<PageReading>(
     const isReaderMissing =
       error instanceof Error && error.message.includes("bridgeReadAnswerWords");
 
-    if (isReaderMissing == false) throw error;
+    if (isReaderMissing == false) {
+      throw error;
+    }
 
     // The page reloaded between the install and the read, which drops the reader.
     await page.evaluate(installAnswerWordsReader);
@@ -54,7 +56,9 @@ export function tidyAnswerWords(pageWords: string): string {
 
     const isExtraBlankLine = blankLineCount > 1;
 
-    if (isExtraBlankLine) continue;
+    if (isExtraBlankLine) {
+      continue;
+    }
 
     tidyLines.push(lineWords);
   }
@@ -72,14 +76,16 @@ export function installAnswerWordsReader(): void {
     const codeBlocks: Element[] = [];
     const markers: Text[] = [];
     const blockWords: string[] = [];
-    var shownWords = "";
+    let shownWords = "";
 
     // A marker just before each code block shows where that block starts in
     // the shown text, in page order, so prose that repeats the code is never
     // taken for it. The markers come out again before anything else runs.
     try {
       for (const preNode of answerNode.querySelectorAll(blockSelector)) {
-        if (preNode.parentElement?.closest(blockSelector) != null) continue;
+        if (preNode.parentElement?.closest(blockSelector) != null) {
+          continue;
+        }
 
         // Private-use characters that no answer holds, around the block number.
         const marker = document.createTextNode(
@@ -94,10 +100,12 @@ export function installAnswerWordsReader(): void {
       // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
       shownWords = (answerNode as HTMLElement).innerText ?? "";
     } finally {
-      for (const marker of markers) marker.remove();
+      for (const marker of markers) {
+        marker.remove();
+      }
     }
 
-    var wordsOfBlock = "";
+    let wordsOfBlock = "";
 
     for (const codeBlock of codeBlocks) {
       // The line breaks after the last code line are not part of the code.
@@ -111,25 +119,27 @@ export function installAnswerWordsReader(): void {
       blockWords.push(wordsOfBlock);
     }
 
-    var previousEnd = 0;
-    var markerWords = "";
-    var codeWords = "";
-    var markerStart = 0;
-    var codeStart = 0;
-    var blockStart = 0;
-    var language = "";
-    var fenceWords = "";
-    var lineEnd = 0;
-    var lineStart = 0;
-    var lineWords = "";
-    var isChromeLine = false;
-    var wrapper: Element = answerNode;
+    let previousEnd = 0;
+    let markerWords = "";
+    let codeWords = "";
+    let markerStart = 0;
+    let codeStart = 0;
+    let blockStart = 0;
+    let language = "";
+    let fenceWords = "";
+    let lineEnd = 0;
+    let lineStart = 0;
+    let lineWords = "";
+    let isChromeLine = false;
+    let wrapper: Element = answerNode;
 
     for (const [blockNumber, codeBlock] of codeBlocks.entries()) {
       markerWords = markers[blockNumber]?.data ?? "";
       markerStart = shownWords.indexOf(markerWords);
 
-      if (markerWords.length == 0 || markerStart == -1) continue;
+      if (markerWords.length == 0 || markerStart == -1) {
+        continue;
+      }
 
       codeWords = blockWords[blockNumber] ?? "";
 
@@ -142,7 +152,9 @@ export function installAnswerWordsReader(): void {
       );
       const isCodeAtMarker = codeStart != -1 && gapWords.trim().length == 0;
 
-      if (codeWords.length == 0 || isCodeAtMarker == false) continue;
+      if (codeWords.length == 0 || isCodeAtMarker == false) {
+        continue;
+      }
 
       // The marker and the gap go; the code stays where the marker was.
       shownWords =
@@ -157,7 +169,9 @@ export function installAnswerWordsReader(): void {
       const languageClass =
         /(?:^|\s)(?:language|lang)-([A-Za-z][\w+#.-]*)/.exec(classNames);
 
-      if (languageClass != null) language = languageClass[1] ?? "";
+      if (languageClass != null) {
+        language = languageClass[1] ?? "";
+      }
 
       // The block's own wrapper is the widest parent that holds this one code
       // block and no prose. Its other nodes are the block's language label and
@@ -167,8 +181,14 @@ export function installAnswerWordsReader(): void {
       while (wrapper.parentElement != null) {
         const parent: Element = wrapper.parentElement;
 
-        if (parent == answerNode) break;
-        if (parent.querySelectorAll(blockSelector).length != 1) break;
+        if (parent == answerNode) {
+          break;
+        }
+
+        if (parent.querySelectorAll(blockSelector).length != 1) {
+          break;
+        }
+
         if (parent.querySelector("p, li, h1, h2, h3, h4, h5, h6, blockquote")) {
           break;
         }
@@ -181,8 +201,13 @@ export function installAnswerWordsReader(): void {
       const buttonLines: string[] = [];
 
       for (const chromeNode of wrapper.querySelectorAll("div, span, button")) {
-        if (chromeNode.closest(blockSelector)) continue;
-        if (chromeNode.querySelector(blockSelector)) continue;
+        if (chromeNode.closest(blockSelector)) {
+          continue;
+        }
+
+        if (chromeNode.querySelector(blockSelector)) {
+          continue;
+        }
 
         // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
         const shownChromeWords = (chromeNode as HTMLElement).innerText ?? "";
@@ -193,7 +218,9 @@ export function installAnswerWordsReader(): void {
         const isInsideButton =
           chromeNode.closest('button, [role="button"]') != null;
 
-        if (isInsideButton) buttonLines.push(chromeWords);
+        if (isInsideButton) {
+          buttonLines.push(chromeWords);
+        }
       }
 
       // The lines right above the code belong to the block when they are that
@@ -201,12 +228,19 @@ export function installAnswerWordsReader(): void {
       for (let lineStep = 0; lineStep < 3; lineStep += 1) {
         lineEnd = blockStart - 1;
 
-        if (lineEnd < previousEnd) break;
-        if (shownWords.charAt(lineEnd) != "\n") break;
+        if (lineEnd < previousEnd) {
+          break;
+        }
+
+        if (shownWords.charAt(lineEnd) != "\n") {
+          break;
+        }
 
         lineStart = shownWords.lastIndexOf("\n", lineEnd - 1) + 1;
 
-        if (lineStart < previousEnd) break;
+        if (lineStart < previousEnd) {
+          break;
+        }
 
         lineWords = shownWords.slice(lineStart, lineEnd).trim();
         isChromeLine =
@@ -214,7 +248,9 @@ export function installAnswerWordsReader(): void {
           lineWords.length <= 30 &&
           chromeLines.includes(lineWords);
 
-        if (isChromeLine == false) break;
+        if (isChromeLine == false) {
+          break;
+        }
 
         blockStart = lineStart;
 
@@ -235,7 +271,9 @@ export function installAnswerWordsReader(): void {
           isGenericLabel == false &&
           language.length == 0;
 
-        if (isLabelLanguage) language = lineWords;
+        if (isLabelLanguage) {
+          language = lineWords;
+        }
       }
 
       fenceWords = `\`\`\`${language.toLowerCase()}\n${codeWords}\n\`\`\``;
@@ -243,7 +281,9 @@ export function installAnswerWordsReader(): void {
       const isMidLine =
         blockStart > 0 && shownWords.charAt(blockStart - 1) != "\n";
 
-      if (isMidLine) fenceWords = `\n${fenceWords}`;
+      if (isMidLine) {
+        fenceWords = `\n${fenceWords}`;
+      }
 
       shownWords =
         shownWords.slice(0, blockStart) +

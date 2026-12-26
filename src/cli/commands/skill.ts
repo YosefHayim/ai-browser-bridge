@@ -37,7 +37,9 @@ export async function runSkill(
   const [skillAction, ...extraWords] = positionals;
   const hasExtraWords = extraWords.length > 0;
 
-  if (hasExtraWords) throw new Error("Skill takes only install or remove.");
+  if (hasExtraWords) {
+    throw new Error("Skill takes only install or remove.");
+  }
 
   const isKnownAction = skillAction == "install" || skillAction == "remove";
 
@@ -58,6 +60,7 @@ export async function runSkill(
 
         console.log(`Installed the skill at ${skillPath}`);
       }
+
       return;
     case "remove":
       for (const skillFolder of skillFolders) {
@@ -66,6 +69,7 @@ export async function runSkill(
 
         console.log(describeSkillRemoval(removal, skillDirectory));
       }
+
       return;
   }
 }
@@ -103,7 +107,9 @@ export function listSkillFolders(
 
   let baseFolder = homeFolder;
 
-  if (placement.project == true) baseFolder = repoFolder;
+  if (placement.project == true) {
+    baseFolder = repoFolder;
+  }
 
   const skillFolders: string[] = [];
 
@@ -138,7 +144,9 @@ export async function removeSkill(skillFolder: string): Promise<SkillRemoval> {
 
   const installedSkill = await readFileWhenPresent(skillPath);
 
-  if (installedSkill == null) return "missing";
+  if (installedSkill == null) {
+    return "missing";
+  }
 
   const isBridgeSkill = hasBridgeSkillName(installedSkill);
 
@@ -153,7 +161,9 @@ export async function removeSkill(skillFolder: string): Promise<SkillRemoval> {
   } catch (error: unknown) {
     const isFolderInUse = hasErrorCode(error, "ENOTEMPTY");
 
-    if (isFolderInUse) return "folder-kept";
+    if (isFolderInUse) {
+      return "folder-kept";
+    }
 
     throw error;
   }
@@ -164,9 +174,17 @@ export async function removeSkill(skillFolder: string): Promise<SkillRemoval> {
 function pickSkillAgents(placement: SkillPlacement): SkillAgentName[] {
   const agentNames: SkillAgentName[] = [];
 
-  if (placement.claude == true) agentNames.push("claude");
-  if (placement.codex == true) agentNames.push("codex");
-  if (placement.grok == true) agentNames.push("grok");
+  if (placement.claude == true) {
+    agentNames.push("claude");
+  }
+
+  if (placement.codex == true) {
+    agentNames.push("codex");
+  }
+
+  if (placement.grok == true) {
+    agentNames.push("grok");
+  }
 
   return agentNames;
 }
@@ -209,7 +227,9 @@ async function refuseLink(path: string): Promise<void> {
   } catch (error: unknown) {
     const isMissing = hasErrorCode(error, "ENOENT");
 
-    if (isMissing) return;
+    if (isMissing) {
+      return;
+    }
 
     throw error;
   }
@@ -221,7 +241,9 @@ async function readFileWhenPresent(path: string): Promise<string | null> {
   } catch (error: unknown) {
     const isMissing = hasErrorCode(error, "ENOENT");
 
-    if (isMissing) return null;
+    if (isMissing) {
+      return null;
+    }
 
     throw error;
   }
@@ -231,7 +253,9 @@ function hasBridgeSkillName(skillMarkdown: string): boolean {
   const skillLines = skillMarkdown.split("\n");
 
   for (const skillLine of skillLines) {
-    if (skillLine.trim() == `name: ${SKILL_NAME}`) return true;
+    if (skillLine.trim() == `name: ${SKILL_NAME}`) {
+      return true;
+    }
   }
 
   return false;
@@ -239,7 +263,9 @@ function hasBridgeSkillName(skillMarkdown: string): boolean {
 
 function hasErrorCode(error: unknown, code: string): boolean {
   // The `in` check narrows the caught error so its code can be read.
-  if (error instanceof Error && "code" in error) return error.code == code;
+  if (error instanceof Error && "code" in error) {
+    return error.code == code;
+  }
 
   return false;
 }

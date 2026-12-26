@@ -15,7 +15,9 @@ export function diagnoseChrome(
     const installedVersion = getChromeVersion(executablePath);
     const isFound = installedVersion != null;
 
-    if (isFound) return createFoundReport(installedVersion);
+    if (isFound) {
+      return createFoundReport(installedVersion);
+    }
   }
 
   return createMissingReport();
@@ -25,8 +27,13 @@ export function listChromeExecutablePaths(
   platform: NodeJS.Platform,
   environment: NodeJS.ProcessEnv,
 ): string[] {
-  if (platform == "darwin") return listMacChromeExecutablePaths(environment);
-  if (platform == "win32") return listWindowsChromeExecutablePaths(environment);
+  if (platform == "darwin") {
+    return listMacChromeExecutablePaths(environment);
+  }
+
+  if (platform == "win32") {
+    return listWindowsChromeExecutablePaths(environment);
+  }
 
   return listLinuxChromeExecutablePaths();
 }
@@ -38,7 +45,9 @@ function listMacChromeExecutablePaths(
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   const home = environment["HOME"];
 
-  if (home == null) return [systemPath];
+  if (home == null) {
+    return [systemPath];
+  }
 
   const userPath = join(
     home,
@@ -57,6 +66,7 @@ function listWindowsChromeExecutablePaths(
 ): string[] {
   const executablePaths: string[] = [];
   const programFiles = environment["PROGRAMFILES"];
+
   if (programFiles != null) {
     executablePaths.push(
       join(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
@@ -64,6 +74,7 @@ function listWindowsChromeExecutablePaths(
   }
 
   const programFilesX86 = environment["PROGRAMFILES(X86)"];
+
   if (programFilesX86 != null) {
     executablePaths.push(
       join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
@@ -71,6 +82,7 @@ function listWindowsChromeExecutablePaths(
   }
 
   const windowsLocalAppFolder = environment["LOCALAPPDATA"];
+
   if (windowsLocalAppFolder != null) {
     executablePaths.push(
       join(

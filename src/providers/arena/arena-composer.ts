@@ -16,12 +16,14 @@ export async function sendPrompt(
   const didFill = await page.fill([ARENA_COMPOSER_SELECTOR], prompt);
   const isComposerMissing = didFill == false;
 
-  if (isComposerMissing) throw new Error("Arena composer was not found.");
+  if (isComposerMissing) {
+    throw new Error("Arena composer was not found.");
+  }
 
   // Arena mounts Send after the text lands. An early click does not send.
   await setTimeout(300);
 
-  var attempt = 0;
+  let attempt = 0;
 
   while (attempt < 3) {
     const didSubmit = await page.clickFirst([sendButton]);
@@ -30,13 +32,17 @@ export async function sendPrompt(
 
     const remaining = await page.evaluate(hasComposerPrompt, prompt);
 
-    if (didSubmit && remaining != true) return;
+    if (didSubmit && remaining != true) {
+      return;
+    }
 
     attempt += 1;
 
     const canRetrySend = attempt < 3;
 
-    if (canRetrySend) await setTimeout(250);
+    if (canRetrySend) {
+      await setTimeout(250);
+    }
   }
 
   await page.pressEnter();
@@ -51,7 +57,9 @@ async function requireNoArenaSecurityCheck(page: ChromeTab): Promise<void> {
     isArenaSecurityCheckShowing,
   );
 
-  if (isSecurityCheckShowing != true) return;
+  if (isSecurityCheckShowing != true) {
+    return;
+  }
 
   throw new Error(
     "Arena is showing a security check. Finish it in the bridge Chrome window, then ask again.",
@@ -67,7 +75,9 @@ function isArenaSecurityCheckShowing(): boolean {
   for (const dialog of dialogs) {
     const dialogWords = dialog.textContent ?? "";
 
-    if (dialogWords.includes("Security Verification")) return true;
+    if (dialogWords.includes("Security Verification")) {
+      return true;
+    }
   }
 
   return false;
@@ -78,7 +88,9 @@ function hasComposerPrompt(prompt: string): boolean {
     ".editor-content [contenteditable='true']",
   );
 
-  if (composer == null) return false;
+  if (composer == null) {
+    return false;
+  }
 
   return (composer.textContent ?? "").includes(prompt);
 }

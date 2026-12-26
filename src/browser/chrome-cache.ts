@@ -30,7 +30,9 @@ export async function listCacheFolderSizes(
     const bytes = await measureFolderBytes(join(profileRoot, folder));
     const hasCachedFiles = bytes > 0;
 
-    if (hasCachedFiles) folderSizes.push({ folder, bytes });
+    if (hasCachedFiles) {
+      folderSizes.push({ folder, bytes });
+    }
   }
 
   return folderSizes;
@@ -62,7 +64,9 @@ async function measureFolderBytes(folderPath: string): Promise<number> {
   for (const fileName of fileNames) {
     const fileStats = await lstat(join(folderPath, fileName));
 
-    if (fileStats.isFile()) bytes += fileStats.size;
+    if (fileStats.isFile()) {
+      bytes += fileStats.size;
+    }
   }
 
   return bytes;

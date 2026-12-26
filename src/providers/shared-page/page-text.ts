@@ -2,8 +2,8 @@
 // "Hello\n  there" becomes "Hello there".
 
 export function collapsePageWords(spacedWords: string): string {
-  var collapsedWords = "";
-  var wasPreviousSpace = false;
+  let collapsedWords = "";
+  let wasPreviousSpace = false;
 
   for (const character of spacedWords) {
     const isSpace = " \n\r\t\f\v\u00a0".includes(character);
@@ -13,7 +13,9 @@ export function collapsePageWords(spacedWords: string): string {
       continue;
     }
 
-    if (wasPreviousSpace) collapsedWords += " ";
+    if (wasPreviousSpace) {
+      collapsedWords += " ";
+    }
 
     wasPreviousSpace = false;
     collapsedWords += character;

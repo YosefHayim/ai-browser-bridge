@@ -54,7 +54,7 @@ describe("attachComposerFile", () => {
 
     await writeFile(filePath, "harbor\n");
 
-    var reads = 0;
+    let reads = 0;
     const page = createIdleTab({
       async setInputFiles() {
         return true;
@@ -62,7 +62,9 @@ describe("attachComposerFile", () => {
       async evaluate() {
         reads += 1;
 
-        if (reads == 1) return "missing" as never;
+        if (reads == 1) {
+          return "missing" as never;
+        }
 
         return "shown" as never;
       },

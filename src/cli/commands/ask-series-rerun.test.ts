@@ -15,8 +15,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   askThroughChromeHold,
   callThroughChromeHold,
-  type HoldCall,
 } from "@/chrome-hold/chrome-hold.ts";
+import type { HoldCall } from "@/chrome-hold/hold-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
 import { pickProgressPath, runAskSeries } from "./ask-series.ts";
 

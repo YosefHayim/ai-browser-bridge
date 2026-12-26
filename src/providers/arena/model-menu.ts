@@ -22,13 +22,15 @@ export const arenaModelMenu: ListedChoiceMenu = {
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const names: string[] = [];
     const modelChoices = document.querySelectorAll(choiceSelector);
-    var modelName = "";
-    var wasPreviousSpace = false;
+    let modelName = "";
+    let wasPreviousSpace = false;
 
     for (const option of modelChoices) {
       const span = option.querySelector("span.font-mono");
 
-      if (span == null) continue;
+      if (span == null) {
+        continue;
+      }
 
       const spacedModelName = span.textContent ?? "";
 
@@ -43,7 +45,9 @@ export const arenaModelMenu: ListedChoiceMenu = {
           continue;
         }
 
-        if (wasPreviousSpace) modelName += " ";
+        if (wasPreviousSpace) {
+          modelName += " ";
+        }
 
         wasPreviousSpace = false;
         modelName += character;
@@ -51,8 +55,13 @@ export const arenaModelMenu: ListedChoiceMenu = {
 
       const isModelNameBlank = modelName.length == 0;
 
-      if (isModelNameBlank) continue;
-      if (names.includes(modelName)) continue;
+      if (isModelNameBlank) {
+        continue;
+      }
+
+      if (names.includes(modelName)) {
+        continue;
+      }
 
       names.push(modelName);
     }
@@ -63,13 +72,15 @@ export const arenaModelMenu: ListedChoiceMenu = {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const modelChoices = document.querySelectorAll(listedClick.choiceSelector);
-    var modelName = "";
-    var wasPreviousSpace = false;
+    let modelName = "";
+    let wasPreviousSpace = false;
 
     for (const option of modelChoices) {
       const span = option.querySelector("span.font-mono");
 
-      if (span == null) continue;
+      if (span == null) {
+        continue;
+      }
 
       const spacedModelName = span.textContent ?? "";
 
@@ -84,14 +95,21 @@ export const arenaModelMenu: ListedChoiceMenu = {
           continue;
         }
 
-        if (wasPreviousSpace) modelName += " ";
+        if (wasPreviousSpace) {
+          modelName += " ";
+        }
 
         wasPreviousSpace = false;
         modelName += character;
       }
 
-      if (modelName != listedClick.choiceName) continue;
-      if (option instanceof HTMLElement == false) continue;
+      if (modelName != listedClick.choiceName) {
+        continue;
+      }
+
+      if (option instanceof HTMLElement == false) {
+        continue;
+      }
 
       option.click();
 
@@ -155,11 +173,15 @@ function clickDeselectAllModels(): boolean {
   for (const pickerPart of pickerParts) {
     const hasChildParts = pickerPart.children.length > 0;
 
-    if (hasChildParts) continue;
+    if (hasChildParts) {
+      continue;
+    }
 
     const partWords = (pickerPart.textContent ?? "").trim();
 
-    if (partWords != "Deselect all") continue;
+    if (partWords != "Deselect all") {
+      continue;
+    }
 
     let deselectControl: HTMLElement | null = pickerPart.closest("button");
 
@@ -167,7 +189,9 @@ function clickDeselectAllModels(): boolean {
       deselectControl = pickerPart;
     }
 
-    if (deselectControl == null) continue;
+    if (deselectControl == null) {
+      continue;
+    }
 
     deselectControl.click();
 

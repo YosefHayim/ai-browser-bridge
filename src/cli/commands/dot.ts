@@ -9,12 +9,12 @@ import type { DotAnswer } from "@/chat/dot-answer.ts";
 import { callDotThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import {
   type DotStatusAnswer,
-  dotTaskIdPattern,
   pickAddedDotTaskAnswer,
   pickDotCount,
   pickDotListAnswer,
   pickDotStatusAnswer,
 } from "@/chrome-hold/dot-hold-call.ts";
+import { dotTaskIdPattern } from "@/chrome-hold/dot-queue.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import type { HoldAddress } from "@/chrome-hold/hold-call.ts";
 import {
@@ -95,7 +95,9 @@ async function runDotAdd(
 ): Promise<void> {
   let prompt = promptWords.join(" ").trim();
 
-  if (prompt.length == 0) prompt = (flags.prompt ?? "").trim();
+  if (prompt.length == 0) {
+    prompt = (flags.prompt ?? "").trim();
+  }
 
   refuseDotFlags(flags, prompt);
 
@@ -131,12 +133,16 @@ async function runDotWait(
   const taskId = pickDotTaskId("wait", positionals);
   let timeoutMs = pickTimeout(flags.timeout);
 
-  if (timeoutMs == null) timeoutMs = defaultDotWaitTimeoutMilliseconds;
+  if (timeoutMs == null) {
+    timeoutMs = defaultDotWaitTimeoutMilliseconds;
+  }
 
   const noticeTargets = await pickReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
-  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    answerPath = await pickAnswerPath(flags.out);
+  }
 
   const settings = await getSettings(flags);
   const statusReading = createDotStatusReader(
@@ -191,7 +197,9 @@ export function createDotStatusReader(
     );
     const statusAnswer = pickDotStatusAnswer(heldMessage);
 
-    if (statusAnswer.kind == "task") finishedAnswer = statusAnswer.answer;
+    if (statusAnswer.kind == "task") {
+      finishedAnswer = statusAnswer.answer;
+    }
 
     return pickReplyStatusOfDotTask(statusAnswer);
   }
@@ -246,9 +254,13 @@ export function pickReplyStatusOfDotTask(
 }
 
 function createDoneWords(answer: DotAnswer | null): string {
-  if (answer == null) return "";
+  if (answer == null) {
+    return "";
+  }
 
-  if (answer.wasCut) return `${answer.words}\n\n${cutAnswerNotice}`;
+  if (answer.wasCut) {
+    return `${answer.words}\n\n${cutAnswerNotice}`;
+  }
 
   return answer.words;
 }
@@ -367,7 +379,9 @@ export async function runDotAsk(
 ): Promise<void> {
   requireChatGptCommand("ask --dot", flags.provider);
 
-  if (prompt == null) throw new Error("ask --dot needs a prompt.");
+  if (prompt == null) {
+    throw new Error("ask --dot needs a prompt.");
+  }
 
   refuseDotFlags(flags, prompt);
 
@@ -380,11 +394,15 @@ export async function runDotAsk(
 
   let answerPath: string | undefined;
 
-  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    answerPath = await pickAnswerPath(flags.out);
+  }
 
   let timeoutMs = pickTimeout(flags.timeout);
 
-  if (timeoutMs == null) timeoutMs = defaultDotWaitTimeoutMilliseconds;
+  if (timeoutMs == null) {
+    timeoutMs = defaultDotWaitTimeoutMilliseconds;
+  }
 
   const settings = await getSettings(flags);
   const addedTask = await addDotTask(settings, prompt);
@@ -407,7 +425,9 @@ export async function runDotAsk(
     waitingDots.stop();
   }
 
-  if (waitEnding.kind == "failed") throw new Error(waitEnding.error);
+  if (waitEnding.kind == "failed") {
+    throw new Error(waitEnding.error);
+  }
 
   if (waitEnding.kind == "timeout") {
     throw new Error(
@@ -422,7 +442,9 @@ export async function runDotAsk(
     conversationUrl: finishedAnswer?.pageUrl ?? "",
   };
 
-  if (finishedAnswer != null) reply.choices = finishedAnswer.choices;
+  if (finishedAnswer != null) {
+    reply.choices = finishedAnswer.choices;
+  }
 
   if (answerPath == null) {
     console.log(JSON.stringify(reply, null, 2));
@@ -442,7 +464,9 @@ async function runDetachedDotAsk(
   const noticeTargets = await pickReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
-  if (flags.out != null) answerPath = await pickAnswerPath(flags.out);
+  if (flags.out != null) {
+    answerPath = await pickAnswerPath(flags.out);
+  }
 
   const startsBackgroundWait =
     answerPath != null || hasReplyNoticeTarget(noticeTargets);
@@ -471,8 +495,13 @@ async function runDetachedDotAsk(
       settings,
     };
 
-    if (timeoutMs != null) waitRequest.timeoutMs = timeoutMs;
-    if (answerPath != null) waitRequest.answerPath = answerPath;
+    if (timeoutMs != null) {
+      waitRequest.timeoutMs = timeoutMs;
+    }
+
+    if (answerPath != null) {
+      waitRequest.answerPath = answerPath;
+    }
 
     waitLog = await startBackgroundWait(waitRequest);
   } catch (error: unknown) {
@@ -498,7 +527,9 @@ export function refuseDotFlags(
 ): void {
   const isOtherSite = flags.provider != null && flags.provider != "chatgpt";
 
-  if (isOtherSite) throw new Error("--dot stays on ChatGPT.");
+  if (isOtherSite) {
+    throw new Error("--dot stays on ChatGPT.");
+  }
 
   const hasConversation =
     flags.conversation != null && flags.conversation.length > 0;
@@ -511,21 +542,43 @@ export function refuseDotFlags(
 
   const hasPrompt = prompt != null && prompt.length > 0;
 
-  if (hasPrompt == false) throw new Error("A Dot task needs a prompt.");
+  if (hasPrompt == false) {
+    throw new Error("A Dot task needs a prompt.");
+  }
 
   const refusedFlags: string[] = [];
 
-  if (flags.model != null && flags.model.length > 0)
+  if (flags.model != null && flags.model.length > 0) {
     refusedFlags.push("--model");
+  }
+
   if (flags.reasoning != null && flags.reasoning.length > 0) {
     refusedFlags.push("--reasoning");
   }
-  if (flags.mode != null && flags.mode.length > 0) refusedFlags.push("--mode");
-  if (flags.stop == true) refusedFlags.push("--stop");
-  if (flags.file != null && flags.file.length > 0) refusedFlags.push("--file");
-  if (flags.search == true) refusedFlags.push("--search");
-  if (flags.image == true) refusedFlags.push("--image");
-  if (flags.research == true) refusedFlags.push("--research");
+
+  if (flags.mode != null && flags.mode.length > 0) {
+    refusedFlags.push("--mode");
+  }
+
+  if (flags.stop == true) {
+    refusedFlags.push("--stop");
+  }
+
+  if (flags.file != null && flags.file.length > 0) {
+    refusedFlags.push("--file");
+  }
+
+  if (flags.search == true) {
+    refusedFlags.push("--search");
+  }
+
+  if (flags.image == true) {
+    refusedFlags.push("--image");
+  }
+
+  if (flags.research == true) {
+    refusedFlags.push("--research");
+  }
 
   const hasRefusedFlag = refusedFlags.length > 0;
 

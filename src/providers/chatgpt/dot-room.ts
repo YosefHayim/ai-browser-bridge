@@ -64,19 +64,25 @@ export async function findDotRoom(
   for (const listedDot of listedDots) {
     const room = pickDotRoom(listedDot);
 
-    if (room != null) readableDots.push(room);
+    if (room != null) {
+      readableDots.push(room);
+    }
   }
 
   const namedDot = readableDots.find(function isNamedDot(room) {
     return room.dotId == dotPageId;
   });
 
-  if (namedDot != null) return await checkRoom(page, namedDot);
+  if (namedDot != null) {
+    return await checkRoom(page, namedDot);
+  }
 
   const hasOneDot = readableDots.length == 1;
   const onlyDot = readableDots[0];
 
-  if (hasOneDot && onlyDot != null) return await checkRoom(page, onlyDot);
+  if (hasOneDot && onlyDot != null) {
+    return await checkRoom(page, onlyDot);
+  }
 
   throw new Error("ChatGPT did not list one Dot room the bridge could read.");
 }
@@ -103,14 +109,27 @@ function pickDotRoom(listedDot: unknown): DotRoom | null {
   const ownerAccountId = pickOwnField(listedDot, "owner_account_user_id");
   const isOrbit = pickOwnField(listedDot, "aeon_kind") == "orbit";
 
-  if (typeof dotId != "string") return null;
-  if (typeof roomId != "string") return null;
-  if (typeof ownerAccountId != "string") return null;
-  if (isOrbit == false) return null;
+  if (typeof dotId != "string") {
+    return null;
+  }
+
+  if (typeof roomId != "string") {
+    return null;
+  }
+
+  if (typeof ownerAccountId != "string") {
+    return null;
+  }
+
+  if (isOrbit == false) {
+    return null;
+  }
 
   const isRoomIdPlain = roomIdPattern.test(roomId);
 
-  if (isRoomIdPlain == false) return null;
+  if (isRoomIdPlain == false) {
+    return null;
+  }
 
   return { dotId, roomId, ownerAccountId };
 }
@@ -144,25 +163,33 @@ export async function listRoomMessages(
       },
     );
 
-    if (hasWantedMessage) break;
+    if (hasWantedMessage) {
+      break;
+    }
 
     olderCursor = pickCursor(pickOwnField(listing, "prev_cursor"));
 
     const hasNoOlderPage = olderCursor == null;
 
-    if (hasNoOlderPage) break;
+    if (hasNoOlderPage) {
+      break;
+    }
   }
 
   return messages;
 }
 
 function pickCursor(cursor: unknown): string | null {
-  if (typeof cursor != "string") return null;
+  if (typeof cursor != "string") {
+    return null;
+  }
 
   const isCursorUsable =
     cursor.length > 0 && cursor.length <= largestCursorCharacters;
 
-  if (isCursorUsable == false) return null;
+  if (isCursorUsable == false) {
+    return null;
+  }
 
   return cursor;
 }
@@ -182,7 +209,9 @@ function pickRoomMessages(
   for (const listedMessage of listedMessages) {
     const message = pickRoomMessage(listedMessage, ownerAccountId);
 
-    if (message != null) messages.push(message);
+    if (message != null) {
+      messages.push(message);
+    }
   }
 
   return messages;
@@ -199,18 +228,30 @@ function pickRoomMessage(
   const messageWords = pickOwnField(messageParts, "text");
   const wasDeleted = pickOwnField(listedMessage, "deleted_at") != null;
 
-  if (typeof id != "string" || id.length == 0) return null;
-  if (typeof createdWords != "string") return null;
-  if (wasDeleted) return null;
+  if (typeof id != "string" || id.length == 0) {
+    return null;
+  }
+
+  if (typeof createdWords != "string") {
+    return null;
+  }
+
+  if (wasDeleted) {
+    return null;
+  }
 
   const createdAt = Date.parse(createdWords);
   const isCreatedAtReadable = Number.isNaN(createdAt) == false;
 
-  if (isCreatedAtReadable == false) return null;
+  if (isCreatedAtReadable == false) {
+    return null;
+  }
 
   let words = "";
 
-  if (typeof messageWords == "string") words = messageWords;
+  if (typeof messageWords == "string") {
+    words = messageWords;
+  }
 
   const messageMetadata = pickOwnField(listedMessage, "message_metadata");
 
@@ -237,7 +278,9 @@ function pickChoices(optionPicker: unknown): string[] {
     }
   }
 
-  if (Array.isArray(listedChoices) == false) return [];
+  if (Array.isArray(listedChoices) == false) {
+    return [];
+  }
 
   const choices: string[] = [];
 
@@ -245,23 +288,31 @@ function pickChoices(optionPicker: unknown): string[] {
     const choice = pickChoiceLabel(listedChoice);
     const hasChoice = choice != null && choice.length > 0;
 
-    if (hasChoice) choices.push(choice.slice(0, largestChoiceCharacters));
+    if (hasChoice) {
+      choices.push(choice.slice(0, largestChoiceCharacters));
+    }
 
-    if (choices.length >= largestChoiceCount) break;
+    if (choices.length >= largestChoiceCount) {
+      break;
+    }
   }
 
   return choices;
 }
 
 function pickChoiceLabel(listedChoice: unknown): string | null {
-  if (typeof listedChoice == "string") return listedChoice.trim();
+  if (typeof listedChoice == "string") {
+    return listedChoice.trim();
+  }
 
   const labelFieldNames = ["label", "text", "title"];
 
   for (const labelFieldName of labelFieldNames) {
     const label = pickOwnField(listedChoice, labelFieldName);
 
-    if (typeof label == "string") return label.trim();
+    if (typeof label == "string") {
+      return label.trim();
+    }
   }
 
   return null;

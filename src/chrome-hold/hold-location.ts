@@ -75,7 +75,9 @@ async function getHoldKey(bridgeFolder: string): Promise<Buffer> {
     const isAlreadyKeyed =
       error instanceof Error && "code" in error && error.code == "EEXIST";
 
-    if (!isAlreadyKeyed) throw error;
+    if (!isAlreadyKeyed) {
+      throw error;
+    }
   } finally {
     await unlink(unfinishedKeyPath);
   }

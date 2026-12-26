@@ -91,7 +91,9 @@ async function waitForChangedReplies(
       replies.length == repliesBeforeRetry.length &&
       isStartOfReplies(repliesBeforeRetry, replies);
 
-    if (isSameList == false) return replies;
+    if (isSameList == false) {
+      return replies;
+    }
 
     await setTimeout(replacedReplyPollMilliseconds);
   }
@@ -105,12 +107,16 @@ function isStartOfReplies(
   earlierReplies: readonly string[],
   laterReplies: readonly string[],
 ): boolean {
-  if (laterReplies.length < earlierReplies.length) return false;
+  if (laterReplies.length < earlierReplies.length) {
+    return false;
+  }
 
   for (let index = 0; index < earlierReplies.length; index += 1) {
     const isSameTurn = earlierReplies[index] == laterReplies[index];
 
-    if (isSameTurn == false) return false;
+    if (isSameTurn == false) {
+      return false;
+    }
   }
 
   return true;

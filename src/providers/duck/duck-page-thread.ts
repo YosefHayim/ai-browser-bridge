@@ -16,7 +16,9 @@ export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
     const tidyTurn = tidyAnswerWords(turn.text);
     const isEmpty = tidyTurn.length == 0;
 
-    if (isEmpty) continue;
+    if (isEmpty) {
+      continue;
+    }
 
     turns.push({ speaker: turn.speaker, text: tidyTurn });
   }
@@ -37,18 +39,22 @@ function getDuckTurns(): ListedTurn[] {
   const assistantTurn =
     'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4';
   const turnNodes = document.querySelectorAll(`${userTurn}, ${assistantTurn}`);
-  var speaker = "";
+  let speaker = "";
 
   for (const turnNode of turnNodes) {
     const parent = turnNode.parentElement;
 
-    if (parent != null && parent.closest(".space-y-4") != null) continue;
+    if (parent != null && parent.closest(".space-y-4") != null) {
+      continue;
+    }
 
     const isUser = turnNode.closest("[data-testid='user-message']") != null;
 
     speaker = "Duck.ai";
 
-    if (isUser) speaker = "You";
+    if (isUser) {
+      speaker = "You";
+    }
 
     turns.push({ speaker, text: window.bridgeReadAnswerWords(turnNode) });
   }

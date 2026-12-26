@@ -29,8 +29,13 @@ export async function listConversations(
   for (const sidebarChat of sidebarChats) {
     const conversation = pickDuckConversation(sidebarChat.title);
 
-    if (conversation == null) continue;
-    if (seenTitles.has(conversation.id)) continue;
+    if (conversation == null) {
+      continue;
+    }
+
+    if (seenTitles.has(conversation.id)) {
+      continue;
+    }
 
     seenTitles.add(conversation.id);
     conversations.push(conversation);
@@ -51,11 +56,15 @@ export async function openConversation(
 
     const existingTurns = await page.count('[data-testid="user-message"]');
 
-    if (existingTurns == 0) return;
+    if (existingTurns == 0) {
+      return;
+    }
 
     const clicked = await page.evaluate(clickNewDuckChat);
 
-    if (clicked == false) throw new Error("Duck.ai new chat was not found.");
+    if (clicked == false) {
+      throw new Error("Duck.ai new chat was not found.");
+    }
 
     return;
   }
@@ -82,7 +91,9 @@ export async function openConversation(
 
   const hasComposer = composerCount > 0;
 
-  if (hasComposer) return;
+  if (hasComposer) {
+    return;
+  }
 
   await openChatAddress(page, NEW_CHAT_URL);
 }
@@ -207,8 +218,13 @@ export function pickDuckConversation(
   const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
-  if (isTitleMissing) return undefined;
-  if (isDuckChromeLabel(title)) return undefined;
+  if (isTitleMissing) {
+    return undefined;
+  }
+
+  if (isDuckChromeLabel(title)) {
+    return undefined;
+  }
 
   return {
     id: title,
@@ -222,14 +238,21 @@ export function pickDuckConversationId(
 ): string | undefined {
   const fromQuery = pickChatIdQuery(conversationUrl);
 
-  if (fromQuery != null) return fromQuery;
+  if (fromQuery != null) {
+    return fromQuery;
+  }
 
   if (conversationUrl.includes("duck.ai")) {
     return pickPathSegment(conversationUrl, "/chat/");
   }
 
-  if (conversationUrl.startsWith("http://")) return undefined;
-  if (conversationUrl.startsWith("https://")) return undefined;
+  if (conversationUrl.startsWith("http://")) {
+    return undefined;
+  }
+
+  if (conversationUrl.startsWith("https://")) {
+    return undefined;
+  }
 
   return conversationUrl;
 }
@@ -238,12 +261,16 @@ export function getDuckChatAddress(conversationId: string): string | undefined {
   if (conversationId.includes("duck.ai")) {
     const chatId = pickDuckConversationId(conversationId);
 
-    if (chatId == null) return undefined;
+    if (chatId == null) {
+      return undefined;
+    }
 
     return `https://duck.ai/chat?chatID=${encodeURIComponent(chatId)}`;
   }
 
-  if (isDuckChatId(conversationId) == false) return undefined;
+  if (isDuckChatId(conversationId) == false) {
+    return undefined;
+  }
 
   return `https://duck.ai/chat?chatID=${encodeURIComponent(conversationId)}`;
 }
@@ -254,7 +281,9 @@ function pickChatIdQuery(pageAddress: string): string | undefined {
 
   const isMarkerMissing = markerIndex < 0;
 
-  if (isMarkerMissing) return undefined;
+  if (isMarkerMissing) {
+    return undefined;
+  }
 
   const start = markerIndex + marker.length;
   let end = start;
@@ -262,12 +291,16 @@ function pickChatIdQuery(pageAddress: string): string | undefined {
   while (end < pageAddress.length) {
     const character = pageAddress[end];
 
-    if (character == "&" || character == "#" || character == " ") break;
+    if (character == "&" || character == "#" || character == " ") {
+      break;
+    }
 
     end += 1;
   }
 
-  if (end == start) return undefined;
+  if (end == start) {
+    return undefined;
+  }
 
   return decodeURIComponent(pageAddress.slice(start, end));
 }
@@ -277,20 +310,26 @@ function isDuckChatId(chatId: string): boolean {
 
   const isPartCountWrong = idGroups.length != 5;
 
-  if (isPartCountWrong) return false;
+  if (isPartCountWrong) {
+    return false;
+  }
 
   const lengths = [8, 4, 4, 4, 12];
-  var index = 0;
+  let index = 0;
 
   for (const idGroup of idGroups) {
     const isPartLengthWrong = idGroup.length != lengths[index];
 
-    if (isPartLengthWrong) return false;
+    if (isPartLengthWrong) {
+      return false;
+    }
 
     for (const character of idGroup) {
       const isHex = "0123456789abcdefABCDEF".includes(character);
 
-      if (isHex == false) return false;
+      if (isHex == false) {
+        return false;
+      }
     }
 
     index += 1;
@@ -300,15 +339,41 @@ function isDuckChatId(chatId: string): boolean {
 }
 
 export function isDuckChromeLabel(title: string): boolean {
-  if (title.includes("⌘")) return true;
-  if (title.startsWith("New Chat")) return true;
-  if (title.startsWith("New Voice")) return true;
-  if (title.startsWith("New Image")) return true;
-  if (title.startsWith("Settings")) return true;
-  if (title == "Search chats") return true;
-  if (title == "DuckDuckGo") return true;
-  if (title == "Get the App") return true;
-  if (title.startsWith("Hide sidebar")) return true;
+  if (title.includes("⌘")) {
+    return true;
+  }
+
+  if (title.startsWith("New Chat")) {
+    return true;
+  }
+
+  if (title.startsWith("New Voice")) {
+    return true;
+  }
+
+  if (title.startsWith("New Image")) {
+    return true;
+  }
+
+  if (title.startsWith("Settings")) {
+    return true;
+  }
+
+  if (title == "Search chats") {
+    return true;
+  }
+
+  if (title == "DuckDuckGo") {
+    return true;
+  }
+
+  if (title == "Get the App") {
+    return true;
+  }
+
+  if (title.startsWith("Hide sidebar")) {
+    return true;
+  }
 
   return false;
 }
@@ -325,7 +390,9 @@ async function waitForDuckTurn(page: ChromeTab): Promise<void> {
 
     const hasTurns = turnCount > 0;
 
-    if (hasTurns) return;
+    if (hasTurns) {
+      return;
+    }
 
     await setTimeout(300);
   }
@@ -335,8 +402,8 @@ function clickNewDuckChat(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const newChatButtons = document.querySelectorAll("button");
-  var buttonName = "";
-  var wasPreviousSpace = false;
+  let buttonName = "";
+  let wasPreviousSpace = false;
 
   for (const newChatButton of newChatButtons) {
     const spacedButtonName = newChatButton.textContent ?? "";
@@ -352,14 +419,21 @@ function clickNewDuckChat(): boolean {
         continue;
       }
 
-      if (wasPreviousSpace) buttonName += " ";
+      if (wasPreviousSpace) {
+        buttonName += " ";
+      }
 
       wasPreviousSpace = false;
       buttonName += character;
     }
 
-    if (buttonName.startsWith("New Chat") == false) continue;
-    if (newChatButton instanceof HTMLElement == false) continue;
+    if (buttonName.startsWith("New Chat") == false) {
+      continue;
+    }
+
+    if (newChatButton instanceof HTMLElement == false) {
+      continue;
+    }
 
     newChatButton.click();
 

@@ -4,7 +4,9 @@
 export function getReplyDelta(shownReply: string, reply: string): string {
   const isExtension = reply.startsWith(shownReply);
 
-  if (isExtension) return reply.slice(shownReply.length);
+  if (isExtension) {
+    return reply.slice(shownReply.length);
+  }
 
   return reply;
 }

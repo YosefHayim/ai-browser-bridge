@@ -9,11 +9,19 @@ export function pickHoldAddress(
 ): HoldAddress {
   const address: HoldAddress = {};
 
-  if (settings.cdpUrl != null) address.cdpUrl = settings.cdpUrl;
-  if (settings.debugPort != null) address.debugPort = settings.debugPort;
+  if (settings.cdpUrl != null) {
+    address.cdpUrl = settings.cdpUrl;
+  }
+
+  if (settings.debugPort != null) {
+    address.debugPort = settings.debugPort;
+  }
+
   const isProviderNamed = provider != null && provider.length > 0;
 
-  if (isProviderNamed) address.provider = provider;
+  if (isProviderNamed) {
+    address.provider = provider;
+  }
 
   return address;
 }
