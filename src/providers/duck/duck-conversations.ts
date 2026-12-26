@@ -3,6 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   openChatAddress,
   pickPathSegment,
@@ -10,6 +11,7 @@ import {
 import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
 import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
+import { getPageThread } from "./duck-page-thread.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";
 const duckSidebarSelector = "[data-testid='ChatsList'] [role='button']";
@@ -69,8 +71,10 @@ export async function openConversation(
       return;
     }
 
+    const earlierTurns = await getPageThread(page);
+
     await openListedChat(page, conversationId);
-    await waitForDuckTurn(page);
+    await waitForListedChat(page, conversationId, earlierTurns);
     return;
   }
 
@@ -106,12 +110,19 @@ async function getSidebarChats(page: ChromeTab): Promise<SidebarChat[]> {
 
 async function openListedChat(page: ChromeTab, title: string): Promise<void> {
   const sidebarChats = await getSidebarChats(page);
-  const namedChat = sidebarChats.find(function hasTitle(sidebarChat) {
+  const namedChats = sidebarChats.filter(function hasTitle(sidebarChat) {
     return collapsePageWords(sidebarChat.title) == title;
   });
+  const namedChat = namedChats[0];
 
   if (namedChat == null) {
     throw new Error("Duck.ai chat was not found.");
+  }
+
+  if (namedChats.length > 1) {
+    throw new Error(
+      `${namedChats.length} Duck.ai chats have this title. Rename one of them, or pass the chat's address.`,
+    );
   }
 
   const clicked = await page.evaluate(clickSidebarChat, {
@@ -121,6 +132,30 @@ async function openListedChat(page: ChromeTab, title: string): Promise<void> {
 
   if (clicked == false) {
     throw new Error("Duck.ai chat was not found.");
+  }
+}
+
+// The chat that was open stays on the page for a moment after the click. The
+// named chat is there once the turns change, or when its title, which is its
+// first prompt, was already the one shown.
+async function waitForListedChat(
+  page: ChromeTab,
+  title: string,
+  earlierTurns: readonly PageTurn[],
+): Promise<void> {
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const shownTurns = await getPageThread(page);
+    const firstPrompt = collapsePageWords(shownTurns[0]?.text ?? "");
+    const hasChanged =
+      JSON.stringify(shownTurns) != JSON.stringify(earlierTurns);
+
+    if (shownTurns.length > 0 && (hasChanged || firstPrompt == title)) {
+      return;
+    }
+
+    await setTimeout(300);
   }
 }
 

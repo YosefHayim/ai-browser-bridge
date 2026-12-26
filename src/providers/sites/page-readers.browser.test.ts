@@ -131,7 +131,7 @@ describe.skipIf(hasChrome == false)("page readers", () => {
       await page.setContent(`
         <div data-testid="ChatsList">
           <div role="button">TypeScript basics for work</div>
-          <div role="button" onclick="document.title = 'opened'">
+          <div role="button" onclick="document.querySelector('p').textContent = 'opened'">
             TypeScript generics
             explained
           </div>
@@ -152,7 +152,51 @@ describe.skipIf(hasChrome == false)("page readers", () => {
 
       await openConversation(tab, "TypeScript generics explained");
 
-      expect(await page.title()).toBe("opened");
+      expect(await page.locator("p").textContent()).toBe("opened");
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("waits until the named Duck.ai chat replaces the open one", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(`
+        <div data-testid="ChatsList"><div role="button">Harbor notes</div></div>
+        <div data-testid="user-message"><p>Another chat</p></div>`);
+      await page.evaluate(function drawChatAfterClick() {
+        document.addEventListener("click", function drawLater() {
+          setTimeout(function drawNamedChat() {
+            const prompt = document.querySelector("p");
+
+            if (prompt != null) {
+              prompt.textContent = "Harbor notes";
+            }
+          }, 700);
+        });
+      });
+      await openConversation(new PlaywrightTab(page), "Harbor notes");
+
+      expect(await page.locator("p").textContent()).toBe("Harbor notes");
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("opens no Duck.ai chat when two have the same title", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(`
+        <div data-testid="ChatsList">
+          <div role="button">Harbor notes</div>
+          <div role="button">Harbor notes</div>
+        </div>`);
+
+      await expect(
+        openConversation(new PlaywrightTab(page), "Harbor notes"),
+      ).rejects.toThrow("2 Duck.ai chats have this title.");
     } finally {
       await page.close();
     }

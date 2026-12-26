@@ -50,14 +50,13 @@ export async function askSite(
     page = await askServices.browser.findOrOpenPage(homeUrl);
   }
 
-  const askedChat = askRequest.conversationId ?? target?.query;
-  let conversationId: string | undefined;
+  let conversationId = askRequest.conversationId;
 
-  if (startNew == false && askedChat != null) {
+  if (startNew == false && conversationId == null && target?.query != null) {
     conversationId = await findAskedConversationId(
       askServices.provider,
       page,
-      askedChat,
+      target.query,
     );
   }
 

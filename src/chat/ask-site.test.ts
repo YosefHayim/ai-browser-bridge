@@ -15,6 +15,8 @@ const releaseId = "7b2a1d4f-2c3d-4e6f-9a01-23456789abcd";
 const listedConversations: SidebarConversation[] = [
   { id: bridgeNotesId, title: "Bridge notes", href: "" },
   { id: releaseId, title: "Release checklist", href: "" },
+  { id: "plan-1", title: "launch-plan-for-2026", href: "" },
+  { id: "plan-2", title: "Review this plan", href: "" },
 ];
 
 // Stands in for one site. It keeps which chats were opened and what was sent.
@@ -25,13 +27,14 @@ class ScriptedSite implements ChatSite {
   readonly opened: (string | undefined)[] = [];
   readonly sent: string[] = [];
   thread: PageTurn[] = [];
+  signedIn = true;
 
   constructor(id: SiteId) {
     this.id = id;
   }
 
   async isSignedIn(): Promise<boolean> {
-    return true;
+    return this.signedIn;
   }
 
   async openConversation(
@@ -42,6 +45,10 @@ class ScriptedSite implements ChatSite {
   }
 
   async listConversations(): Promise<SidebarConversation[]> {
+    if (this.signedIn == false) {
+      return [];
+    }
+
     return listedConversations;
   }
 
@@ -89,6 +96,38 @@ describe("askSite", () => {
     expect(claude.sent).toEqual([]);
   });
 
+  test.each([
+    { askedChat: "bridge", openedId: bridgeNotesId },
+    { askedChat: "launch-plan-for-2026", openedId: "plan-1" },
+  ])("the title $askedChat opens its chat", async ({ askedChat, openedId }) => {
+    const claude = new ScriptedSite("claude");
+
+    await continueChat(claude, askedChat);
+
+    expect(claude.opened).toEqual([openedId]);
+  });
+
+  test.each([
+    { askedChat: "rlst", refusal: "No conversation matches" },
+    { askedChat: "internationalization", refusal: "No conversation matches" },
+    { askedChat: "plan", refusal: "Several conversations match" },
+  ])("sends nothing for $askedChat", async ({ askedChat, refusal }) => {
+    const claude = new ScriptedSite("claude");
+
+    await expect(continueChat(claude, askedChat)).rejects.toThrow(refusal);
+    expect(claude.sent).toEqual([]);
+  });
+
+  test("says that the site is signed out when it lists no chats", async () => {
+    const claude = new ScriptedSite("claude");
+
+    claude.signedIn = false;
+
+    await expect(continueChat(claude, "Bridge notes")).rejects.toThrow(
+      "is not signed in",
+    );
+  });
+
   test("sends nothing when no Duck.ai chat has that title", async () => {
     const duck = new ScriptedSite("duck");
 
@@ -106,6 +145,7 @@ describe("askSite", () => {
       askedChat: "what-is-a-harbor-Qm3xT9aLRkO.pV2sN8dZ1w",
     },
     { siteId: "claude", askedChat: `https://claude.ai/chat/${releaseId}` },
+    { siteId: "perplexity", askedChat: "https://www.perplexity.ai/search/a.b" },
   ] as const)(
     "opens $askedChat directly on $siteId, even when the list does not show it",
     async ({ siteId, askedChat }) => {
