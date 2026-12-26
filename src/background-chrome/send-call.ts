@@ -22,6 +22,10 @@ import {
   startBackgroundChrome,
   waitForBackgroundChrome,
 } from "@/background-chrome/start-process.ts";
+import {
+  isBridgeChromeShown,
+  openBridgeChrome,
+} from "@/browser/bridge-chrome.ts";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
   type DetachedAsk,
@@ -138,12 +142,29 @@ export async function callDotQueue(
   return chromeAnswer.unparsedAnswer;
 }
 
+// The background process opens Chrome the way it was started itself, which is
+// usually hidden. So a command with --show opens Chrome before it sends its call.
+export async function openChromeIfShown(
+  address: ChromeAddress,
+  isShown: boolean = isBridgeChromeShown(),
+  openChrome: () => Promise<string> = openBridgeChrome,
+): Promise<void> {
+  const isOwnChromeNamed = address.cdpUrl != null || address.debugPort != null;
+
+  if (isShown == false || isOwnChromeNamed) {
+    return;
+  }
+
+  await openChrome();
+}
+
 export async function callBackgroundChrome(
   request: BackgroundChromeRequest,
   listener?: ReplyListener,
   stopSignal?: AbortSignal,
 ): Promise<BackgroundChromeAnswer> {
   stopSignal?.throwIfAborted();
+  await openChromeIfShown(request.address);
 
   const socketLocation = await getSocketLocation();
   let socket = await openCheckedSocket(socketLocation);

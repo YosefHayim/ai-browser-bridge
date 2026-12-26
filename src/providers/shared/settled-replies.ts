@@ -182,7 +182,7 @@ export async function waitForSettledReply(
 
   if (humanCheckWords != null) {
     throw new Error(
-      `${timeoutMessage}. The page shows: ${humanCheckWords}. Run "bridge chrome stop", then ask again with --show and pass the check in the window that opens.`,
+      `${timeoutMessage}. The page shows: ${humanCheckWords}. When no other command is using the bridge Chrome, run "bridge chrome stop", ask again with --show, and pass the check in the ${siteLabel} tab.`,
     );
   }
 

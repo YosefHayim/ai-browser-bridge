@@ -11,8 +11,9 @@ export function getHumanCheckWords(): string | null {
     // Arena
     "Please complete this quick security check",
   ];
+  // A page that has only begun to load has no body yet.
   // biome-ignore lint/performance/useDomNodeTextContent: only the words a person can see count
-  const pageWords = document.body.innerText;
+  const pageWords = document.body?.innerText ?? "";
 
   for (const phrase of humanCheckPhrases) {
     if (pageWords.includes(phrase)) {

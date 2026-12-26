@@ -304,7 +304,7 @@ describe.skipIf(hasChrome == false)("page readers", () => {
           [],
           500,
         ),
-      ).rejects.toThrow(`The page shows: ${site.namedReason}. Run`);
+      ).rejects.toThrow(`The page shows: ${site.namedReason}. When`);
     } finally {
       await page.close();
     }
