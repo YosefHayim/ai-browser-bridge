@@ -166,6 +166,32 @@ describe("an ask-series that saves images", () => {
     );
   });
 
+  test("has saved the answer on disk before it asks for the images", async () => {
+    const progressPath = pickProgressPath(
+      userFolder,
+      join(userFolder, "book.json"),
+    );
+    const savedAnswers: string[] = [];
+
+    vi.mocked(callBackgroundChrome).mockImplementation(async (call) => {
+      const savedProgress = JSON.parse(await readFile(progressPath, "utf8"));
+
+      savedAnswers.push(savedProgress.answerWaitingForImages?.reply);
+
+      return {
+        startedProcess: false,
+        unparsedAnswer: await saveFakeImages(call),
+      };
+    });
+
+    await runBookSeries();
+
+    expect(savedAnswers).toEqual([
+      "answer to draw the cover",
+      "answer to draw page one",
+    ]);
+  });
+
   test("tells the user that the answer is kept and how to go on", async () => {
     isImageSavingBroken = true;
 
