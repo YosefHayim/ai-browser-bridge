@@ -17,6 +17,7 @@ import {
   describe,
   expect,
   test,
+  vi,
 } from "vitest";
 import { listChromeExecutablePaths } from "@/browser/chrome-doctor.ts";
 import { PlaywrightTab } from "@/browser/playwright-tab.ts";
@@ -32,6 +33,11 @@ const chromePath = listChromeExecutablePaths(
   return existsSync(candidate);
 });
 const hasChrome = chromePath != null;
+
+// A busy GitHub machine can need far longer than a Mac to start Chrome.
+const CHROME_START_MILLISECONDS = 60_000;
+
+vi.setConfig({ hookTimeout: 70_000, testTimeout: 30_000 });
 
 const listPage = `
   <nav><a aria-label="Home" href="/new">Home</a></nav>
@@ -80,7 +86,7 @@ function buildDesignPage(pageChoice: string): string {
 // Chrome writes its debugging port into this file once it is ready.
 async function waitForDebugAddress(profileFolder: string): Promise<string> {
   const portFile = join(profileFolder, "DevToolsActivePort");
-  const deadline = Date.now() + 9_000;
+  const deadline = Date.now() + CHROME_START_MILLISECONDS;
 
   while (Date.now() < deadline) {
     if (existsSync(portFile)) {
@@ -219,7 +225,7 @@ describe.skipIf(hasChrome == false)("designs in Chrome", () => {
     const savedPath = await exportAs("pdf", "save('one.pdf')");
 
     expect(savedPath).toBe(join(directory, "one.pdf"));
-  }, 15_000);
+  });
 
   test("an export never replaces a file that is already there", async () => {
     await writeFile(join(directory, "page.html"), "mine");
