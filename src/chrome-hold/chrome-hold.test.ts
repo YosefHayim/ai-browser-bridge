@@ -112,7 +112,7 @@ describe("parseHoldCall", () => {
     );
 
     expect(filing.kind).toBe("projects");
-    expect(filing.action).toEqual({
+    expect(filing).toHaveProperty("action", {
       name: "file",
       title: "Bridge file desk",
       dryRun: true,
@@ -130,8 +130,8 @@ describe("parseHoldCall", () => {
     );
 
     expect(claude.address.provider).toBe("claude");
-    expect(claude.query).toBe("kept");
-    expect(ask.ask?.target.tools).toEqual({
+    expect(claude).toHaveProperty("query", "kept");
+    expect(ask).toHaveProperty("ask.target.tools", {
       search: true,
       image: false,
       research: false,
@@ -158,9 +158,9 @@ describe("parseHoldCall", () => {
       }),
     );
 
-    expect(desk.desk).toEqual({ name: "list-loose" });
-    expect(studio.studio).toEqual({ name: "list-clips" });
-    expect(canvas.designAction).toEqual({
+    expect(desk).toHaveProperty("deskAction", { name: "list-loose" });
+    expect(studio).toHaveProperty("flowAction", { name: "list-clips" });
+    expect(canvas).toHaveProperty("designAction", {
       verb: "create",
       projectName: "Board",
       prompt: "Make a board",
@@ -309,9 +309,12 @@ describe("parseHoldCall retry", () => {
       }),
     );
 
-    expect(retryCall.kind).toBe("retry");
-    expect(retryCall.query).toBe(savedChatId);
-    expect(retryCall.replyTimeoutMs).toBe(60_000);
+    expect(retryCall).toEqual({
+      kind: "retry",
+      address: {},
+      conversationId: savedChatId,
+      replyTimeoutMs: 60_000,
+    });
   });
 
   test("refuses a retry without one whole conversation id", () => {
@@ -347,8 +350,11 @@ describe("parseHoldCall reply-status", () => {
       JSON.stringify({ kind: "reply-status", address: {}, query: savedChatId }),
     );
 
-    expect(waitCall.kind).toBe("reply-status");
-    expect(waitCall.query).toBe(savedChatId);
+    expect(waitCall).toEqual({
+      kind: "reply-status",
+      address: {},
+      conversationId: savedChatId,
+    });
   });
 
   test("refuses a wait without one whole conversation id", () => {
@@ -404,7 +410,10 @@ describe("parseHoldCall dot", () => {
 
     expect(dotCall.kind).toBe("dot");
     expect(dotCall.address).toEqual({ debugPort: 9333, provider: "chatgpt" });
-    expect(dotCall.dot).toEqual({ name: "add", prompt: "Check the mail." });
+    expect(dotCall).toHaveProperty("dot", {
+      name: "add",
+      prompt: "Check the mail.",
+    });
   });
 
   test.each([
@@ -488,7 +497,7 @@ describe("ChromeHold with more than one Chrome", () => {
         hold.runHoldCall({
           kind: "retry",
           address,
-          query: "6a1f0c3e-1b2c-4d5e-8f90-123456789abc",
+          conversationId: "6a1f0c3e-1b2c-4d5e-8f90-123456789abc",
         }),
       ).rejects.toThrow("No open tab shows this conversation.");
     }
@@ -556,13 +565,5 @@ describe("ChromeHold dot calls", () => {
 
     expect(answer).toEqual({ tasks: [] });
     expect(askedActions).toEqual(["list"]);
-  });
-
-  test("refuses a Dot call that has no action", async () => {
-    const hold = new ChromeHold(Object.create(DotQueueRunner.prototype));
-
-    await expect(
-      hold.runHoldCall({ kind: "dot", address: {} }),
-    ).rejects.toThrow("Dot call it could not read");
   });
 });

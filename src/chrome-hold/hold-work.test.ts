@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { HoldCall } from "./hold-call.ts";
+import type { ChromeCall, RetryCall, ThreadCall } from "./hold-call.ts";
 import { runHoldWork } from "./hold-work.ts";
 
 const savedChatId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
@@ -115,10 +115,10 @@ describe("runHoldWork retry", () => {
   test("never clicks a tab on another site whose address ends in the id", async () => {
     const foreignTab = createForeignTab(`https://example.com/c/${savedChatId}`);
     const browser = new OpenTabsChrome([foreignTab.tab]);
-    const retryCall: HoldCall = {
+    const retryCall: RetryCall = {
       kind: "retry",
       address: {},
-      query: savedChatId,
+      conversationId: savedChatId,
     };
 
     await expect(runHoldWork(browser, retryCall, undefined)).rejects.toThrow(
@@ -133,10 +133,10 @@ describe("runHoldWork retry", () => {
       `https://chatgpt.com/c/${savedChatId}?model=auto`,
     );
     const browser = new OpenTabsChrome([foreignTab.tab, chatTab.tab]);
-    const retryCall: HoldCall = {
+    const retryCall: RetryCall = {
       kind: "retry",
       address: {},
-      query: savedChatId,
+      conversationId: savedChatId,
     };
 
     await expect(runHoldWork(browser, retryCall, undefined)).rejects.toThrow(
@@ -158,10 +158,10 @@ describe("runHoldWork retry on a ChatGPT address", () => {
       `https://chatgpt.com/#/c/${savedChatId}`,
     );
     const browser = new OpenTabsChrome([queryTab.tab, hashTab.tab]);
-    const retryCall: HoldCall = {
+    const retryCall: RetryCall = {
       kind: "retry",
       address: {},
-      query: savedChatId,
+      conversationId: savedChatId,
     };
 
     await expect(runHoldWork(browser, retryCall, undefined)).rejects.toThrow(
@@ -178,7 +178,7 @@ describe("runHoldWork thread of an unsaved chat", () => {
       `https://example.com/c/local-chatgpt%3A${savedChatId}`,
     );
     const browser = new OpenTabsChrome([foreignTab.tab]);
-    const threadCall: HoldCall = {
+    const threadCall: ThreadCall = {
       kind: "thread",
       address: {},
       query: unsavedChatId,
@@ -191,6 +191,56 @@ describe("runHoldWork thread of an unsaved chat", () => {
     expect(foreignTab.readFunctionNames).toEqual([]);
     // A thread only reads, so it never brings a tab to the front.
     expect(browser.calledTabMethods).toEqual(["findOpenPage"]);
+  });
+});
+
+describe("runHoldWork on a site that cannot do the work", () => {
+  const claude = { provider: "claude" };
+  const refusedCalls: { call: ChromeCall; refusal: string }[] = [
+    {
+      call: { kind: "retry", address: claude, conversationId: savedChatId },
+      refusal: "Retry stays on ChatGPT.",
+    },
+    {
+      call: {
+        kind: "reply-status",
+        address: claude,
+        conversationId: savedChatId,
+      },
+      refusal: "Wait stays on ChatGPT.",
+    },
+    {
+      call: {
+        kind: "projects",
+        address: claude,
+        action: { name: "list", dryRun: false },
+      },
+      refusal: "Projects stays on ChatGPT.",
+    },
+    {
+      call: {
+        kind: "desk",
+        address: claude,
+        deskAction: { name: "list-loose" },
+      },
+      refusal: "ChatGPT desk stays on ChatGPT.",
+    },
+    {
+      call: {
+        kind: "desk",
+        address: { provider: "gemini" },
+        deskAction: { name: "setup-connector", connectorName: "Drive" },
+        connectorUrl: "https://example.com",
+      },
+      refusal: "Pass --provider claude or --provider grok to add a connector.",
+    },
+  ];
+
+  test.each(refusedCalls)("$refusal", async ({ call, refusal }) => {
+    const browser = new OpenTabsChrome([]);
+
+    await expect(runHoldWork(browser, call)).rejects.toThrow(refusal);
+    expect(browser.calledTabMethods).toEqual([]);
   });
 });
 
@@ -210,7 +260,7 @@ describe("runHoldWork thread by title", () => {
       const visits: string[] = [];
       const siteTab = createListedChatTab(chatAddress, visits);
       const browser = new OpenTabsChrome([siteTab]);
-      const threadCall: HoldCall = {
+      const threadCall: ThreadCall = {
         kind: "thread",
         address: { provider },
         query: "Bridge notes",
@@ -253,19 +303,3 @@ function createListedChatTab(chatAddress: string, visits: string[]): ChromeTab {
     },
   });
 }
-
-describe("runHoldWork dot", () => {
-  test("never runs a Dot queue call as Chrome work", async () => {
-    const browser = new OpenTabsChrome([]);
-    const dotCall: HoldCall = {
-      kind: "dot",
-      address: {},
-      dot: { name: "list" },
-    };
-
-    await expect(runHoldWork(browser, dotCall, undefined)).rejects.toThrow(
-      "The Dot queue answers its own calls.",
-    );
-    expect(browser.calledTabMethods).toEqual([]);
-  });
-});

@@ -33,7 +33,7 @@ test("chat images are saved in the folder the user is in", async () => {
 
   await runDownload(command.flags, command.positionals);
 
-  expect(sendCall.mock.lastCall?.[0].deskWords).toEqual([
+  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("deskWords", [
     "download-files",
     join(currentFolder, "images"),
     "image-1",
@@ -45,7 +45,7 @@ test("images of a named chat are saved in the folder the user is in", async () =
 
   await runDownload(command.flags, command.positionals);
 
-  expect(sendCall.mock.lastCall?.[0].deskWords).toEqual([
+  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("deskWords", [
     "download-conversation-files",
     "chat-1",
     join(currentFolder, "images"),
@@ -57,7 +57,7 @@ test("Flow clips are downloaded to the folder the user is in", async () => {
 
   await runFlowCommand(command.flags, command.positionals);
 
-  expect(sendCall.mock.lastCall?.[0].flowWords).toEqual([
+  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("flowWords", [
     "download",
     join(currentFolder, "clips"),
     "clip-1",
@@ -79,8 +79,13 @@ test("a generated Flow clip uses the start image and folder the user named", asy
 
   const sentCall = sendCall.mock.lastCall?.[0];
 
-  expect(sentCall?.filePaths).toEqual([join(currentFolder, "start.png")]);
-  expect(sentCall?.flowDirectory).toBe(join(currentFolder, "clips"));
+  expect(sentCall).toHaveProperty("filePaths", [
+    join(currentFolder, "start.png"),
+  ]);
+  expect(sentCall).toHaveProperty(
+    "flowDirectory",
+    join(currentFolder, "clips"),
+  );
 });
 
 test("Design files are saved here, and their project paths stay as typed", async () => {
@@ -94,7 +99,7 @@ test("Design files are saved here, and their project paths stay as typed", async
 
   await runDesignCommand(command.flags, command.positionals);
 
-  expect(sendCall.mock.lastCall?.[0].designWords).toEqual([
+  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("designWords", [
     "download-files",
     "project-1",
     join(currentFolder, "board"),
@@ -107,7 +112,7 @@ test("a Design zip is saved in the folder the user is in", async () => {
 
   await runDesignCommand(command.flags, command.positionals);
 
-  expect(sendCall.mock.lastCall?.[0].designWords).toEqual([
+  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("designWords", [
     "download-zip",
     "project-1",
     join(currentFolder, "board"),
@@ -124,7 +129,7 @@ test("deleting a file inside a Design project keeps its project path", async () 
 
   await runDesignCommand(command.flags, command.positionals);
 
-  expect(sendCall.mock.lastCall?.[0].designWords).toEqual([
+  expect(sendCall.mock.lastCall?.[0]).toHaveProperty("designWords", [
     "delete-files",
     "project-1",
     "src/a.txt",

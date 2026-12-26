@@ -1,5 +1,5 @@
 // Runs one Chrome request on the connection the hold already keeps.
-// Ask, search, the live thread, and projects share that connection.
+// Each kind of call has its own function, and all of them share that connection.
 
 import { setTimeout } from "node:timers/promises";
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
@@ -18,7 +18,18 @@ import {
   type ConversationSearchRequest,
   searchConversations,
 } from "@/chat/search-conversations.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type {
+  AskCall,
+  ChatDeskCall,
+  ChromeCall,
+  ConversationsCall,
+  DesignCall,
+  FlowCall,
+  ProjectsCall,
+  ReplyStatusCall,
+  RetryCall,
+  ThreadCall,
+} from "@/chrome-hold/hold-call.ts";
 import { runChatDesk } from "@/providers/chatgpt/chat-desk.ts";
 import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
@@ -45,165 +56,100 @@ import {
   setupGrokConnector,
 } from "@/providers/sites/site-connector.ts";
 
+export interface HoldWorkOptions {
+  // Hears each newer reply while the work is still waiting.
+  listener?: ReplyListener | undefined;
+  // Fires when the command quits, so work that can stop between steps does.
+  pauseSignal?: AbortSignal | undefined;
+  // Lets the next call of this site start before this one ends.
+  passTurn?: () => void;
+}
+
 export async function runHoldWork(
   browser: AttachedChrome,
-  call: HoldCall,
-  listener: ReplyListener | undefined,
-  pauseSignal?: AbortSignal,
-  passTurn?: () => void,
+  call: ChromeCall,
+  options: HoldWorkOptions = {},
 ): Promise<unknown> {
-  if (call.kind == "flow") {
-    if (call.studio == null) {
-      throw new Error("Chrome hold received a Flow action it could not read.");
-    }
-
-    const page = await browser.findOrOpenMatchingPage(flow.homeUrl);
-
-    return await runFlowAction(page, call.studio);
+  switch (call.kind) {
+    case "ask":
+      return await sendAsk(browser, call, options);
+    case "conversations":
+      return await findConversations(browser, call);
+    case "thread":
+      return await readThread(browser, call);
+    case "retry":
+      return await retryOpenConversation(browser, call, options);
+    case "reply-status":
+      return await readReplyStatus(browser, call);
+    case "projects":
+      return await runProjectsCall(browser, call, options);
+    case "desk":
+      return await runChatDeskCall(browser, call);
+    case "flow":
+      return await runFlowCall(browser, call);
+    case "design":
+      return await runDesignCall(browser, call);
   }
+}
 
-  if (call.kind == "design") {
-    if (call.designAction == null) {
-      throw new Error(
-        "Chrome hold received a Design action it could not read.",
-      );
-    }
-
-    const page = await browser.findOrOpenMatchingPage(design.homeUrl);
-
-    return await runDesignAction(page, call.designAction);
-  }
-
-  if (call.kind == "dot") {
-    throw new Error(
-      "The Dot queue answers its own calls. Chrome work never runs one.",
-    );
-  }
-
+async function sendAsk(
+  browser: AttachedChrome,
+  call: AskCall,
+  options: HoldWorkOptions,
+): Promise<unknown> {
   const provider = openNamedSite(call.address.provider);
+  const { prompt, target, limits } = call.ask;
+  const ask = createChatAsk(
+    prompt,
+    limits.conversationId,
+    limits.startNew,
+    limits.timeoutMs,
+    options.listener,
+  );
 
-  if (call.kind == "desk" && call.desk?.name == "setup-connector") {
-    if (provider.id != "claude" && provider.id != "grok") {
-      throw new Error(
-        "Pass --provider claude or --provider grok to add a connector.",
-      );
+  if (provider.id != "chatgpt") {
+    if (limits.detach == true) {
+      throw new Error("--detach stays on ChatGPT.");
     }
 
-    if (call.connectorUrl == null || call.connectorUrl.length == 0) {
-      throw new Error("Pass the connector address.");
-    }
-
-    const page = await browser.findOrOpenPage(provider.homeUrl);
-
-    if (provider.id == "claude") {
-      return await setupClaudeConnector(
-        page,
-        call.desk.connectorName,
-        call.connectorUrl,
-      );
-    }
-
-    return await setupGrokConnector(
-      page,
-      call.desk.connectorName,
-      call.connectorUrl,
-    );
+    return await askSite({ browser, provider }, ask, target);
   }
 
-  if (call.kind == "ask") {
-    if (call.ask == null) {
-      throw new Error("Chrome hold received an ask without its body.");
-    }
+  const askServices = { browser, provider: chatgpt };
 
-    const ask = createChatAsk(
-      call.ask.prompt,
-      call.ask.limits.conversationId,
-      call.ask.limits.startNew,
-      call.ask.limits.timeoutMs,
-      listener,
-    );
-
-    if (provider.id != "chatgpt") {
-      if (call.ask.limits.detach == true) {
-        throw new Error("--detach stays on ChatGPT.");
-      }
-
-      return await askSite({ browser, provider }, ask, call.ask.target);
-    }
-
-    if (call.ask.limits.detach == true) {
-      return await sendDetachedChatGptPrompt(
-        { browser, provider: chatgpt },
-        ask,
-        call.ask.target,
-      );
-    }
-
-    if (call.ask.limits.separateTab == true) {
-      return await askChatGpt(
-        { browser, provider: chatgpt },
-        ask,
-        call.ask.target,
-        passTurn,
-      );
-    }
-
-    return await askChatGpt(
-      { browser, provider: chatgpt },
-      ask,
-      call.ask.target,
-    );
+  if (limits.detach == true) {
+    return await sendDetachedChatGptPrompt(askServices, ask, target);
   }
 
-  if (call.kind == "retry") {
-    if (provider.id != "chatgpt") {
-      throw new Error("Retry stays on ChatGPT.");
-    }
-
-    return await retryOpenConversation(browser, call, listener, pauseSignal);
+  if (limits.separateTab == true) {
+    return await askChatGpt(askServices, ask, target, options.passTurn);
   }
 
-  if (call.kind == "reply-status") {
-    if (provider.id != "chatgpt") {
-      throw new Error("Wait stays on ChatGPT.");
-    }
+  return await askChatGpt(askServices, ask, target);
+}
 
-    const conversationId = call.query;
+async function findConversations(
+  browser: AttachedChrome,
+  call: ConversationsCall,
+): Promise<unknown> {
+  const provider = openNamedSite(call.address.provider);
+  const search: ConversationSearchRequest = {};
 
-    if (conversationId == null) {
-      throw new Error("Chrome hold received a wait without a conversation id.");
-    }
-
-    const replyStatus = await getReplyStatus(browser, conversationId);
-
-    if (replyStatus.kind == "done") {
-      await closeFinishedChatTab(browser, conversationId);
-    }
-
-    return replyStatus;
+  if (call.query != null) {
+    search.query = call.query;
   }
 
-  if (provider.id != "chatgpt" && call.kind == "projects") {
-    throw new Error("Projects stays on ChatGPT.");
-  }
+  return await searchConversations({ browser, provider }, search);
+}
 
-  if (provider.id != "chatgpt" && call.kind == "desk") {
-    throw new Error("ChatGPT desk stays on ChatGPT.");
-  }
-
+async function readThread(
+  browser: AttachedChrome,
+  call: ThreadCall,
+): Promise<PageTurn[]> {
+  const provider = openNamedSite(call.address.provider);
   const page = await browser.findOrOpenPage(provider.homeUrl);
 
-  if (call.kind == "conversations") {
-    const search: ConversationSearchRequest = {};
-
-    if (call.query != null) {
-      search.query = call.query;
-    }
-
-    return await searchConversations({ browser, provider }, search);
-  }
-
-  if (call.kind == "thread" && call.readsSavedCopy == true) {
+  if (call.readsSavedCopy == true) {
     if (provider.id != "chatgpt") {
       throw new Error("thread --last, --markdown, and --out stay on ChatGPT.");
     }
@@ -211,68 +157,17 @@ export async function runHoldWork(
     return await getChatGptThread(browser, page, call.query);
   }
 
-  if (call.kind == "thread") {
-    if (call.query != null) {
-      const conversationId = await findAskedConversationId(
-        provider,
-        page,
-        call.query,
-      );
-
-      await provider.openConversation(page, conversationId, false);
-    }
-
-    return await waitForOpenedThread(provider, page);
-  }
-
-  if (call.kind == "desk") {
-    if (call.desk == null) {
-      throw new Error("Chrome hold received a desk action it could not read.");
-    }
-
-    return await runChatDesk(page, call.desk);
-  }
-
-  if (call.action == null) {
-    throw new Error("Chrome hold received a project action it could not read.");
-  }
-
-  return await runProjectAction(page, call.action, pauseSignal);
-}
-
-// Retry clicks on the page, so it uses only a tab already showing this exact
-// conversation. It never opens one, so a wrong id cannot retry another chat.
-async function retryOpenConversation(
-  browser: AttachedChrome,
-  call: HoldCall,
-  listener: ReplyListener | undefined,
-  pauseSignal: AbortSignal | undefined,
-): Promise<ChatReply> {
-  const conversationId = call.query;
-
-  if (conversationId == null) {
-    throw new Error("Chrome hold received a retry without a conversation id.");
-  }
-
-  const chatTab = await browser.focusOpenPage(
-    function isRetriedConversation(tabUrl) {
-      return isChatGptConversationTab(tabUrl, conversationId);
-    },
-  );
-
-  if (chatTab == null) {
-    throw new Error(
-      "No open tab shows this conversation. Nothing was retried.",
+  if (call.query != null) {
+    const conversationId = await findAskedConversationId(
+      provider,
+      page,
+      call.query,
     );
+
+    await provider.openConversation(page, conversationId, false);
   }
 
-  let replyTimeoutMs = defaultReplyTimeoutMilliseconds;
-
-  if (call.replyTimeoutMs != null) {
-    replyTimeoutMs = call.replyTimeoutMs;
-  }
-
-  return await retryFailedReply(chatTab, replyTimeoutMs, listener, pauseSignal);
+  return await waitForOpenedThread(provider, page);
 }
 
 // ChatGPT has no saved copy of a chat it has not saved yet, so that chat is
@@ -317,4 +212,135 @@ async function waitForOpenedThread(
   }
 
   return turns;
+}
+
+// Retry clicks on the page, so it uses only a tab already showing this exact
+// conversation. It never opens one, so a wrong id cannot retry another chat.
+async function retryOpenConversation(
+  browser: AttachedChrome,
+  call: RetryCall,
+  options: HoldWorkOptions,
+): Promise<ChatReply> {
+  const provider = openNamedSite(call.address.provider);
+
+  if (provider.id != "chatgpt") {
+    throw new Error("Retry stays on ChatGPT.");
+  }
+
+  const chatTab = await browser.focusOpenPage(
+    function isRetriedConversation(tabUrl) {
+      return isChatGptConversationTab(tabUrl, call.conversationId);
+    },
+  );
+
+  if (chatTab == null) {
+    throw new Error(
+      "No open tab shows this conversation. Nothing was retried.",
+    );
+  }
+
+  return await retryFailedReply(
+    chatTab,
+    call.replyTimeoutMs ?? defaultReplyTimeoutMilliseconds,
+    options.listener,
+    options.pauseSignal,
+  );
+}
+
+async function readReplyStatus(
+  browser: AttachedChrome,
+  call: ReplyStatusCall,
+): Promise<unknown> {
+  const provider = openNamedSite(call.address.provider);
+
+  if (provider.id != "chatgpt") {
+    throw new Error("Wait stays on ChatGPT.");
+  }
+
+  const replyStatus = await getReplyStatus(browser, call.conversationId);
+
+  if (replyStatus.kind == "done") {
+    await closeFinishedChatTab(browser, call.conversationId);
+  }
+
+  return replyStatus;
+}
+
+async function runProjectsCall(
+  browser: AttachedChrome,
+  call: ProjectsCall,
+  options: HoldWorkOptions,
+): Promise<unknown> {
+  const provider = openNamedSite(call.address.provider);
+
+  if (provider.id != "chatgpt") {
+    throw new Error("Projects stays on ChatGPT.");
+  }
+
+  const page = await browser.findOrOpenPage(provider.homeUrl);
+
+  return await runProjectAction(page, call.action, options.pauseSignal);
+}
+
+async function runChatDeskCall(
+  browser: AttachedChrome,
+  call: ChatDeskCall,
+): Promise<unknown> {
+  if (call.deskAction.name == "setup-connector") {
+    return await addSiteConnector(browser, call, call.deskAction.connectorName);
+  }
+
+  const provider = openNamedSite(call.address.provider);
+
+  if (provider.id != "chatgpt") {
+    throw new Error("ChatGPT desk stays on ChatGPT.");
+  }
+
+  const page = await browser.findOrOpenPage(provider.homeUrl);
+
+  return await runChatDesk(page, call.deskAction);
+}
+
+async function addSiteConnector(
+  browser: AttachedChrome,
+  call: ChatDeskCall,
+  connectorName: string,
+): Promise<unknown> {
+  const provider = openNamedSite(call.address.provider);
+
+  if (provider.id != "claude" && provider.id != "grok") {
+    throw new Error(
+      "Pass --provider claude or --provider grok to add a connector.",
+    );
+  }
+
+  if (call.connectorUrl == null || call.connectorUrl.length == 0) {
+    throw new Error("Pass the connector address.");
+  }
+
+  const page = await browser.findOrOpenPage(provider.homeUrl);
+
+  if (provider.id == "claude") {
+    return await setupClaudeConnector(page, connectorName, call.connectorUrl);
+  }
+
+  return await setupGrokConnector(page, connectorName, call.connectorUrl);
+}
+
+async function runFlowCall(
+  browser: AttachedChrome,
+  call: FlowCall,
+): Promise<unknown> {
+  const page = await browser.findOrOpenMatchingPage(flow.homeUrl);
+
+  return await runFlowAction(page, call.flowAction);
+}
+
+async function runDesignCall(
+  browser: AttachedChrome,
+  call: DesignCall,
+): Promise<unknown> {
+  const page = await browser.findOrOpenMatchingPage(design.homeUrl);
+
+  return await runDesignAction(page, call.designAction);
 }

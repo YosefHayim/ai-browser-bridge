@@ -3,7 +3,7 @@
 
 import { getReplyStatusThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
-import type { HoldCall } from "@/chrome-hold/hold-call.ts";
+import type { ReplyStatusRequest } from "@/chrome-hold/hold-call.ts";
 import {
   type FinishedReply,
   pickAnswerPath,
@@ -216,7 +216,7 @@ export async function runWait(
   }
 
   const settings = await getSettings(flags);
-  const statusCall: HoldCall = {
+  const statusCall: ReplyStatusRequest = {
     kind: "reply-status",
     address: pickHoldAddress(settings, "chatgpt"),
     query: conversationId,
