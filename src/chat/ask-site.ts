@@ -4,7 +4,6 @@
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
-import { findConversationId } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
 import { pickPathSegment } from "@/providers/shared-page/conversation-url.ts";
 import {
@@ -15,6 +14,7 @@ import {
 import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 import type { AskTarget, ChatAsk, ChatReply } from "./ask-chatgpt.ts";
+import { findAskedConversationId } from "./asked-conversation.ts";
 import { chooseSiteTools } from "./choose-site-tools.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 import { requirePromptOnPage } from "./shown-prompt.ts";
@@ -50,24 +50,15 @@ export async function askSite(
     page = await askServices.browser.findOrOpenPage(homeUrl);
   }
 
-  var conversationId = pickSiteConversationId(
-    askServices.provider.id,
-    askRequest.conversationId,
-  );
+  const askedChat = askRequest.conversationId ?? target?.query;
+  let conversationId: string | undefined;
 
-  if (startNew == false && conversationId == null && target?.query != null) {
-    const fromUrl = pickSiteConversationId(
-      askServices.provider.id,
-      target.query,
+  if (startNew == false && askedChat != null) {
+    conversationId = await findAskedConversationId(
+      askServices.provider,
+      page,
+      askedChat,
     );
-
-    if (fromUrl != null) {
-      conversationId = fromUrl;
-    } else {
-      const listed = await askServices.provider.listConversations(page);
-
-      conversationId = findConversationId(listed, target.query);
-    }
   }
 
   await askServices.provider.openConversation(page, conversationId, startNew);
@@ -80,16 +71,7 @@ export async function askSite(
     );
   }
 
-  const pageConversationId = pickSiteConversationId(
-    askServices.provider.id,
-    page.url(),
-  );
-
-  if (pageConversationId != null) conversationId = pageConversationId;
-
-  const hasOpenConversation = conversationId != null;
-
-  if (hasOpenConversation) {
+  if (startNew == false) {
     const openTurns = await askServices.provider.getThread(page);
 
     refuseRepeatedPrompt(askRequest.prompt, openTurns);
@@ -223,24 +205,6 @@ export function refuseBrowserAskTarget(
   refuseSiteTool(label, id, "search", target.tools.search);
   refuseSiteTool(label, id, "image", target.tools.image);
   refuseSiteTool(label, id, "research", target.tools.research);
-}
-
-function pickSiteConversationId(
-  id: SiteId,
-  pageAddress: string | undefined,
-): string | undefined {
-  const isAddressBlank = pageAddress == null || pageAddress.length == 0;
-
-  if (isAddressBlank) return undefined;
-
-  const conversationId = findSiteConversationId(id, pageAddress);
-
-  if (conversationId != null) return conversationId;
-
-  // Duck.ai keeps the chat on this device. The home address has no id.
-  if (id == "duck") return undefined;
-
-  return pageAddress;
 }
 
 // The chat id in a site's page address, or nothing when the address names no

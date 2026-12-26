@@ -192,6 +192,66 @@ describe("runHoldWork thread of an unsaved chat", () => {
   });
 });
 
+describe("runHoldWork thread by title", () => {
+  test.each([
+    {
+      provider: "claude",
+      chatAddress: `https://claude.ai/chat/${savedChatId}`,
+    },
+    {
+      provider: "chatgpt",
+      chatAddress: `https://chatgpt.com/c/${savedChatId}`,
+    },
+  ])(
+    "opens the $provider chat the title names",
+    async ({ provider, chatAddress }) => {
+      const visits: string[] = [];
+      const siteTab = createListedChatTab(chatAddress, visits);
+      const browser = new OpenTabsChrome([siteTab]);
+      const threadCall: HoldCall = {
+        kind: "thread",
+        address: { provider },
+        query: "Bridge notes",
+      };
+
+      browser.findOrOpenPage = async function openSiteTab() {
+        return siteTab;
+      };
+
+      const turns = await runHoldWork(browser, threadCall, undefined);
+
+      expect(visits).toEqual([chatAddress]);
+      expect(turns).toEqual([{ speaker: "You", text: "Hello" }]);
+    },
+  );
+});
+
+// A site tab whose sidebar lists one chat, "Bridge notes", with one turn in it.
+function createListedChatTab(chatAddress: string, visits: string[]): ChromeTab {
+  return createIdleTab({
+    async goto(address) {
+      visits.push(address);
+    },
+    async count() {
+      return 1;
+    },
+    async evaluate(browserFunction) {
+      switch (browserFunction.name) {
+        case "getSidebarLinks":
+        case "getConversationLinks":
+          return [
+            { id: savedChatId, title: "Bridge notes", href: chatAddress },
+          ] as never;
+        case "getClaudeTurns":
+        case "getPageTurns":
+          return [{ speaker: "You", text: "Hello" }] as never;
+        default:
+          return null as never;
+      }
+    },
+  });
+}
+
 describe("runHoldWork dot", () => {
   test("never runs a Dot queue call as Chrome work", async () => {
     const browser = new OpenTabsChrome([]);

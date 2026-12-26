@@ -4,10 +4,6 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
-  clickListedModel,
-  getListedModelNames,
-} from "@/providers/shared-page/browser-chat.ts";
-import {
   openChatAddress,
   pickPathSegment,
 } from "@/providers/shared-page/conversation-url.ts";
@@ -17,17 +13,19 @@ import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";
 const duckSidebarSelector = "[data-testid='ChatsList'] [role='button']";
+// The sidebar is drawn a moment after the page opens.
+const SIDEBAR_WAIT_MILLISECONDS = 8_000;
 
 export async function listConversations(
   page: ChromeTab,
   query?: string,
 ): Promise<SidebarConversation[]> {
-  const titles = await page.evaluate(getListedModelNames, duckSidebarSelector);
+  const sidebarChats = await getSidebarChats(page);
   const conversations: SidebarConversation[] = [];
   const seenTitles = new Set<string>();
 
-  for (const sidebarTitle of titles) {
-    const conversation = pickDuckConversation(sidebarTitle);
+  for (const sidebarChat of sidebarChats) {
+    const conversation = pickDuckConversation(sidebarChat.title);
 
     if (conversation == null) continue;
     if (seenTitles.has(conversation.id)) continue;
@@ -71,13 +69,8 @@ export async function openConversation(
       return;
     }
 
-    const clicked = await page.evaluate(clickListedModel, {
-      choiceSelector: duckSidebarSelector,
-      choiceName: conversationId,
-    });
-
-    if (clicked == false) throw new Error("Duck.ai chat was not found.");
-
+    await openListedChat(page, conversationId);
+    await waitForDuckTurn(page);
     return;
   }
 
@@ -88,6 +81,89 @@ export async function openConversation(
   if (hasComposer) return;
 
   await openChatAddress(page, NEW_CHAT_URL);
+}
+
+interface SidebarChat {
+  title: string;
+  rowWords: string;
+}
+
+async function getSidebarChats(page: ChromeTab): Promise<SidebarChat[]> {
+  const deadline = Date.now() + SIDEBAR_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    const chatCount = await page.count(duckSidebarSelector);
+
+    if (chatCount > 0) {
+      break;
+    }
+
+    await setTimeout(300);
+  }
+
+  return await page.evaluate(getSidebarChatsInPage, duckSidebarSelector);
+}
+
+async function openListedChat(page: ChromeTab, title: string): Promise<void> {
+  const sidebarChats = await getSidebarChats(page);
+  const namedChat = sidebarChats.find(function hasTitle(sidebarChat) {
+    return collapsePageWords(sidebarChat.title) == title;
+  });
+
+  if (namedChat == null) {
+    throw new Error("Duck.ai chat was not found.");
+  }
+
+  const clicked = await page.evaluate(clickSidebarChat, {
+    chatSelector: duckSidebarSelector,
+    rowWords: namedChat.rowWords,
+  });
+
+  if (clicked == false) {
+    throw new Error("Duck.ai chat was not found.");
+  }
+}
+
+function getSidebarChatsInPage(chatSelector: string): SidebarChat[] {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  const sidebarChats: SidebarChat[] = [];
+  const chatRows = document.querySelectorAll(chatSelector);
+
+  for (const chatRow of chatRows) {
+    const rowWords = chatRow.textContent ?? "";
+    const titleWords = chatRow.children[0]?.textContent ?? "";
+    let title = rowWords;
+
+    // A row with more parts, such as a date, keeps its title in the first one.
+    if (chatRow.children.length > 1 && titleWords.trim().length > 0) {
+      title = titleWords;
+    }
+
+    sidebarChats.push({ title, rowWords });
+  }
+
+  return sidebarChats;
+}
+
+function clickSidebarChat(chat: {
+  chatSelector: string;
+  rowWords: string;
+}): boolean {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  const chatRows = document.querySelectorAll(chat.chatSelector);
+
+  for (const chatRow of chatRows) {
+    if (
+      chatRow.textContent == chat.rowWords &&
+      chatRow instanceof HTMLElement
+    ) {
+      chatRow.click();
+
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function pickDuckConversation(
