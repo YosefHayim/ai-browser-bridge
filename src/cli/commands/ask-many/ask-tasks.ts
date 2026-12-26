@@ -10,6 +10,7 @@ import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import type { DetachedAsk } from "@/chat/detached-ask-chatgpt.ts";
 import { createAskRequest } from "@/cli/commands/ask/request.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import type { AskManyTask } from "./load-tasks.ts";
 
 export interface AskManyAnswer {
@@ -144,7 +145,7 @@ export async function askForAnswer(
       ...createLabelField(task),
       provider: task.provider,
       ok: false,
-      error: getErrorMessage(error),
+      error: getErrorReason(error),
     };
   }
 }
@@ -166,7 +167,7 @@ export async function sendTaskWithoutWaiting(
     return {
       ...createLabelField(task),
       ok: false,
-      error: getErrorMessage(error),
+      error: getErrorReason(error),
     };
   }
 }
@@ -178,12 +179,4 @@ function createLabelField(task: AskManyTask): { label?: string } {
   }
 
   return { label: task.label };
-}
-
-export function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) {
-    return error.message;
-  }
-
-  return String(error);
 }

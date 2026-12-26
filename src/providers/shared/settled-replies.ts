@@ -54,6 +54,14 @@ export async function getSettledReplies(
   return previousReplies;
 }
 
+export interface FailureReading {
+  getInPage: () => string | null;
+  // The message on the page just before the prompt was sent, null when there
+  // was none. Without it, the message is read when the wait begins, and one
+  // that shows right after the click then counts as an older one.
+  shownBeforeSend?: string | null | undefined;
+}
+
 export async function waitForSettledReply(
   page: ChromeTab,
   getInPage: () => string[],
@@ -61,16 +69,22 @@ export async function waitForSettledReply(
   timeoutMs: number,
   listener: ReplyListener | undefined,
   siteLabel: string,
-  getFailureInPage?: () => string | null,
+  failureReading?: FailureReading,
   stopSelectors: readonly string[] = [],
 ): Promise<string> {
   // Let streaming text finish before comparing replies; poll more often while waiting.
   const settleDelayMilliseconds = 300;
   const pollDelayMilliseconds = 250;
   const deadline = Date.now() + timeoutMs;
+  const getFailureInPage = failureReading?.getInPage;
   let announcedReply = "";
   // A failure message already on the page belongs to an older ask.
-  const earlierFailure = await getPageFailure(page, getFailureInPage);
+  let earlierFailure = failureReading?.shownBeforeSend;
+
+  // biome-ignore lint/plugin: null means the page was read and showed no message
+  if (earlierFailure === undefined) {
+    earlierFailure = await getPageFailure(page, getFailureInPage);
+  }
 
   while (Date.now() < deadline) {
     const replies = await getReplySnapshot(page, getInPage);
@@ -157,6 +171,11 @@ export async function waitForSettledReply(
     );
   }
 
+  // The message was there before the wait began, and still no answer came.
+  if (earlierFailure != null) {
+    throw new Error(`${timeoutMessage}. The page shows: ${earlierFailure}`);
+  }
+
   throw new Error(timeoutMessage);
 }
 
@@ -233,7 +252,7 @@ async function isStopButtonShown(
   }
 }
 
-async function getPageFailure(
+export async function getPageFailure(
   page: ChromeTab,
   getFailureInPage: (() => string | null) | undefined,
 ): Promise<string | null> {

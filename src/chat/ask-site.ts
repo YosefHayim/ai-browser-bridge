@@ -158,6 +158,8 @@ export async function askOnOpenPage(
     imagesBefore = await countLargeImages(page);
   }
 
+  const failureBeforeSend = await askServices.provider.getFailure?.(page);
+
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
   let timeoutMs = 300_000;
@@ -186,6 +188,7 @@ export async function askOnOpenPage(
       previousReplies,
       timeoutMs,
       askRequest.listener,
+      failureBeforeSend,
     );
   }
 

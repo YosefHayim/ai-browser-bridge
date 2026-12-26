@@ -2,10 +2,14 @@
 // the site's chat. The tests skip when Chrome is not installed.
 
 import { existsSync } from "node:fs";
-import { type Browser, chromium } from "playwright-core";
+import { type Browser, chromium, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { listChromeExecutablePaths } from "@/browser/chrome-doctor.ts";
 import { PlaywrightTab } from "@/browser/playwright-tab.ts";
+import { askOnOpenPage } from "@/chat/ask-site.ts";
+import { getPageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { getFailedReply } from "@/providers/chatgpt/failed-reply.ts";
+import { rewindLastPrompt } from "@/providers/chatgpt/rewind-last-prompt.ts";
 import {
   listConversations,
   openConversation,
@@ -75,6 +79,24 @@ const nestedReplies = [
   { siteName: "arena", replyHtml: `<div class="prose">${proseReply}</div>` },
 ];
 
+// A message ChatGPT failed to answer. ChatGPT puts "data-thread-reading-passage"
+// on any piece of a message, here on the empty line between two paragraphs.
+const chatGptMessagePage = `
+  <div data-chatgpt-conversation-selection-target="chat">
+    <div data-turn-key="1">
+      <div data-content-search-unit-key="1:0:user">
+        <div data-user-message-bubble="true">
+          <div data-markdown-text-tone="user-message"><p>Sort these</p><span style="display: block; white-space: pre-wrap" data-thread-reading-passage="">\n</span><p>| Part | State |<br>| Names | done |</p></div>
+          <button>Show more</button>
+        </div>
+      </div>
+      <button aria-label="Edit message">Edit</button>
+      <textarea></textarea>
+      <button aria-label="Send">Send</button>
+    </div>
+    <div role="alert">No response from ChatGPT.<button>Retry</button></div>
+  </div>`;
+
 describe.skipIf(hasChrome == false)("page readers", () => {
   let browser: Browser;
 
@@ -122,6 +144,139 @@ describe.skipIf(hasChrome == false)("page readers", () => {
       expect(replies).toEqual(["AGREED"]);
     },
   );
+
+  test("reads the whole ChatGPT message, wherever the reading mark is", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(chatGptMessagePage);
+
+      const turns = await getPageThread(new PlaywrightTab(page));
+
+      expect(turns).toEqual([
+        {
+          speaker: "You",
+          text: "Sort these\n\n| Part | State |\n| Names | done |",
+        },
+        {
+          speaker: "ChatGPT",
+          text: "",
+          status: "failed",
+          error: "No response from ChatGPT.",
+        },
+      ]);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a failed ChatGPT reply names the whole message it failed to answer", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(chatGptMessagePage);
+
+      const failedReply = await getFailedReply(new PlaywrightTab(page), false);
+
+      expect(failedReply?.prompt).toBe(
+        "Sort these | Part | State | | Names | done |",
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("rewind sends the whole ChatGPT message again", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(chatGptMessagePage);
+      await rewindLastPrompt(new PlaywrightTab(page));
+
+      expect(await page.locator("textarea").inputValue()).toBe(
+        "Sort these | Part | State | | Names | done |",
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
+  const limitNotice =
+    "You've reached your free search limit. Your access will reset in a few hours.";
+  const limitNoticeHtml = `
+    <div role="alert">
+      <div>You've reached your free search limit</div>
+      <div>Your access will reset in a few hours.</div>
+      <button>Upgrade</button>
+    </div>`;
+
+  const perplexityComposerHtml = `
+    <textarea aria-label="Ask anything…"></textarea>
+    <button aria-label="Submit">Submit</button>
+    <main></main>`;
+
+  async function askPerplexity(page: Page): Promise<string> {
+    const { reply } = await askOnOpenPage(
+      { page: new PlaywrightTab(page), provider: getSiteByName("perplexity") },
+      { prompt: "Name a harbor", timeoutMs: 3_000 },
+    );
+
+    return reply;
+  }
+
+  // The notice shows right on the click, before bridge starts to wait.
+  const noticeOnSubmitHtml = perplexityComposerHtml.replace(
+    'aria-label="Submit"',
+    `aria-label="Submit" onclick="document.querySelector('[role=alert]').hidden = false"`,
+  );
+  const hiddenNoticeHtml = limitNoticeHtml.replace(
+    'role="alert"',
+    'role="alert" hidden',
+  );
+  const answerAfterSubmitHtml = perplexityComposerHtml.replace(
+    'aria-label="Submit"',
+    `aria-label="Submit" onclick="setTimeout(() => { document.querySelector('main').innerHTML = '<div class=prose>Haifa</div>' }, 800)"`,
+  );
+
+  test("stops at once when Perplexity says the free limit is reached", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(noticeOnSubmitHtml + hiddenNoticeHtml);
+
+      await expect(askPerplexity(page)).rejects.toThrow(
+        `Perplexity failed: ${limitNotice}`,
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a limit notice from an earlier ask does not refuse a new answer", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(answerAfterSubmitHtml + limitNoticeHtml);
+
+      expect(await askPerplexity(page)).toBe("Haifa");
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a timeout names the limit notice that was there before the ask", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(perplexityComposerHtml + limitNoticeHtml);
+
+      await expect(askPerplexity(page)).rejects.toThrow(
+        `The page shows: ${limitNotice}`,
+      );
+    } finally {
+      await page.close();
+    }
+  });
 
   test("lists whole Duck.ai titles and opens the chat a title names", async () => {
     const page = await browser.newPage();

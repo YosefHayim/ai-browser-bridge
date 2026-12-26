@@ -46,6 +46,8 @@ import {
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
 import {
+  type FailureReading,
+  getPageFailure,
   getSettledReplies,
   waitForSettledReply,
 } from "@/providers/shared/settled-replies.ts";
@@ -329,7 +331,17 @@ export class BrowserChat implements ChatSite {
     previousReplies: readonly string[],
     timeoutMs: number,
     listener?: ReplyListener,
+    failureBeforeSend?: string | null,
   ): Promise<string> {
+    let failureReading: FailureReading | undefined;
+
+    if (this.reading.failure != null) {
+      failureReading = {
+        getInPage: this.reading.failure,
+        shownBeforeSend: failureBeforeSend,
+      };
+    }
+
     return waitForSettledReply(
       page,
       this.reading.replies,
@@ -337,9 +349,13 @@ export class BrowserChat implements ChatSite {
       timeoutMs,
       listener,
       this.label,
-      undefined,
+      failureReading,
       this.composer.stopSelectors,
     );
+  }
+
+  getFailure(page: ChromeTab): Promise<string | null> {
+    return getPageFailure(page, this.reading.failure);
   }
 
   async getThread(page: ChromeTab): Promise<PageTurn[]> {

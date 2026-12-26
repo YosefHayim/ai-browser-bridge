@@ -43,6 +43,7 @@ export class PlaywrightChromeController implements AttachedChrome {
   private lastPage: Page | undefined;
   // One bridge tab per site, so a new tab for one site keeps another site's tab open.
   private readonly bridgePages = new Map<string, Page>();
+  private lastTabOpening: Promise<unknown> = Promise.resolve();
 
   private constructor(browser: Browser, signedInProfile: BrowserContext) {
     this.browser = browser;
@@ -213,7 +214,21 @@ export class PlaywrightChromeController implements AttachedChrome {
       return reusedTab;
     }
 
-    return await openTab(this.browser, this.signedInProfile);
+    return await this.openTabInTurn();
+  }
+
+  // Chrome tells that a tab opened, but not for which ask. When several asks
+  // open tabs at once, each one waits for the tab before it, so no two asks
+  // take the same tab.
+  private async openTabInTurn(): Promise<Page> {
+    const tabOpening = openTabAfter(this.lastTabOpening, {
+      browser: this.browser,
+      signedInProfile: this.signedInProfile,
+    });
+
+    this.lastTabOpening = tabOpening;
+
+    return await tabOpening;
   }
 
   onDisconnected(listener: () => void): void {
@@ -226,27 +241,47 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 }
 
+interface OpenChrome {
+  browser: Browser;
+  signedInProfile: BrowserContext;
+}
+
+async function openTabAfter(
+  previousOpening: Promise<unknown>,
+  openChrome: OpenChrome,
+): Promise<Page> {
+  // A tab that failed to open belongs to another ask, so this one still opens.
+  await Promise.allSettled([previousOpening]);
+
+  return await openTab(openChrome);
+}
+
 // A plain new tab makes Chrome the front app on macOS. A background window
 // does not, and its only tab stays the shown one, so the site keeps replying.
-async function openTab(
-  browser: Browser,
-  signedInProfile: BrowserContext,
-): Promise<Page> {
+async function openTab({
+  browser,
+  signedInProfile,
+}: OpenChrome): Promise<Page> {
   if (isBridgeChromeShown()) {
     return await signedInProfile.newPage();
   }
 
   const browserSession = await browser.newBrowserCDPSession();
-  const openedPage = signedInProfile.waitForEvent("page");
 
-  await browserSession.send("Target.createTarget", {
-    url: "about:blank",
-    newWindow: true,
-    background: true,
-  });
+  // Waiting for both together also ends the wait for a Chrome that never
+  // answers, so the asks behind this one can go on.
+  const [openedPage] = await Promise.all([
+    signedInProfile.waitForEvent("page"),
+    browserSession.send("Target.createTarget", {
+      url: "about:blank",
+      newWindow: true,
+      background: true,
+    }),
+  ]);
+
   await browserSession.detach();
 
-  return await openedPage;
+  return openedPage;
 }
 
 function isHomeAddress(tabUrl: string, homeUrl: string): boolean {

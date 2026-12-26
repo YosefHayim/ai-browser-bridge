@@ -23,7 +23,7 @@ import {
   openBridgeChrome,
 } from "@/browser/bridge-chrome.ts";
 import { defaultDotTaskTimeoutMilliseconds } from "@/chat/dot/run-task.ts";
-import { openDotSession } from "@/chat/dot/session.ts";
+import { type DotSession, openDotSession } from "@/chat/dot/session.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
 import { getSiteByName } from "@/providers/sites/site-by-name.ts";
@@ -77,33 +77,47 @@ export class BackgroundChrome {
     }
   }
 
-  // The queue sends one task at a time. Its typing takes the ChatGPT lane for
-  // that short step only, and the long wait for Dot holds no lane.
+  // The queue sends one task at a time. Opening Dot's tab and typing take the
+  // ChatGPT lane for those short steps only. The long wait for Dot holds no lane.
   private createDotQueue(): DotQueueRunner {
     const backgroundChrome = this;
-
-    async function sendInChatGptLane(
-      sendWork: () => Promise<void>,
-    ): Promise<void> {
-      const turn = await backgroundChrome.siteLanes.takeTurn("chatgpt", false);
-
-      try {
-        await sendWork();
-      } finally {
-        turn.finish();
-      }
-    }
 
     return new DotQueueRunner(getDotQueueFolder(), {
       clock: realReplyClock,
       timeoutMs: defaultDotTaskTimeoutMilliseconds,
       choosePacingMilliseconds: chooseDotPacingMilliseconds,
       async openSession(address) {
-        const browser = await backgroundChrome.openBrowser(address);
-
-        return await openDotSession(browser, sendInChatGptLane, realReplyClock);
+        return await backgroundChrome.openDotTab(address);
       },
     });
+  }
+
+  // Dot's tab starts on ChatGPT's home page, where an ask could take it. So it
+  // opens while no ask to ChatGPT is choosing a tab.
+  async openDotTab(address: ChromeAddress): Promise<DotSession> {
+    const siteLanes = this.siteLanes;
+
+    async function sendInChatGptLane(
+      sendWork: () => Promise<void>,
+    ): Promise<void> {
+      const sendTurn = await siteLanes.takeTurn("chatgpt", false);
+
+      try {
+        await sendWork();
+      } finally {
+        sendTurn.finish();
+      }
+    }
+
+    const openTurn = await siteLanes.takeTurn("chatgpt", false);
+
+    try {
+      const browser = await this.openBrowser(address);
+
+      return await openDotSession(browser, sendInChatGptLane, realReplyClock);
+    } finally {
+      openTurn.finish();
+    }
   }
 
   // Calls for one Chrome that arrive together share one connect, so it opens once.
