@@ -18,7 +18,7 @@ import {
   sendSocketAnswer,
 } from "@/background-chrome/socket-line.ts";
 import { getSocketLocation } from "@/background-chrome/socket-location.ts";
-import { pickTaskError } from "@/chat/dot-task.ts";
+import { pickTaskError } from "@/chat/dot/turn-end.ts";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 
 // An ask with its prompt and file paths fits well inside this.

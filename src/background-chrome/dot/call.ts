@@ -7,8 +7,8 @@ import {
   type DotTaskStatus,
   dotTaskIdPattern,
   dotTaskStatusNames,
-} from "@/background-chrome/dot/queue.ts";
-import type { DotAnswer } from "@/chat/dot-answer.ts";
+} from "@/background-chrome/dot/task.ts";
+import type { DotAnswer } from "@/chat/dot/answer.ts";
 import { pickOwnField } from "@/common/own-field.ts";
 
 export type DotQueueAction =
