@@ -11,6 +11,7 @@ import {
   defaultReplyTimeoutMilliseconds,
 } from "@/chat/ask-chatgpt.ts";
 import { askSite } from "@/chat/ask-site.ts";
+import { findAskedConversationId } from "@/chat/asked-conversation.ts";
 import { sendDetachedChatGptPrompt } from "@/chat/detached-ask-chatgpt.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
@@ -206,7 +207,13 @@ export async function runHoldWork(
 
   if (call.kind == "thread") {
     if (call.query != null) {
-      await provider.openConversation(page, call.query, false);
+      const conversationId = await findAskedConversationId(
+        provider,
+        page,
+        call.query,
+      );
+
+      await provider.openConversation(page, conversationId, false);
     }
 
     return await waitForOpenedThread(provider, page);

@@ -3,10 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import {
-  clickListedModel,
-  getListedModelNames,
-} from "@/providers/shared-page/browser-chat.ts";
+import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   openChatAddress,
   pickPathSegment,
@@ -14,20 +11,23 @@ import {
 import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
 import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
+import { getPageThread } from "./duck-page-thread.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";
 const duckSidebarSelector = "[data-testid='ChatsList'] [role='button']";
+// The sidebar is drawn a moment after the page opens.
+const SIDEBAR_WAIT_MILLISECONDS = 8_000;
 
 export async function listConversations(
   page: ChromeTab,
   query?: string,
 ): Promise<SidebarConversation[]> {
-  const titles = await page.evaluate(getListedModelNames, duckSidebarSelector);
+  const sidebarChats = await getSidebarChats(page);
   const conversations: SidebarConversation[] = [];
   const seenTitles = new Set<string>();
 
-  for (const sidebarTitle of titles) {
-    const conversation = pickDuckConversation(sidebarTitle);
+  for (const sidebarChat of sidebarChats) {
+    const conversation = pickDuckConversation(sidebarChat.title);
 
     if (conversation == null) continue;
     if (seenTitles.has(conversation.id)) continue;
@@ -71,13 +71,10 @@ export async function openConversation(
       return;
     }
 
-    const clicked = await page.evaluate(clickListedModel, {
-      choiceSelector: duckSidebarSelector,
-      choiceName: conversationId,
-    });
+    const earlierTurns = await getPageThread(page);
 
-    if (clicked == false) throw new Error("Duck.ai chat was not found.");
-
+    await openListedChat(page, conversationId);
+    await waitForListedChat(page, conversationId, earlierTurns);
     return;
   }
 
@@ -88,6 +85,120 @@ export async function openConversation(
   if (hasComposer) return;
 
   await openChatAddress(page, NEW_CHAT_URL);
+}
+
+interface SidebarChat {
+  title: string;
+  rowWords: string;
+}
+
+async function getSidebarChats(page: ChromeTab): Promise<SidebarChat[]> {
+  const deadline = Date.now() + SIDEBAR_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    const chatCount = await page.count(duckSidebarSelector);
+
+    if (chatCount > 0) {
+      break;
+    }
+
+    await setTimeout(300);
+  }
+
+  return await page.evaluate(getSidebarChatsInPage, duckSidebarSelector);
+}
+
+async function openListedChat(page: ChromeTab, title: string): Promise<void> {
+  const sidebarChats = await getSidebarChats(page);
+  const namedChats = sidebarChats.filter(function hasTitle(sidebarChat) {
+    return collapsePageWords(sidebarChat.title) == title;
+  });
+  const namedChat = namedChats[0];
+
+  if (namedChat == null) {
+    throw new Error("Duck.ai chat was not found.");
+  }
+
+  if (namedChats.length > 1) {
+    throw new Error(
+      `${namedChats.length} Duck.ai chats have this title. Rename one of them, or pass the chat's address.`,
+    );
+  }
+
+  const clicked = await page.evaluate(clickSidebarChat, {
+    chatSelector: duckSidebarSelector,
+    rowWords: namedChat.rowWords,
+  });
+
+  if (clicked == false) {
+    throw new Error("Duck.ai chat was not found.");
+  }
+}
+
+// The chat that was open stays on the page for a moment after the click. The
+// named chat is there once the turns change, or when its title, which is its
+// first prompt, was already the one shown.
+async function waitForListedChat(
+  page: ChromeTab,
+  title: string,
+  earlierTurns: readonly PageTurn[],
+): Promise<void> {
+  const deadline = Date.now() + 8_000;
+
+  while (Date.now() < deadline) {
+    const shownTurns = await getPageThread(page);
+    const firstPrompt = collapsePageWords(shownTurns[0]?.text ?? "");
+    const hasChanged =
+      JSON.stringify(shownTurns) != JSON.stringify(earlierTurns);
+
+    if (shownTurns.length > 0 && (hasChanged || firstPrompt == title)) {
+      return;
+    }
+
+    await setTimeout(300);
+  }
+}
+
+function getSidebarChatsInPage(chatSelector: string): SidebarChat[] {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  const sidebarChats: SidebarChat[] = [];
+  const chatRows = document.querySelectorAll(chatSelector);
+
+  for (const chatRow of chatRows) {
+    const rowWords = chatRow.textContent ?? "";
+    const titleWords = chatRow.children[0]?.textContent ?? "";
+    let title = rowWords;
+
+    // A row with more parts, such as a date, keeps its title in the first one.
+    if (chatRow.children.length > 1 && titleWords.trim().length > 0) {
+      title = titleWords;
+    }
+
+    sidebarChats.push({ title, rowWords });
+  }
+
+  return sidebarChats;
+}
+
+function clickSidebarChat(chat: {
+  chatSelector: string;
+  rowWords: string;
+}): boolean {
+  // Playwright serializes this function into the page, so it stays self-contained.
+  const chatRows = document.querySelectorAll(chat.chatSelector);
+
+  for (const chatRow of chatRows) {
+    if (
+      chatRow.textContent == chat.rowWords &&
+      chatRow instanceof HTMLElement
+    ) {
+      chatRow.click();
+
+      return true;
+    }
+  }
+
+  return false;
 }
 
 export function pickDuckConversation(

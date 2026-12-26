@@ -2,15 +2,6 @@ import { describe, expect, test } from "vitest";
 import { createIdleTab, createPageFramesTab } from "@/browser/idle-tab.ts";
 import { claude } from "./claude.ts";
 
-describe("getReplies", () => {
-  test("keeps one copy of the assistant text", async () => {
-    const page = createPageFramesTab([["ready", "ready"]]);
-    const replies = await claude.getReplies(page);
-
-    expect(replies).toEqual(["ready"]);
-  });
-});
-
 describe("waitForReply", () => {
   test("returns the reply after it stops growing", async () => {
     const page = createPageFramesTab([

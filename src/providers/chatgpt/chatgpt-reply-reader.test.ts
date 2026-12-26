@@ -1,11 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ReplyListener } from "@/chat/reply-listener.ts";
 import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
-import {
-  getReplies,
-  getSettledReplies,
-  waitForReply,
-} from "./chatgpt-reply-reader.ts";
+import { getSettledReplies, waitForReply } from "./chatgpt-reply-reader.ts";
 
 class HeardReplies extends ReplyListener {
   readonly replies: string[] = [];
@@ -15,19 +11,15 @@ class HeardReplies extends ReplyListener {
   }
 }
 
-describe("getReplies", () => {
-  test("removes duplicate nested nodes", async () => {
-    const page = createPageFramesTab([
-      ["first reply", "first reply", "second reply"],
-    ]);
-
-    const replies = await getReplies(page);
-
-    expect(replies).toEqual(["first reply", "second reply"]);
-  });
-});
-
 describe("waitForReply", () => {
+  test("returns a new reply that says the same as the one before it", async () => {
+    const page = createPageFramesTab([["AGREED", "AGREED"]]);
+
+    const reply = await waitForReply(page, ["AGREED"], 3_000);
+
+    expect(reply).toBe("AGREED");
+  });
+
   test("reports the reply as it grows and returns the settled text", async () => {
     const page = createPageFramesTab([
       ["older"],

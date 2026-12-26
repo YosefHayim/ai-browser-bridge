@@ -13,13 +13,6 @@ import { refuseFailedReply } from "./failed-reply.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
-export async function getReplies(page: ChromeTab): Promise<string[]> {
-  const replies = await getAnswerWordsFromPage(page, getAssistantReplies);
-  const uniqueReplies = new Set(replies.map(tidyAnswerWords));
-
-  return [...uniqueReplies];
-}
-
 export async function getSettledReplies(page: ChromeTab): Promise<string[]> {
   // Older turns can finish drawing after the page opens.
   // Wait until the same list appears twice, so those turns are not a new reply.
@@ -168,7 +161,9 @@ export async function getReplySnapshot(
   page: ChromeTab,
 ): Promise<string[] | undefined> {
   try {
-    return await getReplies(page);
+    const replies = await getAnswerWordsFromPage(page, getAssistantReplies);
+
+    return replies.map(tidyAnswerWords);
   } catch (error) {
     if (isNavigationError(error) == false) throw error;
 
@@ -232,21 +227,25 @@ function getAssistantReplies(): string[] {
   const replies: string[] = [];
   // The turn wrapper includes the screen-reader label. Its text is "ChatGPT said: pong".
   // The message node is only the reply, for example "pong".
-  let answerNodes = Array.from(
-    document.querySelectorAll('[data-markdown-text-style="assistant-message"]'),
-  );
+  let answerSelector = '[data-markdown-text-style="assistant-message"]';
+  let answerNodes = document.querySelectorAll(answerSelector);
 
-  const hasNoAnswerNode = answerNodes.length == 0;
-
-  if (hasNoAnswerNode) {
-    answerNodes = Array.from(
-      document.querySelectorAll(
-        '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
-      ),
-    );
+  if (answerNodes.length == 0) {
+    answerSelector =
+      '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]';
+    answerNodes = document.querySelectorAll(answerSelector);
   }
 
   for (const answerNode of answerNodes) {
+    // The turn wrapper holds the message node, so counting both would count
+    // one reply twice.
+    const hasAnswerNodeInside =
+      answerNode.querySelector(answerSelector) != null;
+
+    if (hasAnswerNodeInside) {
+      continue;
+    }
+
     const reply = window.bridgeReadAnswerWords(answerNode);
     const isReplyEmpty = reply.length == 0;
 
