@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { pickSiteId } from "./chat-site.ts";
 import { getSiteByName, requireChatGptCommand } from "./site-by-name.ts";
 
-describe("openNamedSite", () => {
+describe("getSiteByName", () => {
   test("keeps ChatGPT when the name is omitted", () => {
     expect(getSiteByName(undefined).id).toBe("chatgpt");
     expect(getSiteByName(undefined).label).toBe("Chatgpt");

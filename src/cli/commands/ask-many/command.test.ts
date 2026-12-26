@@ -110,7 +110,7 @@ describe("askForAnswer", () => {
   });
 });
 
-describe("sendForAnswer", () => {
+describe("sendTaskWithoutWaiting", () => {
   test("prints the label, conversation and url of a sent task", async () => {
     const task = createAskManyTask("hello");
 

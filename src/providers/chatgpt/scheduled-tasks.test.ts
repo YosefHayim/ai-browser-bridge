@@ -41,7 +41,7 @@ describe("listScheduledTasks", () => {
   });
 });
 
-describe("createScheduledTask", () => {
+describe("askChatGptToScheduleTask", () => {
   test("sends a setup prompt that names the task", async () => {
     const filled: string[] = [];
     const clicked: string[][] = [];
