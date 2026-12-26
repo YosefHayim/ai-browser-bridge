@@ -1,94 +1,22 @@
-// Picks a Google Flow studio operation from command words and runs it.
-// Clip, project, and ingredient work goes through the shared Flow studio.
+// Reads command words into a Flow studio operation, or says what is missing.
 
-import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { flow } from "./flow.ts";
-
-interface FlowClipList {
-  name: "list-clips";
-}
-
-interface FlowProjectList {
-  name: "list-projects";
-}
-
-interface FlowClipGenerate {
-  name: "generate";
-  prompt: string;
-  startImagePath: string;
-  directory?: string;
-}
-
-interface FlowModelChoice {
-  name: "choose-model";
-  modelName: string;
-}
-
-interface FlowClipDownload {
-  name: "download";
-  directory: string;
-  clipId?: string;
-}
-
-interface FlowClipRename {
-  name: "rename-clip";
-  clipId: string;
-  nextName: string;
-}
-
-interface FlowClipDelete {
-  name: "delete-clip";
-  clipId: string;
-}
-
-interface FlowClipExtend {
-  name: "extend";
-  clipId: string;
-  prompt: string;
-}
-
-interface FlowClipReuse {
-  name: "reuse";
-  clipId: string;
-}
-
-interface FlowProjectRename {
-  name: "rename-project";
-  nextName: string;
-}
-
-interface FlowProjectDelete {
-  name: "delete-project";
-}
-
-interface FlowIngredientList {
-  name: "list-ingredients";
-}
-
-interface FlowIngredientRemove {
-  name: "remove-ingredient";
-  ingredientId: string;
-}
-
-interface FlowIngredientClear {
-  name: "clear-ingredients";
-}
-
-export type FlowAction =
-  | FlowClipList
-  | FlowProjectList
-  | FlowClipGenerate
-  | FlowModelChoice
-  | FlowClipDownload
-  | FlowClipRename
-  | FlowClipDelete
-  | FlowClipExtend
-  | FlowClipReuse
-  | FlowProjectRename
-  | FlowProjectDelete
-  | FlowIngredientList
-  | FlowIngredientRemove
-  | FlowIngredientClear;
+import type {
+  FlowAction,
+  FlowClipDelete,
+  FlowClipDownload,
+  FlowClipExtend,
+  FlowClipGenerate,
+  FlowClipList,
+  FlowClipRename,
+  FlowClipReuse,
+  FlowIngredientClear,
+  FlowIngredientList,
+  FlowIngredientRemove,
+  FlowModelChoice,
+  FlowProjectDelete,
+  FlowProjectList,
+  FlowProjectRename,
+} from "./action.ts";
 
 export function pickFlowAction(
   positionals: readonly string[],
@@ -131,67 +59,6 @@ export function pickFlowAction(
         "Use list-clips, list-projects, generate, choose-model, download, rename-clip, delete-clip, extend, reuse, rename-project, delete-project, list-ingredients, remove-ingredient, or clear-ingredients.",
       );
   }
-}
-
-export async function runFlowAction(page: ChromeTab, action: FlowAction) {
-  switch (action.name) {
-    case "list-clips":
-      return await flow.listClips(page);
-    case "list-projects":
-      return await flow.listProjects(page);
-    case "generate": {
-      const clip = await flow.generateClip(
-        page,
-        action.prompt,
-        action.startImagePath,
-      );
-      const directory = action.directory;
-
-      if (directory == null || directory.length == 0) {
-        return clip;
-      }
-
-      const written = await flow.downloadClips(page, directory, clip.id);
-
-      return { clip, written };
-    }
-    case "choose-model":
-      return await flow.chooseModel(page, action.modelName);
-    case "download":
-      return await runFlowDownload(page, action);
-    case "rename-clip":
-      return await flow.renameClip(page, action.clipId, action.nextName);
-    case "delete-clip":
-      return await flow.deleteClip(page, action.clipId);
-    case "extend":
-      return await flow.extendClip(page, action.clipId, action.prompt);
-    case "reuse":
-      return await flow.reuseClip(page, action.clipId);
-    case "rename-project":
-      return await flow.renameProject(page, action.nextName);
-    case "delete-project":
-      return await flow.deleteProject(page);
-    case "list-ingredients":
-      return await flow.listIngredients(page);
-    case "remove-ingredient":
-      return await flow.removeIngredient(page, action.ingredientId);
-    case "clear-ingredients":
-      return await flow.clearIngredients(page);
-  }
-}
-
-function runFlowDownload(
-  page: ChromeTab,
-  download: FlowClipDownload,
-): Promise<string[]> {
-  const clipId = download.clipId;
-  const hasClipId = clipId != null;
-
-  if (hasClipId) {
-    return flow.downloadClips(page, download.directory, clipId);
-  }
-
-  return flow.downloadClips(page, download.directory);
 }
 
 // A blank word is rejected so a prompt or name cannot hide an empty piece.
