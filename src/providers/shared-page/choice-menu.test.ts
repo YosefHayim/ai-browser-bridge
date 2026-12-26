@@ -73,6 +73,29 @@ describe("chooseModel", () => {
     );
   });
 
+  test("refuses a model the account cannot use, without clicking it", async () => {
+    const pageReads: string[] = [];
+    const page = createIdleTab({
+      async clickFirst() {
+        return true;
+      },
+      async evaluate(browserFunction) {
+        pageReads.push(browserFunction.name);
+
+        if (browserFunction.name == "getListedModelNames") {
+          return ["Opus", "Sonnet (locked)"] as never;
+        }
+
+        return true as never;
+      },
+    });
+
+    await expect(claude.chooseModel(page, "sonnet")).rejects.toThrow(
+      "Sonnet is locked on this Claude account.",
+    );
+    expect(pageReads).not.toContain("clickListedModel");
+  });
+
   test("opens Duck with its model button", async () => {
     const opened: string[][] = [];
     const listedSelectors: string[] = [];
