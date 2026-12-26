@@ -9,7 +9,7 @@ import {
   openProjectMenu,
   submitFlowRename,
 } from "./controls.ts";
-import { FLOW_HOME_URL, pickProjectId } from "./media-address.ts";
+import { FLOW_HOME_URL, parseProjectId } from "./media-address.ts";
 
 export const FLOW_LIBRARY_WAIT_MILLISECONDS = 8_000;
 
@@ -99,7 +99,7 @@ export async function listProjects(page: ChromeTab): Promise<FlowProject[]> {
   const seenIds = new Set<string>();
 
   for (const projectLink of projectLinks) {
-    const projectId = pickProjectId(projectLink.href);
+    const projectId = parseProjectId(projectLink.href);
     const isDuplicate = seenIds.has(projectId);
     const isSkipped = projectId.length == 0 || isDuplicate;
 

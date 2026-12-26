@@ -33,7 +33,7 @@ import {
 } from "@/providers/chatgpt/projects/action.ts";
 import type { DesignTurn } from "@/providers/design/action.ts";
 import { pickDesignAction } from "@/providers/design/parse-action.ts";
-import { pickFlowAction } from "@/providers/flow/parse-action.ts";
+import { parseFlowAction } from "@/providers/flow/parse-action.ts";
 
 export function parseBackgroundChromeCall(
   callLine: string,
@@ -120,7 +120,7 @@ export function parseBackgroundChromeCall(
     return {
       kind: "flow",
       address,
-      flowAction: pickFlowAction(
+      flowAction: parseFlowAction(
         pickWordList(callFields, "flowWords"),
         pickFilePaths(callFields),
         pickOptionalString(callFields, "flowDirectory"),

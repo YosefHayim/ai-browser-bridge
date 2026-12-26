@@ -13,7 +13,7 @@ import {
   uploadPollMilliseconds,
   uploadReadyMilliseconds,
 } from "./controls.ts";
-import { pickClipId } from "./media-address.ts";
+import { parseClipId } from "./media-address.ts";
 import { waitForFreshClip } from "./wait-for-clip.ts";
 
 export function isFlowPromptShown(): boolean {
@@ -249,7 +249,7 @@ export async function generateFromPromptBox(
 
   if (knownUrls != null) {
     for (const knownUrl of knownUrls) {
-      const knownId = pickClipId(knownUrl);
+      const knownId = parseClipId(knownUrl);
 
       if (knownId.length == 0) {
         continue;

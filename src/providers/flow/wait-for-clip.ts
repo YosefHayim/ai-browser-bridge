@@ -3,7 +3,7 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { FlowClip } from "./clips.ts";
-import { createClipUrl, pickClipId } from "./media-address.ts";
+import { createClipUrl, parseClipId } from "./media-address.ts";
 
 const generationPollMilliseconds = 5_000;
 const generationTimeoutMilliseconds = 600_000;
@@ -29,7 +29,7 @@ export async function waitForFreshClip(
 
   while (Date.now() - startedAt <= generationTimeoutMilliseconds) {
     const mediaUrl = await page.evaluate(getTopClipUrl);
-    const topId = pickClipId(mediaUrl);
+    const topId = parseClipId(mediaUrl);
 
     isKnown = false;
 

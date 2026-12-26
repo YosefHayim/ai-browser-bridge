@@ -10,7 +10,7 @@ import {
   openClipMenu,
   submitFlowRename,
 } from "./controls.ts";
-import { clipAddress, createClipUrl, pickClipId } from "./media-address.ts";
+import { clipAddress, createClipUrl, parseClipId } from "./media-address.ts";
 import {
   FLOW_LIBRARY_WAIT_MILLISECONDS,
   openFirstProject,
@@ -69,7 +69,7 @@ export async function listClips(page: ChromeTab): Promise<FlowClip[]> {
   let mediaIndex = 0;
 
   for (const mediaUrl of mediaUrls) {
-    const clipId = pickClipId(mediaUrl);
+    const clipId = parseClipId(mediaUrl);
     const isDuplicate = seenIds.has(clipId);
     const isSkipped = clipId.length == 0 || isDuplicate;
 

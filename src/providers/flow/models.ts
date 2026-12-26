@@ -69,7 +69,7 @@ async function listShownModelChoices(
 
   while (true) {
     const labels = await page.evaluate(listFlowModelLabels);
-    const choices = pickFlowModelLabels(labels);
+    const choices = parseFlowModelLabels(labels);
     const hasChoices = choices.length > 0;
 
     if (hasChoices) {
@@ -88,7 +88,7 @@ async function listShownModelChoices(
   }
 }
 
-function pickFlowModelLabels(labels: unknown): string[] {
+function parseFlowModelLabels(labels: unknown): string[] {
   if (Array.isArray(labels) == false) {
     return [];
   }
