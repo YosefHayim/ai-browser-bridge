@@ -94,6 +94,21 @@ describe("moveChatFilings", () => {
     );
     expect(calls).toEqual(["/backend-api/conversation/one"]);
   });
+
+  test("reports a move that ChatGPT accepted but did not make", async () => {
+    const page = createIdleTab({ evaluate: createAcceptedMove([]) });
+    const deskFiling: ChatFiling = {
+      chatId: "one",
+      title: "Desk notes",
+      projectId: "g-p-desk",
+      projectName: "Desk",
+    };
+
+    // The fake page always shows the chat in Bridge, never in Desk.
+    await expect(moveChatFilings(page, [deskFiling], 0)).rejects.toThrow(
+      'ChatGPT did not confirm the move of "Desk notes".',
+    );
+  });
 });
 
 describe("moveChatFilings pause", () => {
