@@ -8,6 +8,7 @@
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { pickAnswerPath } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { pickErrorReason } from "@/common/error-reason.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import { pickTimeout } from "../ask/timeout.ts";
@@ -78,9 +79,18 @@ export async function runRelay(
     return;
   }
 
-  await writePrivateFile(
-    transcriptPath,
-    describeTranscript(plan, messages, ending),
-  );
+  const transcript = describeTranscript(plan, messages, ending);
+
+  try {
+    await writePrivateFile(transcriptPath, transcript);
+  } catch (error: unknown) {
+    process.stdout.write(removeTerminalControls(transcript));
+
+    throw new Error(
+      `The transcript could not be saved, so the whole talk was printed. Reason: ${pickErrorReason(error)}`,
+      { cause: error },
+    );
+  }
+
   console.log(JSON.stringify({ ...ending, file: transcriptPath }, null, 2));
 }
