@@ -8,6 +8,7 @@ import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
 } from "@/providers/shared/answer-words-reader.ts";
+import { getHumanCheckWords } from "@/providers/shared/human-check.ts";
 
 // A site can pause between parts of one answer with no Stop button for a moment.
 // A reply counts as finished only when it is still the same after this wait.
@@ -174,6 +175,15 @@ export async function waitForSettledReply(
   // The message was there before the wait began, and still no answer came.
   if (earlierFailure != null) {
     throw new Error(`${timeoutMessage}. The page shows: ${earlierFailure}`);
+  }
+
+  // Read only now, because a site can also pass its check by itself.
+  const humanCheckWords = await getPageFailure(page, getHumanCheckWords);
+
+  if (humanCheckWords != null) {
+    throw new Error(
+      `${timeoutMessage}. The page shows: ${humanCheckWords}. When no other command is using the bridge Chrome, run "bridge chrome stop", ask again with --show, and pass the check in the ${siteLabel} tab.`,
+    );
   }
 
   throw new Error(timeoutMessage);

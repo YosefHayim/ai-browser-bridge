@@ -276,6 +276,59 @@ describe.skipIf(hasChrome == false)("page readers", () => {
     } finally {
       await page.close();
     }
+    // The ask itself waits 3 seconds, and a busy computer needs time on top.
+  }, 15_000);
+
+  // The words are what each site really showed.
+  test.each([
+    {
+      siteName: "deepseek",
+      checkHtml: "<div>Please verify you're human to continue.</div>",
+      namedReason: "Please verify you're human",
+    },
+    {
+      siteName: "arena",
+      checkHtml:
+        '<div role="dialog"><h2>Security Verification</h2><p>Please complete this quick security check to continue.</p></div>',
+      namedReason: "Please complete this quick security check",
+    },
+  ])("a timeout says that $siteName asks for a human check", async (site) => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(site.checkHtml);
+
+      await expect(
+        getSiteByName(site.siteName).waitForReply(
+          new PlaywrightTab(page),
+          [],
+          500,
+        ),
+      ).rejects.toThrow(`The page shows: ${site.namedReason}. When`);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a timeout on a page without a human check stays a plain timeout", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent("<div>New chat</div>");
+
+      await expect(
+        getSiteByName("deepseek").waitForReply(
+          new PlaywrightTab(page),
+          [],
+          500,
+        ),
+      ).rejects.toThrow(
+        // An Error here compares the whole message, so nothing may follow it.
+        new Error("Timed out waiting for a new Deepseek reply after 500ms"),
+      );
+    } finally {
+      await page.close();
+    }
   });
 
   test("lists whole Duck.ai titles and opens the chat a title names", async () => {

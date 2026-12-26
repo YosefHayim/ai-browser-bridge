@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { openSocketAt } from "@/background-chrome/open-socket.ts";
 import {
+  openChromeIfShown,
   sendCallOverSocket,
   sendCallToCurrentProcess,
 } from "@/background-chrome/send-call.ts";
@@ -17,6 +18,45 @@ class HeardProgress extends ReplyListener {
     this.lines.push(reply);
   }
 }
+
+describe("openChromeIfShown", () => {
+  test.each([
+    {
+      rule: "opens the bridge Chrome for a command with --show",
+      address: {},
+      isShown: true,
+      openedCount: 1,
+    },
+    {
+      rule: "leaves it to the background process without --show",
+      address: {},
+      isShown: false,
+      openedCount: 0,
+    },
+    {
+      rule: "opens nothing when the command names its own Chrome",
+      address: { cdpUrl: "http://127.0.0.1:9222" },
+      isShown: true,
+      openedCount: 0,
+    },
+    {
+      rule: "opens nothing when the command names its own port",
+      address: { debugPort: 9222 },
+      isShown: true,
+      openedCount: 0,
+    },
+  ])("$rule", async ({ address, isShown, openedCount }) => {
+    let chromeOpenedCount = 0;
+
+    await openChromeIfShown(address, isShown, async function openChrome() {
+      chromeOpenedCount += 1;
+
+      return "http://127.0.0.1:9333";
+    });
+
+    expect(chromeOpenedCount).toBe(openedCount);
+  });
+});
 
 describe("sendCallOverSocket", () => {
   test("reads progress and the final reply from the open connection", async () => {
