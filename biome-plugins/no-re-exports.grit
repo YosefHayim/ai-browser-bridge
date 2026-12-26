@@ -2,7 +2,8 @@ language js
 
 or {
   JsExportFromClause(),
-  JsExportNamedFromClause()
+  JsExportNamedFromClause(),
+  JsExportNamedClause()
 } as $reexport where {
-  register_diagnostic(span=$reexport, message="No re-exports. Import from the file where the thing is defined.")
+  register_diagnostic(span=$reexport, message="No re-exports. Write export where the thing is defined, and import it from that file.")
 }
