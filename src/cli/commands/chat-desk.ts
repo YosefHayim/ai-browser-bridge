@@ -5,6 +5,7 @@ import { callThroughChromeHold } from "@/chrome-hold/chrome-hold.ts";
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
 import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
 import { describeHoldAnswer } from "./print-held.ts";
@@ -162,11 +163,13 @@ export function pickDownloadWords(
     return ["clear-files"];
   }
 
+  const downloadWords = makeFolderWordAbsolute(positionals, 0);
+
   if (hasConversation) {
-    return ["download-conversation-files", conversation, ...positionals];
+    return ["download-conversation-files", conversation, ...downloadWords];
   }
 
-  return ["download-files", ...positionals];
+  return ["download-files", ...downloadWords];
 }
 
 export function pickRewindWords(

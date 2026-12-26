@@ -710,7 +710,7 @@ function pickTaskFilePaths(
       );
     }
 
-    filePaths.push(filePath);
+    filePaths.push(resolve(filePath));
   }
 
   if (filePaths.length == 0) {

@@ -46,6 +46,7 @@ function createEmptyProgress(): SeriesProgress {
     conversationId: null,
     conversationUrl: null,
     finished: [],
+    answerWaitingForImages: null,
     savedImageCount: 0,
     isFiled: false,
   };
@@ -88,6 +89,17 @@ describe("loadPromptSeries", () => {
 
     expect(series.project).toBe("Book art");
     expect(series.intro).toBe("Use a soft style.");
+  });
+
+  test("reads a relative file from the folder the user is in", async () => {
+    const listPath = await createListFile([
+      { label: "cover", prompt: "draw a cover", filePaths: ["sketch.png"] },
+    ]);
+    const series = await loadPromptSeries(listPath);
+
+    expect(series.prompts[0]?.filePaths).toEqual([
+      join(process.cwd(), "sketch.png"),
+    ]);
   });
 
   test("refuses a repeated label", async () => {

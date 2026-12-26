@@ -1,3 +1,4 @@
+import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import { parseCli, pickHelpTopic, pickPromptInvocation } from "./parse-args.ts";
 
@@ -86,6 +87,41 @@ describe("bridge Chrome commands", () => {
     expect(cachePrune.positionals).toEqual(["prune"]);
     expect(cachePrune.flags.confirm).toBe(true);
     expect(cacheDryRun.flags.confirm).toBe(false);
+  });
+});
+
+describe("--dry-run", () => {
+  test("stops a command that would do the real work", () => {
+    const realWork = [
+      ["projects", "delete", "Bridge"],
+      ["projects", "create", "Bridge"],
+      ["projects", "rename", "Bridge", "Desk"],
+      ["conversations", "archive", "chat-1"],
+      ["design", "delete-project", "project-1"],
+      ["flow", "delete-clip", "clip-1"],
+      ["tasks", "create", "Digest", "tomorrow", "Send"],
+    ];
+
+    for (const commandWords of realWork) {
+      expect(() => parseCli([...commandWords, "--dry-run"])).toThrow(
+        "--dry-run only works with bridge projects file. Nothing was changed.",
+      );
+      expect(() => parseCli(["--dry-run", ...commandWords])).toThrow(
+        "--dry-run only works with bridge projects file. Nothing was changed.",
+      );
+    }
+  });
+
+  test("still previews filing chats", () => {
+    const filing = parseCli(["projects", "file", "--dry-run"]);
+
+    expect(filing.flags.dryRun).toBe(true);
+  });
+
+  test("still shows help", () => {
+    const help = parseCli(["projects", "--dry-run", "--help"]);
+
+    expect(help.command).toBe("help");
   });
 });
 
@@ -190,7 +226,13 @@ describe("ask tools and project filing", () => {
 
     expect(ask.flags.stop).toBe(true);
     expect(ask.flags.mode).toBe("battle");
-    expect(ask.flags.file).toEqual(["a.txt", "b.txt"]);
+    expect(ask.flags.file).toEqual([resolve("a.txt"), resolve("b.txt")]);
+  });
+
+  test("reads a relative file from the folder the user is in", () => {
+    const ask = parseCli(["ask", "--file", "./notes.txt", "hello"]);
+
+    expect(ask.flags.file).toEqual([join(process.cwd(), "notes.txt")]);
   });
 });
 

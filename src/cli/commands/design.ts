@@ -8,6 +8,7 @@ import {
 import { pickHoldAddress } from "@/chrome-hold/fresh-hold.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
+import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import {
   type DesignActionExtras,
   pickDesignAction,
@@ -26,11 +27,18 @@ export async function runDesignCommand(
 
   pickDesignAction(positionals, extras);
 
+  const verb = positionals[0];
+  let designWords = positionals;
+
+  if (verb == "download-files" || verb == "download-zip") {
+    designWords = makeFolderWordAbsolute(positionals, 2);
+  }
+
   const settings = await getSettings(flags);
   const call: HoldCall = {
     kind: "design",
     address: pickHoldAddress(settings),
-    designWords: positionals,
+    designWords,
   };
 
   if (extras.prompt != null) call.designPrompt = extras.prompt;
