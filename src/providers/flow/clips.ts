@@ -179,18 +179,10 @@ export async function deleteClip(
   await confirmFlowDialog(page);
 }
 
-// The scene menu adds the clip. Flow does not type the prompt.
-export async function extendClip(
+export async function addClipToScene(
   page: ChromeTab,
   clipId: string,
-  prompt: string,
 ): Promise<void> {
-  const isPromptBlank = prompt.trim().length == 0;
-
-  if (isPromptBlank) {
-    throw new Error("Flow extend needs a prompt.");
-  }
-
   await openClipMenu(page, clipId);
   await clickFlowControl(page, "Add to scene");
 }

@@ -34,8 +34,8 @@ export async function runFlowAction(page: ChromeTab, action: FlowAction) {
       return await flow.renameClip(page, action.clipId, action.nextName);
     case "delete-clip":
       return await flow.deleteClip(page, action.clipId);
-    case "extend":
-      return await flow.extendClip(page, action.clipId, action.prompt);
+    case "add-to-scene":
+      return await flow.addClipToScene(page, action.clipId);
     case "reuse":
       return await flow.reuseClip(page, action.clipId);
     case "rename-project":

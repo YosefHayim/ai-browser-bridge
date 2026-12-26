@@ -117,10 +117,10 @@ describe("GoogleFlow", () => {
     );
   });
 
-  test("extendClip clicks Add to scene and errors when the clip is missing", async () => {
+  test("a clip is added to a scene, and a missing clip is reported", async () => {
     const page = new ScriptedFlowPage();
 
-    await flow.extendClip(page, "clip-one", "keep going");
+    await flow.addClipToScene(page, "clip-one");
 
     expect(page.clicks).toContain("Add to scene");
 
@@ -128,9 +128,9 @@ describe("GoogleFlow", () => {
 
     missing.missingClick = true;
 
-    await expect(
-      flow.extendClip(missing, "clip-one", "keep going"),
-    ).rejects.toThrow("Flow clip not found: clip-one");
+    await expect(flow.addClipToScene(missing, "clip-one")).rejects.toThrow(
+      "Flow clip not found: clip-one",
+    );
   });
 
   test("reuseClip clicks Add to prompt and errors when the clip is missing", async () => {

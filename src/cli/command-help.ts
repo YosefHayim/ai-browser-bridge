@@ -205,7 +205,7 @@ const commandHelp: Record<CliCommandName, CommandHelp> = {
     usageLines: ["bridge connector [--provider <name>] <connector name>"],
   },
   flow: {
-    summary: "Drive Google Flow: projects, clips, generate, extend, download.",
+    summary: "Drive Google Flow: projects, clips, scenes, generate, download.",
     usageLines: [
       "bridge flow <action> [words] [--file <path>] [--out <folder>]",
     ],

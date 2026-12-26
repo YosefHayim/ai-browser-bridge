@@ -162,8 +162,12 @@ describe("options a design action does not use", () => {
 describe("options a Flow action does not use", () => {
   test.each([
     {
-      words: ["extend", "clip-1", "More waves", "--file", "a.png"],
-      refusal: "flow extend does not take --file.",
+      words: ["add-to-scene", "clip-1", "--file", "a.png"],
+      refusal: "flow add-to-scene does not take --file.",
+    },
+    {
+      words: ["extend", "clip-1", "More waves"],
+      refusal: "Nothing was changed. Use bridge flow add-to-scene <clip>",
     },
     {
       words: ["list-clips", "--out", "clips"],
