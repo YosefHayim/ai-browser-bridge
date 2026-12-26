@@ -4,10 +4,11 @@
 import type { Stats } from "node:fs";
 import { lstat } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { createPrivateFolder } from "@/common/private-folder.ts";
 import { removeControlCharacters } from "@/common/terminal-controls.ts";
-import { type AskManyAnswer, getErrorMessage } from "./ask-tasks.ts";
+import type { AskManyAnswer } from "./ask-tasks.ts";
 import type { AskManyTask } from "./load-tasks.ts";
 
 // What prints for a task whose answer was saved in a folder.
@@ -180,7 +181,7 @@ export async function saveAnswerInFolder(
       isSaved = false;
       filePath = undefined;
       unsavedReply = answer.reply;
-      saveFailure = `Could not save the reply: ${getErrorMessage(error)}`;
+      saveFailure = `Could not save the reply: ${getErrorReason(error)}`;
     }
   }
 
