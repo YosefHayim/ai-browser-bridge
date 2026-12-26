@@ -3,7 +3,7 @@
 
 import { resolve } from "node:path";
 import type { FlowRequest } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
@@ -47,7 +47,7 @@ export async function runFlowCommand(
   const settings = await getSettings(flags);
   const call: FlowRequest = {
     kind: "flow",
-    address: pickChromeAddress(settings),
+    address: readChromeAddress(settings),
     flowWords,
   };
 

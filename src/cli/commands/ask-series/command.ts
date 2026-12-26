@@ -3,10 +3,10 @@
 // continues after the last finished prompt. Images can be saved by label.
 
 import { resolve } from "node:path";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { startBackgroundChromeIfClosed } from "@/background-chrome/start-process.ts";
-import { pickTimeout } from "@/cli/commands/ask/timeout.ts";
+import { readTimeout } from "@/cli/commands/ask/timeout.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
@@ -16,9 +16,9 @@ import { askPrompt, type SeriesRun } from "./ask-prompt.ts";
 import { loadPromptSeries, type PromptSeries } from "./load-prompts.ts";
 import {
   deleteSeriesProgress,
+  getProgressPath,
   listRemainingPrompts,
   loadSeriesProgress,
-  pickProgressPath,
   type SeriesProgress,
   saveSeriesProgress,
 } from "./progress.ts";
@@ -29,15 +29,15 @@ export async function runAskSeries(
 ): Promise<void> {
   requireChatGptCommand("Ask-series", flags.provider);
 
-  const listPath = pickSeriesListPath(positionals);
+  const listPath = requireSeriesListPath(positionals);
   const series = await loadPromptSeries(listPath);
 
   await refuseSecretPromptFiles(flags, series);
 
   const settings = await getSettings(flags);
-  const timeoutMs = pickTimeout(flags.timeout);
-  const progressPath = pickProgressPath(settings.repoPath, listPath);
-  const startingConversation = pickStartingConversation(flags);
+  const timeoutMs = readTimeout(flags.timeout);
+  const progressPath = getProgressPath(settings.repoPath, listPath);
+  const startingConversation = readStartingConversation(flags);
 
   if (flags.startNew) {
     await deleteSeriesProgress(progressPath);
@@ -50,7 +50,7 @@ export async function runAskSeries(
     progressPath,
     progress: await loadSeriesProgress(progressPath),
     startingConversation,
-    imageFolder: pickImageFolder(flags),
+    imageFolder: readImageFolder(flags),
   };
 
   refuseConversationWithEarlierWork(run);
@@ -77,7 +77,7 @@ export async function runAskSeries(
   console.log(JSON.stringify(summary, null, 2));
 }
 
-function pickSeriesListPath(positionals: readonly string[]): string {
+function requireSeriesListPath(positionals: readonly string[]): string {
   const listPath = positionals[0];
   const hasOneList =
     positionals.length == 1 && listPath != null && listPath.trim().length > 0;
@@ -105,7 +105,7 @@ async function refuseSecretPromptFiles(
   }
 }
 
-function pickStartingConversation(flags: CliOptionValues): string | null {
+function readStartingConversation(flags: CliOptionValues): string | null {
   if (flags.conversation == null || flags.conversation.length == 0) {
     return null;
   }
@@ -117,7 +117,7 @@ function pickStartingConversation(flags: CliOptionValues): string | null {
   return flags.conversation;
 }
 
-function pickImageFolder(flags: CliOptionValues): string | null {
+function readImageFolder(flags: CliOptionValues): string | null {
   if (flags.out == null || flags.out.length == 0) {
     return null;
   }
@@ -170,7 +170,7 @@ async function fileConversationInProject(
   if (isFilingNeeded) {
     await callBackgroundChrome({
       kind: "desk",
-      address: pickChromeAddress(run.settings, "chatgpt"),
+      address: readChromeAddress(run.settings, "chatgpt"),
       deskWords: ["move-conversation", conversationId, project],
     });
     run.progress.isFiled = true;

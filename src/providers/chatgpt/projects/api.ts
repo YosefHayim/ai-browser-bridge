@@ -5,12 +5,12 @@ import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   getChatGpt,
+  getHttpKind,
   patchChatGpt,
-  pickHttpKind,
 } from "@/providers/chatgpt/chatgpt-api.ts";
 import {
   parseMessageFields,
-  pickStringField,
+  parseStringField,
 } from "@/providers/chatgpt/message-fields.ts";
 import type {
   ChatMove,
@@ -49,7 +49,7 @@ export async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
     }
 
     const http = await getChatGpt(page, apiPath);
-    const httpKind = pickHttpKind(http.status);
+    const httpKind = getHttpKind(http.status);
 
     if (httpKind == "rate-limited") {
       throw new Error(
@@ -61,7 +61,7 @@ export async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
       throw new Error(`ChatGPT project list failed with HTTP ${http.status}.`);
     }
 
-    const sidebar = pickProjectSidebar(http.bodyText);
+    const sidebar = parseProjectSidebar(http.bodyText);
 
     for (const project of sidebar.projects) {
       projects.push(project);
@@ -93,7 +93,7 @@ export async function listLooseChats(
       `/backend-api/conversations?offset=${offset}` +
       `&limit=${conversationListLimit}&order=updated`;
     const http = await getChatGpt(page, apiPath);
-    const httpKind = pickHttpKind(http.status);
+    const httpKind = getHttpKind(http.status);
 
     if (httpKind == "rate-limited") {
       throw new Error(
@@ -107,7 +107,7 @@ export async function listLooseChats(
       );
     }
 
-    const history = pickConversationPage(http.bodyText);
+    const history = parseConversationPage(http.bodyText);
 
     for (const chat of history.chats) {
       chats.push(chat);
@@ -143,7 +143,7 @@ export async function moveChat(
   const moveCall = JSON.stringify({ gizmo_id: chatMove.projectId });
 
   const http = await patchChatGpt(page, apiPath, moveCall);
-  const httpKind = pickHttpKind(http.status);
+  const httpKind = getHttpKind(http.status);
 
   if (httpKind == "rate-limited") {
     return "rate-limited";
@@ -171,7 +171,7 @@ async function getChatProjectId(
   const apiPath = `/backend-api/conversation/${encodeURIComponent(chatId)}`;
 
   const http = await getChatGpt(page, apiPath);
-  const httpKind = pickHttpKind(http.status);
+  const httpKind = getHttpKind(http.status);
 
   if (httpKind == "rate-limited") {
     throw new Error("ChatGPT rate-limited a move (HTTP 429). Resume later.");
@@ -181,10 +181,10 @@ async function getChatProjectId(
     throw new Error(`ChatGPT returned HTTP ${http.status} for the chat.`);
   }
 
-  return pickTemplateId(http.bodyText);
+  return parseTemplateId(http.bodyText);
 }
 
-function pickProjectSidebar(httpMessage: string): {
+function parseProjectSidebar(httpMessage: string): {
   projects: ChatProject[];
   cursor?: string;
 } {
@@ -200,14 +200,14 @@ function pickProjectSidebar(httpMessage: string): {
   }
 
   for (const listedProject of listedProjects) {
-    const project = pickProject(listedProject);
+    const project = parseProject(listedProject);
 
     if (project != null) {
       projects.push(project);
     }
   }
 
-  const cursor = pickStringField(projectListFields["cursor"]);
+  const cursor = parseStringField(projectListFields["cursor"]);
   const sidebar: { projects: ChatProject[]; cursor?: string } = { projects };
 
   if (cursor != null && cursor.length > 0) {
@@ -217,7 +217,7 @@ function pickProjectSidebar(httpMessage: string): {
   return sidebar;
 }
 
-function pickProject(listedProject: unknown): ChatProject | undefined {
+function parseProject(listedProject: unknown): ChatProject | undefined {
   if (typeof listedProject != "object" || listedProject == null) {
     return undefined;
   }
@@ -228,14 +228,14 @@ function pickProject(listedProject: unknown): ChatProject | undefined {
     return undefined;
   }
 
-  const id = pickStringField(Reflect.get(gizmo, "id"));
+  const id = parseStringField(Reflect.get(gizmo, "id"));
   const display = Reflect.get(gizmo, "display");
 
   if (id == null || typeof display != "object" || display == null) {
     return undefined;
   }
 
-  const projectName = pickStringField(Reflect.get(display, "name"));
+  const projectName = parseStringField(Reflect.get(display, "name"));
 
   const isProjectNameMissing = projectName == null || projectName.length == 0;
 
@@ -246,7 +246,7 @@ function pickProject(listedProject: unknown): ChatProject | undefined {
   return { id, name: projectName };
 }
 
-function pickConversationPage(httpMessage: string): {
+function parseConversationPage(httpMessage: string): {
   chats: LooseChat[];
   total: number;
   chatsOnPageCount: number;
@@ -272,7 +272,7 @@ function pickConversationPage(httpMessage: string): {
       continue;
     }
 
-    const templateId = pickStringField(
+    const templateId = parseStringField(
       Reflect.get(listedChat, "conversation_template_id"),
     );
     // A project chat id starts with g-p-. A missing id is still loose.
@@ -283,8 +283,8 @@ function pickConversationPage(httpMessage: string): {
       continue;
     }
 
-    const id = pickStringField(Reflect.get(listedChat, "id"));
-    const title = pickStringField(Reflect.get(listedChat, "title")) ?? "";
+    const id = parseStringField(Reflect.get(listedChat, "id"));
+    const title = parseStringField(Reflect.get(listedChat, "title")) ?? "";
 
     if (id == null) {
       continue;
@@ -308,9 +308,9 @@ function pickConversationPage(httpMessage: string): {
   };
 }
 
-function pickTemplateId(httpMessage: string): string {
+function parseTemplateId(httpMessage: string): string {
   const chatFields = parseMessageFields(httpMessage, "ChatGPT chat");
-  const templateId = pickStringField(chatFields["conversation_template_id"]);
+  const templateId = parseStringField(chatFields["conversation_template_id"]);
 
   if (templateId == null) {
     return "";

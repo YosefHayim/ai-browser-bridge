@@ -145,7 +145,7 @@ async function addPromptImage(
     throw new Error("Flow: the ingredients menu did not open.");
   }
 
-  const uploaded = await page.pickFiles?.(
+  const uploaded = await page.chooseFiles?.(
     ['flow-add-menu-popover-content button:has-text("Upload media")'],
     [imagePath],
   );

@@ -1,6 +1,6 @@
 // Reads the --timeout flag, in milliseconds.
 
-export function pickTimeout(candidate: string | undefined): number | undefined {
+export function readTimeout(candidate: string | undefined): number | undefined {
   if (candidate == null) {
     return undefined;
   }

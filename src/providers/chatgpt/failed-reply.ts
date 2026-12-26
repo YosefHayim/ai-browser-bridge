@@ -5,7 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import { isExactConversationId } from "./chatgpt-conversations.ts";
 
@@ -98,7 +98,7 @@ export function describeFailedReply(
   // The id is read from the path alone, like the tab retry looks for, so
   // "?q=/c/<id>" never names a chat that retry would not find.
   const conversationPath = new URL(conversationUrl).pathname;
-  const conversationId = pickConversationIdFromUrl(conversationPath);
+  const conversationId = parseConversationIdFromUrl(conversationPath);
   const hasRetryableId =
     conversationId != null && isExactConversationId(conversationId);
 

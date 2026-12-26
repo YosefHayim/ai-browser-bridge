@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { parseCli, pickHelpTopic, pickPromptInvocation } from "./parse-args.ts";
+import { parseCli, parseHelpTopic, readTypedPrompt } from "./parse-args.ts";
 
 describe("parseCli", () => {
   test("reads a command with flags", () => {
@@ -24,7 +24,7 @@ describe("parseCli", () => {
       const invocation = parseCli(argv);
 
       expect(invocation.command).toBe("help");
-      expect(pickHelpTopic(invocation.positionals)).toBeNull();
+      expect(parseHelpTopic(invocation.positionals)).toBeNull();
     }
   });
 
@@ -33,14 +33,14 @@ describe("parseCli", () => {
     const wordHelp = parseCli(["help", "projects"]);
 
     expect(flagHelp.command).toBe("help");
-    expect(pickHelpTopic(flagHelp.positionals)).toBe("ask");
-    expect(pickHelpTopic(wordHelp.positionals)).toBe("projects");
+    expect(parseHelpTopic(flagHelp.positionals)).toBe("ask");
+    expect(parseHelpTopic(wordHelp.positionals)).toBe("projects");
   });
 
   test("refuses help for an unknown command", () => {
     const invocation = parseCli(["help", "nope"]);
 
-    expect(() => pickHelpTopic(invocation.positionals)).toThrow(
+    expect(() => parseHelpTopic(invocation.positionals)).toThrow(
       "Unknown command",
     );
   });
@@ -125,11 +125,11 @@ describe("--dry-run", () => {
   });
 });
 
-describe("pickPromptInvocation", () => {
+describe("readTypedPrompt", () => {
   test("joins positional words into a prompt", () => {
     const invocation = parseCli(["ask", "explain", "this"]);
 
-    expect(pickPromptInvocation(invocation)).toBe("explain this");
+    expect(readTypedPrompt(invocation)).toBe("explain this");
   });
 });
 

@@ -3,24 +3,24 @@
 // runs here, and ask --dot uses the same status reader.
 
 import type { ChromeAddress } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import {
   type DotStatusAnswer,
-  pickDotStatusAnswer,
+  parseDotStatusAnswer,
 } from "@/background-chrome/dot/call.ts";
 import { dotTaskIdPattern } from "@/background-chrome/dot/task.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { DotAnswer } from "@/chat/dot/answer.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import {
-  pickAnswerPath,
-  pickReplyNoticeTargets,
+  readReplyNoticeTargets,
+  requireAnswerPath,
   sendReplyNotices,
 } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
 import type { ReplyStatus } from "@/providers/chatgpt/reply-status.ts";
-import { pickTimeout } from "../ask/timeout.ts";
+import { readTimeout } from "../ask/timeout.ts";
 import {
   type ReplyStatusReader,
   reportWaitEnding,
@@ -39,23 +39,23 @@ export async function runDotWait(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const taskId = pickDotTaskId("wait", positionals);
-  let timeoutMs = pickTimeout(flags.timeout);
+  const taskId = requireDotTaskId("wait", positionals);
+  let timeoutMs = readTimeout(flags.timeout);
 
   if (timeoutMs == null) {
     timeoutMs = defaultDotWaitTimeoutMilliseconds;
   }
 
-  const noticeTargets = await pickReplyNoticeTargets(flags);
+  const noticeTargets = await readReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
   if (flags.out != null) {
-    answerPath = await pickAnswerPath(flags.out);
+    answerPath = await requireAnswerPath(flags.out);
   }
 
   const settings = await getSettings(flags);
   const statusReading = createDotStatusReader(
-    pickChromeAddress(settings, "chatgpt"),
+    readChromeAddress(settings, "chatgpt"),
     taskId,
   );
   let waitEnding: WaitEnding;
@@ -88,7 +88,7 @@ export async function runDotWait(
   await sendReplyNotices(noticeTargets, finishedReply);
 }
 
-export function pickDotTaskId(
+export function requireDotTaskId(
   actionName: "wait" | "remove",
   positionals: readonly string[],
 ): string {
@@ -122,13 +122,13 @@ export function createDotStatusReader(
       { name: "status", task: taskId },
       stopSignal,
     );
-    const statusAnswer = pickDotStatusAnswer(unparsedAnswer);
+    const statusAnswer = parseDotStatusAnswer(unparsedAnswer);
 
     if (statusAnswer.kind == "task") {
       finishedAnswer = statusAnswer.answer;
     }
 
-    return pickReplyStatusOfDotTask(statusAnswer);
+    return getReplyStatusOfDotTask(statusAnswer);
   }
 
   return {
@@ -142,7 +142,7 @@ export function createDotStatusReader(
 // wait sees a Dot task as a reply. A task that waits, is sent, or works is
 // pending. A queue that is paused will not move on its own, so the wait ends
 // as failed and says how to go on.
-export function pickReplyStatusOfDotTask(
+export function getReplyStatusOfDotTask(
   statusAnswer: DotStatusAnswer,
 ): ReplyStatus {
   if (statusAnswer.kind == "busy") {

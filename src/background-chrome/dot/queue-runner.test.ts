@@ -41,7 +41,7 @@ function createRunner(
   const tools: DotRunnerTools = {
     clock: world.clock,
     timeoutMs: 60 * minuteMilliseconds,
-    pickPacingMilliseconds() {
+    choosePacingMilliseconds() {
       return pacingMilliseconds;
     },
     async openSession() {

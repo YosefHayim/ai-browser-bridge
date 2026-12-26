@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { pickSiteId } from "./chat-site.ts";
+import { parseSiteId } from "./chat-site.ts";
 import { getSiteByName, requireChatGptCommand } from "./site-by-name.ts";
 
 describe("getSiteByName", () => {
@@ -35,7 +35,7 @@ describe("getSiteByName", () => {
   });
 
   test("rejects a home address that is not one of the sites", () => {
-    expect(() => pickSiteId("https://example.com/")).toThrow(
+    expect(() => parseSiteId("https://example.com/")).toThrow(
       "No chat site matches https://example.com/.",
     );
   });

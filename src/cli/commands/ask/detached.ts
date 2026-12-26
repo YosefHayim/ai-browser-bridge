@@ -12,12 +12,12 @@ import {
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import {
   hasReplyNoticeTarget,
-  pickAnswerPath,
-  pickReplyNoticeTargets,
+  readReplyNoticeTargets,
+  requireAnswerPath,
 } from "@/cli/reply-notice.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { WaitingDots } from "@/cli/waiting-dots.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
 import {
   removeControlCharacters,
@@ -27,8 +27,8 @@ import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import {
   type AskConversationChoice,
   createAskRequest,
-  pickAskConversation,
-  pickAskTarget,
+  readAskConversation,
+  readAskTarget,
   refuseExtraAskFlags,
 } from "./request.ts";
 
@@ -46,12 +46,12 @@ export async function runDetachedAsk(
     throw new Error("ask --detach needs a prompt.");
   }
 
-  const conversationChoice = pickDetachedConversation(flags);
-  const noticeTargets = await pickReplyNoticeTargets(flags);
+  const conversationChoice = requireDetachedConversation(flags);
+  const noticeTargets = await readReplyNoticeTargets(flags);
   let answerPath: string | undefined;
 
   if (flags.out != null) {
-    answerPath = await pickAnswerPath(flags.out);
+    answerPath = await requireAnswerPath(flags.out);
   }
 
   const startsBackgroundWait =
@@ -69,7 +69,7 @@ export async function runDetachedAsk(
     prompt,
     undefined,
     undefined,
-    pickAskTarget(flags, conversationChoice),
+    readAskTarget(flags, conversationChoice),
     conversationChoice.startNew,
   );
 
@@ -100,10 +100,10 @@ export async function runDetachedAsk(
 }
 
 // A detached ask needs a chat that bridge wait can find, and a text reply.
-function pickDetachedConversation(
+function requireDetachedConversation(
   flags: CliOptionValues,
 ): AskConversationChoice {
-  const conversationChoice = pickAskConversation(flags);
+  const conversationChoice = readAskConversation(flags);
   const hasConversation = conversationChoice.conversationId != null;
   const hasChosenChat = conversationChoice.startNew || hasConversation;
 
@@ -148,7 +148,7 @@ async function startWaitForDetachedAsk(
     // The prompt is already sent, so its id is printed before the error.
     console.log(JSON.stringify(detachedAsk, null, 2));
 
-    const reason = removeTerminalControls(pickErrorReason(error));
+    const reason = removeTerminalControls(getErrorReason(error));
 
     throw new Error(
       `The prompt was sent, but the background wait did not start (${reason}). Run bridge wait ${detachedAsk.conversation}.`,
@@ -172,7 +172,7 @@ export async function saveAskReply(
     console.log(JSON.stringify(reply, null, 2));
 
     throw new Error(
-      `The reply is printed above, but it could not be saved to ${answerPath} (${pickErrorReason(error)}).`,
+      `The reply is printed above, but it could not be saved to ${answerPath} (${getErrorReason(error)}).`,
       { cause: error },
     );
   }

@@ -218,16 +218,16 @@ export async function chooseListedModel(
   }
 
   let choices = await waitForListedName(page, menu, choiceName);
-  let chosenName = pickListedMenuName(choices, choiceName);
-  let lockedName = pickLockedMenuName(choices, choiceName);
+  let chosenName = findListedMenuName(choices, choiceName);
+  let lockedName = findLockedMenuName(choices, choiceName);
   const isNameMissing = chosenName == null && lockedName == null;
 
   if (isNameMissing && menu.moreChoicesRow != null) {
     await page.clickText(menu.moreChoicesRow);
 
     choices = await waitForListedName(page, menu, choiceName);
-    chosenName = pickListedMenuName(choices, choiceName);
-    lockedName = pickLockedMenuName(choices, choiceName);
+    chosenName = findListedMenuName(choices, choiceName);
+    lockedName = findLockedMenuName(choices, choiceName);
   }
 
   const isChoiceListEmpty = choices.length == 0;
@@ -304,10 +304,10 @@ async function waitForListedName(
 
   while (true) {
     const names = await page.evaluate(menu.getNames, menu.choiceSelector);
-    const choices = pickMenuNames(names);
+    const choices = parseMenuNames(names);
     const isAskedNameShown =
-      pickListedMenuName(choices, choiceName) != null ||
-      pickLockedMenuName(choices, choiceName) != null;
+      findListedMenuName(choices, choiceName) != null ||
+      findLockedMenuName(choices, choiceName) != null;
 
     if (isAskedNameShown || Date.now() >= deadline) {
       return choices;
@@ -317,10 +317,10 @@ async function waitForListedName(
   }
 }
 
-function pickLockedMenuName(choices: readonly string[], choiceName: string) {
+function findLockedMenuName(choices: readonly string[], choiceName: string) {
   const lockedChoiceName = `${choiceName.trim()}${LOCKED_CHOICE_SUFFIX}`;
 
-  return pickListedMenuName(choices, lockedChoiceName);
+  return findListedMenuName(choices, lockedChoiceName);
 }
 
 const MODEL_CONFIRM_WAIT_MILLISECONDS = 2_000;
@@ -491,7 +491,7 @@ function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
   return false;
 }
 
-export function pickListedMenuName(
+export function findListedMenuName(
   choices: readonly string[],
   requested: string,
 ): string | undefined {
@@ -521,7 +521,7 @@ export function pickListedMenuName(
 // Claude's model menu also holds rows that open other menus.
 const NON_MODEL_MENU_ROWS = ["Effort", "More models"];
 
-export function pickMenuNames(names: unknown): string[] {
+export function parseMenuNames(names: unknown): string[] {
   if (Array.isArray(names) == false) {
     return [];
   }

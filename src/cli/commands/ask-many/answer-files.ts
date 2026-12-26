@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { writePrivateFile } from "@/common/private-file.ts";
 import { createPrivateFolder } from "@/common/private-folder.ts";
 import { removeControlCharacters } from "@/common/terminal-controls.ts";
-import { type AskManyAnswer, pickErrorMessage } from "./ask-tasks.ts";
+import { type AskManyAnswer, getErrorMessage } from "./ask-tasks.ts";
 import type { AskManyTask } from "./load-tasks.ts";
 
 // What prints for a task whose answer was saved in a folder.
@@ -22,7 +22,7 @@ interface SavedAnswerSummary {
 }
 
 // --out is the folder that holds one file per answer. --detach has no answer to save.
-export function pickAnswerFolder(
+export function readAnswerFolder(
   outFlag: string | undefined,
   isDetached: boolean,
 ): string | null {
@@ -180,7 +180,7 @@ export async function saveAnswerInFolder(
       isSaved = false;
       filePath = undefined;
       unsavedReply = answer.reply;
-      saveFailure = `Could not save the reply: ${pickErrorMessage(error)}`;
+      saveFailure = `Could not save the reply: ${getErrorMessage(error)}`;
     }
   }
 

@@ -4,7 +4,7 @@
 import type { Interface } from "node:readline/promises";
 import { askBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
-import { pickAnswerPath } from "@/cli/reply-notice.ts";
+import { requireAnswerPath } from "@/cli/reply-notice.ts";
 import { getSettings, type ResolvedSettings } from "@/cli/settings.ts";
 import { WaitingDots } from "@/cli/waiting-dots.ts";
 import {
@@ -16,11 +16,11 @@ import { isHeadlessWithoutPrompt, runInteractiveAsk } from "./interactive.ts";
 import {
   type AskConversationChoice,
   createAskRequest,
-  pickAskConversation,
-  pickAskTarget,
+  readAskConversation,
+  readAskTarget,
   refuseExtraAskFlags,
 } from "./request.ts";
-import { pickTimeout } from "./timeout.ts";
+import { readTimeout } from "./timeout.ts";
 
 interface OnePromptAsk {
   settings: ResolvedSettings;
@@ -36,8 +36,8 @@ export async function runAsk(
   prompt: string | undefined,
   readline: Interface,
 ): Promise<void> {
-  const timeoutMs = pickTimeout(flags.timeout);
-  const providedPrompt = pickProvidedPrompt(prompt);
+  const timeoutMs = readTimeout(flags.timeout);
+  const providedPrompt = readProvidedPrompt(prompt);
 
   if (flags.detach) {
     await runDetachedAsk(flags, providedPrompt, timeoutMs);
@@ -66,11 +66,11 @@ export async function runAsk(
     );
   }
 
-  const conversationChoice = pickAskConversation(flags);
+  const conversationChoice = readAskConversation(flags);
   let answerPath: string | undefined;
 
   if (flags.out != null) {
-    answerPath = await pickAnswerPath(flags.out);
+    answerPath = await requireAnswerPath(flags.out);
   }
 
   const settings = await getSettings(flags);
@@ -119,7 +119,7 @@ async function askOnePrompt({
         prompt,
         timeoutMs,
         undefined,
-        pickAskTarget(flags, conversationChoice),
+        readAskTarget(flags, conversationChoice),
         conversationChoice.startNew,
       ),
       undefined,
@@ -136,7 +136,7 @@ async function askOnePrompt({
   }
 }
 
-function pickProvidedPrompt(candidate: string | undefined): string | undefined {
+function readProvidedPrompt(candidate: string | undefined): string | undefined {
   if (candidate == null) {
     return undefined;
   }

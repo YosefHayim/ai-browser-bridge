@@ -7,13 +7,13 @@
 // <label>.md and only a short summary of each task prints.
 
 import { startBackgroundChromeIfClosed } from "@/background-chrome/start-process.ts";
-import { pickTimeout } from "@/cli/commands/ask/timeout.ts";
+import { readTimeout } from "@/cli/commands/ask/timeout.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { refuseSecretFiles } from "@/common/secret-file.ts";
 import {
-  pickAnswerFolder,
   prepareAnswerFolder,
+  readAnswerFolder,
   saveAnswersInFolder,
 } from "./answer-files.ts";
 import {
@@ -37,13 +37,13 @@ export async function runAskMany(
 ): Promise<void> {
   const tasks = await loadAskManyTasks(positionals);
   const isDetached = flags.detach == true;
-  const timeoutMs = pickTimeout(flags.timeout);
+  const timeoutMs = readTimeout(flags.timeout);
 
   if (isDetached) {
     refuseUndetachableTasks(tasks, timeoutMs);
   }
 
-  const answerFolder = pickAnswerFolder(flags.out, isDetached);
+  const answerFolder = readAnswerFolder(flags.out, isDetached);
 
   if (answerFolder != null) {
     await prepareAnswerFolder(tasks, answerFolder);
@@ -88,7 +88,7 @@ export async function runAskMany(
       );
 
       console.log(JSON.stringify(savedAnswers, null, 2));
-      process.exitCode = pickExitCode(savedAnswers);
+      process.exitCode = getExitCode(savedAnswers);
       return;
     }
 
@@ -96,7 +96,7 @@ export async function runAskMany(
   }
 
   console.log(JSON.stringify(answers, null, 2));
-  process.exitCode = pickExitCode(answers);
+  process.exitCode = getExitCode(answers);
 }
 
 // Every task's files are checked before the first task is sent.
@@ -115,7 +115,7 @@ async function refuseSecretTaskFiles(
   }
 }
 
-function pickExitCode(answers: readonly { ok: boolean }[]): number {
+function getExitCode(answers: readonly { ok: boolean }[]): number {
   const hasFailedAnswer = answers.some(function isFailedAnswer(answer) {
     return answer.ok == false;
   });

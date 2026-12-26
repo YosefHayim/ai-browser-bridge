@@ -244,7 +244,7 @@ describe("loadAskManyTasks", () => {
     ]);
 
     expect(
-      tasks.map(function pickTarget(task) {
+      tasks.map(function getTarget(task) {
         return task.target;
       }),
     ).toEqual([

@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
-import { pickChatAction, runChatAction } from "./chat-actions.ts";
+import { parseChatAction, runChatAction } from "./chat-actions.ts";
 import {
+  detectFileExtension,
   downloadConversationFiles,
-  pickFileExtension,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
 
@@ -35,17 +35,17 @@ const conversationMessage = JSON.stringify({
 
 const webpBytes = Buffer.from("RIFF\u0000\u0000\u0000\u0000WEBPVP8 ", "latin1");
 
-describe("pickFileExtension", () => {
+describe("detectFileExtension", () => {
   test("names the image type from its first bytes", () => {
     const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a]);
     const jpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
     const gifBytes = Buffer.from("GIF89a", "latin1");
 
-    expect(pickFileExtension(pngBytes)).toBe(".png");
-    expect(pickFileExtension(jpegBytes)).toBe(".jpg");
-    expect(pickFileExtension(webpBytes)).toBe(".webp");
-    expect(pickFileExtension(gifBytes)).toBe(".gif");
-    expect(pickFileExtension(Buffer.from([1, 2, 3]))).toBe(".bin");
+    expect(detectFileExtension(pngBytes)).toBe(".png");
+    expect(detectFileExtension(jpegBytes)).toBe(".jpg");
+    expect(detectFileExtension(webpBytes)).toBe(".webp");
+    expect(detectFileExtension(gifBytes)).toBe(".gif");
+    expect(detectFileExtension(Buffer.from([1, 2, 3]))).toBe(".bin");
   });
 });
 
@@ -101,7 +101,7 @@ describe("download action", () => {
     try {
       const saved = await runChatAction(
         createConversationPage(calls, conversationMessage, dotPageUrl),
-        pickChatAction([
+        parseChatAction([
           "download-conversation-files",
           namedConversationId,
           directory,
@@ -124,7 +124,7 @@ describe("download action", () => {
     await expect(
       runChatAction(
         createConversationPage(calls, conversationMessage, dotPageUrl),
-        pickChatAction(["download-files", tmpdir()]),
+        parseChatAction(["download-files", tmpdir()]),
       ),
     ).rejects.toThrow("Open a conversation or pass its id.");
     expect(calls).toEqual([]);
@@ -167,7 +167,7 @@ function createConversationPage(
       }
 
       if (browserFunction.name == "sendChatGptAttempt") {
-        const apiPath = pickApiPath(argument);
+        const apiPath = readApiPath(argument);
 
         calls.push(apiPath);
 
@@ -198,7 +198,7 @@ function createConversationPage(
   });
 }
 
-function pickApiPath(argument: unknown): string {
+function readApiPath(argument: unknown): string {
   if (typeof argument != "object" || argument == null) {
     return "";
   }

@@ -34,7 +34,7 @@ export async function waitUntilDotIdle(
     const hasHeardKnownFrame = watcher.sequence > 0;
     const latestTurn = watcher.latestTurn;
     const isTurnInProgress = latestTurn != null && isTurnRunning(latestTurn);
-    const quietSince = pickQuietSince(watcher);
+    const quietSince = getQuietSince(watcher);
     const isQuietLongEnough =
       clock.now() - quietSince >= QUIET_HEARTBEAT_MILLISECONDS;
 
@@ -62,7 +62,7 @@ export async function waitUntilDotIdle(
 }
 
 // The moment of the last heartbeat, or when we began to listen if none came.
-function pickQuietSince(
+function getQuietSince(
   watcher: Pick<DotLiveWatcher, "lastHeartbeatAt" | "listeningSince">,
 ): number {
   return Math.max(watcher.lastHeartbeatAt ?? 0, watcher.listeningSince);

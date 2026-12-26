@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { saveAskReply } from "./detached.ts";
-import { pickAskConversation, refuseExtraAskFlags } from "./request.ts";
+import { readAskConversation, refuseExtraAskFlags } from "./request.ts";
 
 function createAskFlags(overrides: Partial<CliOptionValues>): CliOptionValues {
   return {
@@ -14,10 +14,10 @@ function createAskFlags(overrides: Partial<CliOptionValues>): CliOptionValues {
   };
 }
 
-describe("pickAskConversation", () => {
+describe("readAskConversation", () => {
   test("continues an existing Conversation", () => {
     expect(
-      pickAskConversation(createAskFlags({ conversation: "kept" })),
+      readAskConversation(createAskFlags({ conversation: "kept" })),
     ).toEqual({
       conversationId: "kept",
       startNew: false,
@@ -104,7 +104,7 @@ describe("pickAskConversation", () => {
 
   test("rejects a new Conversation and an existing one together", () => {
     expect(() =>
-      pickAskConversation(
+      readAskConversation(
         createAskFlags({ conversation: "kept", startNew: true }),
       ),
     ).toThrow("either --new or --conversation");

@@ -1,12 +1,12 @@
 // Runs a ChatGPT chat action through the shared background Chrome process.
 // Projects, conversations, tasks, files, rewind, and the connector each map onto one action.
 
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
-import { pickChatAction } from "@/providers/chatgpt/chat-actions.ts";
+import { parseChatAction } from "@/providers/chatgpt/chat-actions.ts";
 import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { describeAnswer } from "./print-answer.ts";
 
@@ -14,7 +14,7 @@ export async function runTasks(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runChatActionCommand(flags, pickTasksWords(positionals));
+  await runChatActionCommand(flags, parseTasksWords(positionals));
 }
 
 export async function runDownload(
@@ -23,7 +23,7 @@ export async function runDownload(
 ): Promise<void> {
   await runChatActionCommand(
     flags,
-    pickDownloadWords(positionals, flags.conversation),
+    parseDownloadWords(positionals, flags.conversation),
   );
 }
 
@@ -31,7 +31,7 @@ export async function runRewind(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runChatActionCommand(flags, pickRewindWords(positionals));
+  await runChatActionCommand(flags, parseRewindWords(positionals));
 }
 
 export async function runConnector(
@@ -42,11 +42,11 @@ export async function runConnector(
   const isCustomConnector = providerName == "claude" || providerName == "grok";
 
   if (isCustomConnector) {
-    const setup = pickSetupConnectorWords(positionals);
+    const setup = parseSetupConnectorWords(positionals);
     const settings = await getSettings(flags);
     const chromeAnswer = await callBackgroundChrome({
       kind: "desk",
-      address: pickChromeAddress(settings, providerName),
+      address: readChromeAddress(settings, providerName),
       deskWords: ["setup-connector", ...setup.nameWords],
       connectorUrl: setup.connectorUrl,
     });
@@ -58,14 +58,14 @@ export async function runConnector(
     return;
   }
 
-  await runChatActionCommand(flags, pickConnectorWords(positionals));
+  await runChatActionCommand(flags, parseConnectorWords(positionals));
 }
 
 export async function runLivePage(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runChatActionCommand(flags, pickLivePageWords(positionals));
+  await runChatActionCommand(flags, parseLivePageWords(positionals));
 }
 
 export async function runChatActionCommand(
@@ -73,12 +73,12 @@ export async function runChatActionCommand(
   actionWords: readonly string[],
 ): Promise<void> {
   requireChatGptCommand("ChatGPT", flags.provider);
-  pickChatAction(actionWords);
+  parseChatAction(actionWords);
 
   const settings = await getSettings(flags);
   const chromeAnswer = await callBackgroundChrome({
     kind: "desk",
-    address: pickChromeAddress(settings, flags.provider),
+    address: readChromeAddress(settings, flags.provider),
     deskWords: actionWords,
   });
 
@@ -87,7 +87,7 @@ export async function runChatActionCommand(
   );
 }
 
-export function pickProjectDeleteWords(
+export function parseProjectDeleteWords(
   positionals: readonly string[],
 ): readonly string[] | undefined {
   if (positionals[0] != "delete") {
@@ -97,7 +97,7 @@ export function pickProjectDeleteWords(
   return ["delete-project", ...positionals.slice(1)];
 }
 
-export function pickConversationActionWords(
+export function parseConversationActionWords(
   positionals: readonly string[],
 ): readonly string[] | undefined {
   const verb = positionals[0];
@@ -125,7 +125,7 @@ export function pickConversationActionWords(
   return undefined;
 }
 
-export function pickTasksWords(
+export function parseTasksWords(
   positionals: readonly string[],
 ): readonly string[] {
   const verb = positionals[0];
@@ -147,7 +147,7 @@ export function pickTasksWords(
 }
 
 // conversation names the chat to save from, so the open tab does not have to show it.
-export function pickDownloadWords(
+export function parseDownloadWords(
   positionals: readonly string[],
   conversation?: string,
 ): readonly string[] {
@@ -181,13 +181,13 @@ export function pickDownloadWords(
   return ["download-files", ...downloadWords];
 }
 
-export function pickRewindWords(
+export function parseRewindWords(
   positionals: readonly string[],
 ): readonly string[] {
   return ["rewind", ...positionals];
 }
 
-export function pickConnectorWords(
+export function parseConnectorWords(
   positionals: readonly string[],
 ): readonly string[] {
   return ["turn-on-connector", ...positionals];
@@ -198,7 +198,7 @@ export interface ConnectorSetupWords {
   connectorUrl: string;
 }
 
-export function pickSetupConnectorWords(
+export function parseSetupConnectorWords(
   positionals: readonly string[],
 ): ConnectorSetupWords {
   if (positionals.length < 2) {
@@ -224,7 +224,7 @@ export function pickSetupConnectorWords(
   return { nameWords, connectorUrl };
 }
 
-export function pickLivePageWords(
+export function parseLivePageWords(
   positionals: readonly string[],
 ): readonly string[] {
   if (positionals.length > 0) {

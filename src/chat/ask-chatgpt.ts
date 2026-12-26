@@ -8,7 +8,7 @@ import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import {
   findConversationId,
-  pickExactConversationId,
+  parseExactConversationId,
   unsavedConversationPrefix,
 } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
@@ -17,7 +17,7 @@ import {
   defaultImageReplyTimeoutMilliseconds,
   waitForImageReply,
 } from "@/providers/shared/large-image.ts";
-import { pickConversationIdFromUrl } from "./remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "./remembered-conversation.ts";
 import { refuseRepeatedPrompt } from "./repeated-prompt.ts";
 import type { ReplyListener } from "./reply-listener.ts";
 import { requirePromptOnPage } from "./shown-prompt.ts";
@@ -165,7 +165,7 @@ export async function waitForConversationId(page: ChromeTab): Promise<string> {
   const deadline = Date.now() + conversationIdWaitMilliseconds;
 
   while (Date.now() < deadline) {
-    const conversationId = pickConversationIdFromUrl(page.url());
+    const conversationId = parseConversationIdFromUrl(page.url());
     const hasSavedConversationId =
       conversationId != null &&
       conversationId.startsWith(unsavedConversationPrefix) == false;
@@ -208,7 +208,7 @@ export async function openReadyAskTab(
   if (startNew == false && askRequest.conversationId != null) {
     conversationId = askRequest.conversationId;
 
-    const idInUrl = pickConversationIdFromUrl(conversationId);
+    const idInUrl = parseConversationIdFromUrl(conversationId);
 
     if (idInUrl != null) {
       conversationId = idInUrl;
@@ -216,7 +216,7 @@ export async function openReadyAskTab(
   }
 
   if (startNew == false && conversationId == null && target?.query != null) {
-    conversationId = pickExactConversationId(target.query);
+    conversationId = parseExactConversationId(target.query);
 
     if (conversationId == null) {
       const listed = await askServices.provider.listConversations(page);
@@ -232,7 +232,7 @@ export async function openReadyAskTab(
     await requireBlankChat(askServices.provider, page);
   }
 
-  const pageConversationId = pickConversationIdFromUrl(page.url());
+  const pageConversationId = parseConversationIdFromUrl(page.url());
 
   if (pageConversationId != null) {
     conversationId = pageConversationId;
@@ -300,7 +300,7 @@ async function requireBlankChat(
   provider: ChatGptPage,
   page: ChromeTab,
 ): Promise<void> {
-  const conversationId = pickConversationIdFromUrl(page.url());
+  const conversationId = parseConversationIdFromUrl(page.url());
 
   if (conversationId != null) {
     throw new Error(

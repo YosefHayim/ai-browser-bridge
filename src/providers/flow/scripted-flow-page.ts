@@ -37,13 +37,13 @@ export class ScriptedFlowPage implements ChromeTab {
   pickerOpen = false;
   isFramesComposerShown = true;
   isAddMenuOpen = false;
-  canPickFiles = true;
+  canChooseFiles = true;
   isPromptShown = false;
   newProjectMissingTries = 0;
   isVideoChosen = false;
   isSingleChosen = false;
   isSettingsOpen = false;
-  readonly pickedFiles: string[] = [];
+  readonly chosenFiles: string[] = [];
   private currentUrl: string;
 
   constructor(
@@ -178,14 +178,14 @@ export class ScriptedFlowPage implements ChromeTab {
     return true;
   }
 
-  async pickFiles(
+  async chooseFiles(
     clickSelectors: readonly string[],
     paths: readonly string[],
   ): Promise<boolean> {
     this.clicks.push(clickSelectors.join(","));
-    this.pickedFiles.push(...paths);
+    this.chosenFiles.push(...paths);
 
-    return this.canPickFiles;
+    return this.canChooseFiles;
   }
 
   async evaluate<Argument, Expected>(

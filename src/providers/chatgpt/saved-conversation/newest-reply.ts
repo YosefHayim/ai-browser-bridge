@@ -4,9 +4,9 @@ import {
   isAnswerStillComing,
   isHiddenMessage,
   listBranchMessages,
-  pickMessageWording,
-  pickRole,
-  pickShownAnswerWords,
+  readMessageWording,
+  readRole,
+  readShownAnswerWords,
 } from "./branch-messages.ts";
 import { countShownImages, describeImageAnswer } from "./turns.ts";
 
@@ -19,12 +19,12 @@ export type NewestReply =
   | { kind: "no-prompt" };
 
 // Reads where the newest prompt stands from the saved copy alone. Only the
-// newest message says whether ChatGPT is still working, as in pickSavedTurns.
-export function pickNewestReply(
+// newest message says whether ChatGPT is still working, as in parseSavedTurns.
+export function findNewestReply(
   conversationFields: Record<string, unknown>,
 ): NewestReply {
   const { newestPrompt, answerMessages } =
-    pickNewestExchange(conversationFields);
+    findNewestExchange(conversationFields);
 
   if (newestPrompt == null) {
     return { kind: "no-prompt" };
@@ -45,12 +45,12 @@ export function pickNewestReply(
 }
 
 // The newest shown prompt and the messages ChatGPT saved after it.
-function pickNewestExchange(conversationFields: Record<string, unknown>) {
+function findNewestExchange(conversationFields: Record<string, unknown>) {
   let newestPrompt: string | undefined;
   let answerMessages: object[] = [];
 
   for (const message of listBranchMessages(conversationFields)) {
-    const role = pickRole(message);
+    const role = readRole(message);
 
     if (role == "system") {
       continue;
@@ -61,7 +61,7 @@ function pickNewestExchange(conversationFields: Record<string, unknown>) {
         continue;
       }
 
-      newestPrompt = pickMessageWording(message);
+      newestPrompt = readMessageWording(message);
       answerMessages = [];
 
       continue;
@@ -78,7 +78,7 @@ function joinAnswerWords(answerMessages: readonly object[]): string {
   let imageCount = 0;
 
   for (const message of answerMessages) {
-    const answerPart = pickShownAnswerWords(message);
+    const answerPart = readShownAnswerWords(message);
     const hasAnswerPart = answerPart.length > 0;
 
     if (hasAnswerPart) {

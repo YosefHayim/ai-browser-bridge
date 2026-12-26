@@ -14,9 +14,9 @@ import {
   type SideAsk,
 } from "./conversation.ts";
 import {
-  pickRelaySide,
-  pickRoundLimit,
+  createRelaySide,
   type RelayPlan,
+  readRoundLimit,
   refuseOneSiteRelay,
 } from "./plan.ts";
 import {
@@ -318,7 +318,7 @@ describe("relayConversation", () => {
     plan.answerer.firstTarget = { model: "Haiku" };
 
     const { sentAsks } = await runScriptedRelay(plan, ["a", "b"], ["c", "d"]);
-    const targets = sentAsks.map(function pickTarget(sideAsk) {
+    const targets = sentAsks.map(function getTarget(sideAsk) {
       return sideAsk.target;
     });
 
@@ -391,25 +391,25 @@ describe("relay settings", () => {
   });
 
   test("takes a round limit from 1 to 50, 10 when none is given", () => {
-    expect(pickRoundLimit(undefined)).toBe(10);
-    expect(pickRoundLimit("1")).toBe(1);
-    expect(pickRoundLimit("50")).toBe(50);
+    expect(readRoundLimit(undefined)).toBe(10);
+    expect(readRoundLimit("1")).toBe(1);
+    expect(readRoundLimit("50")).toBe(50);
 
     for (const typedLimit of ["0", "51", "2.5", "many"]) {
-      expect(() => pickRoundLimit(typedLimit)).toThrow(
+      expect(() => readRoundLimit(typedLimit)).toThrow(
         "--turns takes a whole number from 1 to 50.",
       );
     }
   });
 
   test("refuses reasoning on a site that has none", () => {
-    expect(() => pickRelaySide("gemini", undefined, "Low")).toThrow(
+    expect(() => createRelaySide("gemini", undefined, "Low")).toThrow(
       "Gemini ask does not take --reasoning.",
     );
   });
 
   test("keeps the model and reasoning for the first message", () => {
-    expect(pickRelaySide("claude", "Haiku", "Low")).toEqual({
+    expect(createRelaySide("claude", "Haiku", "Low")).toEqual({
       site: "claude",
       label: "Claude",
       firstTarget: { model: "Haiku", reasoning: "Low" },
@@ -523,7 +523,7 @@ describe("runRelay", () => {
       ["Tabs or spaces?"],
     );
 
-    const sentAsks = askRequest.mock.calls.map(function pickSentAsk(call) {
+    const sentAsks = askRequest.mock.calls.map(function getSentAsk(call) {
       const [request, , provider] = call;
 
       return {

@@ -2,7 +2,7 @@
 // Every caller builds the same API path and turns the same HTTP failures into clear errors.
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { getChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { getChatGpt, getHttpKind } from "./chatgpt-api.ts";
 import { parseMessageFields } from "./message-fields.ts";
 
 export function getConversationApiPath(conversationId: string): string {
@@ -28,7 +28,7 @@ export function requireConversationHttp(
     throw new Error(`No conversation ${conversationId}.`);
   }
 
-  const httpKind = pickHttpKind(conversationHttp.status);
+  const httpKind = getHttpKind(conversationHttp.status);
 
   if (httpKind == "rate-limited") {
     throw new Error(`ChatGPT rate-limited the chat ${action} (HTTP 429).`);

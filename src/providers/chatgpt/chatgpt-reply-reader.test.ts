@@ -133,7 +133,7 @@ describe("waitForReply", () => {
     const page = createSavedChatTab(
       pageFrames,
       [],
-      function pickSavedChatAttempt() {
+      function getSavedChatAttempt() {
         const answerStatus = savedAnswerStatuses.shift();
 
         if (answerStatus == null) {
@@ -158,7 +158,7 @@ describe("waitForReply", () => {
     const page = createSavedChatTab(
       pageFrames,
       [],
-      function pickSavedChatAttempt() {
+      function getSavedChatAttempt() {
         return { kind: "answered", http: { status: 500, bodyText: "" } };
       },
     );
@@ -181,7 +181,7 @@ describe("waitForReply", () => {
     const page = createSavedChatTab(
       pageFrames,
       stopButtonChecks,
-      function pickSavedChatAttempt() {
+      function getSavedChatAttempt() {
         return {
           kind: "answered",
           http: { status: 429, bodyText: '{"detail":"Too many requests"}' },
@@ -219,13 +219,13 @@ describe("getSettledReplies", () => {
 });
 
 // A tab on a saved chat. The page shows the frames in order and keeps the
-// last one; each read of the saved copy asks pickSavedChatAttempt. Each look
+// last one; each read of the saved copy asks getSavedChatAttempt. Each look
 // for the Stop button takes the next answer from stopButtonChecks; once they
 // run out, the Stop button is gone.
 function createSavedChatTab(
   pageFrames: readonly string[][],
   stopButtonChecks: boolean[],
-  pickSavedChatAttempt: () => unknown,
+  getSavedChatAttempt: () => unknown,
 ) {
   let frameIndex = 0;
 
@@ -241,7 +241,7 @@ function createSavedChatTab(
         case "installAnswerWordsReader":
           return undefined as never;
         case "sendChatGptAttempt":
-          return pickSavedChatAttempt() as never;
+          return getSavedChatAttempt() as never;
         case "getLivePageSnapshot": {
           const isStopShown = stopButtonChecks.shift() == true;
 

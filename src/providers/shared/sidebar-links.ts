@@ -83,12 +83,12 @@ export async function waitForSettledLinks(
 
     const nextLinks = await page.evaluate(getFoundLinks);
     const previousAddresses = foundLinks
-      .map(function pickLinkAddress(link) {
+      .map(function getLinkAddress(link) {
         return link.href;
       })
       .join(" ");
     const nextAddresses = nextLinks
-      .map(function pickLinkAddress(link) {
+      .map(function getLinkAddress(link) {
         return link.href;
       })
       .join(" ");

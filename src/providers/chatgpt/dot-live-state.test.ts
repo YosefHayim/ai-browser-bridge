@@ -15,7 +15,7 @@ import {
 
 const roomId = testDotIds.roomId;
 
-function pickTurnStatus(hearings: DotFrameHearing[]): string | null {
+function getTurnStatus(hearings: DotFrameHearing[]): string | null {
   const hearing = hearings[0];
 
   if (hearing == null || hearing.kind != "turn") {
@@ -51,7 +51,7 @@ describe("parseDotFrame", () => {
   test("reads a frame the page received as bytes", () => {
     const frameBytes = Buffer.from(createCompletedFrame(2));
 
-    expect(pickTurnStatus(parseDotFrame(frameBytes, roomId))).toBe("completed");
+    expect(getTurnStatus(parseDotFrame(frameBytes, roomId))).toBe("completed");
   });
 
   test("reads a thread that is still attaching as no turn", () => {
@@ -95,7 +95,7 @@ describe("parseDotFrame", () => {
       threads: [{ turnStatus: "interrupted", isActive: false }],
     });
 
-    expect(pickTurnStatus(parseDotFrame(unknownFrame, roomId))).toBe("other");
+    expect(getTurnStatus(parseDotFrame(unknownFrame, roomId))).toBe("other");
   });
 
   test("ignores a frame about another room", () => {
@@ -112,7 +112,7 @@ describe("parseDotFrame", () => {
       ],
     });
 
-    expect(pickTurnStatus(parseDotFrame(twoThreadsFrame, roomId))).toBe(
+    expect(getTurnStatus(parseDotFrame(twoThreadsFrame, roomId))).toBe(
       "in_progress",
     );
   });
@@ -146,7 +146,7 @@ describe("parseDotFrame", () => {
     const polluted = `{"payload":{"type":"calpico-room-live","payload":{"type":"calpico-room-live-state","room_id":"${roomId}","revision":1,"threads":[{"__proto__":{"turn_status":"completed"}}]}}}`;
 
     // The inherited "completed" is never followed: the thread has no turn.
-    expect(pickTurnStatus(parseDotFrame(polluted, roomId))).toBe("none");
+    expect(getTurnStatus(parseDotFrame(polluted, roomId))).toBe("none");
     expect(Object.hasOwn(Object.prototype, "turn_status")).toBe(false);
   });
 

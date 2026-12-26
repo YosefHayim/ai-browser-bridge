@@ -10,17 +10,17 @@ import type {
   RetryCall,
   ThreadCall,
 } from "@/background-chrome/call.ts";
-import { pickDotQueueAction } from "@/background-chrome/dot/call.ts";
+import { parseDotQueueAction } from "@/background-chrome/dot/call.ts";
 import { parseAskRequest } from "@/background-chrome/parse-ask.ts";
 import {
-  pickFields,
-  pickFilePaths,
-  pickOptionalCdpUrl,
-  pickOptionalPort,
-  pickOptionalString,
-  pickOptionalWholeNumber,
+  readFilePaths,
+  readOptionalCdpUrl,
+  readOptionalPort,
+  readOptionalString,
+  readOptionalWholeNumber,
+  requireFields,
 } from "@/background-chrome/read-fields.ts";
-import { pickChatAction } from "@/providers/chatgpt/chat-actions.ts";
+import { parseChatAction } from "@/providers/chatgpt/chat-actions.ts";
 import {
   isExactConversationId,
   unsavedConversationPrefix,
@@ -32,7 +32,7 @@ import {
   type ProjectEdit,
 } from "@/providers/chatgpt/projects/action.ts";
 import type { DesignTurn } from "@/providers/design/action.ts";
-import { pickDesignAction } from "@/providers/design/parse-action.ts";
+import { parseDesignAction } from "@/providers/design/parse-action.ts";
 import { parseFlowAction } from "@/providers/flow/parse-action.ts";
 
 export function parseBackgroundChromeCall(
@@ -48,7 +48,7 @@ export function parseBackgroundChromeCall(
     );
   }
 
-  const callFields = pickFields(
+  const callFields = requireFields(
     parsed,
     "Background Chrome process received an empty request.",
   );
@@ -70,26 +70,26 @@ export function parseBackgroundChromeCall(
   }
 
   if (callKind == "conversations") {
-    return pickConversationsCall(address, callFields);
+    return parseConversationsCall(address, callFields);
   }
 
   if (callKind == "thread") {
-    return pickThreadCall(address, callFields);
+    return parseThreadCall(address, callFields);
   }
 
   if (callKind == "retry") {
-    return pickRetryCall(address, callFields);
+    return parseRetryCall(address, callFields);
   }
 
   if (callKind == "reply-status") {
-    return pickReplyStatusCall(address, callFields);
+    return parseReplyStatusCall(address, callFields);
   }
 
   if (callKind == "projects") {
     return {
       kind: "projects",
       address,
-      action: pickProjectAction(callFields["action"]),
+      action: parseProjectAction(callFields["action"]),
     };
   }
 
@@ -97,7 +97,7 @@ export function parseBackgroundChromeCall(
     return {
       kind: "dot",
       address,
-      dot: pickDotQueueAction(callFields["dot"]),
+      dot: parseDotQueueAction(callFields["dot"]),
     };
   }
 
@@ -105,9 +105,9 @@ export function parseBackgroundChromeCall(
     const chatActionCall: ChatActionCall = {
       kind: "desk",
       address,
-      deskAction: pickChatAction(pickWordList(callFields, "deskWords")),
+      deskAction: parseChatAction(parseWordList(callFields, "deskWords")),
     };
-    const connectorUrl = pickOptionalString(callFields, "connectorUrl");
+    const connectorUrl = readOptionalString(callFields, "connectorUrl");
 
     if (connectorUrl != null) {
       chatActionCall.connectorUrl = connectorUrl;
@@ -121,9 +121,9 @@ export function parseBackgroundChromeCall(
       kind: "flow",
       address,
       flowAction: parseFlowAction(
-        pickWordList(callFields, "flowWords"),
-        pickFilePaths(callFields),
-        pickOptionalString(callFields, "flowDirectory"),
+        parseWordList(callFields, "flowWords"),
+        readFilePaths(callFields),
+        readOptionalString(callFields, "flowDirectory"),
       ),
     };
   }
@@ -132,9 +132,9 @@ export function parseBackgroundChromeCall(
     return {
       kind: "design",
       address,
-      designAction: pickDesignAction(
-        pickWordList(callFields, "designWords"),
-        pickDesignTurn(callFields),
+      designAction: parseDesignAction(
+        parseWordList(callFields, "designWords"),
+        parseDesignTurn(callFields),
       ),
     };
   }
@@ -147,14 +147,14 @@ function parseChromeAddress(unparsedAddress: unknown): ChromeAddress {
     return {};
   }
 
-  const addressFields = pickFields(
+  const addressFields = requireFields(
     unparsedAddress,
     "Background Chrome process received an empty address.",
   );
   const address: ChromeAddress = {};
-  const cdpUrl = pickOptionalCdpUrl(addressFields);
-  const debugPort = pickOptionalPort(addressFields, "debugPort");
-  const provider = pickOptionalString(addressFields, "provider");
+  const cdpUrl = readOptionalCdpUrl(addressFields);
+  const debugPort = readOptionalPort(addressFields, "debugPort");
+  const provider = readOptionalString(addressFields, "provider");
 
   if (cdpUrl != null) {
     address.cdpUrl = cdpUrl;
@@ -172,7 +172,7 @@ function parseChromeAddress(unparsedAddress: unknown): ChromeAddress {
 }
 
 // Retry clicks on a page, so it reaches only a tab that shows this exact id.
-function pickRetryCall(
+function parseRetryCall(
   address: ChromeAddress,
   fields: Record<string, unknown>,
 ): RetryCall {
@@ -187,7 +187,7 @@ function pickRetryCall(
   }
 
   const retryCall: RetryCall = { kind: "retry", address, conversationId };
-  const replyTimeoutMs = pickOptionalWholeNumber(fields, "replyTimeoutMs");
+  const replyTimeoutMs = readOptionalWholeNumber(fields, "replyTimeoutMs");
 
   if (replyTimeoutMs != null) {
     retryCall.replyTimeoutMs = replyTimeoutMs;
@@ -197,7 +197,7 @@ function pickRetryCall(
 }
 
 // Wait reads only saved chats, so an id the page made up before saving is refused.
-function pickReplyStatusCall(
+function parseReplyStatusCall(
   address: ChromeAddress,
   fields: Record<string, unknown>,
 ): ReplyStatusCall {
@@ -216,7 +216,7 @@ function pickReplyStatusCall(
   return { kind: "reply-status", address, conversationId };
 }
 
-function pickConversationsCall(
+function parseConversationsCall(
   address: ChromeAddress,
   fields: Record<string, unknown>,
 ): ConversationsCall {
@@ -224,7 +224,7 @@ function pickConversationsCall(
     kind: "conversations",
     address,
   };
-  const query = pickOptionalString(fields, "query");
+  const query = readOptionalString(fields, "query");
 
   if (query != null) {
     conversationsCall.query = query;
@@ -233,12 +233,12 @@ function pickConversationsCall(
   return conversationsCall;
 }
 
-function pickThreadCall(
+function parseThreadCall(
   address: ChromeAddress,
   fields: Record<string, unknown>,
 ): ThreadCall {
   const threadCall: ThreadCall = { kind: "thread", address };
-  const query = pickOptionalString(fields, "query");
+  const query = readOptionalString(fields, "query");
 
   if (query != null) {
     threadCall.query = query;
@@ -252,7 +252,7 @@ function pickThreadCall(
   return threadCall;
 }
 
-function pickWordList(fields: Record<string, unknown>, key: string): string[] {
+function parseWordList(fields: Record<string, unknown>, key: string): string[] {
   const listedWords = fields[key];
 
   if (Array.isArray(listedWords) == false) {
@@ -276,12 +276,12 @@ function pickWordList(fields: Record<string, unknown>, key: string): string[] {
   return words;
 }
 
-function pickDesignTurn(fields: Record<string, unknown>): DesignTurn {
+function parseDesignTurn(fields: Record<string, unknown>): DesignTurn {
   const turn: DesignTurn = {};
-  const model = pickOptionalString(fields, "designModel");
-  const reasoning = pickOptionalString(fields, "designReasoning");
-  const filePaths = pickFilePaths(fields);
-  const replyTimeoutMs = pickOptionalWholeNumber(fields, "replyTimeoutMs");
+  const model = readOptionalString(fields, "designModel");
+  const reasoning = readOptionalString(fields, "designReasoning");
+  const filePaths = readFilePaths(fields);
+  const replyTimeoutMs = readOptionalWholeNumber(fields, "replyTimeoutMs");
 
   if (model != null) {
     turn.model = model;
@@ -302,21 +302,21 @@ function pickDesignTurn(fields: Record<string, unknown>): DesignTurn {
   return turn;
 }
 
-function pickProjectAction(unparsedAction: unknown): ProjectAction {
-  const actionFields = pickFields(
+function parseProjectAction(unparsedAction: unknown): ProjectAction {
+  const actionFields = requireFields(
     unparsedAction,
     "Background Chrome process received a project action it could not read.",
   );
-  const actionName = pickProjectActionName(actionFields["name"]);
+  const actionName = parseProjectActionName(actionFields["name"]);
   const dryRun = actionFields["dryRun"] == true;
 
   if (actionName == "file") {
     const moveChatsAction: MoveChatsAction = {
       name: actionName,
       dryRun,
-      scrolls: pickScrolls(actionFields["scrolls"]),
+      scrolls: parseScrolls(actionFields["scrolls"]),
     };
-    const title = pickOptionalString(actionFields, "title");
+    const title = readOptionalString(actionFields, "title");
 
     if (title != null) {
       moveChatsAction.title = title;
@@ -326,8 +326,8 @@ function pickProjectAction(unparsedAction: unknown): ProjectAction {
   }
 
   const action: ProjectEdit = { name: actionName, dryRun };
-  const project = pickOptionalString(actionFields, "project");
-  const nextName = pickOptionalString(actionFields, "nextName");
+  const project = readOptionalString(actionFields, "project");
+  const nextName = readOptionalString(actionFields, "nextName");
 
   if (project != null) {
     action.project = project;
@@ -340,7 +340,7 @@ function pickProjectAction(unparsedAction: unknown): ProjectAction {
   return action;
 }
 
-function pickScrolls(unparsedScrolls: unknown): number {
+function parseScrolls(unparsedScrolls: unknown): number {
   if (typeof unparsedScrolls != "number") {
     return DEFAULT_CHAT_SCROLLS;
   }
@@ -358,7 +358,7 @@ function pickScrolls(unparsedScrolls: unknown): number {
   return unparsedScrolls;
 }
 
-function pickProjectActionName(unparsedName: unknown): ProjectAction["name"] {
+function parseProjectActionName(unparsedName: unknown): ProjectAction["name"] {
   if (unparsedName == "list") {
     return "list";
   }

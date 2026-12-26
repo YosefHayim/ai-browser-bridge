@@ -4,10 +4,10 @@
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { collapseSpaces } from "@/common/text-characters.ts";
 import { listVisiblePromptIds } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
-import { pickNewestReply } from "@/providers/chatgpt/saved-conversation/newest-reply.ts";
+import { findNewestReply } from "@/providers/chatgpt/saved-conversation/newest-reply.ts";
 import {
   type ChatGptAttempt,
   type ChatGptHttp,
@@ -64,7 +64,7 @@ export async function getReplyStatus(
     case "signed-out":
       return { kind: "signed-out" };
     case "session-failed": {
-      const sessionStatus = pickFailedHttpStatus(attempt.sessionStatus);
+      const sessionStatus = getReplyStatusForFailedHttp(attempt.sessionStatus);
 
       // The sign-in check refused, not the conversation, so the message says so.
       if (sessionStatus.kind == "refused") {
@@ -107,7 +107,7 @@ export function isChatGptConversationTab(
     return false;
   }
 
-  return pickConversationIdFromUrl(new URL(tabUrl).pathname) == conversationId;
+  return parseConversationIdFromUrl(new URL(tabUrl).pathname) == conversationId;
 }
 
 function isChatGptTab(tabUrl: string): boolean {
@@ -136,14 +136,14 @@ async function getSavedReplyStatus(
     conversationHttp.status >= 200 && conversationHttp.status < 300;
 
   if (isSuccess == false) {
-    return pickFailedHttpStatus(conversationHttp.status);
+    return getReplyStatusForFailedHttp(conversationHttp.status);
   }
 
   const conversationFields = parseMessageFields(
     conversationHttp.bodyText,
     "ChatGPT chat",
   );
-  const newestReply = pickNewestReply(conversationFields);
+  const newestReply = findNewestReply(conversationFields);
   const savedPromptCount = listVisiblePromptIds(conversationFields).length;
 
   switch (newestReply.kind) {
@@ -267,7 +267,7 @@ function countShownPrompts(): number | null {
 // Reads the status the background process sent back. Every kind is checked
 // field by field, so a broken or unknown reply stops wait instead of being
 // taken as an answer.
-export function pickReplyStatus(unparsedAnswer: unknown): ReplyStatus {
+export function parseReplyStatus(unparsedAnswer: unknown): ReplyStatus {
   const unreadableStatus = new Error(
     "Background Chrome process sent a wait status it could not read.",
   );
@@ -348,7 +348,7 @@ export function pickReplyStatus(unparsedAnswer: unknown): ReplyStatus {
 // A sign-in problem or a refusal will not pass by waiting; a slow request, a
 // rate limit or a ChatGPT outage may, so those are asked again. Only 401 means
 // signed out: 403 also comes from blocked or hidden chats.
-export function pickFailedHttpStatus(httpStatus: number): ReplyStatus {
+export function getReplyStatusForFailedHttp(httpStatus: number): ReplyStatus {
   const isSignInNeeded = httpStatus == 401;
 
   if (isSignInNeeded) {

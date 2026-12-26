@@ -41,7 +41,7 @@ import {
 } from "@/providers/shared/composer-tools.ts";
 import {
   openChatAddress,
-  pickPathSegment,
+  parsePathSegment,
 } from "@/providers/shared/conversation-url.ts";
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
@@ -58,8 +58,8 @@ import {
 import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
   type ChatSite,
-  pickSiteId,
-  pickSiteLabel,
+  capitalizeSiteName,
+  parseSiteId,
   type SidebarConversation,
   type SiteId,
 } from "@/providers/sites/chat-site.ts";
@@ -82,8 +82,8 @@ export class BrowserChat implements ChatSite {
 
   constructor(browserChat: BrowserChatDescription) {
     this.homeUrl = browserChat.homeUrl;
-    this.id = pickSiteId(this.homeUrl);
-    this.label = pickSiteLabel(this.id);
+    this.id = parseSiteId(this.homeUrl);
+    this.label = capitalizeSiteName(this.id);
     this.address = browserChat.address;
     this.composer = browserChat.composer;
     this.signIn = browserChat.signIn;
@@ -104,22 +104,25 @@ export class BrowserChat implements ChatSite {
       // The site ranks its own matches, so keep its order.
       const foundLinks = await this.searchSite(page, this.search, query);
 
-      return this.pickConversationsFromLinks(foundLinks);
+      return this.parseConversationsFromLinks(foundLinks);
     }
 
     const links = await waitForSidebarLinks(page, this.address.sidebarSelector);
-    const conversations = this.pickConversationsFromLinks(links);
+    const conversations = this.parseConversationsFromLinks(links);
 
     return rankConversations(conversations, query);
   }
 
-  private pickConversationsFromLinks(
+  private parseConversationsFromLinks(
     links: readonly SidebarLink[],
   ): SidebarConversation[] {
     const conversations: SidebarConversation[] = [];
 
     for (const link of links) {
-      const conversation = this.pickConversationFromLink(link.href, link.title);
+      const conversation = this.parseConversationFromLink(
+        link.href,
+        link.title,
+      );
 
       if (conversation == null) {
         continue;
@@ -175,10 +178,10 @@ export class BrowserChat implements ChatSite {
       conversationId != null && conversationId.length > 0;
 
     if (hasConversationId) {
-      const fromUrl = this.pickConversationId(conversationId);
+      const fromUrl = this.parseConversationId(conversationId);
 
       if (fromUrl != null) {
-        const marker = this.pickAddressMarker(conversationId);
+        const marker = this.findAddressMarker(conversationId);
         const address = `${this.address.origin}${marker}${encodeURIComponent(fromUrl)}`;
 
         await openChatAddress(page, address);
@@ -194,7 +197,7 @@ export class BrowserChat implements ChatSite {
         return;
       }
 
-      const marker = this.pickAddressMarker(conversationId);
+      const marker = this.findAddressMarker(conversationId);
       const address = `${this.address.origin}${marker}${encodeURIComponent(conversationId)}`;
 
       await openChatAddress(page, address);
@@ -210,9 +213,9 @@ export class BrowserChat implements ChatSite {
     await openChatAddress(page, this.address.newChatUrl);
   }
 
-  pickConversationId(conversationUrl: string): string | undefined {
+  parseConversationId(conversationUrl: string): string | undefined {
     for (const marker of this.address.conversationMarkers) {
-      const conversationId = pickPathSegment(conversationUrl, marker);
+      const conversationId = parsePathSegment(conversationUrl, marker);
 
       if (conversationId != null) {
         return conversationId;
@@ -222,11 +225,11 @@ export class BrowserChat implements ChatSite {
     return undefined;
   }
 
-  pickConversationFromLink(
+  parseConversationFromLink(
     href: string,
     sidebarTitle: string,
   ): SidebarConversation | undefined {
-    const fromUrl = this.pickConversationId(href);
+    const fromUrl = this.parseConversationId(href);
 
     if (fromUrl == null) {
       return undefined;
@@ -449,7 +452,7 @@ export class BrowserChat implements ChatSite {
     await page.evaluate(menuCheck.pressEscape);
   }
 
-  private pickAddressMarker(conversationId: string): string {
+  private findAddressMarker(conversationId: string): string {
     for (const marker of this.address.conversationMarkers) {
       if (conversationId.includes(marker)) {
         return marker;
@@ -474,7 +477,7 @@ export class BrowserChat implements ChatSite {
       return page.url().includes(marker);
     }
 
-    return this.pickConversationId(page.url()) != null;
+    return this.parseConversationId(page.url()) != null;
   }
 
   private isSignedOutAddress(page: ChromeTab): boolean {

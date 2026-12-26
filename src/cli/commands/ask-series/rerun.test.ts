@@ -19,7 +19,7 @@ import {
 } from "@/background-chrome/send-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
 import { runAskSeries } from "./command.ts";
-import { pickProgressPath } from "./progress.ts";
+import { getProgressPath } from "./progress.ts";
 
 vi.mock(import("@/background-chrome/send-call.ts"), async (importOriginal) => {
   const sendCallModule = await importOriginal();
@@ -184,7 +184,7 @@ describe("an ask-series that saves images", () => {
 
   test("keeps the saved progress when --new is refused next to --conversation", async () => {
     const imageFolder = join(userFolder, "images");
-    const progressPath = pickProgressPath(
+    const progressPath = getProgressPath(
       userFolder,
       join(userFolder, "book.json"),
     );
@@ -200,7 +200,7 @@ describe("an ask-series that saves images", () => {
   });
 
   test("has saved the answer on disk before it asks for the images", async () => {
-    const progressPath = pickProgressPath(
+    const progressPath = getProgressPath(
       userFolder,
       join(userFolder, "book.json"),
     );
@@ -294,7 +294,7 @@ describe("an ask-series that saves images", () => {
   });
 
   test("sends nothing when the saved progress cannot be read", async () => {
-    const progressPath = pickProgressPath(
+    const progressPath = getProgressPath(
       userFolder,
       join(userFolder, "book.json"),
     );
@@ -309,7 +309,7 @@ describe("an ask-series that saves images", () => {
   });
 
   test("continues a list whose progress an older version saved", async () => {
-    const progressPath = pickProgressPath(
+    const progressPath = getProgressPath(
       userFolder,
       join(userFolder, "book.json"),
     );

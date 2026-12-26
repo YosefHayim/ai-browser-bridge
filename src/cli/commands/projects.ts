@@ -2,7 +2,7 @@
 // A dry run prints the matches and moves nothing. Delete confirms on the projects page.
 // Ctrl+C while chats are moved quits after the chat being moved.
 
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
@@ -18,7 +18,7 @@ import { describeProjectReport } from "@/providers/chatgpt/projects/report.ts";
 import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import {
-  pickProjectDeleteWords,
+  parseProjectDeleteWords,
   runChatActionCommand,
 } from "./chat-actions.ts";
 
@@ -28,15 +28,19 @@ export async function runProjects(
 ): Promise<void> {
   requireChatGptCommand("Projects", flags.provider);
 
-  const deleteWords = pickProjectDeleteWords(positionals);
+  const deleteWords = parseProjectDeleteWords(positionals);
 
   if (deleteWords != null) {
     await runChatActionCommand(flags, deleteWords);
     return;
   }
 
-  const scrolls = pickScrollCount(flags.scrolls);
-  const action = pickProjectCommand(positionals, flags.dryRun == true, scrolls);
+  const scrolls = readScrollCount(flags.scrolls);
+  const action = parseProjectCommand(
+    positionals,
+    flags.dryRun == true,
+    scrolls,
+  );
   const settings = await getSettings(flags);
   const willMoveChats = action.name == "file" && action.dryRun == false;
 
@@ -46,11 +50,11 @@ export async function runProjects(
 
   const chromeAnswer = await callBackgroundChrome({
     kind: "projects",
-    address: pickChromeAddress(settings),
+    address: readChromeAddress(settings),
     action,
   });
 
-  const projectReport = pickProjectReport(chromeAnswer.unparsedAnswer);
+  const projectReport = parseProjectReport(chromeAnswer.unparsedAnswer);
 
   if (flags.asJson) {
     console.log(JSON.stringify(projectReport, null, 2));
@@ -71,7 +75,7 @@ function quitWhileMovingChats(): void {
   process.exit(130);
 }
 
-export function pickScrollCount(scrollFlag: string | undefined): number {
+export function readScrollCount(scrollFlag: string | undefined): number {
   const isScrollFlagBlank = scrollFlag == null || scrollFlag.length == 0;
 
   if (isScrollFlagBlank) {
@@ -88,7 +92,7 @@ export function pickScrollCount(scrollFlag: string | undefined): number {
   return scrolls;
 }
 
-export function pickProjectCommand(
+export function parseProjectCommand(
   positionals: readonly string[],
   dryRun: boolean,
   scrolls = DEFAULT_CHAT_SCROLLS,
@@ -142,7 +146,7 @@ export function pickProjectCommand(
   throw new Error("Use list, create, rename, or file.");
 }
 
-function pickProjectReport(unparsedReport: unknown): ProjectReport {
+function parseProjectReport(unparsedReport: unknown): ProjectReport {
   if (typeof unparsedReport != "object" || unparsedReport == null) {
     throw new Error(
       "Background Chrome process returned an unexpected project report.",
@@ -166,10 +170,10 @@ function pickProjectReport(unparsedReport: unknown): ProjectReport {
   }
 
   const projectReport: ProjectReport = {
-    projects: projects.map(pickProject),
-    matches: matches.map(pickChatMove),
-    skipped: skipped.map(pickSkip),
-    moved: moved.map(pickChatMove),
+    projects: projects.map(parseProject),
+    matches: matches.map(parseChatMove),
+    skipped: skipped.map(parseSkippedChat),
+    moved: moved.map(parseChatMove),
   };
   const notice = Reflect.get(unparsedReport, "notice");
 
@@ -180,31 +184,31 @@ function pickProjectReport(unparsedReport: unknown): ProjectReport {
   return projectReport;
 }
 
-function pickProject(unparsedProject: unknown): ChatProject {
-  const id = pickField(unparsedProject, "id");
-  const projectName = pickField(unparsedProject, "name");
+function parseProject(unparsedProject: unknown): ChatProject {
+  const id = requireField(unparsedProject, "id");
+  const projectName = requireField(unparsedProject, "name");
 
   return { id, name: projectName };
 }
 
-function pickChatMove(unparsedMove: unknown): ChatMove {
+function parseChatMove(unparsedMove: unknown): ChatMove {
   return {
-    chatId: pickField(unparsedMove, "chatId"),
-    title: pickField(unparsedMove, "title"),
-    projectId: pickField(unparsedMove, "projectId"),
-    projectName: pickField(unparsedMove, "projectName"),
+    chatId: requireField(unparsedMove, "chatId"),
+    title: requireField(unparsedMove, "title"),
+    projectId: requireField(unparsedMove, "projectId"),
+    projectName: requireField(unparsedMove, "projectName"),
   };
 }
 
-function pickSkip(unparsedSkip: unknown): SkippedChat {
+function parseSkippedChat(unparsedSkip: unknown): SkippedChat {
   return {
-    chatId: pickField(unparsedSkip, "chatId"),
-    title: pickField(unparsedSkip, "title"),
-    reason: pickField(unparsedSkip, "reason"),
+    chatId: requireField(unparsedSkip, "chatId"),
+    title: requireField(unparsedSkip, "title"),
+    reason: requireField(unparsedSkip, "reason"),
   };
 }
 
-function pickField(unparsedFields: unknown, key: string): string {
+function requireField(unparsedFields: unknown, key: string): string {
   if (typeof unparsedFields != "object" || unparsedFields == null) {
     throw new Error(
       "Background Chrome process returned an unexpected project report.",

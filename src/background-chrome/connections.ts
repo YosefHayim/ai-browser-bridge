@@ -8,9 +8,9 @@ import type {
   ChromeAddress,
 } from "@/background-chrome/call.ts";
 import {
+  chooseDotPacingMilliseconds,
   DotQueueRunner,
   getDotQueueFolder,
-  pickDotPacingMilliseconds,
 } from "@/background-chrome/dot/queue-runner.ts";
 import { runBackgroundChromeCall } from "@/background-chrome/run-call.ts";
 import { SiteLanes } from "@/background-chrome/site-lanes.ts";
@@ -60,7 +60,7 @@ export class BackgroundChrome {
     const usesSeparateTab =
       call.kind == "ask" && call.ask.limits.separateTab == true;
     const turn = await this.siteLanes.takeTurn(
-      pickSiteLane(call),
+      chooseSiteLane(call),
       usesSeparateTab,
     );
 
@@ -97,7 +97,7 @@ export class BackgroundChrome {
     return new DotQueueRunner(getDotQueueFolder(), {
       clock: realReplyClock,
       timeoutMs: defaultDotTaskTimeoutMilliseconds,
-      pickPacingMilliseconds: pickDotPacingMilliseconds,
+      choosePacingMilliseconds: chooseDotPacingMilliseconds,
       async openSession(address) {
         const browser = await backgroundChrome.openBrowser(address);
 
@@ -155,7 +155,7 @@ function getChromeUrl(address: ChromeAddress): string {
 }
 
 // Flow and Design have their own tabs. Every chat call uses its site's tab.
-function pickSiteLane(call: BackgroundChromeCall): string {
+function chooseSiteLane(call: BackgroundChromeCall): string {
   if (call.kind == "flow") {
     return "flow";
   }

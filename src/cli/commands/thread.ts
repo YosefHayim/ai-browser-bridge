@@ -5,7 +5,7 @@
 
 import { resolve } from "node:path";
 import type { ThreadCall } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { writePrivateFile } from "@/common/private-file.ts";
@@ -17,7 +17,7 @@ import {
   describePageThread,
   type PageTurn,
 } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { pickLastAnswer } from "@/providers/chatgpt/saved-conversation/turns.ts";
+import { requireLastAnswer } from "@/providers/chatgpt/saved-conversation/turns.ts";
 import {
   getSiteByName,
   requireChatGptCommand,
@@ -39,7 +39,7 @@ export async function runThread(
 
   const call: ThreadCall = {
     kind: "thread",
-    address: pickChromeAddress(settings, flags.provider),
+    address: readChromeAddress(settings, flags.provider),
   };
 
   if (query.length > 0) {
@@ -56,7 +56,7 @@ export async function runThread(
   }
 
   const chromeAnswer = await callBackgroundChrome(call);
-  const turns = pickPageTurns(chromeAnswer.unparsedAnswer);
+  const turns = parsePageTurns(chromeAnswer.unparsedAnswer);
   const threadWords = describeAskedTurns(flags, turns, site.label);
 
   if (flags.out != null) {
@@ -85,7 +85,7 @@ function describeAskedTurns(
   siteLabel: string,
 ): string {
   if (flags.last == true) {
-    const lastAnswer = pickLastAnswer(turns, siteLabel);
+    const lastAnswer = requireLastAnswer(turns, siteLabel);
 
     if (flags.asJson) {
       return `${JSON.stringify(lastAnswer, null, 2)}\n`;
@@ -109,7 +109,7 @@ function describeAskedTurns(
   return describePageThread(turns);
 }
 
-function pickPageTurns(unparsedTurns: unknown): PageTurn[] {
+function parsePageTurns(unparsedTurns: unknown): PageTurn[] {
   if (Array.isArray(unparsedTurns) == false) {
     throw new Error("Background Chrome process returned an unexpected thread.");
   }

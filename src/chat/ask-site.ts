@@ -4,8 +4,8 @@
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { prepareArenaComposer } from "@/providers/arena/arena-composer-tools.ts";
-import { pickDuckConversationId } from "@/providers/duck/duck-conversations.ts";
-import { pickPathSegment } from "@/providers/shared/conversation-url.ts";
+import { parseDuckConversationId } from "@/providers/duck/duck-conversations.ts";
+import { parsePathSegment } from "@/providers/shared/conversation-url.ts";
 import {
   countLargeImages,
   defaultImageReplyTimeoutMilliseconds,
@@ -247,12 +247,12 @@ export function findSiteConversationId(
   pageAddress: string,
 ): string | undefined {
   if (id == "duck") {
-    return pickDuckConversationId(pageAddress);
+    return parseDuckConversationId(pageAddress);
   }
 
   // A new Perplexity chat uses /session/. Older chats still use /search/.
   if (id == "perplexity") {
-    const fromSession = pickPathSegment(pageAddress, "/session/");
+    const fromSession = parsePathSegment(pageAddress, "/session/");
 
     if (fromSession != null) {
       return fromSession;
@@ -265,7 +265,7 @@ export function findSiteConversationId(
     return undefined;
   }
 
-  return pickPathSegment(pageAddress, marker);
+  return parsePathSegment(pageAddress, marker);
 }
 
 function getConversationMarker(id: SiteId): string | undefined {

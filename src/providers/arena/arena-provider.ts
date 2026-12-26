@@ -7,8 +7,8 @@ import { openChatAddress } from "@/providers/shared/conversation-url.ts";
 import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
   type ChatSite,
-  pickSiteId,
-  pickSiteLabel,
+  capitalizeSiteName,
+  parseSiteId,
   type SiteId,
 } from "@/providers/sites/chat-site.ts";
 import { ARENA_COMPOSER_SELECTOR, sendPrompt } from "./arena-composer.ts";
@@ -31,8 +31,8 @@ export class ArenaProvider implements ChatSite {
   readonly waitForReply: typeof waitForReply;
 
   constructor() {
-    this.id = pickSiteId(this.homeUrl);
-    this.label = pickSiteLabel(this.id);
+    this.id = parseSiteId(this.homeUrl);
+    this.label = capitalizeSiteName(this.id);
     this.openConversation = openConversation;
     this.listConversations = listConversations;
     this.sendPrompt = sendPrompt;

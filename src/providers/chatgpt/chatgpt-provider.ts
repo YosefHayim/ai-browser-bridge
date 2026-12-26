@@ -6,8 +6,8 @@ import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { getSavedAnswerProgress } from "@/providers/chatgpt/saved-conversation/answer-progress.ts";
 import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
-  pickSiteId,
-  pickSiteLabel,
+  capitalizeSiteName,
+  parseSiteId,
   type SidebarConversation,
 } from "@/providers/sites/chat-site.ts";
 import { sendPrompt } from "./chatgpt-composer.ts";
@@ -73,14 +73,14 @@ export class ChatGptProvider implements ChatGptPage {
   readonly waitForReply: typeof waitForReply;
 
   constructor() {
-    const siteId = pickSiteId(this.homeUrl);
+    const siteId = parseSiteId(this.homeUrl);
 
     if (siteId != "chatgpt") {
       throw new Error(`No chat site matches ${this.homeUrl}.`);
     }
 
     this.id = siteId;
-    this.label = pickSiteLabel(siteId);
+    this.label = capitalizeSiteName(siteId);
     this.openConversation = openConversation;
     this.listConversations = listConversations;
     this.waitForReply = waitForReply;

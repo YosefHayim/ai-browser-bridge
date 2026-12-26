@@ -2,20 +2,20 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { claude } from "./claude.ts";
 
-describe("pickClaudeConversationId", () => {
+describe("claude.parseConversationId", () => {
   test("reads the id after /chat/", () => {
-    const id = claude.pickConversationId(
+    const id = claude.parseConversationId(
       "https://claude.ai/chat/kept?model=opus",
     );
 
     expect(id).toBe("kept");
-    expect(claude.pickConversationId("https://claude.ai/new")).toBeUndefined();
+    expect(claude.parseConversationId("https://claude.ai/new")).toBeUndefined();
   });
 });
 
 describe("conversationFromClaudeLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = claude.pickConversationFromLink(
+    const conversation = claude.parseConversationFromLink(
       "/chat/abc",
       "Hello\n  there",
     );

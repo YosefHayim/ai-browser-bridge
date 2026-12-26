@@ -2,14 +2,14 @@
 // process. Design works only in Claude, so a chat provider is refused.
 
 import type { DesignRequest } from "@/background-chrome/call.ts";
-import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
+import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import type { DesignAction } from "@/providers/design/action.ts";
-import { pickDesignAction } from "@/providers/design/parse-action.ts";
-import { pickTimeout } from "./ask/timeout.ts";
+import { parseDesignAction } from "@/providers/design/parse-action.ts";
+import { readTimeout } from "./ask/timeout.ts";
 import { describeAnswer } from "./print-answer.ts";
 
 // export <design> <format> <folder>
@@ -24,7 +24,7 @@ export async function runDesignCommand(
   }
 
   // Read the words here too, so a mistake stops before Chrome is used.
-  const action = pickDesignAction(positionals, {});
+  const action = parseDesignAction(positionals, {});
 
   refuseTurnFlags(action.name, flags);
 
@@ -37,10 +37,10 @@ export async function runDesignCommand(
   const settings = await getSettings(flags);
   const call: DesignRequest = {
     kind: "design",
-    address: pickChromeAddress(settings),
+    address: readChromeAddress(settings),
     designWords,
   };
-  const replyTimeoutMs = pickTimeout(flags.timeout);
+  const replyTimeoutMs = readTimeout(flags.timeout);
 
   if (flags.model != null) {
     call.designModel = flags.model;

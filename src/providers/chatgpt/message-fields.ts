@@ -35,7 +35,7 @@ export function isImageAssetPart(part: unknown): boolean {
   return Reflect.get(part, "content_type") == "image_asset_pointer";
 }
 
-export function pickStringField(field: unknown): string | undefined {
+export function parseStringField(field: unknown): string | undefined {
   if (typeof field != "string") {
     return undefined;
   }

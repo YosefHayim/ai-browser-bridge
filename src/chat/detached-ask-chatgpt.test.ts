@@ -5,8 +5,8 @@ import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
-  pickDetachedAsk,
-  pickSavedCheckPause,
+  chooseSavedCheckPause,
+  parseDetachedAsk,
   waitForSavedPrompt,
 } from "./detached-ask-chatgpt.ts";
 
@@ -87,14 +87,14 @@ describe("waitForSavedPrompt", () => {
   });
 });
 
-describe("pickDetachedAsk", () => {
+describe("parseDetachedAsk", () => {
   test("reads the conversation id and its address", () => {
     const detachedAsk = {
       conversation: chatId,
       url: `https://chatgpt.com/c/${chatId}`,
     };
 
-    expect(pickDetachedAsk(detachedAsk)).toEqual(detachedAsk);
+    expect(parseDetachedAsk(detachedAsk)).toEqual(detachedAsk);
   });
 
   test("refuses an answer without one whole id and one address", () => {
@@ -108,20 +108,20 @@ describe("pickDetachedAsk", () => {
     ];
 
     for (const unreadableAsk of unreadableAsks) {
-      expect(() => pickDetachedAsk(unreadableAsk)).toThrow(
+      expect(() => parseDetachedAsk(unreadableAsk)).toThrow(
         "Background Chrome process sent a detached ask it could not read.",
       );
     }
   });
 });
 
-describe("pickSavedCheckPause", () => {
+describe("chooseSavedCheckPause", () => {
   test("waits longer each time ChatGPT rate-limits the check, up to 8 seconds", () => {
     const pauses: number[] = [];
     let pauseMilliseconds = 1_000;
 
     for (let check = 0; check < 5; check += 1) {
-      pauseMilliseconds = pickSavedCheckPause(
+      pauseMilliseconds = chooseSavedCheckPause(
         "rate-limited",
         pauseMilliseconds,
       );
@@ -132,6 +132,6 @@ describe("pickSavedCheckPause", () => {
   });
 
   test("goes back to one second once ChatGPT answers again", () => {
-    expect(pickSavedCheckPause("not-saved", 8_000)).toBe(1_000);
+    expect(chooseSavedCheckPause("not-saved", 8_000)).toBe(1_000);
   });
 });

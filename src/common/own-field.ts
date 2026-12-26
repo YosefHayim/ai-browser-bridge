@@ -2,7 +2,7 @@
 // The field must belong to the message itself. A name such as "__proto__", or
 // one from the prototype chain, is never followed.
 
-export function pickOwnField(fields: unknown, fieldName: string): unknown {
+export function readOwnField(fields: unknown, fieldName: string): unknown {
   const isObject = typeof fields == "object" && fields != null;
 
   if (isObject == false) {

@@ -1,9 +1,9 @@
 // Reads a conversation id from a page address and opens that address once.
-// pickPathSegment("https://grok.com/c/kept?x=1", "/c/") gives "kept".
+// parsePathSegment("https://grok.com/c/kept?x=1", "/c/") gives "kept".
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
-export function pickPathSegment(
+export function parsePathSegment(
   pageAddress: string,
   marker: string,
 ): string | undefined {

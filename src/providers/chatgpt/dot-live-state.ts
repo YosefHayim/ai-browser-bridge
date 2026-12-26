@@ -12,7 +12,7 @@
 // no hearing.
 
 import type { WebSocketFrame } from "@/browser/playwright-tab.ts";
-import { pickOwnField } from "@/common/own-field.ts";
+import { readOwnField } from "@/common/own-field.ts";
 
 // The host of the page's own websocket. Frames from any other host are ignored.
 export const DOT_SOCKET_HOST = "ws.chatgpt.com";
@@ -95,26 +95,26 @@ function parseDotEvent(
   frameEvent: unknown,
   roomId: string,
 ): DotFrameHearing | null {
-  const roomMessage = pickOwnField(frameEvent, "payload");
-  const messageType = pickOwnField(roomMessage, "type");
+  const roomMessage = readOwnField(frameEvent, "payload");
+  const messageType = readOwnField(roomMessage, "type");
 
   if (messageType == heartbeatMarker) {
-    return pickHeartbeat(roomMessage, roomId);
+    return parseHeartbeat(roomMessage, roomId);
   }
 
   if (messageType != liveRoomType) {
     return null;
   }
 
-  const liveStatus = pickOwnField(roomMessage, "payload");
-  const statusType = pickOwnField(liveStatus, "type");
-  const isDotRoom = pickOwnField(liveStatus, "room_id") == roomId;
+  const liveStatus = readOwnField(roomMessage, "payload");
+  const statusType = readOwnField(liveStatus, "type");
+  const isDotRoom = readOwnField(liveStatus, "room_id") == roomId;
 
   if (isDotRoom == false) {
     return null;
   }
 
-  const revision = pickWholeNumber(pickOwnField(liveStatus, "revision"));
+  const revision = parseWholeNumber(readOwnField(liveStatus, "revision"));
 
   if (statusType == liveErrorType) {
     return {
@@ -129,7 +129,7 @@ function parseDotEvent(
 
   // Dot has one thread. Only the first one is read, so a later thread of the
   // room can never end a turn that is not Dot's.
-  const listedThreads = pickOwnField(liveStatus, "threads");
+  const listedThreads = readOwnField(liveStatus, "threads");
   const hasThreads = Array.isArray(listedThreads) && listedThreads.length > 0;
 
   if (hasThreads == false) {
@@ -137,7 +137,7 @@ function parseDotEvent(
   }
 
   const firstThread: unknown = listedThreads[0];
-  const turnStatusWords = pickOwnField(firstThread, "turn_status");
+  const turnStatusWords = readOwnField(firstThread, "turn_status");
 
   // A thread that is still attaching has no turn status yet.
   if (typeof turnStatusWords != "string") {
@@ -150,20 +150,20 @@ function parseDotEvent(
   return {
     kind: "turn",
     turn: {
-      turnStatus: pickTurnStatus(turnStatusWords),
-      isActive: pickBoolean(pickOwnField(firstThread, "is_active")),
+      turnStatus: parseTurnStatus(turnStatusWords),
+      isActive: parseBoolean(readOwnField(firstThread, "is_active")),
       revision,
     },
   };
 }
 
 // The heartbeat holds the room in its own payload. Nothing else of it is read.
-function pickHeartbeat(
+function parseHeartbeat(
   roomMessage: unknown,
   roomId: string,
 ): DotFrameHearing | null {
-  const heartbeatFields = pickOwnField(roomMessage, "payload");
-  const isDotRoom = pickOwnField(heartbeatFields, "room_id") == roomId;
+  const heartbeatFields = readOwnField(roomMessage, "payload");
+  const isDotRoom = readOwnField(heartbeatFields, "room_id") == roomId;
 
   if (isDotRoom == false) {
     return null;
@@ -180,7 +180,7 @@ function getFrameBytes(frame: WebSocketFrame): number {
   return frame.byteLength;
 }
 
-function pickTurnStatus(turnStatusWords: string): DotTurnStatus {
+function parseTurnStatus(turnStatusWords: string): DotTurnStatus {
   if (turnStatusWords == "in_progress") {
     return "in_progress";
   }
@@ -192,7 +192,7 @@ function pickTurnStatus(turnStatusWords: string): DotTurnStatus {
   return "other";
 }
 
-function pickBoolean(candidate: unknown): boolean | null {
+function parseBoolean(candidate: unknown): boolean | null {
   if (typeof candidate == "boolean") {
     return candidate;
   }
@@ -200,7 +200,7 @@ function pickBoolean(candidate: unknown): boolean | null {
   return null;
 }
 
-function pickWholeNumber(candidate: unknown): number | null {
+function parseWholeNumber(candidate: unknown): number | null {
   if (Number.isInteger(candidate) == false) {
     return null;
   }

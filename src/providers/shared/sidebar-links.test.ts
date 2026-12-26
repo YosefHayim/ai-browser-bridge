@@ -32,7 +32,7 @@ describe("listConversations with the site search", () => {
 
     const conversations = await claude.listConversations(page, "plan");
 
-    expect(conversations.map(pickConversationId)).toEqual([
+    expect(conversations.map(getConversationId)).toEqual([
       "second-id",
       "first-id",
     ]);
@@ -70,7 +70,7 @@ describe("listConversations with the site search", () => {
 
     const conversations = await claude.listConversations(page);
 
-    expect(conversations.map(pickConversationId)).toEqual(["only-id"]);
+    expect(conversations.map(getConversationId)).toEqual(["only-id"]);
   });
 
   test("waits for a sidebar that the page draws after it opens", async () => {
@@ -101,10 +101,10 @@ describe("listConversations with the site search", () => {
 
     const conversations = await claude.listConversations(page);
 
-    expect(conversations.map(pickConversationId)).toEqual(["late-id"]);
+    expect(conversations.map(getConversationId)).toEqual(["late-id"]);
   });
 });
 
-function pickConversationId(conversation: { id: string }): string {
+function getConversationId(conversation: { id: string }): string {
   return conversation.id;
 }

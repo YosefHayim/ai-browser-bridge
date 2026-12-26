@@ -32,7 +32,7 @@ import { runSkill } from "./commands/skill.ts";
 import { runStatus } from "./commands/status.ts";
 import { runThread } from "./commands/thread.ts";
 import { runWait } from "./commands/wait.ts";
-import { parseCli, pickHelpTopic, pickPromptInvocation } from "./parse-args.ts";
+import { parseCli, parseHelpTopic, readTypedPrompt } from "./parse-args.ts";
 
 let readlineInterface: Interface | undefined;
 
@@ -58,7 +58,7 @@ async function main(): Promise<void> {
 
   switch (invocation.command) {
     case "help": {
-      const topic = pickHelpTopic(invocation.positionals);
+      const topic = parseHelpTopic(invocation.positionals);
 
       if (topic == null) {
         process.stdout.write(getBridgeHelp());
@@ -85,13 +85,13 @@ async function main(): Promise<void> {
     case "ask":
       // ask --dot is dot add and dot wait in one call.
       if (invocation.flags.dot == true) {
-        await runDotAsk(invocation.flags, pickPromptInvocation(invocation));
+        await runDotAsk(invocation.flags, readTypedPrompt(invocation));
         return;
       }
 
       await runAsk(
         invocation.flags,
-        pickPromptInvocation(invocation),
+        readTypedPrompt(invocation),
         getReadline(),
       );
       return;

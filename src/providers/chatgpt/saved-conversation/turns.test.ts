@@ -10,8 +10,8 @@ import {
   findSavedConversationId,
   listVisiblePromptIds,
 } from "./find-by-prompt.ts";
-import { pickNewestReply } from "./newest-reply.ts";
-import { getSavedThread, pickLastAnswer, pickSavedTurns } from "./turns.ts";
+import { findNewestReply } from "./newest-reply.ts";
+import { getSavedThread, parseSavedTurns, requireLastAnswer } from "./turns.ts";
 
 interface SavedMessage {
   id?: string;
@@ -27,7 +27,7 @@ interface SavedMessage {
   imageCount?: number;
 }
 
-describe("pickSavedTurns", () => {
+describe("parseSavedTurns", () => {
   test("joins a long answer that ChatGPT saved in two parts", () => {
     const savedChat = createSavedChat([
       { role: "system", parts: [""] },
@@ -36,7 +36,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: ["- second"] },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Write the report" },
       {
         speaker: "ChatGPT",
@@ -65,7 +65,7 @@ describe("pickSavedTurns", () => {
       },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Write the report" },
       {
         speaker: "ChatGPT",
@@ -87,7 +87,7 @@ describe("pickSavedTurns", () => {
       },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Write the report" },
       { speaker: "ChatGPT", text: "# Report", status: "replying" },
     ]);
@@ -104,7 +104,7 @@ describe("pickSavedTurns", () => {
       },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Research this" },
       { speaker: "ChatGPT", text: "", status: "replying" },
     ]);
@@ -124,7 +124,7 @@ describe("pickSavedTurns", () => {
       },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Search the web" },
       { speaker: "ChatGPT", text: "The harbor opens at 9.", status: "done" },
     ]);
@@ -139,7 +139,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: ["Hi"] },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Hello" },
       { speaker: "You", text: "Again" },
       { speaker: "ChatGPT", text: "Hi", status: "done" },
@@ -160,11 +160,11 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: [""], endTurn: true },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Draw a harbor" },
       { speaker: "ChatGPT", text: "[2 images]", status: "done" },
     ]);
-    expect(pickLastAnswer(pickSavedTurns(savedChat), "ChatGPT").text).toBe(
+    expect(requireLastAnswer(parseSavedTurns(savedChat), "ChatGPT").text).toBe(
       "[2 images]",
     );
   });
@@ -181,7 +181,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: ["Here is the harbor."], endTurn: true },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Draw a harbor" },
       { speaker: "ChatGPT", text: "Here is the harbor.", status: "done" },
     ]);
@@ -193,7 +193,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: [""], status: "in_progress" },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Research this" },
       { speaker: "ChatGPT", text: "", status: "replying" },
     ]);
@@ -215,7 +215,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: ["## Part two"], endTurn: true },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Research this" },
       {
         speaker: "ChatGPT",
@@ -231,7 +231,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: ["search"], recipient: "web.run" },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "Research this" },
       { speaker: "ChatGPT", text: "", status: "replying" },
     ]);
@@ -261,7 +261,7 @@ describe("pickSavedTurns", () => {
       newestMessage,
     ]);
 
-    expect(pickSavedTurns(savedChat).at(-1)?.status).toBe("replying");
+    expect(parseSavedTurns(savedChat).at(-1)?.status).toBe("replying");
   });
 
   test("marks an answer done when ChatGPT ended its turn on a tool step", () => {
@@ -271,7 +271,7 @@ describe("pickSavedTurns", () => {
       { role: "tool", parts: ["image"], endTurn: true },
     ]);
 
-    expect(pickSavedTurns(savedChat).at(-1)).toEqual({
+    expect(parseSavedTurns(savedChat).at(-1)).toEqual({
       speaker: "ChatGPT",
       text: "Here it is",
       status: "done",
@@ -284,7 +284,7 @@ describe("pickSavedTurns", () => {
       { role: "tool", parts: ["pages"], endTurn: "true" },
     ]);
 
-    expect(pickSavedTurns(savedChat).at(-1)?.status).toBe("replying");
+    expect(parseSavedTurns(savedChat).at(-1)?.status).toBe("replying");
   });
 
   test("ends an earlier answer when a newer prompt follows it", () => {
@@ -296,7 +296,7 @@ describe("pickSavedTurns", () => {
       { role: "assistant", parts: ["Two"] },
     ]);
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "First" },
       { speaker: "ChatGPT", text: "One", status: "done" },
       { speaker: "You", text: "Second" },
@@ -315,7 +315,7 @@ describe("pickSavedTurns", () => {
       message: createMessage({ role: "assistant", parts: ["Old branch"] }),
     });
 
-    expect(pickSavedTurns(savedChat)).toEqual([
+    expect(parseSavedTurns(savedChat)).toEqual([
       { speaker: "You", text: "First" },
       { speaker: "ChatGPT", text: "One", status: "done" },
     ]);
@@ -327,13 +327,13 @@ describe("pickSavedTurns", () => {
       mapping: { a: { parent: "b" }, b: { parent: "a" } },
     };
 
-    expect(() => pickSavedTurns(savedChat)).toThrow(
+    expect(() => parseSavedTurns(savedChat)).toThrow(
       "ChatGPT chat messages loop back.",
     );
   });
 
   test("throws when the saved copy has no message tree", () => {
-    expect(() => pickSavedTurns({ mapping: {} })).toThrow(
+    expect(() => parseSavedTurns({ mapping: {} })).toThrow(
       "ChatGPT chat did not include messages.",
     );
   });
@@ -341,7 +341,7 @@ describe("pickSavedTurns", () => {
   test("throws when a parent points to a missing message", () => {
     const savedChat = { current_node: "a", mapping: { a: { parent: "gone" } } };
 
-    expect(() => pickSavedTurns(savedChat)).toThrow(
+    expect(() => parseSavedTurns(savedChat)).toThrow(
       "ChatGPT chat points to a missing message.",
     );
   });
@@ -349,13 +349,13 @@ describe("pickSavedTurns", () => {
   test("does not read inherited names as messages", () => {
     const savedChat = { current_node: "toString", mapping: {} };
 
-    expect(() => pickSavedTurns(savedChat)).toThrow(
+    expect(() => parseSavedTurns(savedChat)).toThrow(
       "ChatGPT chat points to a missing message.",
     );
   });
 });
 
-describe("pickNewestReply", () => {
+describe("findNewestReply", () => {
   test("joins every answer part after the newest prompt", () => {
     const savedChat = createSavedChat([
       { role: "system", parts: [""] },
@@ -366,7 +366,7 @@ describe("pickNewestReply", () => {
       { role: "assistant", parts: ["Second part"] },
     ]);
 
-    expect(pickNewestReply(savedChat)).toEqual({
+    expect(findNewestReply(savedChat)).toEqual({
       kind: "done",
       prompt: "New question",
       answer: "First part\n\nSecond part",
@@ -384,11 +384,11 @@ describe("pickNewestReply", () => {
       { role: "user", parts: ["New question"] },
     ]);
 
-    expect(pickNewestReply(comingChat)).toEqual({
+    expect(findNewestReply(comingChat)).toEqual({
       kind: "waiting",
       prompt: "New question",
     });
-    expect(pickNewestReply(unansweredChat)).toEqual({
+    expect(findNewestReply(unansweredChat)).toEqual({
       kind: "waiting",
       prompt: "New question",
     });
@@ -406,7 +406,7 @@ describe("pickNewestReply", () => {
       { role: "assistant", parts: [""], endTurn: true },
     ]);
 
-    expect(pickNewestReply(savedChat)).toEqual({
+    expect(findNewestReply(savedChat)).toEqual({
       kind: "done",
       prompt: "Draw a harbor",
       answer: "[1 image]",
@@ -420,13 +420,13 @@ describe("pickNewestReply", () => {
       { role: "assistant", parts: ["Answer"] },
     ]);
 
-    expect(pickNewestReply(savedChat)).toEqual({
+    expect(findNewestReply(savedChat)).toEqual({
       kind: "done",
       prompt: "Shown question",
       answer: "Answer",
     });
     expect(
-      pickNewestReply(createSavedChat([{ role: "system", parts: [""] }])),
+      findNewestReply(createSavedChat([{ role: "system", parts: [""] }])),
     ).toEqual({ kind: "no-prompt" });
   });
 });
@@ -445,9 +445,9 @@ describe("listVisiblePromptIds", () => {
   });
 });
 
-describe("pickLastAnswer", () => {
+describe("requireLastAnswer", () => {
   test("returns the newest answer", () => {
-    const lastAnswer = pickLastAnswer(
+    const lastAnswer = requireLastAnswer(
       [
         { speaker: "You", text: "Hi" },
         { speaker: "ChatGPT", text: "Hello", status: "done" },
@@ -463,7 +463,7 @@ describe("pickLastAnswer", () => {
   });
 
   test("returns the newest answer of another site", () => {
-    const lastAnswer = pickLastAnswer(
+    const lastAnswer = requireLastAnswer(
       [
         { speaker: "You", text: "Hi" },
         { speaker: "Claude", text: "Hello\n\n- one" },
@@ -476,15 +476,15 @@ describe("pickLastAnswer", () => {
 
   test("names the site when its last prompt has no answer yet", () => {
     expect(() =>
-      pickLastAnswer([{ speaker: "You", text: "Hi" }], "Claude"),
+      requireLastAnswer([{ speaker: "You", text: "Hi" }], "Claude"),
     ).toThrow("Claude has not answered the last prompt yet.");
   });
 
   test("throws when the last prompt has no answer yet", () => {
     expect(() =>
-      pickLastAnswer([{ speaker: "You", text: "Hi" }], "ChatGPT"),
+      requireLastAnswer([{ speaker: "You", text: "Hi" }], "ChatGPT"),
     ).toThrow("ChatGPT has not answered the last prompt yet.");
-    expect(() => pickLastAnswer([], "ChatGPT")).toThrow(
+    expect(() => requireLastAnswer([], "ChatGPT")).toThrow(
       "ChatGPT has not answered the last prompt yet.",
     );
   });
@@ -500,7 +500,7 @@ describe("pickLastAnswer", () => {
       },
     ];
 
-    expect(() => pickLastAnswer(failedTurns, "ChatGPT")).toThrow(
+    expect(() => requireLastAnswer(failedTurns, "ChatGPT")).toThrow(
       "ChatGPT failed to reply: No response from ChatGPT.",
     );
   });
@@ -782,7 +782,7 @@ function createSavedChatTab(
       return pageUrl;
     },
     async evaluate(_browserFunction, argument) {
-      const askedCall = pickAskedCall(argument);
+      const askedCall = describeAskedCall(argument);
 
       // The sidebar and banner reads have no API call; an empty sidebar is enough here.
       if (askedCall == null && bannerMessage != null) {
@@ -814,7 +814,7 @@ function createSavedChatTab(
   return Object.assign(tab, { asked });
 }
 
-function pickAskedCall(argument: unknown): string | undefined {
+function describeAskedCall(argument: unknown): string | undefined {
   if (typeof argument != "object" || argument == null) {
     return undefined;
   }

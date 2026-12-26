@@ -2,58 +2,58 @@
 // run.
 
 import { describe, expect, test } from "vitest";
-import { pickChatAction } from "./chat-actions.ts";
+import { parseChatAction } from "./chat-actions.ts";
 
 const unknownActionVerb =
   "Use delete-project, rename-conversation, archive-conversation, move-conversation, list-loose, search-history, list-tasks, create-task, download-files, download-conversation-files, wait-images, rewind, live-status, turn-on-connector, setup-connector, or clear-files.";
 
-describe("pickChatAction", () => {
+describe("parseChatAction", () => {
   test("picks every action", () => {
-    expect(pickChatAction(["delete-project", "Bridge"])).toEqual({
+    expect(parseChatAction(["delete-project", "Bridge"])).toEqual({
       name: "delete-project",
       projectName: "Bridge",
     });
-    expect(pickChatAction(["rename-conversation", "c-1", "Harbor"])).toEqual({
+    expect(parseChatAction(["rename-conversation", "c-1", "Harbor"])).toEqual({
       name: "rename-conversation",
       conversationId: "c-1",
       nextTitle: "Harbor",
     });
-    expect(pickChatAction(["archive-conversation", "c-1"])).toEqual({
+    expect(parseChatAction(["archive-conversation", "c-1"])).toEqual({
       name: "archive-conversation",
       conversationId: "c-1",
     });
-    expect(pickChatAction(["move-conversation", "c-1", "Bridge"])).toEqual({
+    expect(parseChatAction(["move-conversation", "c-1", "Bridge"])).toEqual({
       name: "move-conversation",
       conversationId: "c-1",
       projectName: "Bridge",
     });
-    expect(pickChatAction(["list-loose"])).toEqual({ name: "list-loose" });
-    expect(pickChatAction(["search-history", "harbor"])).toEqual({
+    expect(parseChatAction(["list-loose"])).toEqual({ name: "list-loose" });
+    expect(parseChatAction(["search-history", "harbor"])).toEqual({
       name: "search-history",
       query: "harbor",
     });
-    expect(pickChatAction(["list-tasks"])).toEqual({ name: "list-tasks" });
+    expect(parseChatAction(["list-tasks"])).toEqual({ name: "list-tasks" });
     expect(
-      pickChatAction(["create-task", "Digest", "9am", "Summarize"]),
+      parseChatAction(["create-task", "Digest", "9am", "Summarize"]),
     ).toEqual({
       name: "create-task",
       title: "Digest",
       when: "9am",
       prompt: "Summarize",
     });
-    expect(pickChatAction(["download-files", "/tmp/chat"])).toEqual({
+    expect(parseChatAction(["download-files", "/tmp/chat"])).toEqual({
       name: "download-files",
       directory: "/tmp/chat",
     });
     expect(
-      pickChatAction(["download-files", "/tmp/chat", "file-1", "file-2"]),
+      parseChatAction(["download-files", "/tmp/chat", "file-1", "file-2"]),
     ).toEqual({
       name: "download-files",
       directory: "/tmp/chat",
       attachmentIds: ["file-1", "file-2"],
     });
     expect(
-      pickChatAction([
+      parseChatAction([
         "download-conversation-files",
         "Harbor ads",
         "/tmp/chat",
@@ -65,41 +65,41 @@ describe("pickChatAction", () => {
       attachmentIds: ["image-2"],
       conversation: "Harbor ads",
     });
-    expect(pickChatAction(["wait-images", "3"])).toEqual({
+    expect(parseChatAction(["wait-images", "3"])).toEqual({
       name: "wait-images",
       imageCount: 3,
     });
-    expect(pickChatAction(["rewind"])).toEqual({ name: "rewind" });
-    expect(pickChatAction(["rewind", "   "])).toEqual({ name: "rewind" });
-    expect(pickChatAction(["live-status"])).toEqual({
+    expect(parseChatAction(["rewind"])).toEqual({ name: "rewind" });
+    expect(parseChatAction(["rewind", "   "])).toEqual({ name: "rewind" });
+    expect(parseChatAction(["live-status"])).toEqual({
       name: "live-status",
     });
-    expect(pickChatAction(["turn-on-connector", "Drive"])).toEqual({
+    expect(parseChatAction(["turn-on-connector", "Drive"])).toEqual({
       name: "turn-on-connector",
       connectorName: "Drive",
     });
-    expect(pickChatAction(["setup-connector", "Bridge"])).toEqual({
+    expect(parseChatAction(["setup-connector", "Bridge"])).toEqual({
       name: "setup-connector",
       connectorName: "Bridge",
     });
-    expect(pickChatAction(["clear-files"])).toEqual({
+    expect(parseChatAction(["clear-files"])).toEqual({
       name: "clear-files",
     });
   });
 
   test("keeps spaces in a name, title, project, query, prompt, and connector", () => {
     expect(
-      pickChatAction(["delete-project", "Bridge", "file", "desk"]),
+      parseChatAction(["delete-project", "Bridge", "file", "desk"]),
     ).toEqual({
       name: "delete-project",
       projectName: "Bridge file desk",
     });
-    expect(pickChatAction(["delete-project", "  Bridge desk  "])).toEqual({
+    expect(parseChatAction(["delete-project", "  Bridge desk  "])).toEqual({
       name: "delete-project",
       projectName: "Bridge desk",
     });
     expect(
-      pickChatAction([
+      parseChatAction([
         "rename-conversation",
         "  c-1  ",
         "New",
@@ -112,20 +112,20 @@ describe("pickChatAction", () => {
       nextTitle: "New desk title",
     });
     expect(
-      pickChatAction(["move-conversation", "c-1", "Bridge", "file", "desk"]),
+      parseChatAction(["move-conversation", "c-1", "Bridge", "file", "desk"]),
     ).toEqual({
       name: "move-conversation",
       conversationId: "c-1",
       projectName: "Bridge file desk",
     });
     expect(
-      pickChatAction(["search-history", "bridge", "file", "desk"]),
+      parseChatAction(["search-history", "bridge", "file", "desk"]),
     ).toEqual({
       name: "search-history",
       query: "bridge file desk",
     });
     expect(
-      pickChatAction([
+      parseChatAction([
         "create-task",
         "Digest",
         "9am",
@@ -140,16 +140,16 @@ describe("pickChatAction", () => {
       prompt: "Summarize the inbox",
     });
     expect(
-      pickChatAction(["rewind", "Try", "the", "shorter", "prompt"]),
+      parseChatAction(["rewind", "Try", "the", "shorter", "prompt"]),
     ).toEqual({
       name: "rewind",
       replacement: "Try the shorter prompt",
     });
-    expect(pickChatAction(["turn-on-connector", "Google", "Drive"])).toEqual({
+    expect(parseChatAction(["turn-on-connector", "Google", "Drive"])).toEqual({
       name: "turn-on-connector",
       connectorName: "Google Drive",
     });
-    expect(pickChatAction(["download-files", "My", "folder"])).toEqual({
+    expect(parseChatAction(["download-files", "My", "folder"])).toEqual({
       name: "download-files",
       directory: "My",
       attachmentIds: ["folder"],
@@ -157,124 +157,124 @@ describe("pickChatAction", () => {
   });
 
   test("rejects a missing or blank word", () => {
-    expect(() => pickChatAction(["delete-project"])).toThrow(
+    expect(() => parseChatAction(["delete-project"])).toThrow(
       "Pass the project name.",
     );
-    expect(() => pickChatAction(["delete-project", "   "])).toThrow(
+    expect(() => parseChatAction(["delete-project", "   "])).toThrow(
       "Pass the project name.",
     );
-    expect(() => pickChatAction(["delete-project", " ", " "])).toThrow(
+    expect(() => parseChatAction(["delete-project", " ", " "])).toThrow(
       "Pass the project name.",
     );
-    expect(() => pickChatAction(["rename-conversation"])).toThrow(
+    expect(() => parseChatAction(["rename-conversation"])).toThrow(
       "Pass the conversation id and the new title.",
     );
-    expect(() => pickChatAction(["rename-conversation", "c-1"])).toThrow(
+    expect(() => parseChatAction(["rename-conversation", "c-1"])).toThrow(
       "Pass the conversation id and the new title.",
     );
     expect(() =>
-      pickChatAction(["rename-conversation", "   ", "New title"]),
+      parseChatAction(["rename-conversation", "   ", "New title"]),
     ).toThrow("Pass the conversation id and the new title.");
-    expect(() => pickChatAction(["rename-conversation", "c-1", "   "])).toThrow(
-      "Pass the conversation id and the new title.",
-    );
-    expect(() => pickChatAction(["archive-conversation"])).toThrow(
+    expect(() =>
+      parseChatAction(["rename-conversation", "c-1", "   "]),
+    ).toThrow("Pass the conversation id and the new title.");
+    expect(() => parseChatAction(["archive-conversation"])).toThrow(
       "Pass the conversation id.",
     );
-    expect(() => pickChatAction(["archive-conversation", "   "])).toThrow(
+    expect(() => parseChatAction(["archive-conversation", "   "])).toThrow(
       "Pass the conversation id.",
     );
     expect(() =>
-      pickChatAction(["archive-conversation", "c-1", "extra"]),
+      parseChatAction(["archive-conversation", "c-1", "extra"]),
     ).toThrow("Pass the conversation id.");
-    expect(() => pickChatAction(["move-conversation"])).toThrow(
+    expect(() => parseChatAction(["move-conversation"])).toThrow(
       "Pass the conversation id and the project name.",
     );
-    expect(() => pickChatAction(["move-conversation", "c-1"])).toThrow(
+    expect(() => parseChatAction(["move-conversation", "c-1"])).toThrow(
       "Pass the conversation id and the project name.",
     );
     expect(() =>
-      pickChatAction(["move-conversation", "   ", "Bridge"]),
+      parseChatAction(["move-conversation", "   ", "Bridge"]),
     ).toThrow("Pass the conversation id and the project name.");
-    expect(() => pickChatAction(["move-conversation", "c-1", "   "])).toThrow(
+    expect(() => parseChatAction(["move-conversation", "c-1", "   "])).toThrow(
       "Pass the conversation id and the project name.",
     );
-    expect(() => pickChatAction(["list-loose", "extra"])).toThrow(
+    expect(() => parseChatAction(["list-loose", "extra"])).toThrow(
       "Loose history does not take more words.",
     );
-    expect(() => pickChatAction(["search-history"])).toThrow(
+    expect(() => parseChatAction(["search-history"])).toThrow(
       "Pass the history query.",
     );
-    expect(() => pickChatAction(["search-history", "   "])).toThrow(
+    expect(() => parseChatAction(["search-history", "   "])).toThrow(
       "Pass the history query.",
     );
-    expect(() => pickChatAction(["list-tasks", "extra"])).toThrow(
+    expect(() => parseChatAction(["list-tasks", "extra"])).toThrow(
       "Scheduled tasks list does not take more words.",
     );
-    expect(() => pickChatAction(["create-task"])).toThrow(
+    expect(() => parseChatAction(["create-task"])).toThrow(
       "Pass the task title, the time, and the prompt.",
     );
-    expect(() => pickChatAction(["create-task", "Digest"])).toThrow(
+    expect(() => parseChatAction(["create-task", "Digest"])).toThrow(
       "Pass the task title, the time, and the prompt.",
     );
-    expect(() => pickChatAction(["create-task", "Digest", "9am"])).toThrow(
+    expect(() => parseChatAction(["create-task", "Digest", "9am"])).toThrow(
       "Pass the task title, the time, and the prompt.",
     );
     expect(() =>
-      pickChatAction(["create-task", "Digest", "9am", "   "]),
+      parseChatAction(["create-task", "Digest", "9am", "   "]),
     ).toThrow("Pass the task title, the time, and the prompt.");
     expect(() =>
-      pickChatAction(["create-task", "   ", "9am", "Summarize"]),
+      parseChatAction(["create-task", "   ", "9am", "Summarize"]),
     ).toThrow("Pass the task title, the time, and the prompt.");
     expect(() =>
-      pickChatAction(["create-task", "Digest", "   ", "Summarize"]),
+      parseChatAction(["create-task", "Digest", "   ", "Summarize"]),
     ).toThrow("Pass the task title, the time, and the prompt.");
-    expect(() => pickChatAction(["download-files"])).toThrow(
+    expect(() => parseChatAction(["download-files"])).toThrow(
       "Pass the directory for the conversation files.",
     );
-    expect(() => pickChatAction(["download-files", "   "])).toThrow(
+    expect(() => parseChatAction(["download-files", "   "])).toThrow(
       "Pass the directory for the conversation files.",
     );
     expect(() =>
-      pickChatAction(["download-files", "/tmp/chat", "   "]),
+      parseChatAction(["download-files", "/tmp/chat", "   "]),
     ).toThrow("Pass the directory for the conversation files.");
     expect(() =>
-      pickChatAction(["download-conversation-files", "   ", "/tmp/chat"]),
+      parseChatAction(["download-conversation-files", "   ", "/tmp/chat"]),
     ).toThrow("Pass the conversation id or title.");
     expect(() =>
-      pickChatAction(["download-conversation-files", "chat-1"]),
+      parseChatAction(["download-conversation-files", "chat-1"]),
     ).toThrow("Pass the directory for the conversation files.");
-    expect(() => pickChatAction(["wait-images"])).toThrow(
+    expect(() => parseChatAction(["wait-images"])).toThrow(
       "Pass how many images to wait for.",
     );
-    expect(() => pickChatAction(["wait-images", "0"])).toThrow(
+    expect(() => parseChatAction(["wait-images", "0"])).toThrow(
       "Pass how many images to wait for.",
     );
-    expect(() => pickChatAction(["wait-images", "-2"])).toThrow(
+    expect(() => parseChatAction(["wait-images", "-2"])).toThrow(
       "Pass how many images to wait for.",
     );
-    expect(() => pickChatAction(["wait-images", "1.5"])).toThrow(
+    expect(() => parseChatAction(["wait-images", "1.5"])).toThrow(
       "Pass how many images to wait for.",
     );
-    expect(() => pickChatAction(["wait-images", "many"])).toThrow(
+    expect(() => parseChatAction(["wait-images", "many"])).toThrow(
       "Pass how many images to wait for.",
     );
-    expect(() => pickChatAction(["wait-images", "2", "extra"])).toThrow(
+    expect(() => parseChatAction(["wait-images", "2", "extra"])).toThrow(
       "Pass how many images to wait for.",
     );
-    expect(() => pickChatAction(["live-status", "extra"])).toThrow(
+    expect(() => parseChatAction(["live-status", "extra"])).toThrow(
       "Live page status does not take more words.",
     );
-    expect(() => pickChatAction(["turn-on-connector"])).toThrow(
+    expect(() => parseChatAction(["turn-on-connector"])).toThrow(
       "Pass the connector name.",
     );
-    expect(() => pickChatAction(["turn-on-connector", "   "])).toThrow(
+    expect(() => parseChatAction(["turn-on-connector", "   "])).toThrow(
       "Pass the connector name.",
     );
   });
 
   test("rejects an unknown action", () => {
-    expect(() => pickChatAction([])).toThrow(unknownActionVerb);
-    expect(() => pickChatAction(["drop"])).toThrow(unknownActionVerb);
+    expect(() => parseChatAction([])).toThrow(unknownActionVerb);
+    expect(() => parseChatAction(["drop"])).toThrow(unknownActionVerb);
   });
 });

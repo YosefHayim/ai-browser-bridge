@@ -9,7 +9,7 @@ export function rememberConversation(
   active: RememberedConversation,
   conversationUrl: string,
 ): void {
-  const conversationId = pickConversationIdFromUrl(conversationUrl);
+  const conversationId = parseConversationIdFromUrl(conversationUrl);
 
   if (conversationId == null) {
     return;
@@ -20,7 +20,7 @@ export function rememberConversation(
 
 // The conversation id after /c/, stopping at the next slash, question mark, or hash.
 // "https://chatgpt.com/c/kept?model=gpt" gives "kept".
-export function pickConversationIdFromUrl(
+export function parseConversationIdFromUrl(
   conversationUrl: string,
 ): string | undefined {
   const marker = "/c/";

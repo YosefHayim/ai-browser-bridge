@@ -111,7 +111,7 @@ export async function setupGrokConnector(
 ): Promise<{ ready: true }> {
   await page.goto(GROK_CONNECTORS_URL);
 
-  const connectorHost = pickConnectorHost(connectorUrl);
+  const connectorHost = parseConnectorHost(connectorUrl);
   const alreadyListed = await page.evaluate(isConnectorOnPage, {
     connectorName,
     connectorHost,
@@ -159,7 +159,7 @@ export async function setupGrokConnector(
   return { ready: true };
 }
 
-function pickConnectorHost(connectorUrl: string): string {
+function parseConnectorHost(connectorUrl: string): string {
   try {
     return new URL(connectorUrl).hostname;
   } catch (error) {

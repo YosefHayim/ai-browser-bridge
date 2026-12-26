@@ -36,7 +36,7 @@ import {
   type DotRunnerTools,
   DotTaskRunner,
 } from "@/background-chrome/dot/task-runner.ts";
-import { pickTaskError } from "@/chat/dot/turn-end.ts";
+import { describeTaskError } from "@/chat/dot/turn-end.ts";
 
 const shortestPacingMilliseconds = 3 * 60_000;
 const longestPacingMilliseconds = 10 * 60_000;
@@ -45,7 +45,7 @@ export function getDotQueueFolder(): string {
   return join(homedir(), ".ai-browser-bridge", "dot-queue");
 }
 
-export function pickDotPacingMilliseconds(): number {
+export function chooseDotPacingMilliseconds(): number {
   return randomInt(shortestPacingMilliseconds, longestPacingMilliseconds + 1);
 }
 
@@ -290,7 +290,7 @@ export class DotQueueRunner {
     } catch (error: unknown) {
       // The task keeps the status it has. A working task is watched again after
       // resume, and a queued task is sent then.
-      await this.pauseAfterFailure(queue, pickTaskError(error));
+      await this.pauseAfterFailure(queue, describeTaskError(error));
     } finally {
       await this.taskRunner.closeSession();
     }

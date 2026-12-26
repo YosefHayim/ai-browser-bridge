@@ -2,14 +2,14 @@ import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { deepseek } from "./deepseek.ts";
 
-describe("pickDeepSeekConversationId", () => {
+describe("deepseek.parseConversationId", () => {
   test("reads the id after /a/chat/s/", () => {
-    const id = deepseek.pickConversationId(
+    const id = deepseek.parseConversationId(
       "https://chat.deepseek.com/a/chat/s/kept?x=1",
     );
 
     expect(id).toBe("kept");
-    expect(deepseek.pickConversationId("https://chat.deepseek.com/")).toBe(
+    expect(deepseek.parseConversationId("https://chat.deepseek.com/")).toBe(
       undefined,
     );
   });
@@ -17,7 +17,7 @@ describe("pickDeepSeekConversationId", () => {
 
 describe("conversationFromDeepSeekLink", () => {
   test("builds id, title, and href from a sidebar link", () => {
-    const conversation = deepseek.pickConversationFromLink(
+    const conversation = deepseek.parseConversationFromLink(
       "/a/chat/s/abc",
       "Hello\n  there",
     );

@@ -2,7 +2,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { pickPathSegment } from "@/providers/shared/conversation-url.ts";
+import { parsePathSegment } from "@/providers/shared/conversation-url.ts";
 
 export const DESIGN_LIST_URL = "https://claude.ai/artifacts/design";
 
@@ -148,7 +148,7 @@ async function waitForChatId(page: ChromeTab): Promise<string> {
   const deadline = Date.now() + PAGE_WAIT_MILLISECONDS;
 
   while (Date.now() < deadline) {
-    const chatId = pickPathSegment(page.url(), "/chat/");
+    const chatId = parsePathSegment(page.url(), "/chat/");
 
     if (chatId != null) {
       return chatId;

@@ -67,12 +67,16 @@ export async function askChatGptToScheduleTask(
     throw new Error("Scheduled task needs a title, a prompt, and a time.");
   }
 
-  const setupPrompt = pickScheduledTaskPrompt(taskTitle, taskPrompt, taskWhen);
+  const setupPrompt = createScheduledTaskPrompt(
+    taskTitle,
+    taskPrompt,
+    taskWhen,
+  );
 
   await sendPrompt(page, setupPrompt);
 }
 
-function pickScheduledTaskPrompt(
+function createScheduledTaskPrompt(
   taskTitle: string,
   taskPrompt: string,
   taskWhen: string,

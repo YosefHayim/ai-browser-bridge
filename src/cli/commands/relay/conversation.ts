@@ -4,9 +4,9 @@
 import { askBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { AskTarget, ChatReply } from "@/chat/ask-chatgpt.ts";
 import { findSiteConversationId } from "@/chat/ask-site.ts";
-import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
+import { parseConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
-import { pickErrorReason } from "@/common/error-reason.ts";
+import { getErrorReason } from "@/common/error-reason.ts";
 import type { SiteId } from "@/providers/sites/chat-site.ts";
 import { createAskRequest } from "../ask/request.ts";
 import type { RelayPlan, RelaySide } from "./plan.ts";
@@ -125,14 +125,14 @@ export async function relayConversation(
     if (talk.isSavingReply) {
       const unsavedEnding = createEnding(talk, "save-failed");
 
-      unsavedEnding.error = pickErrorReason(error);
+      unsavedEnding.error = getErrorReason(error);
 
       return unsavedEnding;
     }
 
     const ending = createEnding(talk, "failed");
 
-    ending.error = `${talk.askingChat.side.label} failed in round ${talk.round}: ${pickErrorReason(error)}`;
+    ending.error = `${talk.askingChat.side.label} failed in round ${talk.round}: ${getErrorReason(error)}`;
 
     return ending;
   }
@@ -145,7 +145,7 @@ function createEnding(
   return {
     stopReason,
     rounds: talk.round,
-    chats: [pickChatLink(talk.openerChat), pickChatLink(talk.answererChat)],
+    chats: [createChatLink(talk.openerChat), createChatLink(talk.answererChat)],
   };
 }
 
@@ -275,12 +275,12 @@ export function findRelayConversationId(
   conversationUrl: string,
 ): string | undefined {
   if (site == "chatgpt") {
-    return pickConversationIdFromUrl(conversationUrl);
+    return parseConversationIdFromUrl(conversationUrl);
   }
 
   return findSiteConversationId(site, conversationUrl);
 }
 
-function pickChatLink(chat: RelayChat): RelayChatLink {
+function createChatLink(chat: RelayChat): RelayChatLink {
   return { provider: chat.side.site, conversationUrl: chat.conversationUrl };
 }

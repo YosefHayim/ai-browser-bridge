@@ -4,12 +4,12 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { runProjectAction } from "@/providers/chatgpt/projects/run-action.ts";
-import { getChatGpt, patchChatGpt, pickHttpKind } from "./chatgpt-api.ts";
+import { getChatGpt, getHttpKind, patchChatGpt } from "./chatgpt-api.ts";
 import {
   getConversationApiPath,
   requireConversationHttp,
 } from "./conversation-http.ts";
-import { parseMessageFields, pickStringField } from "./message-fields.ts";
+import { parseMessageFields, parseStringField } from "./message-fields.ts";
 
 export interface HistoryConversation {
   id: string;
@@ -55,7 +55,7 @@ export async function renameConversation(
 
   requireConversationHttp(confirmHttp, "rename check", id);
 
-  const confirmedTitle = pickTitle(confirmHttp.bodyText);
+  const confirmedTitle = parseTitle(confirmHttp.bodyText);
   const isTitleUnconfirmed = confirmedTitle != trimmedTitle;
 
   if (isTitleUnconfirmed) {
@@ -107,7 +107,7 @@ export async function moveConversation(
 
   requireConversationHttp(currentHttp, "lookup", id);
 
-  const currentProjectId = pickTemplateId(currentHttp.bodyText);
+  const currentProjectId = parseTemplateId(currentHttp.bodyText);
   const isAlreadyFiled = currentProjectId == projectId;
 
   if (isAlreadyFiled) {
@@ -126,7 +126,7 @@ export async function moveConversation(
 
   requireConversationHttp(confirmHttp, "move check", id);
 
-  const confirmedProjectId = pickTemplateId(confirmHttp.bodyText);
+  const confirmedProjectId = parseTemplateId(confirmHttp.bodyText);
   const isMoveUnconfirmed = confirmedProjectId != projectId;
 
   if (isMoveUnconfirmed) {
@@ -145,7 +145,7 @@ export async function listLooseConversations(
       continue;
     }
 
-    looseConversations.push(pickHistoryConversation(conversation));
+    looseConversations.push(createHistoryConversation(conversation));
   }
 
   return looseConversations;
@@ -174,7 +174,7 @@ export async function searchConversationHistory(
       continue;
     }
 
-    foundConversations.push(pickHistoryConversation(conversation));
+    foundConversations.push(createHistoryConversation(conversation));
   }
 
   return foundConversations;
@@ -230,7 +230,7 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
       `&limit=${historyPageSize}&order=updated`;
 
     const http = await getChatGpt(page, apiPath);
-    const httpKind = pickHttpKind(http.status);
+    const httpKind = getHttpKind(http.status);
 
     if (httpKind == "rate-limited") {
       throw new Error("ChatGPT rate-limited the conversation list (HTTP 429).");
@@ -242,7 +242,7 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
       );
     }
 
-    const historyPage = pickHistoryPage(http.bodyText);
+    const historyPage = parseHistoryPage(http.bodyText);
 
     for (const conversation of historyPage.conversations) {
       if (seenIds.has(conversation.id)) {
@@ -271,7 +271,7 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
   );
 }
 
-function pickHistoryConversation(
+function createHistoryConversation(
   conversation: ListedConversation,
 ): HistoryConversation {
   return {
@@ -292,7 +292,7 @@ function requireConversationId(conversationId: string): string {
   return trimmed;
 }
 
-function pickHistoryPage(httpMessage: string): {
+function parseHistoryPage(httpMessage: string): {
   conversations: ListedConversation[];
   chatsOnPageCount: number;
 } {
@@ -311,7 +311,7 @@ function pickHistoryPage(httpMessage: string): {
   for (const listedConversation of listedConversations) {
     chatsOnPageCount += 1;
 
-    const conversation = pickListedConversation(listedConversation);
+    const conversation = parseListedConversation(listedConversation);
 
     if (conversation == null) {
       continue;
@@ -323,14 +323,14 @@ function pickHistoryPage(httpMessage: string): {
   return { conversations, chatsOnPageCount };
 }
 
-function pickListedConversation(
+function parseListedConversation(
   listedConversation: unknown,
 ): ListedConversation | undefined {
   if (typeof listedConversation != "object" || listedConversation == null) {
     return undefined;
   }
 
-  const id = pickStringField(Reflect.get(listedConversation, "id"));
+  const id = parseStringField(Reflect.get(listedConversation, "id"));
 
   if (id == null) {
     return undefined;
@@ -342,8 +342,9 @@ function pickListedConversation(
     return undefined;
   }
 
-  const title = pickStringField(Reflect.get(listedConversation, "title")) ?? "";
-  const templateId = pickStringField(
+  const title =
+    parseStringField(Reflect.get(listedConversation, "title")) ?? "";
+  const templateId = parseStringField(
     Reflect.get(listedConversation, "conversation_template_id"),
   );
   let inProject = false;
@@ -363,9 +364,9 @@ function pickListedConversation(
   };
 }
 
-function pickTitle(httpMessage: string): string {
+function parseTitle(httpMessage: string): string {
   const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
-  const title = pickStringField(conversationFields["title"]);
+  const title = parseStringField(conversationFields["title"]);
 
   if (title == null) {
     return "";
@@ -381,9 +382,9 @@ function isArchived(httpMessage: string): boolean {
   return conversationFields["is_archived"] === true;
 }
 
-function pickTemplateId(httpMessage: string): string {
+function parseTemplateId(httpMessage: string): string {
   const conversationFields = parseMessageFields(httpMessage, "ChatGPT chat");
-  const templateId = pickStringField(
+  const templateId = parseStringField(
     conversationFields["conversation_template_id"],
   );
 

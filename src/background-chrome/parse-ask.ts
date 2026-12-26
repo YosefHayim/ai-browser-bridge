@@ -2,13 +2,13 @@
 
 import type { AskRequest } from "@/background-chrome/call.ts";
 import {
-  pickFields,
-  pickFilePaths,
-  pickOptionalCdpUrl,
-  pickOptionalPort,
-  pickOptionalString,
-  pickOptionalWholeNumber,
-  pickRequiredString,
+  readFilePaths,
+  readOptionalCdpUrl,
+  readOptionalPort,
+  readOptionalString,
+  readOptionalWholeNumber,
+  requireFields,
+  requireString,
 } from "@/background-chrome/read-fields.ts";
 import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
 
@@ -23,15 +23,15 @@ export function parseAskRequest(askLine: string): AskRequest {
     );
   }
 
-  const askFields = pickFields(
+  const askFields = requireFields(
     parsed,
     "Background Chrome process received an empty ask.",
   );
-  const limits = pickFields(
+  const limits = requireFields(
     askFields["limits"],
     "Background Chrome process received an ask without its limits.",
   );
-  const target = pickFields(
+  const target = requireFields(
     askFields["target"],
     "Background Chrome process received an ask without its target.",
   );
@@ -44,14 +44,14 @@ export function parseAskRequest(askLine: string): AskRequest {
   }
 
   const askRequest: AskRequest = {
-    prompt: pickRequiredString(askFields, "prompt"),
-    target: pickAskTarget(target),
+    prompt: requireString(askFields, "prompt"),
+    target: parseAskTarget(target),
     limits: { startNew },
   };
-  const timeoutMs = pickOptionalWholeNumber(limits, "timeoutMs");
-  const conversationId = pickOptionalString(limits, "conversationId");
-  const cdpUrl = pickOptionalCdpUrl(limits);
-  const debugPort = pickOptionalPort(limits, "debugPort");
+  const timeoutMs = readOptionalWholeNumber(limits, "timeoutMs");
+  const conversationId = readOptionalString(limits, "conversationId");
+  const cdpUrl = readOptionalCdpUrl(limits);
+  const debugPort = readOptionalPort(limits, "debugPort");
 
   if (timeoutMs != null) {
     askRequest.limits.timeoutMs = timeoutMs;
@@ -108,12 +108,12 @@ export function parseAskRequest(askLine: string): AskRequest {
   return askRequest;
 }
 
-function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
+function parseAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   const target: AskTarget = {};
-  const query = pickOptionalString(askTargetFields, "query");
-  const model = pickOptionalString(askTargetFields, "model");
-  const reasoning = pickOptionalString(askTargetFields, "reasoning");
-  const mode = pickOptionalString(askTargetFields, "mode");
+  const query = readOptionalString(askTargetFields, "query");
+  const model = readOptionalString(askTargetFields, "model");
+  const reasoning = readOptionalString(askTargetFields, "reasoning");
+  const mode = readOptionalString(askTargetFields, "mode");
   const stop = askTargetFields["stop"] == true;
 
   if (query != null) {
@@ -136,7 +136,7 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
     target.stop = true;
   }
 
-  const tools = pickAskTools(askTargetFields["tools"]);
+  const tools = parseAskTools(askTargetFields["tools"]);
 
   if (tools != null) {
     target.tools = tools;
@@ -145,12 +145,12 @@ function pickAskTarget(askTargetFields: Record<string, unknown>): AskTarget {
   return target;
 }
 
-function pickAskTools(unparsedTools: unknown): AskTools | undefined {
+function parseAskTools(unparsedTools: unknown): AskTools | undefined {
   if (unparsedTools == null) {
     return undefined;
   }
 
-  const toolFields = pickFields(
+  const toolFields = requireFields(
     unparsedTools,
     "Background Chrome process received ask tools it could not read.",
   );
@@ -159,7 +159,7 @@ function pickAskTools(unparsedTools: unknown): AskTools | undefined {
     image: toolFields["image"] == true,
     research: toolFields["research"] == true,
   };
-  const filePaths = pickFilePaths(toolFields);
+  const filePaths = readFilePaths(toolFields);
 
   if (filePaths != null) {
     tools.filePaths = filePaths;

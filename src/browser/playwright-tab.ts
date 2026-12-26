@@ -23,7 +23,7 @@ export interface ChromeTab {
   clickText(label: string): Promise<boolean>;
   hover(selector: string): Promise<boolean>;
   setInputFiles(selector: string, paths: readonly string[]): Promise<boolean>;
-  pickFiles?(
+  chooseFiles?(
     clickSelectors: readonly string[],
     paths: readonly string[],
   ): Promise<boolean>;
@@ -172,7 +172,7 @@ export class PlaywrightTab implements ChromeTab {
     return true;
   }
 
-  async pickFiles(
+  async chooseFiles(
     clickSelectors: readonly string[],
     paths: readonly string[],
   ): Promise<boolean> {
