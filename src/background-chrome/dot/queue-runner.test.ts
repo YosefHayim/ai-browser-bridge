@@ -11,11 +11,12 @@ import type {
   DotStatusAnswer,
 } from "@/background-chrome/dot/call.ts";
 import { DotQueue } from "@/background-chrome/dot/queue.ts";
+import { DotQueueRunner } from "@/background-chrome/dot/queue-runner.ts";
+import type { DotRunnerTools } from "@/background-chrome/dot/task-runner.ts";
 import {
-  DotQueueRunner,
-  type DotRunnerTools,
-} from "@/background-chrome/dot/queue-runner.ts";
-import { ScriptedDotWorld, testStartTime } from "@/chat/scripted-dot-world.ts";
+  ScriptedDotWorld,
+  testStartTime,
+} from "@/chat/dot/scripted-dot-world.ts";
 
 const prompt = "Check whether the invoice was paid.";
 const pacingMilliseconds = 180_000;

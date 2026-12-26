@@ -11,7 +11,8 @@ import type {
   StopListening,
   WebSocketFrame,
 } from "@/browser/playwright-tab.ts";
-import { DotLiveWatcher, type DotSession } from "@/chat/dot-task.ts";
+import { DotLiveWatcher } from "@/chat/dot/live-watcher.ts";
+import type { DotSession } from "@/chat/dot/session.ts";
 import type { ReplyClock } from "@/common/wait-clock.ts";
 import type {
   ChatGptAttempt,

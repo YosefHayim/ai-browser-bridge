@@ -13,10 +13,10 @@ import {
   pickDotListAnswer,
   pickDotStatusAnswer,
 } from "@/background-chrome/dot/call.ts";
-import { dotTaskIdPattern } from "@/background-chrome/dot/queue.ts";
+import { dotTaskIdPattern } from "@/background-chrome/dot/task.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
-import type { DotAnswer } from "@/chat/dot-answer.ts";
+import type { DotAnswer } from "@/chat/dot/answer.ts";
 import {
   type BackgroundWaitRequest,
   startBackgroundWait,
