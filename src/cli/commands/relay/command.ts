@@ -62,6 +62,15 @@ export async function runRelay(
     process.exitCode = 1;
   }
 
+  // The talk is printed when it cannot be saved, so it is never lost.
+  if (ending.stopReason == "save-failed") {
+    process.exitCode = 1;
+    process.stdout.write(
+      removeTerminalControls(describeTranscript(plan, messages, ending)),
+    );
+    return;
+  }
+
   if (transcriptPath == null) {
     process.stdout.write(
       removeTerminalControls(describeRelayEnding(plan, ending)),

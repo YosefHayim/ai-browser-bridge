@@ -30,7 +30,7 @@ export interface RelayMessage {
   reply: string;
 }
 
-type RelayStopReason = "agreed" | "round-limit" | "failed";
+type RelayStopReason = "agreed" | "round-limit" | "failed" | "save-failed";
 
 interface RelayChatLink {
   provider: SiteId;
@@ -51,13 +51,15 @@ interface RelayChat {
   conversationUrl: string | null;
 }
 
-// Where the talk stands. The round and the asking chat name a failure.
+// Where the talk stands. The round, the asking chat and whether a reply was
+// being saved name a failure.
 interface RelayTalk {
   plan: RelayPlan;
   openerChat: RelayChat;
   answererChat: RelayChat;
   round: number;
   askingChat: RelayChat;
+  isSavingReply: boolean;
   askRelaySide: (sideAsk: SideAsk) => Promise<ChatReply>;
   saveRelayMessage: (message: RelayMessage) => Promise<void>;
 }
@@ -109,6 +111,7 @@ export async function relayConversation(
     answererChat,
     round: 1,
     askingChat: openerChat,
+    isSavingReply: false,
     askRelaySide,
     saveRelayMessage,
   };
@@ -119,6 +122,14 @@ export async function relayConversation(
 
     return createEnding(talk, stopReason);
   } catch (error: unknown) {
+    if (talk.isSavingReply) {
+      const unsavedEnding = createEnding(talk, "save-failed");
+
+      unsavedEnding.error = pickErrorReason(error);
+
+      return unsavedEnding;
+    }
+
     const ending = createEnding(talk, "failed");
 
     ending.error = `${talk.askingChat.side.label} failed in round ${talk.round}: ${pickErrorReason(error)}`;
@@ -146,11 +157,7 @@ async function exchangeOpeningReplies(talk: RelayTalk): Promise<string> {
     talk.askRelaySide,
   );
 
-  await talk.saveRelayMessage({
-    round: talk.round,
-    label: talk.plan.opener.label,
-    reply: openerView,
-  });
+  await saveReply(talk, openerView);
 
   talk.askingChat = talk.answererChat;
 
@@ -160,13 +167,21 @@ async function exchangeOpeningReplies(talk: RelayTalk): Promise<string> {
     talk.askRelaySide,
   );
 
-  await talk.saveRelayMessage({
-    round: talk.round,
-    label: talk.plan.answerer.label,
-    reply: answererView,
-  });
+  await saveReply(talk, answererView);
 
   return answererView;
+}
+
+async function saveReply(talk: RelayTalk, reply: string): Promise<void> {
+  talk.isSavingReply = true;
+
+  await talk.saveRelayMessage({
+    round: talk.round,
+    label: talk.askingChat.side.label,
+    reply,
+  });
+
+  talk.isSavingReply = false;
 }
 
 // Round 2 and on, until both sides agree or the round limit is reached.
@@ -185,11 +200,7 @@ async function exchangeLaterReplies(
       talk.askingChat = chat;
       latestReply = await askInChat(chat, latestReply, talk.askRelaySide);
 
-      await talk.saveRelayMessage({
-        round: talk.round,
-        label: chat.side.label,
-        reply: latestReply,
-      });
+      await saveReply(talk, latestReply);
 
       const hasSideAgreed = isAgreementReply(latestReply);
       const haveBothAgreed = hasSideAgreed && hasEarlierSideAgreed;

@@ -4,6 +4,8 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { pickErrorReason } from "@/common/error-reason.ts";
+import { isMissingFile } from "@/common/is-missing-file.ts";
 import type { PromptSeries, SeriesPrompt } from "./load-prompts.ts";
 
 interface FinishedPrompt {
@@ -59,7 +61,16 @@ export async function loadSeriesProgress(
 
   try {
     savedProgress = await readFile(progressPath, "utf8");
-  } catch {
+  } catch (error: unknown) {
+    // Any other trouble may hide saved answers, and starting over would send
+    // their prompts again.
+    if (isMissingFile(error) == false) {
+      throw new Error(
+        `Ask-series progress could not be read, so nothing was sent. File: ${progressPath}. Reason: ${pickErrorReason(error)}`,
+        { cause: error },
+      );
+    }
+
     return {
       conversationId: null,
       conversationUrl: null,
