@@ -183,7 +183,10 @@ async function checkSavedPrompt(
     case "signed-out":
       throw new Error("ChatGPT is signed out in Chrome.");
     case "session-failed":
-      return getFailedCheck(attempt.sessionStatus, "ChatGPT's sign-in check");
+      return requireRetryableCheck(
+        attempt.sessionStatus,
+        "ChatGPT's sign-in check",
+      );
     case "answered":
       break;
   }
@@ -198,7 +201,10 @@ async function checkSavedPrompt(
   const isSuccess = getHttpKind(attempt.http.status) == "ok";
 
   if (isSuccess == false) {
-    return getFailedCheck(attempt.http.status, "ChatGPT's copy of the chat");
+    return requireRetryableCheck(
+      attempt.http.status,
+      "ChatGPT's copy of the chat",
+    );
   }
 
   const promptIds = listVisiblePromptIds(
@@ -217,7 +223,7 @@ async function checkSavedPrompt(
 
 // A rate limit, a slow request or a ChatGPT outage may pass, so the check runs
 // again. Signing out or a refusal will not pass by waiting, so it stops the wait.
-function getFailedCheck(
+function requireRetryableCheck(
   httpStatus: number,
   checkedPart: string,
 ): SavedPromptCheck {

@@ -31,7 +31,7 @@ export async function runRewind(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runChatActionCommand(flags, parseRewindWords(positionals));
+  await runChatActionCommand(flags, createRewindWords(positionals));
 }
 
 export async function runConnector(
@@ -58,7 +58,7 @@ export async function runConnector(
     return;
   }
 
-  await runChatActionCommand(flags, parseConnectorWords(positionals));
+  await runChatActionCommand(flags, createConnectorWords(positionals));
 }
 
 export async function runLivePage(
@@ -181,13 +181,13 @@ export function parseDownloadWords(
   return ["download-files", ...downloadWords];
 }
 
-export function parseRewindWords(
+export function createRewindWords(
   positionals: readonly string[],
 ): readonly string[] {
   return ["rewind", ...positionals];
 }
 
-export function parseConnectorWords(
+export function createConnectorWords(
   positionals: readonly string[],
 ): readonly string[] {
   return ["turn-on-connector", ...positionals];

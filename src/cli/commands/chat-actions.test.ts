@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
-  parseConnectorWords,
+  createConnectorWords,
+  createRewindWords,
   parseConversationActionWords,
   parseDownloadWords,
   parseLivePageWords,
   parseProjectDeleteWords,
-  parseRewindWords,
   parseSetupConnectorWords,
   parseTasksWords,
 } from "./chat-actions.ts";
@@ -64,13 +64,13 @@ describe("chat action command words", () => {
     expect(() => parseDownloadWords(["clear", "extra"])).toThrow(
       "Clearing composer files does not take more words.",
     );
-    expect(parseRewindWords(["Say", "it", "again"])).toEqual([
+    expect(createRewindWords(["Say", "it", "again"])).toEqual([
       "rewind",
       "Say",
       "it",
       "again",
     ]);
-    expect(parseConnectorWords(["Google", "Drive"])).toEqual([
+    expect(createConnectorWords(["Google", "Drive"])).toEqual([
       "turn-on-connector",
       "Google",
       "Drive",
