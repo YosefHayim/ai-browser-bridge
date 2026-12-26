@@ -93,7 +93,7 @@ describe("downloadConversationFiles", () => {
   });
 });
 
-describe("download desk action", () => {
+describe("download action", () => {
   test("saves the images of a named chat while the tab shows another page", async () => {
     const calls: string[] = [];
     const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));

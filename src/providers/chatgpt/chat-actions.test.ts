@@ -156,7 +156,7 @@ describe("pickChatAction", () => {
     });
   });
 
-  test("rejects a missing or blank desk piece", () => {
+  test("rejects a missing or blank word", () => {
     expect(() => pickChatAction(["delete-project"])).toThrow(
       "Pass the project name.",
     );
@@ -273,7 +273,7 @@ describe("pickChatAction", () => {
     );
   });
 
-  test("rejects an unknown desk verb", () => {
+  test("rejects an unknown action", () => {
     expect(() => pickChatAction([])).toThrow(unknownActionVerb);
     expect(() => pickChatAction(["drop"])).toThrow(unknownActionVerb);
   });

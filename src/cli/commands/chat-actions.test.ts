@@ -10,7 +10,7 @@ import {
   pickTasksWords,
 } from "./chat-actions.ts";
 
-describe("chat desk command words", () => {
+describe("chat action command words", () => {
   test("maps project delete and conversation changes", () => {
     expect(pickProjectDeleteWords(["list"])).toBeUndefined();
     expect(pickProjectDeleteWords(["delete", "Bridge", "desk"])).toEqual([

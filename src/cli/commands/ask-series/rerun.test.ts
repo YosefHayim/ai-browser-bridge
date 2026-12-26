@@ -130,6 +130,7 @@ describe("an ask-series that saves images", () => {
 
   async function runBookSeries(
     imageFolder = join(userFolder, "images"),
+    extraFlags: readonly string[] = [],
   ): Promise<void> {
     const command = parseCli([
       "ask-series",
@@ -139,6 +140,7 @@ describe("an ask-series that saves images", () => {
       "--image",
       "--out",
       imageFolder,
+      ...extraFlags,
     ]);
 
     await runAskSeries(command.flags, command.positionals);
@@ -164,6 +166,37 @@ describe("an ask-series that saves images", () => {
     expect(await readFile(join(imageFolder, "page-1.png"), "utf8")).toBe(
       "image-2",
     );
+  });
+
+  test("starts the whole list over with --new", async () => {
+    const imageFolder = join(userFolder, "images");
+
+    await runBookSeries();
+    await runBookSeries(imageFolder, ["--new"]);
+
+    expect(sentPrompts).toEqual([
+      "draw the cover",
+      "draw page one",
+      "draw the cover",
+      "draw page one",
+    ]);
+  });
+
+  test("keeps the saved progress when --new is refused next to --conversation", async () => {
+    const imageFolder = join(userFolder, "images");
+    const progressPath = pickProgressPath(
+      userFolder,
+      join(userFolder, "book.json"),
+    );
+
+    await runBookSeries();
+
+    const savedProgress = await readFile(progressPath, "utf8");
+
+    await expect(
+      runBookSeries(imageFolder, ["--new", "--conversation", "book"]),
+    ).rejects.toThrow("Pass either --new or --conversation.");
+    expect(await readFile(progressPath, "utf8")).toBe(savedProgress);
   });
 
   test("has saved the answer on disk before it asks for the images", async () => {
