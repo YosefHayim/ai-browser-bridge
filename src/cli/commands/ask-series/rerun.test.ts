@@ -18,7 +18,8 @@ import {
   callBackgroundChrome,
 } from "@/background-chrome/send-call.ts";
 import { parseCli } from "@/cli/parse-args.ts";
-import { pickProgressPath, runAskSeries } from "./ask-series.ts";
+import { runAskSeries } from "./command.ts";
+import { pickProgressPath } from "./progress.ts";
 
 vi.mock(import("@/background-chrome/send-call.ts"), async (importOriginal) => {
   const sendCallModule = await importOriginal();

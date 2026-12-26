@@ -13,16 +13,17 @@ import { setTimeout } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
-  type AskManyAnswer,
-  type AskManyTask,
-  askForAnswer,
-  askListedTasks,
   checkAnswerLabels,
-  loadAskManyTasks,
   prepareAnswerFolder,
   saveAnswerInFolder,
+} from "./answer-files.ts";
+import {
+  type AskManyAnswer,
+  askForAnswer,
+  askListedTasks,
   sendForAnswer,
-} from "./ask-many.ts";
+} from "./ask-tasks.ts";
+import { type AskManyTask, loadAskManyTasks } from "./load-tasks.ts";
 
 describe("askListedTasks", () => {
   test("keeps the list order when a later task finishes first", async () => {
