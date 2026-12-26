@@ -149,7 +149,9 @@ function getPageTurns(): PageTurn[] {
         '[data-markdown-text-style="assistant-message"]',
       );
     } else {
-      messageNode = unit.querySelector("[data-thread-reading-passage]");
+      messageNode = unit.querySelector(
+        '[data-markdown-text-tone="user-message"]',
+      );
     }
 
     if (messageNode == null) {

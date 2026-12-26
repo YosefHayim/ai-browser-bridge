@@ -99,6 +99,7 @@ A \\*escaped\\* star, a ~~struck~~ word and a bare https://example.com/a_b.`;
     ["> A quote with a [link](https://example.com)", "A quote with a button"],
     ["- [x] closed task", "open task"],
     ["See [the plan](https://example.com) today", "See the plan tomorrow"],
+    ["if (![1, 2].includes(day))", "if (![3, 4].includes(day))"],
   ])("refuses other words in place of %j", (sentLine, shownTurn) => {
     expect(isPromptShown(shownTurn, sentLine)).toBe(false);
   });
@@ -114,6 +115,8 @@ A \\*escaped\\* star, a ~~struck~~ word and a bare https://example.com/a_b.`;
       "Explain ![the diagram](https://example.com/a.png)",
       "Explain\nthe diagram",
     ],
+    ["Look at ![the map](https://example.com/a.png) now", "Look at\nnow"],
+    ["See <https://example.com/plan> today", "See <example.com/plan> today"],
     ["Read [Foo](https://example.com/Foo_(bar)) today", "Read Foo today"],
   ])("finds %j on a page that shows it formatted", (sentPrompt, shownTurn) => {
     expect(isPromptShown(shownTurn, sentPrompt)).toBe(true);

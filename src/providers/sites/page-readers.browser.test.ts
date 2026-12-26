@@ -6,6 +6,9 @@ import { type Browser, chromium } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { listChromeExecutablePaths } from "@/browser/chrome-doctor.ts";
 import { PlaywrightTab } from "@/browser/playwright-tab.ts";
+import { getPageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
+import { getFailedReply } from "@/providers/chatgpt/failed-reply.ts";
+import { rewindLastPrompt } from "@/providers/chatgpt/rewind-last-prompt.ts";
 import {
   listConversations,
   openConversation,
@@ -75,6 +78,24 @@ const nestedReplies = [
   { siteName: "arena", replyHtml: `<div class="prose">${proseReply}</div>` },
 ];
 
+// A message ChatGPT failed to answer. ChatGPT puts "data-thread-reading-passage"
+// on any piece of a message, here on the empty line between two paragraphs.
+const chatGptMessagePage = `
+  <div data-chatgpt-conversation-selection-target="chat">
+    <div data-turn-key="1">
+      <div data-content-search-unit-key="1:0:user">
+        <div data-user-message-bubble="true">
+          <div data-markdown-text-tone="user-message"><p>Sort these</p><span style="display: block; white-space: pre-wrap" data-thread-reading-passage="">\n</span><p>| Part | State |<br>| Names | done |</p></div>
+          <button>Show more</button>
+        </div>
+      </div>
+      <button aria-label="Edit message">Edit</button>
+      <textarea></textarea>
+      <button aria-label="Send">Send</button>
+    </div>
+    <div role="alert">No response from ChatGPT.<button>Retry</button></div>
+  </div>`;
+
 describe.skipIf(hasChrome == false)("page readers", () => {
   let browser: Browser;
 
@@ -122,6 +143,62 @@ describe.skipIf(hasChrome == false)("page readers", () => {
       expect(replies).toEqual(["AGREED"]);
     },
   );
+
+  test("reads the whole ChatGPT message, wherever the reading mark is", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(chatGptMessagePage);
+
+      const turns = await getPageThread(new PlaywrightTab(page));
+
+      expect(turns).toEqual([
+        {
+          speaker: "You",
+          text: "Sort these\n\n| Part | State |\n| Names | done |",
+        },
+        {
+          speaker: "ChatGPT",
+          text: "",
+          status: "failed",
+          error: "No response from ChatGPT.",
+        },
+      ]);
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("a failed ChatGPT reply names the whole message it failed to answer", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(chatGptMessagePage);
+
+      const failedReply = await getFailedReply(new PlaywrightTab(page), false);
+
+      expect(failedReply?.prompt).toBe(
+        "Sort these | Part | State | | Names | done |",
+      );
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("rewind sends the whole ChatGPT message again", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(chatGptMessagePage);
+      await rewindLastPrompt(new PlaywrightTab(page));
+
+      expect(await page.locator("textarea").inputValue()).toBe(
+        "Sort these | Part | State | | Names | done |",
+      );
+    } finally {
+      await page.close();
+    }
+  });
 
   test("lists whole Duck.ai titles and opens the chat a title names", async () => {
     const page = await browser.newPage();

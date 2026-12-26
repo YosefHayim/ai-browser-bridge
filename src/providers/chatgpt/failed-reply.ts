@@ -263,12 +263,17 @@ function getFailedReplyBanner(skipsShownAlerts: boolean): FailedReply | null {
   }
 
   // The prompt is read the way the thread reads it, so the two can be compared.
-  const promptNode =
-    lastPrompt.querySelector("[data-thread-reading-passage]") ?? lastPrompt;
-  const spacedWordings = [
-    bannerCopy.textContent ?? "",
-    promptNode.textContent ?? "",
-  ];
+  const messageNode = lastPrompt.querySelector<HTMLElement>(
+    '[data-markdown-text-tone="user-message"]',
+  );
+  let spacedPrompt = lastPrompt.textContent ?? "";
+
+  if (messageNode != null) {
+    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
+    spacedPrompt = messageNode.innerText;
+  }
+
+  const spacedWordings = [bannerCopy.textContent ?? "", spacedPrompt];
   const collapsedWordings: string[] = [];
   let collapsedWords = "";
   let wasPreviousSpace = false;

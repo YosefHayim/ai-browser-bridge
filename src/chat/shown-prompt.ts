@@ -105,11 +105,8 @@ function listPromptWordings(prompt: string): string[] {
 }
 
 function getComparedWords(words: string): string {
-  // Duck.ai shows "https://example.com" as "example.com", and other sites show
-  // "<https://example.com>" without its "<" and ">".
+  // Duck.ai shows "https://example.com" as "example.com".
   const wordsWithoutScheme = words
-    .replaceAll("<https://", "")
-    .replaceAll("<http://", "")
     .replaceAll("https://", "")
     .replaceAll("http://", "");
   const plainWords = dropFormattingMarks(wordsWithoutScheme);
@@ -162,19 +159,31 @@ function dropCheckbox(lineWords: string): string {
 }
 
 // Pages show "[the plan](https://example.com) today" as "the plan today", so
-// this gives "[the plan" and " today". An image starts with "![", and some
-// pages keep its "!", so the words before it are a wording of their own.
+// this gives "[the plan" and " today". "A ![map](https://example.com) here"
+// gives "A " and " here", because Arena draws an image without its words.
 function splitAtLinkAddresses(lineWords: string): string[] {
-  const [wordsBeforeLink = "", ...linkEndings] = lineWords.split("](");
-  const wordsAroundAddresses = wordsBeforeLink.split("![");
+  const [wordsBeforeImage = "", ...imageStarts] = lineWords.split("![");
+  const wordsAroundAddresses = splitAtLinks(wordsBeforeImage);
 
-  for (const linkEnding of linkEndings) {
-    const wordsAfterAddress = dropLinkAddress(linkEnding);
+  for (const imageStart of imageStarts) {
+    const [imageWords = "", ...wordsAfterImage] = splitAtLinks(imageStart);
 
-    wordsAroundAddresses.push(...wordsAfterAddress.split("!["));
+    // Without an address it is no image, such as "if (![1, 2].includes(day))".
+    if (wordsAfterImage.length == 0) {
+      wordsAroundAddresses.push(imageWords);
+    }
+
+    wordsAroundAddresses.push(...wordsAfterImage);
   }
 
   return wordsAroundAddresses;
+}
+
+function splitAtLinks(words: string): string[] {
+  const [wordsBeforeLink = "", ...linkEndings] = words.split("](");
+  const wordsAfterLinks = linkEndings.map(dropLinkAddress);
+
+  return [wordsBeforeLink, ...wordsAfterLinks];
 }
 
 // "https://example.com/Foo_(bar)) today" becomes " today". An address can hold
@@ -202,13 +211,14 @@ function dropLinkAddress(linkEnding: string): string {
 
 // Drops the marks a page turns into formatting: "*" and "_" for bold and
 // italic, "`" for code, "#" for a heading, "~" for strike-through, "|" for a
-// table, ">" for a quote, "[" and "]" for a link, "\" before a plain mark.
+// table, ">" for a quote, "[" and "]" for a link, "<" and ">" around an
+// address, "\" before a plain mark.
 // "**The chain** (English)" becomes "The chain (English)".
 function dropFormattingMarks(words: string): string {
   let plainWords = "";
 
   for (const character of words) {
-    const isFormattingMark = "*_`#~|>[]\\".includes(character);
+    const isFormattingMark = "*_`#~|<>[]\\".includes(character);
 
     if (isFormattingMark) {
       continue;

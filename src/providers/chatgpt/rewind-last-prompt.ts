@@ -101,11 +101,14 @@ function getLastUserPrompt(): string {
     return "missing";
   }
 
-  const passage = lastUserBlock.querySelector("[data-thread-reading-passage]");
+  const messageNode = lastUserBlock.querySelector<HTMLElement>(
+    '[data-markdown-text-tone="user-message"]',
+  );
   let spacedWords = lastUserBlock.textContent ?? "";
 
-  if (passage != null) {
-    spacedWords = passage.textContent ?? "";
+  if (messageNode != null) {
+    // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
+    spacedWords = messageNode.innerText;
   }
 
   let collapsedWords = "";
