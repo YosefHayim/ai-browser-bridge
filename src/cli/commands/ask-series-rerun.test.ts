@@ -156,8 +156,51 @@ describe("an ask-series that saves images", () => {
     await expect(runBookSeries()).rejects.toThrow(
       'The answer to "cover" is kept, but its images were not saved',
     );
-    await expect(runBookSeries()).rejects.toThrow("Run the same command again");
+    await expect(runBookSeries()).rejects.toThrow(
+      "Run it again without --new to save only the images",
+    );
     expect(sentPrompts).toEqual(["draw the cover"]);
+  });
+
+  test("stops when the list changed before the missing images were saved", async () => {
+    isImageSavingBroken = true;
+
+    await expect(runBookSeries()).rejects.toThrow("HTTP 500");
+
+    isImageSavingBroken = false;
+
+    await writeFile(
+      join(userFolder, "book.json"),
+      JSON.stringify([
+        { label: "title", prompt: "draw the title" },
+        { label: "cover", prompt: "draw the cover" },
+      ]),
+    );
+
+    await expect(runBookSeries()).rejects.toThrow(
+      'The images of "cover" are not saved yet, so it must stay the next prompt in the list.',
+    );
+    expect(sentPrompts).toEqual(["draw the cover"]);
+  });
+
+  test("goes on when the user says the answer has no images", async () => {
+    isImageSavingBroken = true;
+
+    await expect(runBookSeries()).rejects.toThrow("HTTP 500");
+
+    isImageSavingBroken = false;
+
+    await writeFile(
+      join(userFolder, "book.json"),
+      JSON.stringify([
+        { label: "cover", prompt: "draw the cover", images: 0 },
+        { label: "page-1", prompt: "draw page one" },
+      ]),
+    );
+    await runBookSeries();
+
+    expect(sentPrompts).toEqual(["draw the cover", "draw page one"]);
+    expect(await readdir(join(userFolder, "images"))).toEqual(["page-1.png"]);
   });
 
   test("saves the images in the folder the user is in", async () => {

@@ -118,6 +118,17 @@ export async function runAskSeries(
     );
   }
 
+  const keptAnswer = progress.answerWaitingForImages;
+  const nextPrompt = listRemainingPrompts(series, progress)[0];
+
+  // Images are counted in the order they were drawn, so another prompt that
+  // goes first would get the images of the kept answer.
+  if (keptAnswer != null && nextPrompt?.label != keptAnswer.label) {
+    throw new Error(
+      `The images of "${keptAnswer.label}" are not saved yet, so it must stay the next prompt in the list. Move it back, or pass --new to start over.`,
+    );
+  }
+
   async function sendPrompt(
     seriesPrompt: SeriesPrompt,
     promptText: string,
@@ -187,7 +198,7 @@ export async function runAskSeries(
       const reason = pickErrorReason(error);
 
       throw new Error(
-        `The answer to "${seriesPrompt.label}" is kept, but its images were not saved. Run the same command again to save only the images. If ChatGPT drew no image, run it without --out. Reason: ${reason}`,
+        `The answer to "${seriesPrompt.label}" is kept, but its images were not saved. Run it again without --new to save only the images. If ChatGPT drew fewer images, set "images" for this prompt to that number in the list first. Reason: ${reason}`,
         { cause: error },
       );
     }
@@ -205,7 +216,7 @@ export async function runAskSeries(
   ): Promise<SeriesAnswer> {
     let answer = progress.answerWaitingForImages;
 
-    if (answer == null || answer.label != seriesPrompt.label) {
+    if (answer == null) {
       const reply = await sendPrompt(seriesPrompt, promptText);
 
       answer = { label: seriesPrompt.label, reply };
