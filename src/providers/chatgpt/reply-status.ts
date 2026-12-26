@@ -6,6 +6,8 @@ import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { collapseSpaces } from "@/common/text-characters.ts";
+import { listVisiblePromptIds } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
+import { pickNewestReply } from "@/providers/chatgpt/saved-conversation/newest-reply.ts";
 import {
   type ChatGptAttempt,
   type ChatGptHttp,
@@ -15,7 +17,6 @@ import { chatgpt } from "./chatgpt-provider.ts";
 import { getConversationApiPath } from "./conversation-http.ts";
 import { describeFailedReply, getFailedReply } from "./failed-reply.ts";
 import { parseMessageFields } from "./message-fields.ts";
-import { listVisiblePromptIds, pickNewestReply } from "./saved-conversation.ts";
 
 // pending: still on its way. canSeeFailure says whether a tab of the chat is
 // open, because without one a failed reply looks the same as a slow one.

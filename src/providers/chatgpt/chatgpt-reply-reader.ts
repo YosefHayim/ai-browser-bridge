@@ -5,13 +5,13 @@
 import { setTimeout } from "node:timers/promises";
 import { type ChromeTab, isNavigationError } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
+import { getSavedAnswerProgress } from "@/providers/chatgpt/saved-conversation/answer-progress.ts";
 import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
 } from "@/providers/shared-page/answer-words-reader.ts";
 import { refuseFailedReply } from "./failed-reply.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
-import { getSavedAnswerProgress } from "./saved-conversation.ts";
 
 export async function getSettledReplies(page: ChromeTab): Promise<string[]> {
   // Older turns can finish drawing after the page opens.

@@ -3,6 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { deleteProject } from "@/providers/chatgpt/projects/delete.ts";
+import { findSavedConversationId } from "@/providers/chatgpt/saved-conversation/find-by-prompt.ts";
 import { clearComposerFiles } from "./attach-file.ts";
 import {
   archiveConversation,
@@ -19,7 +20,6 @@ import {
 } from "./download-conversation-files.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 import { rewindLastPrompt } from "./rewind-last-prompt.ts";
-import { findSavedConversationId } from "./saved-conversation.ts";
 import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
 
 export type ChatDeskAction =
