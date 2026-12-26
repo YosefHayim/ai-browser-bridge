@@ -7,13 +7,33 @@ import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
 import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
+const SIDEBAR_WAIT_MILLISECONDS = 8_000;
+
 export async function listConversations(
   page: ChromeTab,
   query?: string,
 ): Promise<SidebarConversation[]> {
+  await waitForConversationLinks(page);
+
   const conversations = await page.evaluate(getConversationLinks);
 
   return rankConversations(conversations, query);
+}
+
+// ChatGPT draws the sidebar a moment after the page opens. An account without
+// chats never draws one, so the wait ends by itself.
+async function waitForConversationLinks(page: ChromeTab): Promise<void> {
+  const deadline = Date.now() + SIDEBAR_WAIT_MILLISECONDS;
+
+  while (Date.now() < deadline) {
+    const linkCount = await page.count('nav a[href^="/c/"]');
+
+    if (linkCount > 0) {
+      return;
+    }
+
+    await setTimeout(300);
+  }
 }
 
 export async function openConversation(
@@ -265,6 +285,22 @@ export function isExactConversationId(conversationId: string): boolean {
   const isLowercase = uuid == uuid.toLowerCase();
 
   return isLowercase && isConversationUuid(uuid);
+}
+
+// An id or a chat address names its chat without a look at the chat list.
+export function pickExactConversationId(askedChat: string): string | undefined {
+  const trimmed = askedChat.trim();
+  const idInAddress = pickConversationIdFromUrl(trimmed);
+
+  if (idInAddress != null) {
+    return idInAddress;
+  }
+
+  if (isExactConversationId(trimmed)) {
+    return trimmed;
+  }
+
+  return undefined;
 }
 
 // A long id with no spaces: letters, digits, underscores, and hyphens only.

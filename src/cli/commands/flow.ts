@@ -21,7 +21,22 @@ export async function runFlowCommand(
 
   if (isProviderNamed) throw new Error("Flow does not take --provider.");
 
-  pickFlowAction(positionals, flags.file, flags.out);
+  const action = pickFlowAction(positionals, flags.file, flags.out);
+
+  // Only generate starts from an image and saves the clip it makes.
+  if (action.name != "generate") {
+    if (flags.file != null) {
+      throw new Error(
+        `flow ${action.name} does not take --file. Nothing was done.`,
+      );
+    }
+
+    if (flags.out != null) {
+      throw new Error(
+        `flow ${action.name} does not take --out. Nothing was done.`,
+      );
+    }
+  }
 
   let flowWords = positionals;
 

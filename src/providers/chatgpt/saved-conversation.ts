@@ -11,6 +11,7 @@ import {
 import {
   findConversationId,
   listConversations,
+  pickExactConversationId,
   unsavedConversationPrefix,
 } from "./chatgpt-conversations.ts";
 import { addFailedReply, type PageTurn } from "./chatgpt-page-thread.ts";
@@ -227,6 +228,12 @@ export async function findSavedConversationId(
   if (isUnsavedConversation) return query.trim();
 
   if (isQueryGiven) {
+    const exactConversationId = pickExactConversationId(query);
+
+    if (exactConversationId != null) {
+      return exactConversationId;
+    }
+
     return findConversationId(await listConversations(page), query);
   }
 

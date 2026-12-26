@@ -52,6 +52,18 @@ describe("askChatGpt", () => {
     expect(chat.sent).toEqual(["continue"]);
   });
 
+  test("continues a chat by its id without reading the chat list", async () => {
+    const chat = new ScriptedChat();
+    const conversationId = "6b170fb5-1111-4222-8333-944455556666";
+
+    chat.listConversations = async function refuseToList() {
+      throw new Error("The chat list was read.");
+    };
+
+    await askOnce(chat, "continue", undefined, { query: conversationId });
+    expect(chat.opened).toEqual([conversationId]);
+  });
+
   test("does not accept a reply from another conversation", async () => {
     const chat = new ScriptedChat();
 

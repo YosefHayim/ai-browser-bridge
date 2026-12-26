@@ -191,15 +191,8 @@ describe("ask tools and project filing", () => {
     expect(canvas.flags.effort).toBe("high");
     expect(canvas.flags.prompt).toBe("Make a board");
     expect(
-      parseCli([
-        "design",
-        "create",
-        "Deck",
-        "--template",
-        "Slides",
-        "--out",
-        "/tmp/clips",
-      ]).flags.template,
+      parseCli(["design", "create", "Deck", "--template", "Slides"]).flags
+        .template,
     ).toBe("Slides");
     expect(
       parseCli(["flow", "generate", "wave", "--out", "/tmp/clips"]).flags.out,

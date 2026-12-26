@@ -39,7 +39,7 @@ export class HoldingBrowser implements AttachedChrome {
     return await this.openPage(url);
   }
 
-  onDisconnected(): void {}
+  onDisconnected(_listener: () => void): void {}
 
   async disconnect(): Promise<void> {}
 }

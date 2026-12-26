@@ -12,7 +12,10 @@ import {
   type AttachedChrome,
   PlaywrightChromeController,
 } from "@/browser/attach-chrome.ts";
-import { openBridgeChrome } from "@/browser/bridge-chrome.ts";
+import {
+  BRIDGE_DEBUG_PORT,
+  openBridgeChrome,
+} from "@/browser/bridge-chrome.ts";
 import { isLoopbackCdpUrl, isPortNumber } from "@/browser/cdp-address.ts";
 import type { AskTarget, AskTools, ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
@@ -81,7 +84,11 @@ const allowWaitMilliseconds = 120_000;
 const askTabLimit = 3;
 
 export class ChromeHold {
-  private connectingBrowser: Promise<AttachedChrome> | undefined;
+  // One connection per Chrome, by its address.
+  private readonly connectingBrowsers = new Map<
+    string,
+    Promise<AttachedChrome>
+  >();
   private readonly siteLanes = new SiteLanes(askTabLimit);
   readonly dotQueue: DotQueueRunner;
 
@@ -156,16 +163,20 @@ export class ChromeHold {
     });
   }
 
-  // Calls that arrive together share one connect, so Chrome opens once.
+  // Calls for one Chrome that arrive together share one connect, so it opens once.
   private async openBrowser(address: HoldAddress): Promise<AttachedChrome> {
-    if (this.connectingBrowser == null) {
-      this.connectingBrowser = this.connectBrowser(address);
+    const chromeAddress = pickChromeAddress(address);
+    let connectingBrowser = this.connectingBrowsers.get(chromeAddress);
+
+    if (connectingBrowser == null) {
+      connectingBrowser = this.connectBrowser(address);
+      this.connectingBrowsers.set(chromeAddress, connectingBrowser);
     }
 
     try {
-      return await this.connectingBrowser;
+      return await connectingBrowser;
     } catch (error) {
-      this.connectingBrowser = undefined;
+      this.connectingBrowsers.delete(chromeAddress);
       throw error;
     }
   }
@@ -179,11 +190,23 @@ export class ChromeHold {
 
     // A closed Chrome leaves a dead handle. The next call connects again.
     browser.onDisconnected(() => {
-      this.connectingBrowser = undefined;
+      this.connectingBrowsers.delete(pickChromeAddress(address));
     });
 
     return browser;
   }
+}
+
+// One written form per Chrome, so "--debug-port 9333", its web address and no
+// address at all all mean the bridge Chrome.
+function pickChromeAddress(address: HoldAddress): string {
+  if (address.cdpUrl != null) {
+    return new URL(address.cdpUrl).href;
+  }
+
+  const debugPort = address.debugPort ?? BRIDGE_DEBUG_PORT;
+
+  return new URL(`http://127.0.0.1:${debugPort}`).href;
 }
 
 // Flow and Design have their own tabs. Every chat call uses its site's tab.

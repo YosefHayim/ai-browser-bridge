@@ -624,6 +624,45 @@ describe("findSavedConversationId", () => {
     expect(page.asked).toEqual([]);
   });
 
+  test.each([
+    "6b170fb5-1111-4222-8333-944455556666",
+    "https://chatgpt.com/c/6b170fb5-1111-4222-8333-944455556666",
+  ])("uses %s without reading the chat list", async (askedChat) => {
+    const page = createIdleTab({
+      async evaluate() {
+        throw new Error("The chat list was read.");
+      },
+    });
+
+    expect(await findSavedConversationId(page, askedChat)).toBe(
+      "6b170fb5-1111-4222-8333-944455556666",
+    );
+  });
+
+  test("finds a title in a chat list that is drawn a moment later", async () => {
+    let listChecks = 0;
+    const page = createIdleTab({
+      async count() {
+        listChecks += 1;
+
+        if (listChecks < 3) {
+          return 0;
+        }
+
+        return 1;
+      },
+      async evaluate() {
+        if (listChecks < 3) {
+          return [] as never;
+        }
+
+        return [{ id: "chat-1", title: "Bridge notes", href: "" }] as never;
+      },
+    });
+
+    expect(await findSavedConversationId(page, "Bridge notes")).toBe("chat-1");
+  });
+
   test("asks for a conversation when none is open", async () => {
     const page = createSavedChatTab("https://chatgpt.com/", []);
 

@@ -10,6 +10,7 @@ import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
 import {
+  type DesignAction,
   type DesignActionExtras,
   pickDesignAction,
 } from "@/providers/design/design-action.ts";
@@ -25,7 +26,9 @@ export async function runDesignCommand(
 
   const extras = pickDesignExtras(flags);
 
-  pickDesignAction(positionals, extras);
+  const action = pickDesignAction(positionals, extras);
+
+  refuseUnusedDesignFlags(action.verb, extras);
 
   const verb = positionals[0];
   let designWords = positionals;
@@ -57,6 +60,63 @@ export async function runDesignCommand(
   process.stdout.write(
     describeHoldAnswer(holdAnswer.heldMessage, flags.asJson),
   );
+}
+
+function refuseUnusedDesignFlags(
+  verb: DesignAction["verb"],
+  extras: DesignActionExtras,
+): void {
+  const givenFlags: string[] = [];
+
+  if (extras.prompt != null) {
+    givenFlags.push("--prompt");
+  }
+
+  if (extras.effort != null) {
+    givenFlags.push("--effort");
+  }
+
+  if (extras.filePaths != null) {
+    givenFlags.push("--file");
+  }
+
+  if (extras.template != null) {
+    givenFlags.push("--template");
+  }
+
+  if (extras.conversationId != null) {
+    givenFlags.push("--conversation");
+  }
+
+  if (extras.waitMilliseconds != null) {
+    givenFlags.push("--timeout");
+  }
+
+  const usedFlags = listUsedDesignFlags(verb);
+  const unusedFlags = givenFlags.filter(function isUnused(flag) {
+    return usedFlags.includes(flag) == false;
+  });
+
+  if (unusedFlags.length > 0) {
+    throw new Error(
+      `design ${verb} does not take ${unusedFlags.join(", ")}. Nothing was done. Run bridge design --help.`,
+    );
+  }
+}
+
+function listUsedDesignFlags(verb: DesignAction["verb"]): string[] {
+  switch (verb) {
+    case "create":
+      return ["--prompt", "--template", "--file", "--timeout"];
+    case "send":
+      return ["--conversation", "--file", "--timeout"];
+    case "choose-model":
+      return ["--effort"];
+    case "put-files":
+      return ["--file"];
+    default:
+      return [];
+  }
 }
 
 function pickDesignExtras(flags: CliOptionValues): DesignActionExtras {

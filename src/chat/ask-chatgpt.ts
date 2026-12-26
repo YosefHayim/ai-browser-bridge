@@ -8,6 +8,7 @@ import { attachAskFile } from "@/providers/chatgpt/attach-file.ts";
 import { chooseAskTools } from "@/providers/chatgpt/chatgpt-composer-tools.ts";
 import {
   findConversationId,
+  pickExactConversationId,
   unsavedConversationPrefix,
 } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ChatGptPage } from "@/providers/chatgpt/chatgpt-provider.ts";
@@ -202,9 +203,13 @@ export async function openReadyAskTab(
   }
 
   if (startNew == false && conversationId == null && target?.query != null) {
-    const listed = await askServices.provider.listConversations(page);
+    conversationId = pickExactConversationId(target.query);
 
-    conversationId = findConversationId(listed, target.query);
+    if (conversationId == null) {
+      const listed = await askServices.provider.listConversations(page);
+
+      conversationId = findConversationId(listed, target.query);
+    }
   }
 
   await askServices.provider.openConversation(page, conversationId, startNew);
