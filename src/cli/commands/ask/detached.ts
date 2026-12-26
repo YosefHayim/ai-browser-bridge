@@ -23,7 +23,7 @@ import {
   removeControlCharacters,
   removeTerminalControls,
 } from "@/common/terminal-controls.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import {
   type AskConversationChoice,
   createAskRequest,

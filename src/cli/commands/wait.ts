@@ -21,7 +21,7 @@ import {
 import { type ReplyClock, realReplyClock } from "@/common/wait-clock.ts";
 import { unsavedConversationPrefix } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import type { ReplyStatus } from "@/providers/chatgpt/reply-status.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
 import { pickTimeout } from "./ask/timeout.ts";
 import { pickExactConversationId } from "./retry.ts";

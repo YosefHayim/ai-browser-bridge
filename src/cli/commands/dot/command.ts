@@ -13,7 +13,7 @@ import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { addDotTask, refuseDotFlags } from "./ask.ts";
 import { pickDotTaskId, runDotWait } from "./wait.ts";
 

@@ -6,7 +6,7 @@ import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
-} from "@/providers/shared-page/answer-words-reader.ts";
+} from "@/providers/shared/answer-words-reader.ts";
 
 export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
   const listedTurns = await getAnswerWordsFromPage(page, getArenaTurns);

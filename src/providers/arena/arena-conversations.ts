@@ -6,10 +6,10 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/shared-page/conversation-url.ts";
-import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
-import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
-import { getSidebarLinks } from "@/providers/shared-page/sidebar-links.ts";
+} from "@/providers/shared/conversation-url.ts";
+import { collapsePageWords } from "@/providers/shared/page-text.ts";
+import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
+import { getSidebarLinks } from "@/providers/shared/sidebar-links.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 import { ARENA_COMPOSER_SELECTOR } from "./arena-composer.ts";
 

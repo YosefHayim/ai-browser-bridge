@@ -3,7 +3,7 @@
 
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type {
-  FileChats,
+  MoveChatsAction,
   ProjectAction,
   ProjectReport,
 } from "@/providers/chatgpt/projects/action.ts";
@@ -14,9 +14,9 @@ import {
 import {
   fileGapMilliseconds,
   listChatsWithTitle,
-  moveChatFilings,
-  planChatFilings,
-} from "@/providers/chatgpt/projects/file-chats.ts";
+  moveChatsToProjects,
+  planChatMoves,
+} from "@/providers/chatgpt/projects/move-chats.ts";
 import {
   createProject,
   renameProject,
@@ -85,13 +85,13 @@ async function renameReport(
 
 async function fileLooseChats(
   page: ChromeTab,
-  action: FileChats,
+  action: MoveChatsAction,
   pauseSignal: AbortSignal | undefined,
 ): Promise<ProjectReport> {
   const projects = await listProjects(page);
   const history = await listLooseChats(page, action.scrolls);
   const loose = listChatsWithTitle(history.chats, action.title);
-  const plan = planChatFilings(loose, projects);
+  const plan = planChatMoves(loose, projects);
   const projectReport = createEmptyProjectReport(projects);
   let notice = "";
 
@@ -116,7 +116,7 @@ async function fileLooseChats(
     return projectReport;
   }
 
-  const queue = await moveChatFilings(
+  const queue = await moveChatsToProjects(
     page,
     plan.matches,
     fileGapMilliseconds,

@@ -3,7 +3,7 @@ import { createIdleTab } from "@/browser/idle-tab.ts";
 import {
   pickListedMenuName,
   pickMenuNames,
-} from "@/providers/shared-page/choice-menu.ts";
+} from "@/providers/shared/choice-menu.ts";
 import { chooseArenaModel } from "./model-menu.ts";
 
 describe("pickListedMenuName", () => {

@@ -26,7 +26,7 @@ import { defaultDotTaskTimeoutMilliseconds } from "@/chat/dot/run-task.ts";
 import { openDotSession } from "@/chat/dot/session.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { realReplyClock } from "@/common/wait-clock.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 
 const connectWaitMilliseconds = 120_000;
 // At most this many new ChatGPT asks reply in their own tabs at once.
@@ -164,7 +164,7 @@ function pickSiteLane(call: BackgroundChromeCall): string {
     return "design";
   }
 
-  return openNamedSite(call.address.provider).id;
+  return getSiteByName(call.address.provider).id;
 }
 
 export async function chooseChromeEndpoint(

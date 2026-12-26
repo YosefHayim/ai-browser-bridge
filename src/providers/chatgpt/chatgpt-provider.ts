@@ -4,7 +4,7 @@
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import { getSavedAnswerProgress } from "@/providers/chatgpt/saved-conversation/answer-progress.ts";
-import { stopOpenReply } from "@/providers/shared-page/stop-reply.ts";
+import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
   pickSiteId,
   pickSiteLabel,
@@ -17,11 +17,7 @@ import {
 } from "./chatgpt-conversations.ts";
 import { getPageThread, type PageTurn } from "./chatgpt-page-thread.ts";
 import { getSettledReplies, waitForReply } from "./chatgpt-reply-reader.ts";
-import {
-  type ComposerMenu,
-  chooseComposerOption,
-  getComposerMenu,
-} from "./composer-menu.ts";
+import { type ComposerMenu, chooseComposerOption } from "./composer-menu.ts";
 import { markShownFailedReplies } from "./failed-reply.ts";
 
 const chatGptStopControl = [
@@ -46,7 +42,6 @@ export interface ChatGptPage {
     query?: string,
   ): Promise<SidebarConversation[]>;
   sendPrompt(page: ChromeTab, prompt: string): Promise<void>;
-  listComposerChoices(page: ChromeTab, menu: ComposerMenu): Promise<string[]>;
   chooseComposerChoice(
     page: ChromeTab,
     menu: ComposerMenu,
@@ -72,7 +67,6 @@ export class ChatGptProvider implements ChatGptPage {
   readonly label: string;
   readonly getReplies = getSettledReplies;
   readonly getThread = getPageThread;
-  readonly listComposerChoices = getComposerMenu;
   readonly chooseComposerChoice = chooseComposerOption;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;

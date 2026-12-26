@@ -6,7 +6,7 @@ import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   getSettledReplies,
   waitForSettledReply,
-} from "@/providers/shared-page/settled-replies.ts";
+} from "@/providers/shared/settled-replies.ts";
 
 export function getFinishedReplies(page: ChromeTab): Promise<string[]> {
   return getSettledReplies(page, getArenaReplies);

@@ -8,8 +8,8 @@ import {
   clickListedModel,
   getListedModelNames,
   type ListedChoiceMenu,
-} from "@/providers/shared-page/choice-menu.ts";
-import { stopOpenReply } from "@/providers/shared-page/stop-reply.ts";
+} from "@/providers/shared/choice-menu.ts";
+import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
   type ChatSite,
   pickSiteId,

@@ -22,8 +22,8 @@ export function describeProjectReport(report: ProjectReport): string {
     return reportLines;
   }
 
-  for (const chatFiling of report.matches) {
-    reportLines += `${chatFiling.title} -> ${chatFiling.projectName}\n`;
+  for (const chatMove of report.matches) {
+    reportLines += `${chatMove.title} -> ${chatMove.projectName}\n`;
   }
 
   let looseCount = 0;
@@ -47,8 +47,8 @@ export function describeProjectReport(report: ProjectReport): string {
     reportLines += `${looseCount} chats stay loose.\n`;
   }
 
-  for (const chatFiling of report.moved) {
-    reportLines += `moved ${chatFiling.title} -> ${chatFiling.projectName}\n`;
+  for (const chatMove of report.moved) {
+    reportLines += `moved ${chatMove.title} -> ${chatMove.projectName}\n`;
   }
 
   if (report.notice != null) {

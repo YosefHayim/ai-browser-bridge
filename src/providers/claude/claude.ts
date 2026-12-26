@@ -2,12 +2,12 @@
 // Playwright sends them into the page, where they cannot see this file.
 
 import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
-import { BrowserChat } from "@/providers/shared-page/browser-chat.ts";
+import { BrowserChat } from "@/providers/shared/browser-chat.ts";
 import {
   clickListedModel,
   getListedModelNames,
-} from "@/providers/shared-page/choice-menu.ts";
-import type { SidebarLink } from "@/providers/shared-page/sidebar-links.ts";
+} from "@/providers/shared/choice-menu.ts";
+import type { SidebarLink } from "@/providers/shared/sidebar-links.ts";
 
 export const claude = new BrowserChat({
   homeUrl: "https://claude.ai/",

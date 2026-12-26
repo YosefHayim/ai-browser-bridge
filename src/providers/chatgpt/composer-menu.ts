@@ -8,7 +8,7 @@ import {
   confirmListedModel,
   getListedModelNames,
   pickListedMenuName,
-} from "@/providers/shared-page/choice-menu.ts";
+} from "@/providers/shared/choice-menu.ts";
 
 export type ComposerMenu = "model" | "reasoning";
 
@@ -38,26 +38,6 @@ const reasoningChoiceSelector = [
   '[data-testid*="reasoning"] [role="option"]',
   '[data-testid*="reasoning"] [role="radio"]',
 ].join(", ");
-
-export async function getComposerMenu(
-  page: ChromeTab,
-  menu: ComposerMenu,
-): Promise<string[]> {
-  let menus = await getMountedMenus(page, menu);
-  let choices = menus[menu];
-
-  if (choices.length > 0) {
-    return choices;
-  }
-
-  await page.clickFirst(pickerTriggers);
-  await setTimeout(300);
-
-  menus = await getMountedMenus(page, menu);
-  choices = menus[menu];
-
-  return choices;
-}
 
 export async function chooseComposerOption(
   page: ChromeTab,

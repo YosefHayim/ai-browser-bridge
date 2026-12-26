@@ -4,7 +4,7 @@
 import type { AskTarget } from "@/chat/ask-chatgpt.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ChatSite, SiteId } from "@/providers/sites/chat-site.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 
 // One site in the talk, and the model and reasoning its new chat starts with.
@@ -88,7 +88,7 @@ export function pickRelaySide(
   modelName: string | undefined,
   reasoningLevel: string | undefined,
 ): RelaySide {
-  const site: ChatSite = openNamedSite(siteName);
+  const site: ChatSite = getSiteByName(siteName);
   const firstTarget: AskTarget = {};
   const hasModel = modelName != null && modelName.length > 0;
   const hasReasoning = reasoningLevel != null && reasoningLevel.length > 0;

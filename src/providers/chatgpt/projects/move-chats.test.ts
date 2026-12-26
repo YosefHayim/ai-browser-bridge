@@ -2,14 +2,14 @@ import { describe, expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type {
-  ChatFiling,
+  ChatMove,
   LooseChat,
 } from "@/providers/chatgpt/projects/action.ts";
 import {
   listChatsWithTitle,
-  moveChatFilings,
-  planChatFilings,
-} from "@/providers/chatgpt/projects/file-chats.ts";
+  moveChatsToProjects,
+  planChatMoves,
+} from "@/providers/chatgpt/projects/move-chats.ts";
 
 const projects = [
   { id: "g-p-bridge", name: "Bridge" },
@@ -26,7 +26,7 @@ const chats: LooseChat[] = [
 
 describe("planChatFilings", () => {
   test("files a title that contains one project name", () => {
-    const plan = planChatFilings(chats, projects);
+    const plan = planChatMoves(chats, projects);
 
     expect(plan.matches).toEqual([
       {
@@ -72,7 +72,7 @@ describe("moveChatFilings", () => {
     const page = createIdleTab({
       evaluate: createRateLimitedMove(calls),
     });
-    const plannedFilings: ChatFiling[] = [
+    const plannedMoves: ChatMove[] = [
       {
         chatId: "one",
         title: "Bridge notes",
@@ -86,7 +86,7 @@ describe("moveChatFilings", () => {
         projectName: "Bridge",
       },
     ];
-    const moveReport = await moveChatFilings(page, plannedFilings, 0);
+    const moveReport = await moveChatsToProjects(page, plannedMoves, 0);
 
     expect(moveReport.moved).toEqual([]);
     expect(moveReport.stopped).toBe(
@@ -97,7 +97,7 @@ describe("moveChatFilings", () => {
 
   test("reports a move that ChatGPT accepted but did not make", async () => {
     const page = createIdleTab({ evaluate: createAcceptedMove([]) });
-    const deskFiling: ChatFiling = {
+    const deskFiling: ChatMove = {
       chatId: "one",
       title: "Desk notes",
       projectId: "g-p-desk",
@@ -105,7 +105,7 @@ describe("moveChatFilings", () => {
     };
 
     // The fake page always shows the chat in Bridge, never in Desk.
-    await expect(moveChatFilings(page, [deskFiling], 0)).rejects.toThrow(
+    await expect(moveChatsToProjects(page, [deskFiling], 0)).rejects.toThrow(
       'ChatGPT did not confirm the move of "Desk notes".',
     );
   });
@@ -119,7 +119,7 @@ describe("moveChatFilings pause", () => {
 
     pause.abort();
 
-    const moveReport = await moveChatFilings(
+    const moveReport = await moveChatsToProjects(
       page,
       createBridgeFilings(),
       0,
@@ -151,7 +151,12 @@ describe("moveChatFilings pause", () => {
     });
     const filings = createBridgeFilings();
 
-    const moveReport = await moveChatFilings(page, filings, 0, pause.signal);
+    const moveReport = await moveChatsToProjects(
+      page,
+      filings,
+      0,
+      pause.signal,
+    );
 
     expect(moveReport.moved).toEqual([filings[0]]);
     expect(moveReport.stopped).toBe(
@@ -160,7 +165,7 @@ describe("moveChatFilings pause", () => {
   });
 });
 
-function createBridgeFilings(): ChatFiling[] {
+function createBridgeFilings(): ChatMove[] {
   return [
     {
       chatId: "one",

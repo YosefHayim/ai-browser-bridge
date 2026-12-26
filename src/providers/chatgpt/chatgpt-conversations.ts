@@ -4,7 +4,7 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { pickConversationIdFromUrl } from "@/chat/remembered-conversation.ts";
-import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
+import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
 
 const SIDEBAR_WAIT_MILLISECONDS = 8_000;

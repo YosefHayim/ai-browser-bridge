@@ -9,7 +9,7 @@ import { getSavedAnswerProgress } from "@/providers/chatgpt/saved-conversation/a
 import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
-} from "@/providers/shared-page/answer-words-reader.ts";
+} from "@/providers/shared/answer-words-reader.ts";
 import { refuseFailedReply } from "./failed-reply.ts";
 import { getLivePageStatus } from "./live-page-status.ts";
 

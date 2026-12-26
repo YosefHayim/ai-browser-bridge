@@ -1,23 +1,26 @@
 // Lists, creates, renames, files, and deletes ChatGPT projects.
 // A dry run prints the matches and moves nothing. Delete confirms on the projects page.
-// Ctrl+C during filing pauses it after the chat being moved.
+// Ctrl+C while chats are moved quits after the chat being moved.
 
 import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import {
-  type ChatFiling,
+  type ChatMove,
   type ChatProject,
   DEFAULT_CHAT_SCROLLS,
-  type FileSkip,
   type ProjectAction,
   type ProjectReport,
+  type SkippedChat,
 } from "@/providers/chatgpt/projects/action.ts";
 import { describeProjectReport } from "@/providers/chatgpt/projects/report.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import type { CliOptionValues } from "../parse-args.ts";
-import { pickProjectDeleteWords, runDesk } from "./chat-desk.ts";
+import {
+  pickProjectDeleteWords,
+  runChatActionCommand,
+} from "./chat-actions.ts";
 
 export async function runProjects(
   flags: CliOptionValues,
@@ -28,7 +31,7 @@ export async function runProjects(
   const deleteWords = pickProjectDeleteWords(positionals);
 
   if (deleteWords != null) {
-    await runDesk(flags, deleteWords);
+    await runChatActionCommand(flags, deleteWords);
     return;
   }
 
@@ -38,7 +41,7 @@ export async function runProjects(
   const isFilingChats = action.name == "file" && action.dryRun == false;
 
   if (isFilingChats) {
-    process.once("SIGINT", pauseFiling);
+    process.once("SIGINT", quitWhileMovingChats);
   }
 
   const chromeAnswer = await callBackgroundChrome({
@@ -61,7 +64,7 @@ export async function runProjects(
 
 // Quitting closes the socket, and the background process stops before the next
 // move.
-function pauseFiling(): void {
+function quitWhileMovingChats(): void {
   process.stderr.write(
     "Pausing. The chat being moved finishes, then filing stops. Run it again to continue.\n",
   );
@@ -164,9 +167,9 @@ function pickProjectReport(unparsedReport: unknown): ProjectReport {
 
   const projectReport: ProjectReport = {
     projects: projects.map(pickProject),
-    matches: filedChats.map(pickChatFiling),
+    matches: filedChats.map(pickChatMove),
     skipped: skipped.map(pickSkip),
-    moved: moved.map(pickChatFiling),
+    moved: moved.map(pickChatMove),
   };
   const notice = Reflect.get(unparsedReport, "notice");
 
@@ -184,7 +187,7 @@ function pickProject(unparsedProject: unknown): ChatProject {
   return { id, name: projectName };
 }
 
-function pickChatFiling(unparsedFiling: unknown): ChatFiling {
+function pickChatMove(unparsedFiling: unknown): ChatMove {
   return {
     chatId: pickField(unparsedFiling, "chatId"),
     title: pickField(unparsedFiling, "title"),
@@ -193,7 +196,7 @@ function pickChatFiling(unparsedFiling: unknown): ChatFiling {
   };
 }
 
-function pickSkip(unparsedSkip: unknown): FileSkip {
+function pickSkip(unparsedSkip: unknown): SkippedChat {
   return {
     chatId: pickField(unparsedSkip, "chatId"),
     title: pickField(unparsedSkip, "title"),

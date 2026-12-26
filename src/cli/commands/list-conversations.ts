@@ -1,5 +1,5 @@
 // Lists ChatGPT conversations from the terminal.
-// A fuzzy query ranks titles. rename, archive, move, loose, and history use the desk.
+// A fuzzy query ranks titles. rename, archive, move, loose, and history are chat actions.
 
 import type { ConversationsCall } from "@/background-chrome/call.ts";
 import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
@@ -8,16 +8,19 @@ import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { removeTerminalControls } from "@/common/terminal-controls.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
-import { pickConversationDeskWords, runDesk } from "./chat-desk.ts";
+import {
+  pickConversationActionWords,
+  runChatActionCommand,
+} from "./chat-actions.ts";
 
 export async function runConversations(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  const deskWords = pickConversationDeskWords(positionals);
+  const actionWords = pickConversationActionWords(positionals);
 
-  if (deskWords != null) {
-    await runDesk(flags, deskWords);
+  if (actionWords != null) {
+    await runChatActionCommand(flags, actionWords);
     return;
   }
 

@@ -10,7 +10,7 @@ import {
   listConversations,
   openConversation,
 } from "@/providers/duck/duck-conversations.ts";
-import { openNamedSite } from "./open-site.ts";
+import { getSiteByName } from "./site-by-name.ts";
 
 const chromePath = listChromeExecutablePaths(
   process.platform,
@@ -99,7 +99,7 @@ describe.skipIf(hasChrome == false)("page readers", () => {
     try {
       await page.setContent(`<main>${pageHtml}</main>`);
 
-      return await openNamedSite(siteName).getReplies(new PlaywrightTab(page));
+      return await getSiteByName(siteName).getReplies(new PlaywrightTab(page));
     } finally {
       await page.close();
     }

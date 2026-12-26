@@ -3,10 +3,10 @@
 
 import type { AttachedChrome } from "@/browser/attach-chrome.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { HoldingPage } from "./holding-page.ts";
+import { FakeChromeTab } from "./fake-chrome-tab.ts";
 
-export class HoldingBrowser implements AttachedChrome {
-  readonly page = new HoldingPage("https://chatgpt.com/");
+export class FakeChrome implements AttachedChrome {
+  readonly page = new FakeChromeTab("https://chatgpt.com/");
 
   async findOrOpenPage(): Promise<ChromeTab> {
     return this.page;

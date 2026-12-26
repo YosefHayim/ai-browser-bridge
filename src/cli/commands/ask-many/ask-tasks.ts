@@ -149,7 +149,7 @@ export async function askForAnswer(
   }
 }
 
-export async function sendForAnswer(
+export async function sendTaskWithoutWaiting(
   task: AskManyTask,
   sendOne: (task: AskManyTask) => Promise<DetachedAsk>,
 ): Promise<DetachedTaskAnswer> {

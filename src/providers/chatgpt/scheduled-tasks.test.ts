@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab } from "../../browser/idle-tab.ts";
-import { createScheduledTask, listScheduledTasks } from "./scheduled-tasks.ts";
+import {
+  askChatGptToScheduleTask,
+  listScheduledTasks,
+} from "./scheduled-tasks.ts";
 
 describe("listScheduledTasks", () => {
   test("opens the scheduled page and returns its titles", async () => {
@@ -44,7 +47,7 @@ describe("createScheduledTask", () => {
     const clicked: string[][] = [];
     const page = createSendingPage(filled, clicked, true);
 
-    await createScheduledTask(
+    await askChatGptToScheduleTask(
       page,
       "Morning brief",
       "Summarize overnight mail",
@@ -62,7 +65,7 @@ describe("createScheduledTask", () => {
     const page = createSendingPage(filled, [], false);
 
     await expect(
-      createScheduledTask(
+      askChatGptToScheduleTask(
         page,
         "Morning brief",
         "Summarize overnight mail",

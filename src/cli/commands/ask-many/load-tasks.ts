@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { AskTarget, AskTools } from "@/chat/ask-chatgpt.ts";
 import type { ChatSite } from "@/providers/sites/chat-site.ts";
-import { openNamedSite } from "@/providers/sites/open-site.ts";
+import { getSiteByName } from "@/providers/sites/site-by-name.ts";
 import { refuseSiteTool } from "@/providers/sites/site-capabilities.ts";
 
 export interface AskManyTask {
@@ -125,7 +125,7 @@ function pickAskManyTask(listedTask: unknown, taskNumber: number): AskManyTask {
   }
 
   const providerName = pickTaskWord(taskFields, "provider", taskNumber);
-  const site = openNamedSite(providerName ?? undefined);
+  const site = getSiteByName(providerName ?? undefined);
   const startNew = pickTaskSwitch(taskFields, "new", taskNumber);
   const target = pickTaskTarget(taskFields, site, { startNew, taskNumber });
 

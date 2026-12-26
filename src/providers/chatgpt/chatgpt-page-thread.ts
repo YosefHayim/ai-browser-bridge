@@ -5,7 +5,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
-} from "@/providers/shared-page/answer-words-reader.ts";
+} from "@/providers/shared/answer-words-reader.ts";
 import { type FailedReply, getFailedReply } from "./failed-reply.ts";
 
 // Replying while ChatGPT still writes the answer, done once it has finished,

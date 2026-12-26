@@ -15,7 +15,7 @@ import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
-} from "@/providers/shared-page/answer-words-reader.ts";
+} from "@/providers/shared/answer-words-reader.ts";
 import type {
   BrowserChatAddress,
   BrowserChatComposer,
@@ -24,38 +24,38 @@ import type {
   BrowserChatSearch,
   BrowserChatSignIn,
   BrowserChatTools,
-} from "@/providers/shared-page/browser-chat-description.ts";
+} from "@/providers/shared/browser-chat-description.ts";
 import {
   chooseListedModel,
   type ListedChoiceMenu,
-} from "@/providers/shared-page/choice-menu.ts";
+} from "@/providers/shared/choice-menu.ts";
 import {
   chooseEffortLevel,
   type EffortMenu,
-} from "@/providers/shared-page/choose-effort.ts";
+} from "@/providers/shared/choose-effort.ts";
 import {
   chooseComposerTools,
   setMenuOpen,
   TOOL_SHOWN_PAUSE_MILLISECONDS,
   TOOL_SHOWN_WAIT_MILLISECONDS,
-} from "@/providers/shared-page/composer-tools.ts";
+} from "@/providers/shared/composer-tools.ts";
 import {
   openChatAddress,
   pickPathSegment,
-} from "@/providers/shared-page/conversation-url.ts";
-import { collapsePageWords } from "@/providers/shared-page/page-text.ts";
-import { rankConversations } from "@/providers/shared-page/rank-conversation-titles.ts";
+} from "@/providers/shared/conversation-url.ts";
+import { collapsePageWords } from "@/providers/shared/page-text.ts";
+import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
 import {
   getSettledReplies,
   waitForSettledReply,
-} from "@/providers/shared-page/settled-replies.ts";
+} from "@/providers/shared/settled-replies.ts";
 import {
   type SidebarLink,
   waitForSearchBox,
   waitForSettledLinks,
   waitForSidebarLinks,
-} from "@/providers/shared-page/sidebar-links.ts";
-import { stopOpenReply } from "@/providers/shared-page/stop-reply.ts";
+} from "@/providers/shared/sidebar-links.ts";
+import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
   type ChatSite,
   pickSiteId,

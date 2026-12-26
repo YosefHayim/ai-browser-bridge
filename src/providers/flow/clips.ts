@@ -11,7 +11,10 @@ import {
   submitFlowRename,
 } from "./controls.ts";
 import { clipAddress, createClipUrl, pickClipId } from "./media-address.ts";
-import { FLOW_LIBRARY_WAIT_MILLISECONDS, openGridProject } from "./projects.ts";
+import {
+  FLOW_LIBRARY_WAIT_MILLISECONDS,
+  openFirstProject,
+} from "./projects.ts";
 
 export interface FlowClip {
   id: string;
@@ -27,17 +30,17 @@ interface FlowClipFile {
 export async function listClips(page: ChromeTab): Promise<FlowClip[]> {
   const startedAddress = page.url();
   let mediaUrls = await page.evaluate(listClipMediaUrls);
-  let openedGridProject = false;
+  let hasOpenedFirstProject = false;
 
   if (mediaUrls == null && page.url().includes("flow.google.com")) {
     const deadline = Date.now() + FLOW_LIBRARY_WAIT_MILLISECONDS;
 
     while (mediaUrls == null && Date.now() < deadline) {
       if (
-        openedGridProject == false &&
+        hasOpenedFirstProject == false &&
         page.url().includes("/project/") == false
       ) {
-        openedGridProject = await openGridProject(page);
+        hasOpenedFirstProject = await openFirstProject(page);
       }
 
       await setTimeout(300);
@@ -45,16 +48,16 @@ export async function listClips(page: ChromeTab): Promise<FlowClip[]> {
     }
   }
 
-  if (mediaUrls == null && openedGridProject == false) {
-    openedGridProject = await openGridProject(page);
+  if (mediaUrls == null && hasOpenedFirstProject == false) {
+    hasOpenedFirstProject = await openFirstProject(page);
 
-    if (openedGridProject) {
+    if (hasOpenedFirstProject) {
       mediaUrls = await page.evaluate(listClipMediaUrls);
     }
   }
 
   if (mediaUrls == null) {
-    if (openedGridProject) {
+    if (hasOpenedFirstProject) {
       await page.goto(startedAddress);
     }
 
@@ -82,7 +85,7 @@ export async function listClips(page: ChromeTab): Promise<FlowClip[]> {
     mediaIndex += 1;
   }
 
-  if (openedGridProject) {
+  if (hasOpenedFirstProject) {
     await page.goto(startedAddress);
   }
 

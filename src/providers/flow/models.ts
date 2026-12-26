@@ -2,7 +2,10 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { FLOW_LIBRARY_WAIT_MILLISECONDS, openGridProject } from "./projects.ts";
+import {
+  FLOW_LIBRARY_WAIT_MILLISECONDS,
+  openFirstProject,
+} from "./projects.ts";
 
 async function closeFlowModelPopover(page: ChromeTab): Promise<void> {
   // The family menu and the settings popover stay open and block other clicks.
@@ -188,12 +191,12 @@ export async function chooseModel(
   ];
   const startedAddress = page.url();
   let opened = false;
-  let openedGridProject = false;
+  let hasOpenedFirstProject = false;
   const isLiveFlow = page.url().includes("flow.google.com");
 
   // The model control lives on a project page, not on the project grid.
   if (isLiveFlow && page.url().includes("/project/") == false) {
-    openedGridProject = await openGridProject(page);
+    hasOpenedFirstProject = await openFirstProject(page);
   }
 
   let deadline = Date.now();
@@ -216,8 +219,8 @@ export async function chooseModel(
   while (opened == false) {
     const isOnProject = page.url().includes("/project/");
 
-    if (isLiveFlow && openedGridProject == false && isOnProject == false) {
-      openedGridProject = await openGridProject(page);
+    if (isLiveFlow && hasOpenedFirstProject == false && isOnProject == false) {
+      hasOpenedFirstProject = await openFirstProject(page);
     }
 
     opened = await page.clickFirst(modelButtons);
@@ -272,7 +275,7 @@ export async function chooseModel(
       await closeFlowModelPopover(page);
     }
 
-    if (openedGridProject) {
+    if (hasOpenedFirstProject) {
       await page.goto(startedAddress);
     }
   }

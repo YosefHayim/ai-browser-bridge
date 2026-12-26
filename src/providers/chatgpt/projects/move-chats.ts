@@ -4,32 +4,32 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type {
-  ChatFiling,
+  ChatMove,
   ChatProject,
-  FileSkip,
   LooseChat,
+  SkippedChat,
 } from "@/providers/chatgpt/projects/action.ts";
 import { moveChat } from "@/providers/chatgpt/projects/api.ts";
 
-interface FilePlan {
-  matches: ChatFiling[];
-  skipped: FileSkip[];
+interface ChatMovePlan {
+  matches: ChatMove[];
+  skipped: SkippedChat[];
 }
 
-interface FileQueueReport {
-  moved: ChatFiling[];
+interface ChatMoveReport {
+  moved: ChatMove[];
   stopped?: string;
 }
 
 export const fileGapMilliseconds = 15_000;
 const minimumProjectNameLength = 3;
 
-export function planChatFilings(
+export function planChatMoves(
   chats: readonly LooseChat[],
   projects: readonly ChatProject[],
-): FilePlan {
-  const filedChats: ChatFiling[] = [];
-  const skipped: FileSkip[] = [];
+): ChatMovePlan {
+  const plannedMoves: ChatMove[] = [];
+  const skipped: SkippedChat[] = [];
 
   for (const chat of chats) {
     const titleProjects = findTitleProjects(chat.title, projects);
@@ -57,7 +57,7 @@ export function planChatFilings(
       continue;
     }
 
-    filedChats.push({
+    plannedMoves.push({
       chatId: chat.id,
       title: chat.title,
       projectId: first.id,
@@ -65,7 +65,7 @@ export function planChatFilings(
     });
   }
 
-  return { matches: filedChats, skipped };
+  return { matches: plannedMoves, skipped };
 }
 
 export function listChatsWithTitle(
@@ -88,19 +88,19 @@ export function listChatsWithTitle(
   return limited;
 }
 
-export async function moveChatFilings(
+export async function moveChatsToProjects(
   page: ChromeTab,
-  plannedFilings: readonly ChatFiling[],
+  plannedMoves: readonly ChatMove[],
   gapMilliseconds = fileGapMilliseconds,
   pauseSignal?: AbortSignal,
-): Promise<FileQueueReport> {
-  const moved: ChatFiling[] = [];
+): Promise<ChatMoveReport> {
+  const moved: ChatMove[] = [];
   let index = 0;
 
-  while (index < plannedFilings.length) {
-    const chatFiling = plannedFilings[index];
+  while (index < plannedMoves.length) {
+    const chatMove = plannedMoves[index];
 
-    if (chatFiling == null) {
+    if (chatMove == null) {
       break;
     }
 
@@ -113,7 +113,7 @@ export async function moveChatFilings(
     const isPaused = pauseSignal?.aborted == true;
 
     if (isPaused) {
-      const chatsLeft = plannedFilings.length - index;
+      const chatsLeft = plannedMoves.length - index;
 
       return {
         moved,
@@ -121,10 +121,10 @@ export async function moveChatFilings(
       };
     }
 
-    const moveStatus = await moveChat(page, chatFiling);
+    const moveStatus = await moveChat(page, chatMove);
 
     if (moveStatus == "rate-limited") {
-      const chatsLeft = plannedFilings.length - index;
+      const chatsLeft = plannedMoves.length - index;
 
       return {
         moved,
@@ -132,7 +132,7 @@ export async function moveChatFilings(
       };
     }
 
-    moved.push(chatFiling);
+    moved.push(chatMove);
     index += 1;
   }
 

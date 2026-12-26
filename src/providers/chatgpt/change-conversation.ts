@@ -221,7 +221,7 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
   const seenIds = new Set<string>();
   let offset = 0;
   let pagesRead = 0;
-  let pageCount = 0;
+  let chatsOnPageCount = 0;
   let apiPath = "";
 
   while (pagesRead < historyPageCap) {
@@ -254,10 +254,10 @@ async function listHistory(page: ChromeTab): Promise<ListedConversation[]> {
     }
 
     pagesRead += 1;
-    pageCount = historyPage.pageCount;
-    offset += pageCount;
+    chatsOnPageCount = historyPage.chatsOnPageCount;
+    offset += chatsOnPageCount;
 
-    const isLastPage = pageCount < historyPageSize;
+    const isLastPage = chatsOnPageCount < historyPageSize;
 
     if (isLastPage) {
       return conversations;
@@ -294,7 +294,7 @@ function requireConversationId(conversationId: string): string {
 
 function pickHistoryPage(httpMessage: string): {
   conversations: ListedConversation[];
-  pageCount: number;
+  chatsOnPageCount: number;
 } {
   const conversationListFields = parseMessageFields(
     httpMessage,
@@ -302,14 +302,14 @@ function pickHistoryPage(httpMessage: string): {
   );
   const listedConversations = conversationListFields["items"];
   const conversations: ListedConversation[] = [];
-  let pageCount = 0;
+  let chatsOnPageCount = 0;
 
   if (Array.isArray(listedConversations) == false) {
     throw new Error("ChatGPT conversation list did not include items.");
   }
 
   for (const listedConversation of listedConversations) {
-    pageCount += 1;
+    chatsOnPageCount += 1;
 
     const conversation = pickListedConversation(listedConversation);
 
@@ -320,7 +320,7 @@ function pickHistoryPage(httpMessage: string): {
     conversations.push(conversation);
   }
 
-  return { conversations, pageCount };
+  return { conversations, chatsOnPageCount: chatsOnPageCount };
 }
 
 function pickListedConversation(

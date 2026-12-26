@@ -7,7 +7,7 @@ import type {
   SiteId,
 } from "@/providers/sites/chat-site.ts";
 import { askSite } from "./ask-site.ts";
-import { HoldingBrowser } from "./holding-browser.ts";
+import { FakeChrome } from "./fake-chrome.ts";
 
 const bridgeNotesId = "6a1f0c3e-1b2c-4d5e-8f90-123456789abc";
 const releaseId = "7b2a1d4f-2c3d-4e6f-9a01-23456789abcd";
@@ -71,7 +71,7 @@ class ScriptedSite implements ChatSite {
 
 async function continueChat(site: ScriptedSite, query: string): Promise<void> {
   await askSite(
-    { browser: new HoldingBrowser(), provider: site },
+    { browser: new FakeChrome(), provider: site },
     { prompt: "continue" },
     { query },
   );
@@ -165,7 +165,7 @@ describe("askSite", () => {
 
     await expect(
       askSite(
-        { browser: new HoldingBrowser(), provider: claude },
+        { browser: new FakeChrome(), provider: claude },
         { prompt: `${history} Please keep that.` },
         { query: "Bridge notes" },
       ),

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
-import { pickChatDeskAction, runChatDesk } from "./chat-desk.ts";
+import { pickChatAction, runChatAction } from "./chat-actions.ts";
 import {
   downloadConversationFiles,
   pickFileExtension,
@@ -99,9 +99,9 @@ describe("download desk action", () => {
     const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));
 
     try {
-      const saved = await runChatDesk(
+      const saved = await runChatAction(
         createConversationPage(calls, conversationMessage, dotPageUrl),
-        pickChatDeskAction([
+        pickChatAction([
           "download-conversation-files",
           namedConversationId,
           directory,
@@ -122,9 +122,9 @@ describe("download desk action", () => {
     const calls: string[] = [];
 
     await expect(
-      runChatDesk(
+      runChatAction(
         createConversationPage(calls, conversationMessage, dotPageUrl),
-        pickChatDeskAction(["download-files", tmpdir()]),
+        pickChatAction(["download-files", tmpdir()]),
       ),
     ).rejects.toThrow("Open a conversation or pass its id.");
     expect(calls).toEqual([]);

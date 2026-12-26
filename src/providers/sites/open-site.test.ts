@@ -1,37 +1,37 @@
 import { describe, expect, test } from "vitest";
 import { pickSiteId } from "./chat-site.ts";
-import { openNamedSite, requireChatGptCommand } from "./open-site.ts";
+import { getSiteByName, requireChatGptCommand } from "./site-by-name.ts";
 
 describe("openNamedSite", () => {
   test("keeps ChatGPT when the name is omitted", () => {
-    expect(openNamedSite(undefined).id).toBe("chatgpt");
-    expect(openNamedSite(undefined).label).toBe("Chatgpt");
-    expect(openNamedSite("chatgpt").id).toBe("chatgpt");
+    expect(getSiteByName(undefined).id).toBe("chatgpt");
+    expect(getSiteByName(undefined).label).toBe("Chatgpt");
+    expect(getSiteByName("chatgpt").id).toBe("chatgpt");
   });
 
   test("opens Claude when the name is claude", () => {
-    expect(openNamedSite("claude").id).toBe("claude");
-    expect(openNamedSite("claude").label).toBe("Claude");
-    expect(openNamedSite("claude").homeUrl).toBe("https://claude.ai/");
+    expect(getSiteByName("claude").id).toBe("claude");
+    expect(getSiteByName("claude").label).toBe("Claude");
+    expect(getSiteByName("claude").homeUrl).toBe("https://claude.ai/");
   });
 
   test("opens Gemini, Grok, and Perplexity", () => {
-    expect(openNamedSite("gemini").homeUrl).toBe("https://gemini.google.com/");
-    expect(openNamedSite("gemini").label).toBe("Gemini");
-    expect(openNamedSite("grok").homeUrl).toBe("https://grok.com/");
-    expect(openNamedSite("grok").label).toBe("Grok");
-    expect(openNamedSite("perplexity").homeUrl).toBe(
+    expect(getSiteByName("gemini").homeUrl).toBe("https://gemini.google.com/");
+    expect(getSiteByName("gemini").label).toBe("Gemini");
+    expect(getSiteByName("grok").homeUrl).toBe("https://grok.com/");
+    expect(getSiteByName("grok").label).toBe("Grok");
+    expect(getSiteByName("perplexity").homeUrl).toBe(
       "https://www.perplexity.ai/",
     );
-    expect(openNamedSite("perplexity").label).toBe("Perplexity");
-    expect(openNamedSite("deepseek").homeUrl).toBe(
+    expect(getSiteByName("perplexity").label).toBe("Perplexity");
+    expect(getSiteByName("deepseek").homeUrl).toBe(
       "https://chat.deepseek.com/",
     );
-    expect(openNamedSite("deepseek").label).toBe("Deepseek");
-    expect(openNamedSite("duck").homeUrl).toBe("https://duck.ai/chat");
-    expect(openNamedSite("duck").label).toBe("Duck");
-    expect(openNamedSite("arena").homeUrl).toBe("https://arena.ai/code/direct");
-    expect(openNamedSite("arena").label).toBe("Arena");
+    expect(getSiteByName("deepseek").label).toBe("Deepseek");
+    expect(getSiteByName("duck").homeUrl).toBe("https://duck.ai/chat");
+    expect(getSiteByName("duck").label).toBe("Duck");
+    expect(getSiteByName("arena").homeUrl).toBe("https://arena.ai/code/direct");
+    expect(getSiteByName("arena").label).toBe("Arena");
   });
 
   test("rejects a home address that is not one of the sites", () => {
@@ -41,7 +41,7 @@ describe("openNamedSite", () => {
   });
 
   test("rejects a site this slice does not open yet", () => {
-    expect(() => openNamedSite("flow")).toThrow(
+    expect(() => getSiteByName("flow")).toThrow(
       "Use chatgpt, claude, gemini, grok, perplexity, deepseek, duck, or arena.",
     );
   });

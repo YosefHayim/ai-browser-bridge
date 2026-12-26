@@ -22,7 +22,7 @@ import {
   askListedTasks,
   askThroughBackgroundChrome,
   type DetachedTaskAnswer,
-  sendForAnswer,
+  sendTaskWithoutWaiting,
   sendThroughBackgroundChrome,
 } from "./ask-tasks.ts";
 import {
@@ -62,9 +62,12 @@ export async function runAskMany(
     answers = await askListedTasks(
       tasks,
       function answerSentTask(task: AskManyTask) {
-        return sendForAnswer(task, function sendOne(sentTask: AskManyTask) {
-          return sendThroughBackgroundChrome(sentTask, askSettings);
-        });
+        return sendTaskWithoutWaiting(
+          task,
+          function sendOne(sentTask: AskManyTask) {
+            return sendThroughBackgroundChrome(sentTask, askSettings);
+          },
+        );
       },
     );
   } else {

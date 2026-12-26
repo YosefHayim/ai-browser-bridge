@@ -7,7 +7,7 @@ import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
   getAnswerWordsFromPage,
   tidyAnswerWords,
-} from "@/providers/shared-page/answer-words-reader.ts";
+} from "@/providers/shared/answer-words-reader.ts";
 
 // A site can pause between parts of one answer with no Stop button for a moment.
 // A reply counts as finished only when it is still the same after this wait.

@@ -3,7 +3,10 @@
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createClipUrl, pickClipId } from "./media-address.ts";
-import { FLOW_LIBRARY_WAIT_MILLISECONDS, openGridProject } from "./projects.ts";
+import {
+  FLOW_LIBRARY_WAIT_MILLISECONDS,
+  openFirstProject,
+} from "./projects.ts";
 
 const ingredientRemoveSelector = '[data-bridge-ingredient-remove="1"]';
 const ingredientSettleMilliseconds = 300;
@@ -20,17 +23,17 @@ export async function listIngredients(
 ): Promise<FlowIngredient[]> {
   const startedAddress = page.url();
   let mediaUrls = await page.evaluate(listIngredientMediaUrls);
-  let openedGridProject = false;
+  let hasOpenedFirstProject = false;
 
   if (mediaUrls == null && page.url().includes("flow.google.com")) {
     const deadline = Date.now() + FLOW_LIBRARY_WAIT_MILLISECONDS;
 
     while (mediaUrls == null && Date.now() < deadline) {
       if (
-        openedGridProject == false &&
+        hasOpenedFirstProject == false &&
         page.url().includes("/project/") == false
       ) {
-        openedGridProject = await openGridProject(page);
+        hasOpenedFirstProject = await openFirstProject(page);
       }
 
       await setTimeout(300);
@@ -38,16 +41,16 @@ export async function listIngredients(
     }
   }
 
-  if (mediaUrls == null && openedGridProject == false) {
-    openedGridProject = await openGridProject(page);
+  if (mediaUrls == null && hasOpenedFirstProject == false) {
+    hasOpenedFirstProject = await openFirstProject(page);
 
-    if (openedGridProject) {
+    if (hasOpenedFirstProject) {
       mediaUrls = await page.evaluate(listIngredientMediaUrls);
     }
   }
 
   if (mediaUrls == null) {
-    if (openedGridProject) {
+    if (hasOpenedFirstProject) {
       await page.goto(startedAddress);
     }
 
@@ -75,7 +78,7 @@ export async function listIngredients(
     mediaIndex += 1;
   }
 
-  if (openedGridProject) {
+  if (hasOpenedFirstProject) {
     await page.goto(startedAddress);
   }
 

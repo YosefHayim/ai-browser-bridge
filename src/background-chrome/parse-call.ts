@@ -3,7 +3,7 @@
 
 import type {
   BackgroundChromeCall,
-  ChatDeskCall,
+  ChatActionCall,
   ChromeAddress,
   ConversationsCall,
   ReplyStatusCall,
@@ -20,14 +20,14 @@ import {
   pickOptionalString,
   pickOptionalWholeNumber,
 } from "@/background-chrome/read-fields.ts";
-import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
+import { pickChatAction } from "@/providers/chatgpt/chat-actions.ts";
 import {
   isExactConversationId,
   unsavedConversationPrefix,
 } from "@/providers/chatgpt/chatgpt-conversations.ts";
 import {
   DEFAULT_CHAT_SCROLLS,
-  type FileChats,
+  type MoveChatsAction,
   type ProjectAction,
   type ProjectEdit,
 } from "@/providers/chatgpt/projects/action.ts";
@@ -102,18 +102,18 @@ export function parseBackgroundChromeCall(
   }
 
   if (callKind == "desk") {
-    const deskCall: ChatDeskCall = {
+    const chatActionCall: ChatActionCall = {
       kind: "desk",
       address,
-      deskAction: pickChatDeskAction(pickWordList(callFields, "deskWords")),
+      deskAction: pickChatAction(pickWordList(callFields, "deskWords")),
     };
     const connectorUrl = pickOptionalString(callFields, "connectorUrl");
 
     if (connectorUrl != null) {
-      deskCall.connectorUrl = connectorUrl;
+      chatActionCall.connectorUrl = connectorUrl;
     }
 
-    return deskCall;
+    return chatActionCall;
   }
 
   if (callKind == "flow") {
@@ -311,7 +311,7 @@ function pickProjectAction(unparsedAction: unknown): ProjectAction {
   const dryRun = actionFields["dryRun"] == true;
 
   if (actionName == "file") {
-    const filing: FileChats = {
+    const moveChatsAction: MoveChatsAction = {
       name: actionName,
       dryRun,
       scrolls: pickScrolls(actionFields["scrolls"]),
@@ -319,10 +319,10 @@ function pickProjectAction(unparsedAction: unknown): ProjectAction {
     const title = pickOptionalString(actionFields, "title");
 
     if (title != null) {
-      filing.title = title;
+      moveChatsAction.title = title;
     }
 
-    return filing;
+    return moveChatsAction;
   }
 
   const action: ProjectEdit = { name: actionName, dryRun };

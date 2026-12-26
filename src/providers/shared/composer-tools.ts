@@ -10,7 +10,7 @@ import type {
   BrowserChatResearchMenu,
   BrowserChatToggle,
   BrowserChatTools,
-} from "@/providers/shared-page/browser-chat-description.ts";
+} from "@/providers/shared/browser-chat-description.ts";
 
 // The composer shows a chosen tool within this wait. Grok's first click waits longer.
 export const TOOL_SHOWN_WAIT_MILLISECONDS = 2_000;

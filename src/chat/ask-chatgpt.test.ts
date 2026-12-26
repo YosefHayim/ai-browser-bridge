@@ -10,7 +10,7 @@ import {
   type SidebarConversation,
 } from "@/providers/sites/chat-site.ts";
 import { type AskTarget, askChatGpt, createChatAsk } from "./ask-chatgpt.ts";
-import { HoldingBrowser } from "./holding-browser.ts";
+import { FakeChrome } from "./fake-chrome.ts";
 import type { ReplyListener } from "./reply-listener.ts";
 
 const earlierTurn =
@@ -69,7 +69,7 @@ describe("askChatGpt", () => {
 
     await expect(
       askChatGpt(
-        { browser: new HoldingBrowser(), provider: chat },
+        { browser: new FakeChrome(), provider: chat },
         createChatAsk(
           "Reply with the two words blank slate.",
           undefined,
@@ -88,7 +88,7 @@ describe("askChatGpt", () => {
     chat.shownSentPrompt = "Answer in one word. What color is grass?";
 
     const answer = await askChatGpt(
-      { browser: new HoldingBrowser(), provider: chat },
+      { browser: new FakeChrome(), provider: chat },
       createChatAsk(
         "Answer in one word.\n\nWhat color is grass?",
         undefined,
@@ -109,7 +109,7 @@ describe("askChatGpt", () => {
     chat.addressAfterSend = "https://chatgpt.com/c/fresh";
 
     const answer = await askChatGpt(
-      { browser: new HoldingBrowser(), provider: chat },
+      { browser: new FakeChrome(), provider: chat },
       createChatAsk("hello", undefined, true, undefined, undefined),
       undefined,
       function passTurn() {
@@ -123,7 +123,7 @@ describe("askChatGpt", () => {
 
   test("closes its own tab once the reply is read, so tabs do not pile up", async () => {
     const chat = new ScriptedChat();
-    const browser = new HoldingBrowser();
+    const browser = new FakeChrome();
 
     chat.shownSentPrompt = "hello";
     chat.addressAfterSend = "https://chatgpt.com/c/fresh";
@@ -141,7 +141,7 @@ describe("askChatGpt", () => {
 
   test("keeps the shared tab open after an ask in it", async () => {
     const chat = new ScriptedChat();
-    const browser = new HoldingBrowser();
+    const browser = new FakeChrome();
 
     chat.shownSentPrompt = "hello";
     chat.addressAfterSend = "https://chatgpt.com/c/fresh";
@@ -164,7 +164,7 @@ describe("askChatGpt", () => {
     chat.savedAddress = "https://chatgpt.com/c/saved";
 
     const answer = await askChatGpt(
-      { browser: new HoldingBrowser(), provider: chat },
+      { browser: new FakeChrome(), provider: chat },
       createChatAsk("hello", undefined, true, undefined, undefined),
       undefined,
       function passTurn() {
@@ -280,17 +280,6 @@ class ScriptedChat implements ChatGptPage {
     }
   }
 
-  async listComposerChoices(
-    _page: ChromeTab,
-    menu: ComposerMenu,
-  ): Promise<string[]> {
-    if (menu == "model") {
-      return this.models;
-    }
-
-    return this.reasoningLevels;
-  }
-
   async chooseComposerChoice(
     _page: ChromeTab,
     menu: ComposerMenu,
@@ -348,7 +337,7 @@ async function askOnce(
   conversationId: string | undefined,
   target?: AskTarget,
 ): Promise<void> {
-  const browser = new HoldingBrowser();
+  const browser = new FakeChrome();
 
   await askChatGpt(
     { browser, provider: chat },

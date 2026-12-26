@@ -1,14 +1,14 @@
 import { expect, test } from "vitest";
 import { createIdleTab } from "@/browser/idle-tab.ts";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { HoldingBrowser } from "@/chat/holding-browser.ts";
+import { FakeChrome } from "@/chat/fake-chrome.ts";
 import {
   findNewDesign,
   runDesignAction,
 } from "@/providers/design/run-action.ts";
 
 // Gives every design command this one tab.
-class DesignChrome extends HoldingBrowser {
+class DesignChrome extends FakeChrome {
   readonly designTab: ChromeTab;
 
   constructor(designTab: ChromeTab) {

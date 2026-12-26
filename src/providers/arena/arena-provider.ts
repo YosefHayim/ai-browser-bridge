@@ -3,8 +3,8 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { openChatAddress } from "@/providers/shared-page/conversation-url.ts";
-import { stopOpenReply } from "@/providers/shared-page/stop-reply.ts";
+import { openChatAddress } from "@/providers/shared/conversation-url.ts";
+import { stopOpenReply } from "@/providers/shared/stop-reply.ts";
 import {
   type ChatSite,
   pickSiteId,

@@ -1,34 +1,37 @@
-// Runs a ChatGPT desk action through the shared background Chrome process.
-// Projects, conversations, tasks, files, rewind, and the connector each map onto one desk verb.
+// Runs a ChatGPT chat action through the shared background Chrome process.
+// Projects, conversations, tasks, files, rewind, and the connector each map onto one action.
 
 import { pickChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import { getSettings } from "@/cli/settings.ts";
 import { makeFolderWordAbsolute } from "@/common/absolute-folder.ts";
-import { pickChatDeskAction } from "@/providers/chatgpt/chat-desk.ts";
-import { requireChatGptCommand } from "@/providers/sites/open-site.ts";
+import { pickChatAction } from "@/providers/chatgpt/chat-actions.ts";
+import { requireChatGptCommand } from "@/providers/sites/site-by-name.ts";
 import { describeAnswer } from "./print-answer.ts";
 
 export async function runTasks(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runDesk(flags, pickTasksWords(positionals));
+  await runChatActionCommand(flags, pickTasksWords(positionals));
 }
 
 export async function runDownload(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runDesk(flags, pickDownloadWords(positionals, flags.conversation));
+  await runChatActionCommand(
+    flags,
+    pickDownloadWords(positionals, flags.conversation),
+  );
 }
 
 export async function runRewind(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runDesk(flags, pickRewindWords(positionals));
+  await runChatActionCommand(flags, pickRewindWords(positionals));
 }
 
 export async function runConnector(
@@ -55,28 +58,28 @@ export async function runConnector(
     return;
   }
 
-  await runDesk(flags, pickConnectorWords(positionals));
+  await runChatActionCommand(flags, pickConnectorWords(positionals));
 }
 
 export async function runLivePage(
   flags: CliOptionValues,
   positionals: readonly string[],
 ): Promise<void> {
-  await runDesk(flags, pickLivePageWords(positionals));
+  await runChatActionCommand(flags, pickLivePageWords(positionals));
 }
 
-export async function runDesk(
+export async function runChatActionCommand(
   flags: CliOptionValues,
-  deskWords: readonly string[],
+  actionWords: readonly string[],
 ): Promise<void> {
   requireChatGptCommand("ChatGPT", flags.provider);
-  pickChatDeskAction(deskWords);
+  pickChatAction(actionWords);
 
   const settings = await getSettings(flags);
   const chromeAnswer = await callBackgroundChrome({
     kind: "desk",
     address: pickChromeAddress(settings, flags.provider),
-    deskWords,
+    deskWords: actionWords,
   });
 
   process.stdout.write(
@@ -94,7 +97,7 @@ export function pickProjectDeleteWords(
   return ["delete-project", ...positionals.slice(1)];
 }
 
-export function pickConversationDeskWords(
+export function pickConversationActionWords(
   positionals: readonly string[],
 ): readonly string[] | undefined {
   const verb = positionals[0];

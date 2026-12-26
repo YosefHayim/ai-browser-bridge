@@ -13,7 +13,7 @@ import {
   pickStringField,
 } from "@/providers/chatgpt/message-fields.ts";
 import type {
-  ChatFiling,
+  ChatMove,
   ChatProject,
   LooseChat,
 } from "@/providers/chatgpt/projects/action.ts";
@@ -24,11 +24,11 @@ const listPauseMilliseconds = 300;
 const maxListPages = 50;
 
 export function hasMoreChatPages(
-  pageCount: number,
+  chatsOnPageCount: number,
   fetchedPageCount: number,
   scrolls: number,
 ): boolean {
-  if (pageCount < conversationListLimit) {
+  if (chatsOnPageCount < conversationListLimit) {
     return false;
   }
 
@@ -114,16 +114,19 @@ export async function listLooseChats(
     }
 
     fetchedPageCount += 1;
-    offset += history.pageCount;
+    offset += history.chatsOnPageCount;
 
     const hasMore = hasMoreChatPages(
-      history.pageCount,
+      history.chatsOnPageCount,
       fetchedPageCount,
       scrolls,
     );
 
     if (hasMore == false) {
-      return { chats, capped: history.pageCount >= conversationListLimit };
+      return {
+        chats,
+        capped: history.chatsOnPageCount >= conversationListLimit,
+      };
     }
 
     await setTimeout(listPauseMilliseconds);
@@ -134,10 +137,10 @@ export async function listLooseChats(
 
 export async function moveChat(
   page: ChromeTab,
-  chatFiling: ChatFiling,
+  chatMove: ChatMove,
 ): Promise<"moved" | "rate-limited"> {
-  const apiPath = `/backend-api/conversation/${encodeURIComponent(chatFiling.chatId)}`;
-  const moveCall = JSON.stringify({ gizmo_id: chatFiling.projectId });
+  const apiPath = `/backend-api/conversation/${encodeURIComponent(chatMove.chatId)}`;
+  const moveCall = JSON.stringify({ gizmo_id: chatMove.projectId });
 
   const http = await patchChatGpt(page, apiPath, moveCall);
   const httpKind = pickHttpKind(http.status);
@@ -148,16 +151,14 @@ export async function moveChat(
 
   if (httpKind != "ok") {
     throw new Error(
-      `ChatGPT rejected the move of "${chatFiling.title}" (HTTP ${http.status}).`,
+      `ChatGPT rejected the move of "${chatMove.title}" (HTTP ${http.status}).`,
     );
   }
 
-  const projectId = await getChatProjectId(page, chatFiling.chatId);
+  const projectId = await getChatProjectId(page, chatMove.chatId);
 
-  if (projectId != chatFiling.projectId) {
-    throw new Error(
-      `ChatGPT did not confirm the move of "${chatFiling.title}".`,
-    );
+  if (projectId != chatMove.projectId) {
+    throw new Error(`ChatGPT did not confirm the move of "${chatMove.title}".`);
   }
 
   return "moved";
@@ -248,7 +249,7 @@ function pickProject(listedProject: unknown): ChatProject | undefined {
 function pickConversationPage(httpMessage: string): {
   chats: LooseChat[];
   total: number;
-  pageCount: number;
+  chatsOnPageCount: number;
   filedCount: number;
 } {
   const conversationListFields = parseMessageFields(
@@ -258,14 +259,14 @@ function pickConversationPage(httpMessage: string): {
   const listedChats = conversationListFields["items"];
   const chats: LooseChat[] = [];
   let filedCount = 0;
-  let pageCount = 0;
+  let chatsOnPageCount = 0;
 
   if (Array.isArray(listedChats) == false) {
     throw new Error("ChatGPT conversation list did not include items.");
   }
 
   for (const listedChat of listedChats) {
-    pageCount += 1;
+    chatsOnPageCount += 1;
 
     if (typeof listedChat != "object" || listedChat == null) {
       continue;
@@ -293,13 +294,18 @@ function pickConversationPage(httpMessage: string): {
   }
 
   const total = conversationListFields["total"];
-  let totalCount = pageCount;
+  let totalCount = chatsOnPageCount;
 
   if (typeof total == "number") {
     totalCount = total;
   }
 
-  return { chats, total: totalCount, pageCount, filedCount };
+  return {
+    chats,
+    total: totalCount,
+    chatsOnPageCount: chatsOnPageCount,
+    filedCount,
+  };
 }
 
 function pickTemplateId(httpMessage: string): string {
