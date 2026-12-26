@@ -130,7 +130,9 @@ export class DotQueue {
     return listedTasks.sort(function compareCreation(first, second) {
       const creationGap = first.times.createdAt - second.times.createdAt;
 
-      if (creationGap != 0) return creationGap;
+      if (creationGap != 0) {
+        return creationGap;
+      }
 
       return first.id.localeCompare(second.id);
     });
@@ -155,7 +157,9 @@ export class DotQueue {
   async addTask(prompt: string, address: HoldAddress): Promise<AddedDotTask> {
     const hasPrompt = prompt.trim().length > 0;
 
-    if (hasPrompt == false) throw new Error("A Dot task needs a prompt.");
+    if (hasPrompt == false) {
+      throw new Error("A Dot task needs a prompt.");
+    }
 
     const isPromptTooLong = prompt.length > largestPromptCharacters;
 
@@ -197,7 +201,9 @@ export class DotQueue {
     const isAddressNew =
       JSON.stringify(address) != JSON.stringify(this.settings.address);
 
-    if (isAddressNew) await this.setAddress(address);
+    if (isAddressNew) {
+      await this.setAddress(address);
+    }
 
     return { task: task.id, position: waitingCount + 1 };
   }
@@ -292,7 +298,9 @@ export class DotQueue {
   ): DotTask {
     const task = this.tasks.get(taskId);
 
-    if (task == null) throw new Error("There is no Dot task with this id.");
+    if (task == null) {
+      throw new Error("There is no Dot task with this id.");
+    }
 
     const isAllowed = allowedStatuses.includes(task.status);
 
@@ -312,7 +320,9 @@ export class DotQueue {
 
     // A task that was being sent when the hold stopped is never sent again.
     for (const task of this.tasks.values()) {
-      if (task.status != "sending") continue;
+      if (task.status != "sending") {
+        continue;
+      }
 
       task.status = "failed";
       task.times.endedAt = this.clock.now();
@@ -340,15 +350,21 @@ export class DotQueue {
     const taskFileNamePattern = /^([0-9a-f]{12})\.json$/;
     const taskFileParts = taskFileNamePattern.exec(fileName);
 
-    if (taskFileParts == null) return;
+    if (taskFileParts == null) {
+      return;
+    }
 
     const fileWords = await readTrustedFile(filePath);
 
-    if (fileWords == null) return;
+    if (fileWords == null) {
+      return;
+    }
 
     const task = parseDotTaskFile(fileWords, taskFileParts[1] ?? "");
 
-    if (task != null) this.tasks.set(task.id, task);
+    if (task != null) {
+      this.tasks.set(task.id, task);
+    }
   }
 
   // A settings file that cannot be read may have held a pause or a pacing
@@ -358,7 +374,9 @@ export class DotQueue {
     const fileWords = await readTrustedFile(filePath);
     let savedSettings: DotQueueSettings | null = null;
 
-    if (fileWords != null) savedSettings = parseDotQueueSettings(fileWords);
+    if (fileWords != null) {
+      savedSettings = parseDotQueueSettings(fileWords);
+    }
 
     if (savedSettings == null) {
       this.settings.isPaused = true;
@@ -436,12 +454,16 @@ async function requireRealFolder(folder: string): Promise<void> {
     const isMissing =
       error instanceof Error && "code" in error && error.code == "ENOENT";
 
-    if (isMissing) return;
+    if (isMissing) {
+      return;
+    }
 
     throw error;
   }
 
-  if (folderStats.isDirectory()) return;
+  if (folderStats.isDirectory()) {
+    return;
+  }
 
   throw new Error(
     "The Dot queue folder is not a real folder. It was not used.",
@@ -461,8 +483,13 @@ async function readTrustedFile(filePath: string): Promise<string | null> {
   const isRegularFile = fileStats.isFile();
   const isSmallEnough = fileStats.size <= largestTaskFileBytes;
 
-  if (isRegularFile == false) return null;
-  if (isSmallEnough == false) return null;
+  if (isRegularFile == false) {
+    return null;
+  }
+
+  if (isSmallEnough == false) {
+    return null;
+  }
 
   return await readFile(filePath, "utf8");
 }
@@ -488,12 +515,29 @@ export function parseDotTaskFile(
   // The id inside the file must be the id in its name.
   const isIdOfFile = id == fileTaskId && dotTaskIdPattern.test(fileTaskId);
 
-  if (isIdOfFile == false) return null;
-  if (typeof prompt != "string") return null;
-  if (prompt.length > largestPromptCharacters) return null;
-  if (typeof status != "string") return null;
-  if (dotTaskStatusNames.includes(status) == false) return null;
-  if (times == null || progress == null) return null;
+  if (isIdOfFile == false) {
+    return null;
+  }
+
+  if (typeof prompt != "string") {
+    return null;
+  }
+
+  if (prompt.length > largestPromptCharacters) {
+    return null;
+  }
+
+  if (typeof status != "string") {
+    return null;
+  }
+
+  if (dotTaskStatusNames.includes(status) == false) {
+    return null;
+  }
+
+  if (times == null || progress == null) {
+    return null;
+  }
 
   return {
     id: fileTaskId,
@@ -532,13 +576,20 @@ function pickProgress(progressFields: unknown): DotTaskProgress | null {
   const error = pickOwnField(progressFields, "error");
   const progress: DotTaskProgress = {};
 
-  if (typeof ourMessageId == "string") progress.ourMessageId = ourMessageId;
-  if (typeof error == "string") progress.error = error;
+  if (typeof ourMessageId == "string") {
+    progress.ourMessageId = ourMessageId;
+  }
+
+  if (typeof error == "string") {
+    progress.error = error;
+  }
 
   if (answerFields != null) {
     const answer = pickAnswer(answerFields);
 
-    if (answer == null) return null;
+    if (answer == null) {
+      return null;
+    }
 
     progress.answer = answer;
   }
@@ -559,10 +610,21 @@ function pickAnswer(answerFields: unknown): DotAnswer | null {
   const wasCut = pickOwnField(answerFields, "wasCut");
   const pageUrl = pickOwnField(answerFields, "pageUrl");
 
-  if (typeof words != "string") return null;
-  if (choices == null || messageIds == null) return null;
-  if (typeof wasCut != "boolean") return null;
-  if (typeof pageUrl != "string") return null;
+  if (typeof words != "string") {
+    return null;
+  }
+
+  if (choices == null || messageIds == null) {
+    return null;
+  }
+
+  if (typeof wasCut != "boolean") {
+    return null;
+  }
+
+  if (typeof pageUrl != "string") {
+    return null;
+  }
 
   return { words, choices, messageIds, wasCut, pageUrl };
 }
@@ -571,13 +633,20 @@ function pickWordList(
   listedWords: unknown,
   largestCount: number,
 ): string[] | null {
-  if (Array.isArray(listedWords) == false) return null;
-  if (listedWords.length > largestCount) return null;
+  if (Array.isArray(listedWords) == false) {
+    return null;
+  }
+
+  if (listedWords.length > largestCount) {
+    return null;
+  }
 
   const words: string[] = [];
 
   for (const listedWord of listedWords) {
-    if (typeof listedWord != "string") return null;
+    if (typeof listedWord != "string") {
+      return null;
+    }
 
     words.push(listedWord);
   }
@@ -599,8 +668,13 @@ function parseDotQueueSettings(fileWords: string): DotQueueSettings | null {
   const nextSendAt = pickOwnField(settingsFields, "nextSendAt");
   const address = pickAddress(pickOwnField(settingsFields, "address"));
 
-  if (typeof isPaused != "boolean") return null;
-  if (address == null) return null;
+  if (typeof isPaused != "boolean") {
+    return null;
+  }
+
+  if (address == null) {
+    return null;
+  }
 
   const settings: DotQueueSettings = {
     isPaused,
@@ -609,7 +683,9 @@ function parseDotQueueSettings(fileWords: string): DotQueueSettings | null {
     address,
   };
 
-  if (typeof pauseReason == "string") settings.pauseReason = pauseReason;
+  if (typeof pauseReason == "string") {
+    settings.pauseReason = pauseReason;
+  }
 
   if (typeof nextSendAt == "number" && Number.isFinite(nextSendAt)) {
     settings.nextSendAt = nextSendAt;
@@ -626,12 +702,16 @@ function pickAddress(addressFields: unknown): HoldAddress | null {
   const provider = pickOwnField(addressFields, "provider");
   const address: HoldAddress = {};
 
-  if (typeof addressFields != "object" || addressFields == null) return null;
+  if (typeof addressFields != "object" || addressFields == null) {
+    return null;
+  }
 
   if (cdpUrl != null) {
     const isCdpUrlLocal = typeof cdpUrl == "string" && isLoopbackCdpUrl(cdpUrl);
 
-    if (isCdpUrlLocal == false) return null;
+    if (isCdpUrlLocal == false) {
+      return null;
+    }
 
     address.cdpUrl = cdpUrl;
   }
@@ -639,12 +719,16 @@ function pickAddress(addressFields: unknown): HoldAddress | null {
   if (debugPort != null) {
     const isPort = typeof debugPort == "number" && isPortNumber(debugPort);
 
-    if (isPort == false) return null;
+    if (isPort == false) {
+      return null;
+    }
 
     address.debugPort = debugPort;
   }
 
-  if (typeof provider == "string") address.provider = provider;
+  if (typeof provider == "string") {
+    address.provider = provider;
+  }
 
   return address;
 }

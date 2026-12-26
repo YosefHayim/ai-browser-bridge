@@ -25,19 +25,23 @@ export async function attachAskFile(
 }
 
 export async function clearComposerFiles(page: ChromeTab): Promise<number> {
-  var removed = 0;
-  var guard = 0;
+  let removed = 0;
+  let guard = 0;
 
   while (guard < removeLimit) {
     const remaining = await page.evaluate(countComposerAttachments);
 
-    if (typeof remaining != "number" || remaining <= 0) return removed;
+    if (typeof remaining != "number" || remaining <= 0) {
+      return removed;
+    }
 
     await page.hover(attachmentTileSelector);
 
     const clicked = await page.clickFirst([removeButtonSelector]);
 
-    if (clicked == false) return removed;
+    if (clicked == false) {
+      return removed;
+    }
 
     removed += 1;
     guard += 1;
@@ -73,7 +77,9 @@ async function attachOneAskFile(
   if (attached) {
     const shown = await waitForAttachedFile(page, fileCheck);
 
-    if (shown == "shown") return;
+    if (shown == "shown") {
+      return;
+    }
   }
 
   const opened = await page.clickFirst([
@@ -82,11 +88,15 @@ async function attachOneAskFile(
     'button[aria-label="Add photos & files"]',
   ]);
 
-  if (opened) await page.clickText("Add photos & files");
+  if (opened) {
+    await page.clickText("Add photos & files");
+  }
 
   const retried = await page.setInputFiles(fileFieldSelector, [filePath]);
 
-  if (retried == false) throw new Error("ChatGPT file input was not found.");
+  if (retried == false) {
+    throw new Error("ChatGPT file input was not found.");
+  }
 
   const shown = await waitForAttachedFile(page, fileCheck);
 
@@ -109,7 +119,9 @@ interface AttachedFileCheck {
 async function countAttachmentTiles(page: ChromeTab): Promise<number> {
   const tileCount = await page.evaluate(countComposerAttachments);
 
-  if (typeof tileCount != "number") return 0;
+  if (typeof tileCount != "number") {
+    return 0;
+  }
 
   return tileCount;
 }
@@ -136,20 +148,27 @@ function getAttachedFile(fileCheck: AttachedFileCheck): string {
   const tileCount = document.querySelectorAll(fileCheck.tileSelector).length;
   const hasNewTile = tileCount > fileCheck.tilesBefore;
 
-  if (hasNewTile) return "shown";
+  if (hasNewTile) {
+    return "shown";
+  }
 
   const hasNoTiles = tileCount == 0;
   const pageElement = document.body;
-  var pageCopy = "";
+  let pageCopy = "";
 
-  if (pageElement != null) pageCopy = pageElement.innerText;
-  if (hasNoTiles && pageCopy.includes(fileCheck.fileName)) return "shown";
+  if (pageElement != null) {
+    pageCopy = pageElement.innerText;
+  }
+
+  if (hasNoTiles && pageCopy.includes(fileCheck.fileName)) {
+    return "shown";
+  }
 
   const inputs = document.querySelectorAll('input[type="file"]');
-  var report = `tiles ${tileCount} | inputs ${inputs.length}`;
-  var index = 0;
-  var mark = "";
-  var parent: Element | null = null;
+  let report = `tiles ${tileCount} | inputs ${inputs.length}`;
+  let index = 0;
+  let mark = "";
+  let parent: Element | null = null;
 
   for (const fileChooser of inputs) {
     parent = fileChooser.parentElement;
@@ -158,7 +177,9 @@ function getAttachedFile(fileCheck: AttachedFileCheck): string {
     if (parent != null) {
       mark = parent.getAttribute("data-testid") ?? "";
 
-      if (mark.length == 0) mark = parent.getAttribute("class") ?? "";
+      if (mark.length == 0) {
+        mark = parent.getAttribute("class") ?? "";
+      }
     }
 
     report += ` | ${index}:${mark.slice(0, 48)}`;

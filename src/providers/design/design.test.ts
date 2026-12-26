@@ -80,29 +80,77 @@ function createDesignScript(
     pickedPaths: [],
   };
 
-  if (overrides.url != null) script.url = overrides.url;
-  if (overrides.present != null) script.present = overrides.present;
+  if (overrides.url != null) {
+    script.url = overrides.url;
+  }
+
+  if (overrides.present != null) {
+    script.present = overrides.present;
+  }
+
   if (Object.hasOwn(overrides, "organizationUuid")) {
     script.organizationUuid = overrides.organizationUuid ?? null;
   }
-  if (overrides.replies != null) script.replies = overrides.replies;
-  if (overrides.failures != null) script.failures = overrides.failures;
-  if (overrides.projectTitle != null)
+
+  if (overrides.replies != null) {
+    script.replies = overrides.replies;
+  }
+
+  if (overrides.failures != null) {
+    script.failures = overrides.failures;
+  }
+
+  if (overrides.projectTitle != null) {
     script.projectTitle = overrides.projectTitle;
-  if (overrides.modelLabel != null) script.modelLabel = overrides.modelLabel;
-  if (overrides.menuLabels != null) script.menuLabels = overrides.menuLabels;
-  if (overrides.zipStatus != null) script.zipStatus = overrides.zipStatus;
-  if (overrides.zipBase64 != null) script.zipBase64 = overrides.zipBase64;
-  if (overrides.fillOk != null) script.fillOk = overrides.fillOk;
-  if (overrides.clickOk != null) script.clickOk = overrides.clickOk;
-  if (overrides.urlAfterClick != null)
+  }
+
+  if (overrides.modelLabel != null) {
+    script.modelLabel = overrides.modelLabel;
+  }
+
+  if (overrides.menuLabels != null) {
+    script.menuLabels = overrides.menuLabels;
+  }
+
+  if (overrides.zipStatus != null) {
+    script.zipStatus = overrides.zipStatus;
+  }
+
+  if (overrides.zipBase64 != null) {
+    script.zipBase64 = overrides.zipBase64;
+  }
+
+  if (overrides.fillOk != null) {
+    script.fillOk = overrides.fillOk;
+  }
+
+  if (overrides.clickOk != null) {
+    script.clickOk = overrides.clickOk;
+  }
+
+  if (overrides.urlAfterClick != null) {
     script.urlAfterClick = overrides.urlAfterClick;
-  if (overrides.nextReplies != null) script.nextReplies = overrides.nextReplies;
-  if (overrides.templateReady != null)
+  }
+
+  if (overrides.nextReplies != null) {
+    script.nextReplies = overrides.nextReplies;
+  }
+
+  if (overrides.templateReady != null) {
     script.templateReady = overrides.templateReady;
-  if (overrides.pickFilesOk != null) script.pickFilesOk = overrides.pickFilesOk;
-  if (overrides.fileFieldOk != null) script.fileFieldOk = overrides.fileFieldOk;
-  if (overrides.clickTextOk != null) script.clickTextOk = overrides.clickTextOk;
+  }
+
+  if (overrides.pickFilesOk != null) {
+    script.pickFilesOk = overrides.pickFilesOk;
+  }
+
+  if (overrides.fileFieldOk != null) {
+    script.fileFieldOk = overrides.fileFieldOk;
+  }
+
+  if (overrides.clickTextOk != null) {
+    script.clickTextOk = overrides.clickTextOk;
+  }
 
   return script;
 }
@@ -119,7 +167,9 @@ function createScriptedDesignTab(script: DesignScript): ChromeTab {
       script.urls.push(url);
     },
     async count(selector: string) {
-      if (script.present.includes(selector)) return 1;
+      if (script.present.includes(selector)) {
+        return 1;
+      }
 
       return 0;
     },
@@ -131,8 +181,13 @@ function createScriptedDesignTab(script: DesignScript): ChromeTab {
     async clickFirst(selectors: readonly string[]) {
       const firstSelector = selectors[0];
 
-      if (firstSelector != null) script.clicked.push(firstSelector);
-      if (script.urlAfterClick != null) currentUrl = script.urlAfterClick;
+      if (firstSelector != null) {
+        script.clicked.push(firstSelector);
+      }
+
+      if (script.urlAfterClick != null) {
+        currentUrl = script.urlAfterClick;
+      }
 
       return script.clickOk;
     },
@@ -150,16 +205,22 @@ function createScriptedDesignTab(script: DesignScript): ChromeTab {
       return false;
     },
     async setInputFiles(_selector: string, paths: readonly string[]) {
-      for (const filePath of paths) script.pickedPaths.push(filePath);
+      for (const filePath of paths) {
+        script.pickedPaths.push(filePath);
+      }
 
       return script.fileFieldOk;
     },
     async pickFiles(selectors: readonly string[], paths: readonly string[]) {
       const selector = selectors[0];
 
-      if (selector != null) script.clicked.push(selector);
+      if (selector != null) {
+        script.clicked.push(selector);
+      }
 
-      for (const filePath of paths) script.pickedPaths.push(filePath);
+      for (const filePath of paths) {
+        script.pickedPaths.push(filePath);
+      }
 
       return script.pickFilesOk;
     },
@@ -183,24 +244,40 @@ async function runPageFunction(
   argument: unknown,
 ): Promise<unknown> {
   if (functionName == "getDesignOrganization") {
-    if (script.organizationUuid == null) return "";
+    if (script.organizationUuid == null) {
+      return "";
+    }
 
     return script.organizationUuid;
   }
 
-  if (functionName == "getDesignProjectTitle") return script.projectTitle;
-  if (functionName == "getDesignModelLabel") return script.modelLabel;
-  if (functionName == "listDesignMenuLabels") return script.menuLabels;
-  if (functionName == "clickDesignModelControl") return false;
+  if (functionName == "getDesignProjectTitle") {
+    return script.projectTitle;
+  }
+
+  if (functionName == "getDesignModelLabel") {
+    return script.modelLabel;
+  }
+
+  if (functionName == "listDesignMenuLabels") {
+    return script.menuLabels;
+  }
+
+  if (functionName == "clickDesignModelControl") {
+    return false;
+  }
 
   if (functionName == "clickDesignTemplate") {
-    if (typeof argument == "string") script.clickedLabels.push(argument);
+    if (typeof argument == "string") {
+      script.clickedLabels.push(argument);
+    }
 
     return script.templateReady;
   }
 
-  if (functionName == "postDesignService")
+  if (functionName == "postDesignService") {
     return answerServiceCall(script, argument);
+  }
 
   if (functionName == "downloadDesignZip") {
     return { status: script.zipStatus, fileBase64: script.zipBase64 };
@@ -246,7 +323,9 @@ function answerServiceCall(
 
   const failure = script.failures[methodName];
 
-  if (failure != null) return failure;
+  if (failure != null) {
+    return failure;
+  }
 
   if (Object.hasOwn(script.replies, methodName)) {
     return {
@@ -266,7 +345,9 @@ function getServiceCall(
   methodName: string,
 ): DesignServiceCall {
   for (const call of script.serviceCalls) {
-    if (call.methodName == methodName) return call;
+    if (call.methodName == methodName) {
+      return call;
+    }
   }
 
   throw new Error(`Missing ${methodName} call`);

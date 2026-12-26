@@ -30,13 +30,14 @@ export const deepseek = new BrowserChat({
       const didFill = await page.fill(composerSelectors, prompt);
       const isComposerMissing = didFill == false;
 
-      if (isComposerMissing)
+      if (isComposerMissing) {
         throw new Error("DeepSeek composer was not found.");
+      }
 
       // DeepSeek enables the circle after the text lands. An early click does not send.
       await setTimeout(300);
 
-      var attempt = 0;
+      let attempt = 0;
 
       while (attempt < 3) {
         const didSubmit = await page.clickFirst([sendCircle]);
@@ -47,18 +48,24 @@ export const deepseek = new BrowserChat({
           // Keep every helper inline so no nested named function is rewritten during bundling.
           const textarea = document.querySelector("textarea");
 
-          if (textarea instanceof HTMLTextAreaElement == false) return false;
+          if (textarea instanceof HTMLTextAreaElement == false) {
+            return false;
+          }
 
           return textarea.value.includes(prompt);
         }, prompt);
 
-        if (didSubmit && remaining != true) return;
+        if (didSubmit && remaining != true) {
+          return;
+        }
 
         attempt += 1;
 
         const canRetrySend = attempt < 3;
 
-        if (canRetrySend) await setTimeout(250);
+        if (canRetrySend) {
+          await setTimeout(250);
+        }
       }
 
       await page.pressEnter();
@@ -77,20 +84,26 @@ export const deepseek = new BrowserChat({
       // Keep every helper inline so no nested named function is rewritten during bundling.
       const replies: string[] = [];
       const answerNodes = document.querySelectorAll(".ds-markdown");
-      var reply = "";
+      let reply = "";
 
       for (const answerNode of answerNodes) {
-        if (answerNode.closest(".ds-think-content") != null) continue;
+        if (answerNode.closest(".ds-think-content") != null) {
+          continue;
+        }
 
         const parent = answerNode.parentElement;
 
-        if (parent != null && parent.closest(".ds-markdown") != null) continue;
+        if (parent != null && parent.closest(".ds-markdown") != null) {
+          continue;
+        }
 
         reply = window.bridgeReadAnswerWords(answerNode);
 
         const isReplyBlank = reply.length == 0;
 
-        if (isReplyBlank) continue;
+        if (isReplyBlank) {
+          continue;
+        }
 
         replies.push(reply);
       }
@@ -102,19 +115,23 @@ export const deepseek = new BrowserChat({
       // Keep every helper inline so no nested named function is rewritten during bundling.
       const turns: PageTurn[] = [];
       const messages = document.querySelectorAll(".ds-message");
-      var speaker = "";
-      var turnWords = "";
-      var answer: Element | null = null;
+      let speaker = "";
+      let turnWords = "";
+      let answer: Element | null = null;
 
       for (const message of messages) {
         const parent = message.parentElement;
 
-        if (parent != null && parent.closest(".ds-message") != null) continue;
+        if (parent != null && parent.closest(".ds-message") != null) {
+          continue;
+        }
 
         answer = null;
 
         for (const markdownNode of message.querySelectorAll(".ds-markdown")) {
-          if (markdownNode.closest(".ds-think-content") != null) continue;
+          if (markdownNode.closest(".ds-think-content") != null) {
+            continue;
+          }
 
           const markdownParent = markdownNode.parentElement;
 
@@ -166,18 +183,23 @@ export const deepseek = new BrowserChat({
                 continue;
               }
 
-              if (wasPreviousSpace && toggleLabel.length > 0)
+              if (wasPreviousSpace && toggleLabel.length > 0) {
                 toggleLabel += " ";
+              }
 
               wasPreviousSpace = false;
               toggleLabel += character;
             }
 
-            if (toggleLabel != toggleName) continue;
+            if (toggleLabel != toggleName) {
+              continue;
+            }
 
             const className = toggle.getAttribute("class") ?? "";
 
-            if (className.includes("ds-toggle-button--selected")) return "on";
+            if (className.includes("ds-toggle-button--selected")) {
+              return "on";
+            }
 
             return "off";
           }
@@ -202,15 +224,21 @@ export const deepseek = new BrowserChat({
                 continue;
               }
 
-              if (wasPreviousSpace && toggleLabel.length > 0)
+              if (wasPreviousSpace && toggleLabel.length > 0) {
                 toggleLabel += " ";
+              }
 
               wasPreviousSpace = false;
               toggleLabel += character;
             }
 
-            if (toggleLabel != toggleName) continue;
-            if (toggle instanceof HTMLElement == false) continue;
+            if (toggleLabel != toggleName) {
+              continue;
+            }
+
+            if (toggle instanceof HTMLElement == false) {
+              continue;
+            }
 
             toggle.click();
 
@@ -241,18 +269,23 @@ export const deepseek = new BrowserChat({
                 continue;
               }
 
-              if (wasPreviousSpace && toggleLabel.length > 0)
+              if (wasPreviousSpace && toggleLabel.length > 0) {
                 toggleLabel += " ";
+              }
 
               wasPreviousSpace = false;
               toggleLabel += character;
             }
 
-            if (toggleLabel != toggleName) continue;
+            if (toggleLabel != toggleName) {
+              continue;
+            }
 
             const className = toggle.getAttribute("class") ?? "";
 
-            if (className.includes("ds-toggle-button--selected")) return "on";
+            if (className.includes("ds-toggle-button--selected")) {
+              return "on";
+            }
 
             return "off";
           }
@@ -277,15 +310,21 @@ export const deepseek = new BrowserChat({
                 continue;
               }
 
-              if (wasPreviousSpace && toggleLabel.length > 0)
+              if (wasPreviousSpace && toggleLabel.length > 0) {
                 toggleLabel += " ";
+              }
 
               wasPreviousSpace = false;
               toggleLabel += character;
             }
 
-            if (toggleLabel != toggleName) continue;
-            if (toggle instanceof HTMLElement == false) continue;
+            if (toggleLabel != toggleName) {
+              continue;
+            }
+
+            if (toggle instanceof HTMLElement == false) {
+              continue;
+            }
 
             toggle.click();
 

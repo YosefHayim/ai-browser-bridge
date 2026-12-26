@@ -17,23 +17,45 @@ export async function chooseSiteTools(
   page: ChromeTab,
   tools: AskTools | undefined,
 ): Promise<void> {
-  if (tools == null) return;
+  if (tools == null) {
+    return;
+  }
 
-  if (id == "gemini") await gemini.chooseTools(page, tools);
-  if (id == "grok") await grok.chooseTools(page, tools);
-  if (id == "perplexity") await perplexity.chooseTools(page, tools);
-  if (id == "deepseek") await deepseek.chooseTools(page, tools);
-  if (id == "duck") await chooseDuckTools(page, tools);
+  if (id == "gemini") {
+    await gemini.chooseTools(page, tools);
+  }
+
+  if (id == "grok") {
+    await grok.chooseTools(page, tools);
+  }
+
+  if (id == "perplexity") {
+    await perplexity.chooseTools(page, tools);
+  }
+
+  if (id == "deepseek") {
+    await deepseek.chooseTools(page, tools);
+  }
+
+  if (id == "duck") {
+    await chooseDuckTools(page, tools);
+  }
 
   const filePaths = tools.filePaths;
 
-  if (filePaths == null || filePaths.length == 0) return;
+  if (filePaths == null || filePaths.length == 0) {
+    return;
+  }
 
-  if (id == "gemini") await gemini.prepareFileField(page);
+  if (id == "gemini") {
+    await gemini.prepareFileField(page);
+  }
 
   const site = openNamedSite(id);
 
   await attachComposerFile(page, filePaths, site.label);
 
-  if (id == "gemini") await gemini.finishFileField(page);
+  if (id == "gemini") {
+    await gemini.finishFileField(page);
+  }
 }

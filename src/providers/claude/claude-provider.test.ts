@@ -12,7 +12,9 @@ describe("ClaudeProvider", () => {
   test("treats a login link as signed out", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("/login")) return 1;
+        if (selector.includes("/login")) {
+          return 1;
+        }
 
         return 0;
       },
@@ -25,7 +27,9 @@ describe("ClaudeProvider", () => {
   test("treats the composer as signed in", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("chat-input")) return 1;
+        if (selector.includes("chat-input")) {
+          return 1;
+        }
 
         return 0;
       },

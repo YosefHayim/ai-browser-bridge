@@ -156,13 +156,17 @@ export async function runHoldWork(
   }
 
   if (call.kind == "retry") {
-    if (provider.id != "chatgpt") throw new Error("Retry stays on ChatGPT.");
+    if (provider.id != "chatgpt") {
+      throw new Error("Retry stays on ChatGPT.");
+    }
 
     return await retryOpenConversation(browser, call, listener, pauseSignal);
   }
 
   if (call.kind == "reply-status") {
-    if (provider.id != "chatgpt") throw new Error("Wait stays on ChatGPT.");
+    if (provider.id != "chatgpt") {
+      throw new Error("Wait stays on ChatGPT.");
+    }
 
     const conversationId = call.query;
 
@@ -192,7 +196,9 @@ export async function runHoldWork(
   if (call.kind == "conversations") {
     const search: ConversationSearchRequest = {};
 
-    if (call.query != null) search.query = call.query;
+    if (call.query != null) {
+      search.query = call.query;
+    }
 
     return await searchConversations({ browser, provider }, search);
   }
@@ -262,7 +268,9 @@ async function retryOpenConversation(
 
   let replyTimeoutMs = defaultReplyTimeoutMilliseconds;
 
-  if (call.replyTimeoutMs != null) replyTimeoutMs = call.replyTimeoutMs;
+  if (call.replyTimeoutMs != null) {
+    replyTimeoutMs = call.replyTimeoutMs;
+  }
 
   return await retryFailedReply(chatTab, replyTimeoutMs, listener, pauseSignal);
 }

@@ -4,9 +4,17 @@
 // A letter, digit, or underscore counts as one word character.
 // "api_key" is one word. The hyphen in "api-key" is not.
 export function isWordCharacter(character: string): boolean {
-  if (character >= "A" && character <= "Z") return true;
-  if (character >= "a" && character <= "z") return true;
-  if (character >= "0" && character <= "9") return true;
+  if (character >= "A" && character <= "Z") {
+    return true;
+  }
+
+  if (character >= "a" && character <= "z") {
+    return true;
+  }
+
+  if (character >= "0" && character <= "9") {
+    return true;
+  }
 
   return character == "_";
 }
@@ -14,27 +22,67 @@ export function isWordCharacter(character: string): boolean {
 // A space you can see, or one a web page hides in copied text.
 // "hello\u00a0world" is still two words, and "\u3000" is the wide CJK space.
 export function isWhitespaceCharacter(character: string): boolean {
-  if (character == " ") return true;
-  if (character == "\n") return true;
-  if (character == "\r") return true;
-  if (character == "\t") return true;
-  if (character == "\f") return true;
-  if (character == "\v") return true;
+  if (character == " ") {
+    return true;
+  }
+
+  if (character == "\n") {
+    return true;
+  }
+
+  if (character == "\r") {
+    return true;
+  }
+
+  if (character == "\t") {
+    return true;
+  }
+
+  if (character == "\f") {
+    return true;
+  }
+
+  if (character == "\v") {
+    return true;
+  }
 
   // \u00a0 non-breaking space, as in "hello\u00a0world".
-  if (character == "\u00a0") return true;
+  if (character == "\u00a0") {
+    return true;
+  }
+
   // \u1680 ogham space mark.
-  if (character == "\u1680") return true;
+  if (character == "\u1680") {
+    return true;
+  }
+
   // \u2028 line separator. \u2029 paragraph separator.
-  if (character == "\u2028") return true;
-  if (character == "\u2029") return true;
+  if (character == "\u2028") {
+    return true;
+  }
+
+  if (character == "\u2029") {
+    return true;
+  }
+
   // \u202f narrow no-break space. \u205f medium mathematical space.
-  if (character == "\u202f") return true;
-  if (character == "\u205f") return true;
+  if (character == "\u202f") {
+    return true;
+  }
+
+  if (character == "\u205f") {
+    return true;
+  }
+
   // \u3000 ideographic space, common in CJK text.
-  if (character == "\u3000") return true;
+  if (character == "\u3000") {
+    return true;
+  }
+
   // \ufeff byte-order mark, often stuck to the start of a paste.
-  if (character == "\ufeff") return true;
+  if (character == "\ufeff") {
+    return true;
+  }
 
   const code = character.charCodeAt(0);
 
@@ -45,19 +93,23 @@ export function isWhitespaceCharacter(character: string): boolean {
 // True at the edge of a word, where a word character meets something else.
 // "my token" has an edge before token. "tokens" does not, so it is not a label.
 export function isWordBoundary(characters: string, index: number): boolean {
-  var previous = "";
-  var current = "";
+  let previous = "";
+  let current = "";
 
   if (index > 0) {
     const earlier = characters[index - 1];
 
-    if (earlier != null) previous = earlier;
+    if (earlier != null) {
+      previous = earlier;
+    }
   }
 
   if (index < characters.length) {
     const later = characters[index];
 
-    if (later != null) current = later;
+    if (later != null) {
+      current = later;
+    }
   }
 
   const previousIsWord = isWordCharacter(previous);
@@ -73,7 +125,9 @@ export function removeSpaces(spacedWords: string): string {
   let joinedWords = "";
 
   for (const character of spacedWords) {
-    if (isWhitespaceCharacter(character)) continue;
+    if (isWhitespaceCharacter(character)) {
+      continue;
+    }
 
     joinedWords += character;
   }
@@ -89,7 +143,9 @@ export function collapseSpaces(spacedWords: string): string {
 
   for (const character of spacedWords) {
     if (isWhitespaceCharacter(character)) {
-      if (word.length == 0) continue;
+      if (word.length == 0) {
+        continue;
+      }
 
       words.push(word);
       word = "";
@@ -99,7 +155,9 @@ export function collapseSpaces(spacedWords: string): string {
     word += character;
   }
 
-  if (word.length > 0) words.push(word);
+  if (word.length > 0) {
+    words.push(word);
+  }
 
   return words.join(" ");
 }

@@ -47,7 +47,9 @@ function showGeminiModeMenu(): GeminiModePage {
   vi.stubGlobal("HTMLElement", ShownElement);
   vi.stubGlobal("document", {
     querySelectorAll(selector: string) {
-      if (selector == modeMenuSelector) return [autoMode, lockedMode];
+      if (selector == modeMenuSelector) {
+        return [autoMode, lockedMode];
+      }
 
       return [uploadChoice];
     },
@@ -86,7 +88,9 @@ function showGeminiModeMenuPaintingLate(): GeminiModePage {
     querySelectorAll() {
       readCount += 1;
 
-      if (readCount == 1) return [autoMode];
+      if (readCount == 1) {
+        return [autoMode];
+      }
 
       return [autoMode, lockedMode];
     },

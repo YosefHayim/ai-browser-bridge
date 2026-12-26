@@ -52,28 +52,41 @@ export function isSecretFilePath(
   for (const secretFolder of secretFolders) {
     let comparedFolder = join(comparedHome, secretFolder);
 
-    if (isCaseIgnored) comparedFolder = comparedFolder.toLowerCase();
+    if (isCaseIgnored) {
+      comparedFolder = comparedFolder.toLowerCase();
+    }
 
     const insideSecretFolder = findPathInsideFolder(
       comparedFolder,
       absolutePath,
     );
 
-    if (insideSecretFolder != null) return true;
+    if (insideSecretFolder != null) {
+      return true;
+    }
   }
 
   const fileName = basename(absolutePath).toLowerCase();
   const isEnvFile = fileName == ".env" || fileName.startsWith(".env.");
 
-  if (isEnvFile) return true;
-  if (secretFileNames.includes(fileName)) return true;
+  if (isEnvFile) {
+    return true;
+  }
+
+  if (secretFileNames.includes(fileName)) {
+    return true;
+  }
 
   for (const nameStart of secretNameStarts) {
-    if (fileName.startsWith(nameStart)) return true;
+    if (fileName.startsWith(nameStart)) {
+      return true;
+    }
   }
 
   for (const nameEnd of secretNameEnds) {
-    if (fileName.endsWith(nameEnd)) return true;
+    if (fileName.endsWith(nameEnd)) {
+      return true;
+    }
   }
 
   return false;
@@ -85,7 +98,9 @@ export async function refuseSecretFiles(
   filePaths: readonly string[],
   isSecretFileAllowed: boolean,
 ): Promise<void> {
-  if (isSecretFileAllowed) return;
+  if (isSecretFileAllowed) {
+    return;
+  }
 
   for (const filePath of filePaths) {
     const linkedPath = await findLinkedPath(filePath);

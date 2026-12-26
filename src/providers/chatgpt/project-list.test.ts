@@ -197,7 +197,9 @@ describe("moveChatFilings pause", () => {
         const http = await acceptMove(browserFunction, argument);
         const hasConfirmedFirstMove = calls.length == 2;
 
-        if (hasConfirmedFirstMove) pause.abort();
+        if (hasConfirmedFirstMove) {
+          pause.abort();
+        }
 
         return http;
       },
@@ -255,11 +257,15 @@ function createRateLimitedMove(calls: string[]): ChromeTab["evaluate"] {
 }
 
 function pickApiPath(argument: unknown): string {
-  if (typeof argument != "object" || argument == null) return "";
+  if (typeof argument != "object" || argument == null) {
+    return "";
+  }
 
   const apiPath = Reflect.get(argument, "apiPath");
 
-  if (typeof apiPath != "string") return "";
+  if (typeof apiPath != "string") {
+    return "";
+  }
 
   return apiPath;
 }

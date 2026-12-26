@@ -162,7 +162,9 @@ function createConversationPage(
     },
     async evaluate(browserFunction, argument) {
       // An empty sidebar: a chat id is used as typed.
-      if (browserFunction.name == "getConversationLinks") return [] as never;
+      if (browserFunction.name == "getConversationLinks") {
+        return [] as never;
+      }
 
       if (browserFunction.name == "sendChatGptAttempt") {
         const apiPath = pickApiPath(argument);
@@ -197,11 +199,15 @@ function createConversationPage(
 }
 
 function pickApiPath(argument: unknown): string {
-  if (typeof argument != "object" || argument == null) return "";
+  if (typeof argument != "object" || argument == null) {
+    return "";
+  }
 
   const apiPath = Reflect.get(argument, "apiPath");
 
-  if (typeof apiPath != "string") return "";
+  if (typeof apiPath != "string") {
+    return "";
+  }
 
   return apiPath;
 }

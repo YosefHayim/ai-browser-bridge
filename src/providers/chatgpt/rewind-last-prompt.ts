@@ -28,19 +28,25 @@ export async function rewindLastPrompt(
 
   const turnSelector = await page.evaluate(getLastUserTurnSelector);
 
-  if (turnSelector != "missing") await page.hover(turnSelector);
+  if (turnSelector != "missing") {
+    await page.hover(turnSelector);
+  }
 
   await setTimeout(editButtonSettleMilliseconds);
 
   const editStep = await page.evaluate(clickLastUserEdit);
 
-  if (editStep != "clicked") throwRewindFailure(editStep);
+  if (editStep != "clicked") {
+    throwRewindFailure(editStep);
+  }
 
   await setTimeout(editButtonSettleMilliseconds);
 
   const fillStep = await page.evaluate(fillRewindEditor, nextPrompt);
 
-  if (fillStep != "filled") throwRewindFailure(fillStep);
+  if (fillStep != "filled") {
+    throwRewindFailure(fillStep);
+  }
 
   let submitStep = await page.evaluate(clickRewindSubmit);
   let submitAttempt = 0;
@@ -52,7 +58,9 @@ export async function rewindLastPrompt(
     submitAttempt += 1;
   }
 
-  if (submitStep != "clicked") throwRewindFailure(submitStep);
+  if (submitStep != "clicked") {
+    throwRewindFailure(submitStep);
+  }
 }
 
 function throwRewindFailure(step: string): never {
@@ -89,15 +97,19 @@ function getLastUserPrompt(): string {
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
-  if (lastUserBlock == null) return "missing";
+  if (lastUserBlock == null) {
+    return "missing";
+  }
 
   const passage = lastUserBlock.querySelector("[data-thread-reading-passage]");
-  var spacedWords = lastUserBlock.textContent ?? "";
+  let spacedWords = lastUserBlock.textContent ?? "";
 
-  if (passage != null) spacedWords = passage.textContent ?? "";
+  if (passage != null) {
+    spacedWords = passage.textContent ?? "";
+  }
 
-  var collapsedWords = "";
-  var wasPreviousSpace = false;
+  let collapsedWords = "";
+  let wasPreviousSpace = false;
 
   for (const character of spacedWords) {
     const space = " \n\r\t\f\v\u00a0".includes(character);
@@ -107,7 +119,9 @@ function getLastUserPrompt(): string {
       continue;
     }
 
-    if (wasPreviousSpace) collapsedWords += " ";
+    if (wasPreviousSpace) {
+      collapsedWords += " ";
+    }
 
     wasPreviousSpace = false;
     collapsedWords += character;
@@ -133,9 +147,11 @@ function getLastUserTurnSelector(): string {
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
-  if (lastUserBlock == null) return "missing";
+  if (lastUserBlock == null) {
+    return "missing";
+  }
 
-  var turn: Element | null = lastUserBlock;
+  let turn: Element | null = lastUserBlock;
 
   while (turn != null) {
     const testId = turn.getAttribute("data-testid") ?? "";
@@ -147,7 +163,9 @@ function getLastUserTurnSelector(): string {
       testId.includes('"') == false &&
       testId.includes("]") == false;
 
-    if (isTurnTestId) return `[data-testid="${testId}"]`;
+    if (isTurnTestId) {
+      return `[data-testid="${testId}"]`;
+    }
 
     const turnKey = turn.getAttribute("data-turn-key");
     const hasSafeTurnKey =
@@ -156,7 +174,9 @@ function getLastUserTurnSelector(): string {
       turnKey.includes('"') == false &&
       turnKey.includes("]") == false;
 
-    if (hasSafeTurnKey) return `[data-turn-key="${turnKey}"]`;
+    if (hasSafeTurnKey) {
+      return `[data-turn-key="${turnKey}"]`;
+    }
 
     turn = turn.parentElement;
   }
@@ -177,10 +197,12 @@ function clickLastUserEdit(): string {
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
-  if (lastUserBlock == null) return "missing";
+  if (lastUserBlock == null) {
+    return "missing";
+  }
 
-  var turn: Element | null = lastUserBlock;
-  var scoped: Element = lastUserBlock;
+  let turn: Element | null = lastUserBlock;
+  let scoped: Element = lastUserBlock;
 
   while (turn != null) {
     const testId = turn.getAttribute("data-testid") ?? "";
@@ -195,11 +217,13 @@ function clickLastUserEdit(): string {
   }
 
   const buttons = scoped.querySelectorAll("button");
-  var editButton: HTMLElement | null = null;
-  var hiddenEditButton: HTMLElement | null = null;
+  let editButton: HTMLElement | null = null;
+  let hiddenEditButton: HTMLElement | null = null;
 
   for (const button of buttons) {
-    if (button instanceof HTMLElement == false) continue;
+    if (button instanceof HTMLElement == false) {
+      continue;
+    }
 
     const testId = button.getAttribute("data-testid") ?? "";
     const ariaLabel = button.getAttribute("aria-label") ?? "";
@@ -213,7 +237,9 @@ function clickLastUserEdit(): string {
       buttonTitle == "Edit message" ||
       buttonWords == "Edit";
 
-    if (isEditButton == false) continue;
+    if (isEditButton == false) {
+      continue;
+    }
 
     const isVisible =
       button.offsetParent != null || button.getClientRects().length > 0;
@@ -223,11 +249,18 @@ function clickLastUserEdit(): string {
       break;
     }
 
-    if (hiddenEditButton == null) hiddenEditButton = button;
+    if (hiddenEditButton == null) {
+      hiddenEditButton = button;
+    }
   }
 
-  if (editButton == null) editButton = hiddenEditButton;
-  if (editButton == null) return "missing-edit";
+  if (editButton == null) {
+    editButton = hiddenEditButton;
+  }
+
+  if (editButton == null) {
+    return "missing-edit";
+  }
 
   editButton.click();
 
@@ -247,10 +280,12 @@ function fillRewindEditor(replacementPrompt: string): string {
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
-  if (lastUserBlock == null) return "missing";
+  if (lastUserBlock == null) {
+    return "missing";
+  }
 
-  var turn: Element | null = lastUserBlock;
-  var scoped: Element = lastUserBlock;
+  let turn: Element | null = lastUserBlock;
+  let scoped: Element = lastUserBlock;
 
   while (turn != null) {
     const testId = turn.getAttribute("data-testid") ?? "";
@@ -271,27 +306,35 @@ function fillRewindEditor(replacementPrompt: string): string {
     "textarea",
   ].join(", ");
   const editorScopes: ParentNode[] = [scoped, document];
-  var editor: HTMLElement | null = null;
+  let editor: HTMLElement | null = null;
 
   for (const editorScope of editorScopes) {
-    if (editor != null) break;
+    if (editor != null) {
+      break;
+    }
 
     const candidates = editorScope.querySelectorAll(editorSelector);
 
     for (const candidate of candidates) {
-      if (candidate instanceof HTMLElement == false) continue;
+      if (candidate instanceof HTMLElement == false) {
+        continue;
+      }
 
       const isVisible =
         candidate.offsetParent != null || candidate.getClientRects().length > 0;
 
-      if (isVisible == false) continue;
+      if (isVisible == false) {
+        continue;
+      }
 
       editor = candidate;
       break;
     }
   }
 
-  if (editor == null) return "missing-editor";
+  if (editor == null) {
+    return "missing-editor";
+  }
 
   editor.focus();
 
@@ -322,10 +365,12 @@ function clickRewindSubmit(): string {
   );
   const lastUserBlock = userBlocks.item(userBlocks.length - 1);
 
-  if (lastUserBlock == null) return "missing";
+  if (lastUserBlock == null) {
+    return "missing";
+  }
 
-  var turn: Element | null = lastUserBlock;
-  var scoped: Element = lastUserBlock;
+  let turn: Element | null = lastUserBlock;
+  let scoped: Element = lastUserBlock;
 
   while (turn != null) {
     const testId = turn.getAttribute("data-testid") ?? "";
@@ -340,16 +385,20 @@ function clickRewindSubmit(): string {
   }
 
   const submitScopes: ParentNode[] = [scoped, document];
-  var submitButton: HTMLElement | null = null;
-  var hiddenSubmit: HTMLElement | null = null;
+  let submitButton: HTMLElement | null = null;
+  let hiddenSubmit: HTMLElement | null = null;
 
   for (const submitScope of submitScopes) {
-    if (submitButton != null) break;
+    if (submitButton != null) {
+      break;
+    }
 
     const buttons = submitScope.querySelectorAll("button");
 
     for (const button of buttons) {
-      if (button instanceof HTMLElement == false) continue;
+      if (button instanceof HTMLElement == false) {
+        continue;
+      }
 
       const testId = button.getAttribute("data-testid") ?? "";
       const ariaLabel = button.getAttribute("aria-label") ?? "";
@@ -367,7 +416,9 @@ function clickRewindSubmit(): string {
         buttonWords == "Update" ||
         buttonWords == "Send";
 
-      if (isSubmitButton == false) continue;
+      if (isSubmitButton == false) {
+        continue;
+      }
 
       const isVisible =
         button.offsetParent != null || button.getClientRects().length > 0;
@@ -377,12 +428,19 @@ function clickRewindSubmit(): string {
         break;
       }
 
-      if (hiddenSubmit == null) hiddenSubmit = button;
+      if (hiddenSubmit == null) {
+        hiddenSubmit = button;
+      }
     }
   }
 
-  if (submitButton == null) submitButton = hiddenSubmit;
-  if (submitButton == null) return "missing-submit";
+  if (submitButton == null) {
+    submitButton = hiddenSubmit;
+  }
+
+  if (submitButton == null) {
+    return "missing-submit";
+  }
 
   submitButton.click();
 

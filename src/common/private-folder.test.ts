@@ -9,8 +9,9 @@ const permissionBits = 0o777;
 let testFolder: string | null = null;
 
 afterEach(async () => {
-  if (testFolder != null)
+  if (testFolder != null) {
     await rm(testFolder, { recursive: true, force: true });
+  }
 
   testFolder = null;
 });

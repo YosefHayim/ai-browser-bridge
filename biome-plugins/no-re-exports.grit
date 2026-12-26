@@ -1,0 +1,9 @@
+language js
+
+or {
+  JsExportFromClause(),
+  JsExportNamedFromClause(),
+  JsExportNamedClause()
+} as $reexport where {
+  register_diagnostic(span=$reexport, message="No re-exports. Write export where the thing is defined, and import it from that file.")
+}

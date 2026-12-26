@@ -19,7 +19,9 @@ export async function getInstalledPackageVersion(
   for (let step = 0; step < 5; step += 1) {
     const version = await readPackageVersion(join(folder, "package.json"));
 
-    if (version != null) return version;
+    if (version != null) {
+      return version;
+    }
 
     folder = dirname(folder);
   }
@@ -33,8 +35,13 @@ export function isHoldOutdated(
   startedVersion: string | null,
   installedVersion: string | null,
 ): boolean {
-  if (startedVersion == null) return false;
-  if (installedVersion == null) return false;
+  if (startedVersion == null) {
+    return false;
+  }
+
+  if (installedVersion == null) {
+    return false;
+  }
 
   return startedVersion != installedVersion;
 }
@@ -56,15 +63,21 @@ async function readPackageVersion(packageFile: string): Promise<string | null> {
     return null;
   }
 
-  if (typeof fields != "object" || fields == null) return null;
+  if (typeof fields != "object" || fields == null) {
+    return null;
+  }
 
   const isThisPackage = Reflect.get(fields, "name") == packageName;
 
-  if (!isThisPackage) return null;
+  if (!isThisPackage) {
+    return null;
+  }
 
   const version = Reflect.get(fields, "version");
 
-  if (typeof version == "string") return version;
+  if (typeof version == "string") {
+    return version;
+  }
 
   return null;
 }

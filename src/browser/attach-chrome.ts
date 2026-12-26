@@ -81,13 +81,17 @@ export class PlaywrightChromeController implements AttachedChrome {
     }
 
     // The home tab is the composer. An older conversation tab stays as the user left it.
-    var home: Page | undefined;
+    let home: Page | undefined;
 
     for (const page of this.signedInProfile.pages()) {
-      if (isHomeAddress(page.url(), urlPrefix)) home = page;
+      if (isHomeAddress(page.url(), urlPrefix)) {
+        home = page;
+      }
     }
 
-    if (home == null) return await this.openPage(urlPrefix);
+    if (home == null) {
+      return await this.openPage(urlPrefix);
+    }
 
     this.lastPage = home;
 
@@ -106,7 +110,9 @@ export class PlaywrightChromeController implements AttachedChrome {
     for (const page of this.signedInProfile.pages()) {
       const isMatchingPage = page.url().startsWith(urlPrefix);
 
-      if (isMatchingPage == false) continue;
+      if (isMatchingPage == false) {
+        continue;
+      }
 
       this.lastPage = page;
 
@@ -120,7 +126,9 @@ export class PlaywrightChromeController implements AttachedChrome {
     isWantedUrl: (url: string) => boolean,
   ): Promise<ChromeTab | null> {
     for (const page of this.signedInProfile.pages()) {
-      if (isWantedUrl(page.url()) == false) continue;
+      if (isWantedUrl(page.url()) == false) {
+        continue;
+      }
 
       return new PlaywrightTab(page);
     }
@@ -134,7 +142,9 @@ export class PlaywrightChromeController implements AttachedChrome {
     isWantedUrl: (url: string) => boolean,
   ): Promise<ChromeTab | null> {
     for (const page of this.signedInProfile.pages()) {
-      if (isWantedUrl(page.url()) == false) continue;
+      if (isWantedUrl(page.url()) == false) {
+        continue;
+      }
 
       return await bringTabToFront(page);
     }
@@ -150,7 +160,9 @@ export class PlaywrightChromeController implements AttachedChrome {
     const isPreviousStillOpen =
       previous != null && previous != page && previous.isClosed() == false;
 
-    if (isPreviousStillOpen) await previous.close();
+    if (isPreviousStillOpen) {
+      await previous.close();
+    }
 
     await page.goto(url, { waitUntil: "domcontentloaded" });
     // The next command reads the tab this bridge opened, not an older chat.
@@ -172,10 +184,14 @@ export class PlaywrightChromeController implements AttachedChrome {
   }
 
   private forgetBridgeTab(page: Page): void {
-    if (this.lastPage == page) this.lastPage = undefined;
+    if (this.lastPage == page) {
+      this.lastPage = undefined;
+    }
 
     for (const [site, bridgePage] of this.bridgePages) {
-      if (bridgePage == page) this.bridgePages.delete(site);
+      if (bridgePage == page) {
+        this.bridgePages.delete(site);
+      }
     }
   }
 
@@ -189,9 +205,13 @@ export class PlaywrightChromeController implements AttachedChrome {
       });
     const [reusedTab, ...extraTabs] = idleHomeTabs;
 
-    for (const extraTab of extraTabs) await extraTab.close();
+    for (const extraTab of extraTabs) {
+      await extraTab.close();
+    }
 
-    if (reusedTab != null) return reusedTab;
+    if (reusedTab != null) {
+      return reusedTab;
+    }
 
     return await openTab(this.browser, this.signedInProfile);
   }
@@ -212,7 +232,9 @@ async function openTab(
   browser: Browser,
   signedInProfile: BrowserContext,
 ): Promise<Page> {
-  if (isBridgeChromeShown()) return await signedInProfile.newPage();
+  if (isBridgeChromeShown()) {
+    return await signedInProfile.newPage();
+  }
 
   const browserSession = await browser.newBrowserCDPSession();
   const openedPage = signedInProfile.waitForEvent("page");
@@ -236,7 +258,9 @@ async function bringTabToFront(page: Page): Promise<ChromeTab> {
   // for them before every click, so a reused tab must be the shown one.
   // Bringing it forward also raises Chrome over the user's work, so only a
   // shown bridge Chrome does it; a hidden one keeps frames running by flags.
-  if (isBridgeChromeShown()) await page.bringToFront();
+  if (isBridgeChromeShown()) {
+    await page.bringToFront();
+  }
 
   return new PlaywrightTab(page);
 }
@@ -244,7 +268,9 @@ async function bringTabToFront(page: Page): Promise<ChromeTab> {
 function pickEndpoint(settings: ChromeDebugAddress): string {
   const cdpUrl = settings.cdpUrl;
 
-  if (cdpUrl != null) return cdpUrl;
+  if (cdpUrl != null) {
+    return cdpUrl;
+  }
 
   const debugPort = settings.debugPort ?? BRIDGE_DEBUG_PORT;
   // An HTTP debugging port does not show Chrome's Allow dialog.

@@ -252,7 +252,9 @@ export function getBridgeHelp(): string {
   let longestName = 0;
 
   for (const commandName of Object.keys(commandHelp)) {
-    if (commandName.length > longestName) longestName = commandName.length;
+    if (commandName.length > longestName) {
+      longestName = commandName.length;
+    }
   }
 
   for (const [commandName, help] of Object.entries(commandHelp)) {
@@ -273,7 +275,9 @@ export function getCommandHelp(commandName: CliCommandName): string {
   const help = commandHelp[commandName];
   const lines = [help.summary, "", "Usage:"];
 
-  for (const usageLine of help.usageLines) lines.push(`  ${usageLine}`);
+  for (const usageLine of help.usageLines) {
+    lines.push(`  ${usageLine}`);
+  }
 
   return `${lines.join("\n")}\n`;
 }

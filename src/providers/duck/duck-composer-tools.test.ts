@@ -11,10 +11,12 @@ const searchTools: AskTools = {
 
 describe("chooseDuckTools", () => {
   test("leaves Web Search alone when its chip is already on", async () => {
-    var clicks = 0;
+    let clicks = 0;
     const page = createIdleTab({
       async evaluate(browserFunction) {
-        if (browserFunction.name == "clickDuckTool") clicks += 1;
+        if (browserFunction.name == "clickDuckTool") {
+          clicks += 1;
+        }
 
         return "on" as never;
       },
@@ -31,7 +33,7 @@ describe("chooseDuckTools", () => {
   });
 
   test("opens Tools and clicks Web Search", async () => {
-    var clicks = 0;
+    let clicks = 0;
     const page = createIdleTab({
       async evaluate(browserFunction) {
         if (browserFunction.name == "clickDuckTool") {
@@ -40,7 +42,9 @@ describe("chooseDuckTools", () => {
           return true as never;
         }
 
-        if (clicks == 0) return "missing" as never;
+        if (clicks == 0) {
+          return "missing" as never;
+        }
 
         return "on" as never;
       },

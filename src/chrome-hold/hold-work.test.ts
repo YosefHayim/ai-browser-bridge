@@ -44,7 +44,9 @@ class OpenTabsChrome implements AttachedChrome {
 
   private findTab(isWantedUrl: (url: string) => boolean): ChromeTab | null {
     for (const tab of this.tabs) {
-      if (isWantedUrl(tab.url())) return tab;
+      if (isWantedUrl(tab.url())) {
+        return tab;
+      }
     }
 
     return null;

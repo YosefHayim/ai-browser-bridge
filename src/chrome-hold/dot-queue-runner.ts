@@ -129,7 +129,9 @@ export class DotQueueRunner {
 
     this.lock = null;
 
-    if (heldLock != null) await heldLock.release();
+    if (heldLock != null) {
+      await heldLock.release();
+    }
   }
 
   // On a start: keep watching a task that was working, and send nothing new.
@@ -137,11 +139,15 @@ export class DotQueueRunner {
     // A hold that never ran a Dot task has no folder, and takes no lock.
     const hasQueueFolder = await isFolderThere(this.folder);
 
-    if (hasQueueFolder == false) return;
+    if (hasQueueFolder == false) {
+      return;
+    }
 
     const queue = await this.openQueue();
 
-    if (queue == null) return;
+    if (queue == null) {
+      return;
+    }
 
     this.kick();
   }
@@ -185,7 +191,9 @@ export class DotQueueRunner {
     switch (action.name) {
       case "add": {
         // A hold that gave the lock away must not save a task.
-        if (this.isRetired) throw new Error(createQueueBusyReason(this.folder));
+        if (this.isRetired) {
+          throw new Error(createQueueBusyReason(this.folder));
+        }
 
         const addedTask: AddedDotTaskAnswer = await queue.addTask(
           action.prompt,
@@ -224,8 +232,13 @@ export class DotQueueRunner {
   // The lock is taken with the queue. A queue that cannot be opened because a
   // live hold has the lock is null, and the call says the queue is busy.
   private openQueue(): Promise<DotQueue | null> {
-    if (this.isRetired || this.isRetiring) return Promise.resolve(null);
-    if (this.queue != null) return Promise.resolve(this.queue);
+    if (this.isRetired || this.isRetiring) {
+      return Promise.resolve(null);
+    }
+
+    if (this.queue != null) {
+      return Promise.resolve(this.queue);
+    }
 
     if (this.openingQueue == null) {
       this.openingQueue = this.takeLockAndOpenQueue();
@@ -240,7 +253,9 @@ export class DotQueueRunner {
 
       const lock = await takeDotRunnerLock(this.folder);
 
-      if (lock == null) return null;
+      if (lock == null) {
+        return null;
+      }
 
       this.lock = lock;
 
@@ -263,7 +278,9 @@ export class DotQueueRunner {
   private kick(): void {
     const queue = this.queue;
 
-    if (queue == null || this.isRunning || this.isRetiring) return;
+    if (queue == null || this.isRunning || this.isRetiring) {
+      return;
+    }
 
     const runner = this;
 
@@ -282,7 +299,9 @@ export class DotQueueRunner {
     const hasQueuedTask = queue.findNextQueuedTask() != null;
     const mustSend = this.canSendNew && hasQueuedTask && isQueuePaused == false;
 
-    if (mustSend) this.kick();
+    if (mustSend) {
+      this.kick();
+    }
   }
 
   private async runLoop(queue: DotQueue): Promise<void> {
@@ -314,11 +333,15 @@ export class DotQueueRunner {
   private async finishWorkingTask(queue: DotQueue): Promise<void> {
     // A paused queue touches nothing, so a status call on it opens no page.
     // Resume watches the working task again.
-    if (queue.getSettings().isPaused) return;
+    if (queue.getSettings().isPaused) {
+      return;
+    }
 
     const task = queue.findWorkingTask();
 
-    if (task == null) return;
+    if (task == null) {
+      return;
+    }
 
     const session = await this.ensureSession(queue);
     const knownMessage: { ourMessageId?: string; sentAt?: number } = {};
@@ -327,7 +350,9 @@ export class DotQueueRunner {
       knownMessage.ourMessageId = task.progress.ourMessageId;
     }
 
-    if (task.times.sentAt != null) knownMessage.sentAt = task.times.sentAt;
+    if (task.times.sentAt != null) {
+      knownMessage.sentAt = task.times.sentAt;
+    }
 
     const ending = await watchDotTask(
       session,
@@ -343,15 +368,21 @@ export class DotQueueRunner {
     while (this.canSendNew) {
       const isQueuePaused = queue.getSettings().isPaused;
 
-      if (isQueuePaused) return;
+      if (isQueuePaused) {
+        return;
+      }
 
       const task = queue.findNextQueuedTask();
 
-      if (task == null) return;
+      if (task == null) {
+        return;
+      }
 
       const canGoOn = await this.sendQueuedTask(queue, task);
 
-      if (canGoOn == false) return;
+      if (canGoOn == false) {
+        return;
+      }
     }
   }
 
@@ -362,7 +393,9 @@ export class DotQueueRunner {
   ): Promise<boolean> {
     const isPacingOver = await this.waitForPacing(queue, task.id);
 
-    if (isPacingOver == false) return true;
+    if (isPacingOver == false) {
+      return true;
+    }
 
     const session = await this.ensureSession(queue);
     const idleStatus = await waitUntilDotIdle(session, this.tools.clock);
@@ -387,8 +420,13 @@ export class DotQueueRunner {
     const isStillQueued = queue.getTask(task.id)?.status == "queued";
     const isQueuePaused = queue.getSettings().isPaused;
 
-    if (isStillQueued == false) return true;
-    if (isQueuePaused) return false;
+    if (isStillQueued == false) {
+      return true;
+    }
+
+    if (isQueuePaused) {
+      return false;
+    }
 
     let ending: DotTaskEnding;
 
@@ -411,7 +449,9 @@ export class DotQueueRunner {
       // again after resume. Only a send that was not confirmed ends here.
       const isSendUnconfirmed = queue.getTask(task.id)?.status == "sending";
 
-      if (isSendUnconfirmed == false) throw error;
+      if (isSendUnconfirmed == false) {
+        throw error;
+      }
 
       ending = { kind: "failed", error: sendNotConfirmedError };
     }
@@ -453,16 +493,22 @@ export class DotQueueRunner {
       const settings = queue.getSettings();
       const nextSendAt = settings.nextSendAt;
 
-      if (nextSendAt == null) return true;
+      if (nextSendAt == null) {
+        return true;
+      }
 
       const waitLeft = nextSendAt - this.tools.clock.now();
       const isPacingOver = waitLeft <= 0;
 
-      if (isPacingOver) return true;
+      if (isPacingOver) {
+        return true;
+      }
 
       const isStillQueued = queue.getTask(taskId)?.status == "queued";
 
-      if (isStillQueued == false || settings.isPaused) return false;
+      if (isStillQueued == false || settings.isPaused) {
+        return false;
+      }
 
       await this.tools.clock.pause(
         Math.min(waitLeft, PACING_CHECK_MILLISECONDS),
@@ -471,7 +517,9 @@ export class DotQueueRunner {
   }
 
   private async ensureSession(queue: DotQueue): Promise<DotSession> {
-    if (this.session != null) return this.session;
+    if (this.session != null) {
+      return this.session;
+    }
 
     this.session = await this.tools.openSession(queue.getSettings().address);
 
@@ -483,7 +531,9 @@ export class DotQueueRunner {
 
     this.session = null;
 
-    if (openSession != null) await closeDotSession(openSession);
+    if (openSession != null) {
+      await closeDotSession(openSession);
+    }
   }
 
   private createRunSettings(): DotRunSettings {
@@ -504,7 +554,9 @@ async function isFolderThere(folder: string): Promise<boolean> {
 function createStatusAnswer(queue: DotQueue, taskId: string): DotStatusAnswer {
   const task = queue.getTask(taskId);
 
-  if (task == null) return { kind: "missing" };
+  if (task == null) {
+    return { kind: "missing" };
+  }
 
   const settings = queue.getSettings();
 

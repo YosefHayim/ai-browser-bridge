@@ -35,19 +35,26 @@ function getDuckReplies(): string[] {
   const answerNodes = document.querySelectorAll(
     'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
   );
-  var reply = "";
+  let reply = "";
 
   for (const answerNode of answerNodes) {
     const parent = answerNode.parentElement;
 
-    if (parent != null && parent.closest(".space-y-4") != null) continue;
+    if (parent != null && parent.closest(".space-y-4") != null) {
+      continue;
+    }
 
     reply = window.bridgeReadAnswerWords(answerNode);
 
     const isReplyBlank = reply.length == 0;
 
-    if (isReplyBlank) continue;
-    if (reply == "Generating response") continue;
+    if (isReplyBlank) {
+      continue;
+    }
+
+    if (reply == "Generating response") {
+      continue;
+    }
 
     replies.push(reply);
   }

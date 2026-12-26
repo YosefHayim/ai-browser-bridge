@@ -11,7 +11,9 @@ export function rememberConversation(
 ): void {
   const conversationId = pickConversationIdFromUrl(conversationUrl);
 
-  if (conversationId == null) return;
+  if (conversationId == null) {
+    return;
+  }
 
   active.conversationId = conversationId;
 }
@@ -24,7 +26,9 @@ export function pickConversationIdFromUrl(
   const marker = "/c/";
   const markerIndex = conversationUrl.indexOf(marker);
 
-  if (markerIndex < 0) return undefined;
+  if (markerIndex < 0) {
+    return undefined;
+  }
 
   const start = markerIndex + marker.length;
   let end = start;
@@ -32,19 +36,25 @@ export function pickConversationIdFromUrl(
   while (end < conversationUrl.length) {
     const character = conversationUrl[end];
 
-    if (character == "/" || character == "?" || character == "#") break;
+    if (character == "/" || character == "?" || character == "#") {
+      break;
+    }
 
     end += 1;
   }
 
-  if (end == start) return undefined;
+  if (end == start) {
+    return undefined;
+  }
 
   // A tab address with a broken % escape names no conversation, so one odd tab
   // cannot stop a search across all open tabs.
   try {
     return decodeURIComponent(conversationUrl.slice(start, end));
   } catch (error) {
-    if (error instanceof URIError) return undefined;
+    if (error instanceof URIError) {
+      return undefined;
+    }
 
     throw error;
   }

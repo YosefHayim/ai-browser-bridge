@@ -5,11 +5,15 @@
 export function pickOwnField(fields: unknown, fieldName: string): unknown {
   const isObject = typeof fields == "object" && fields != null;
 
-  if (isObject == false) return undefined;
+  if (isObject == false) {
+    return undefined;
+  }
 
   const hasField = Object.hasOwn(fields, fieldName);
 
-  if (hasField == false) return undefined;
+  if (hasField == false) {
+    return undefined;
+  }
 
   return Reflect.get(fields, fieldName);
 }

@@ -23,7 +23,9 @@ class SteppedClock implements ReplyClock {
   }
 
   async pause(milliseconds: number, stopSignal?: AbortSignal): Promise<void> {
-    if (stopSignal != null) return new Promise<void>(function neverEnd() {});
+    if (stopSignal != null) {
+      return new Promise<void>(function neverEnd() {});
+    }
 
     this.pauses.push(milliseconds);
     this.currentTime += milliseconds;
@@ -41,7 +43,9 @@ function createStatusReader(
 
     readCount += 1;
 
-    if (nextStatus == null) throw new Error("No scripted reply status.");
+    if (nextStatus == null) {
+      throw new Error("No scripted reply status.");
+    }
 
     return nextStatus;
   };
@@ -247,9 +251,13 @@ describe("waitForReply when reads fail", () => {
 
       readCount += 1;
 
-      if (isAfterSecondRun) return Promise.resolve(done);
+      if (isAfterSecondRun) {
+        return Promise.resolve(done);
+      }
 
-      if (readStep == "busy") return Promise.resolve(busy);
+      if (readStep == "busy") {
+        return Promise.resolve(busy);
+      }
 
       return Promise.reject(new Error("Chrome hold closed before a reply."));
     }
@@ -274,8 +282,9 @@ describe("reportWaitEnding", () => {
     vi.restoreAllMocks();
     process.exitCode = undefined;
 
-    if (testFolder != null)
+    if (testFolder != null) {
       await rm(testFolder, { recursive: true, force: true });
+    }
   });
 
   test("still prints a done answer when --out cannot save it", async () => {

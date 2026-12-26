@@ -33,9 +33,17 @@ export async function listScheduledTasks(
   const tasks: ScheduledTask[] = [];
 
   for (const title of titles) {
-    if (typeof title != "string") continue;
-    if (title.length == 0) continue;
-    if (hasScheduledTitle(tasks, title)) continue;
+    if (typeof title != "string") {
+      continue;
+    }
+
+    if (title.length == 0) {
+      continue;
+    }
+
+    if (hasScheduledTitle(tasks, title)) {
+      continue;
+    }
 
     tasks.push({ title });
   }
@@ -77,7 +85,9 @@ function hasScheduledTitle(
   title: string,
 ): boolean {
   for (const task of tasks) {
-    if (task.title == title) return true;
+    if (task.title == title) {
+      return true;
+    }
   }
 
   return false;
@@ -89,19 +99,23 @@ function getScheduledTaskTitles(): string[] | "missing" {
   // A row title collapses the same way: "Morning\n  brief" becomes "Morning brief".
   const taskList = document.querySelector('main, [role="main"]');
 
-  if (taskList == null) return "missing";
+  if (taskList == null) {
+    return "missing";
+  }
 
   const taskLines = taskList.querySelectorAll('[role="row"], li, article');
   const titles: string[] = [];
-  var collapsedTitle = "";
-  var wasPreviousSpace = false;
-  var titleNode: Element | null = null;
-  var spacedTitle = "";
+  let collapsedTitle = "";
+  let wasPreviousSpace = false;
+  let titleNode: Element | null = null;
+  let spacedTitle = "";
 
   for (const taskLine of taskLines) {
     titleNode = taskLine.querySelector('[role="gridcell"], h2, h3, a');
 
-    if (titleNode == null) titleNode = taskLine;
+    if (titleNode == null) {
+      titleNode = taskLine;
+    }
 
     spacedTitle = titleNode.textContent ?? "";
     collapsedTitle = "";
@@ -115,14 +129,21 @@ function getScheduledTaskTitles(): string[] | "missing" {
         continue;
       }
 
-      if (wasPreviousSpace) collapsedTitle += " ";
+      if (wasPreviousSpace) {
+        collapsedTitle += " ";
+      }
 
       wasPreviousSpace = false;
       collapsedTitle += character;
     }
 
-    if (collapsedTitle.length == 0) continue;
-    if (titles.includes(collapsedTitle)) continue;
+    if (collapsedTitle.length == 0) {
+      continue;
+    }
+
+    if (titles.includes(collapsedTitle)) {
+      continue;
+    }
 
     titles.push(collapsedTitle);
   }

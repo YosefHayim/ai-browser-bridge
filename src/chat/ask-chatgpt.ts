@@ -98,7 +98,9 @@ export async function askChatGpt(
   const previousReplies = await askServices.provider.getReplies(page);
   let imagesBefore = 0;
 
-  if (target?.tools?.image) imagesBefore = await countLargeImages(page);
+  if (target?.tools?.image) {
+    imagesBefore = await countLargeImages(page);
+  }
 
   await askServices.provider.sendPrompt(page, askRequest.prompt);
 
@@ -109,10 +111,15 @@ export async function askChatGpt(
     passTurn();
   }
 
-  var timeoutMs = defaultReplyTimeoutMilliseconds;
+  let timeoutMs = defaultReplyTimeoutMilliseconds;
 
-  if (target?.tools?.image) timeoutMs = defaultImageReplyTimeoutMilliseconds;
-  if (askRequest.timeoutMs != null) timeoutMs = askRequest.timeoutMs;
+  if (target?.tools?.image) {
+    timeoutMs = defaultImageReplyTimeoutMilliseconds;
+  }
+
+  if (askRequest.timeoutMs != null) {
+    timeoutMs = askRequest.timeoutMs;
+  }
 
   let reply = "";
 
@@ -140,7 +147,9 @@ export async function askChatGpt(
   }
 
   // No later command reuses a separate tab, so it closes once its reply is read.
-  if (usesSeparateTab) await page.close();
+  if (usesSeparateTab) {
+    await page.close();
+  }
 
   return {
     provider: "chatgpt",
@@ -161,7 +170,9 @@ export async function waitForConversationId(page: ChromeTab): Promise<string> {
       conversationId != null &&
       conversationId.startsWith(unsavedConversationPrefix) == false;
 
-    if (hasSavedConversationId) return conversationId;
+    if (hasSavedConversationId) {
+      return conversationId;
+    }
 
     await setTimeout(500);
   }
@@ -181,7 +192,7 @@ export async function openReadyAskTab(
 ): Promise<ReadyAskTab> {
   const startNew = askRequest.startNew == true;
   const homeUrl = askServices.provider.homeUrl;
-  var page: ChromeTab;
+  let page: ChromeTab;
 
   // A new ask gets its own tab, so an open conversation is not where the prompt lands.
   if (usesSeparateTab) {
@@ -192,14 +203,16 @@ export async function openReadyAskTab(
     page = await askServices.browser.findOrOpenPage(homeUrl);
   }
 
-  var conversationId: string | undefined;
+  let conversationId: string | undefined;
 
   if (startNew == false && askRequest.conversationId != null) {
     conversationId = askRequest.conversationId;
 
     const idInUrl = pickConversationIdFromUrl(conversationId);
 
-    if (idInUrl != null) conversationId = idInUrl;
+    if (idInUrl != null) {
+      conversationId = idInUrl;
+    }
   }
 
   if (startNew == false && conversationId == null && target?.query != null) {
@@ -215,11 +228,15 @@ export async function openReadyAskTab(
   await askServices.provider.openConversation(page, conversationId, startNew);
   await chooseComposer(askServices.provider, page, target);
 
-  if (startNew) await requireBlankChat(askServices.provider, page);
+  if (startNew) {
+    await requireBlankChat(askServices.provider, page);
+  }
 
   const pageConversationId = pickConversationIdFromUrl(page.url());
 
-  if (pageConversationId != null) conversationId = pageConversationId;
+  if (pageConversationId != null) {
+    conversationId = pageConversationId;
+  }
 
   const hasOpenConversation = conversationId != null;
 
@@ -228,6 +245,7 @@ export async function openReadyAskTab(
 
     refuseRepeatedPrompt(askRequest.prompt, openTurns);
   }
+
   await chooseAskTools(page, target?.tools);
 
   const filePaths = target?.tools?.filePaths;
@@ -236,7 +254,9 @@ export async function openReadyAskTab(
     await attachAskFile(page, filePaths);
   }
 
-  if (startNew) await requireBlankChat(askServices.provider, page);
+  if (startNew) {
+    await requireBlankChat(askServices.provider, page);
+  }
 
   // Stop the reply already on the open page. --stop does not send a prompt by itself.
   if (target?.stop == true) {
@@ -245,7 +265,9 @@ export async function openReadyAskTab(
 
   const readyTab: ReadyAskTab = { page };
 
-  if (conversationId != null) readyTab.conversationId = conversationId;
+  if (conversationId != null) {
+    readyTab.conversationId = conversationId;
+  }
 
   return readyTab;
 }
@@ -259,9 +281,17 @@ export function createChatAsk(
 ): ChatAsk {
   const ask: ChatAsk = { prompt, startNew };
 
-  if (conversationId != null) ask.conversationId = conversationId;
-  if (timeoutMs != null) ask.timeoutMs = timeoutMs;
-  if (listener != null) ask.listener = listener;
+  if (conversationId != null) {
+    ask.conversationId = conversationId;
+  }
+
+  if (timeoutMs != null) {
+    ask.timeoutMs = timeoutMs;
+  }
+
+  if (listener != null) {
+    ask.listener = listener;
+  }
 
   return ask;
 }
@@ -281,7 +311,9 @@ async function requireBlankChat(
   const turns = await provider.getThread(page);
 
   for (const turn of turns) {
-    if (turn.speaker != "You") continue;
+    if (turn.speaker != "You") {
+      continue;
+    }
 
     throw new Error(
       "New chat stayed on an existing conversation. Nothing was sent.",
@@ -294,7 +326,9 @@ async function chooseComposer(
   page: ChromeTab,
   target: AskTarget | undefined,
 ): Promise<void> {
-  if (target == null) return;
+  if (target == null) {
+    return;
+  }
 
   if (target.model != null) {
     await provider.chooseModel(page, target.model);

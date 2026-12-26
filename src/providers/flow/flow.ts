@@ -84,10 +84,12 @@ interface FlowClipFile {
 function pickFlowName(address: string): string {
   const studioAddress = new URL(address);
   const pathNames = studioAddress.pathname.split("/");
-  var flowName = "";
+  let flowName = "";
 
   for (const pathName of pathNames) {
-    if (pathName.length == 0) continue;
+    if (pathName.length == 0) {
+      continue;
+    }
 
     flowName = pathName;
   }
@@ -95,7 +97,9 @@ function pickFlowName(address: string): string {
   if (flowName.length == 0) {
     const hostName = studioAddress.hostname.split(".")[0];
 
-    if (hostName != null && hostName.length > 0) flowName = hostName;
+    if (hostName != null && hostName.length > 0) {
+      flowName = hostName;
+    }
   }
 
   if (flowName.length == 0) {
@@ -118,17 +122,23 @@ function pickClipId(mediaUrl: string): string {
   const clipName = parsedMediaUrl.searchParams.get("name");
   const hasClipName = clipName != null && clipName.length > 0;
 
-  if (hasClipName) return clipName;
+  if (hasClipName) {
+    return clipName;
+  }
 
   // Library stills use this path. Example: "/asb/abc" -> "abc".
   const pathParts = parsedMediaUrl.pathname.split("/");
   const libraryIndex = pathParts.indexOf("asb");
 
-  if (libraryIndex < 0) return "";
+  if (libraryIndex < 0) {
+    return "";
+  }
 
   const libraryId = pathParts[libraryIndex + 1];
 
-  if (libraryId == null) return "";
+  if (libraryId == null) {
+    return "";
+  }
 
   return decodeURIComponent(libraryId);
 }
@@ -154,11 +164,15 @@ function pickProjectId(href: string): string {
   const pathParts = projectPath.split("/");
   const projectIndex = pathParts.indexOf("project");
 
-  if (projectIndex < 0) return "";
+  if (projectIndex < 0) {
+    return "";
+  }
 
   const projectId = pathParts[projectIndex + 1];
 
-  if (projectId == null) return "";
+  if (projectId == null) {
+    return "";
+  }
 
   return projectId;
 }
@@ -166,9 +180,11 @@ function pickProjectId(href: string): string {
 function pickUploadStem(imagePath: string): string {
   const fileName = basename(imagePath);
   const dot = fileName.lastIndexOf(".");
-  var stem = fileName;
+  let stem = fileName;
 
-  if (dot > 0) stem = fileName.slice(0, dot);
+  if (dot > 0) {
+    stem = fileName.slice(0, dot);
+  }
 
   return stem.slice(0, labelPrefixLength);
 }
@@ -196,11 +212,15 @@ async function pollClick(
   while (Date.now() - startedAt <= timeoutMilliseconds) {
     const clicked = await page.clickText(label);
 
-    if (clicked) return true;
+    if (clicked) {
+      return true;
+    }
 
     const timedOut = Date.now() - startedAt > timeoutMilliseconds;
 
-    if (timedOut) return false;
+    if (timedOut) {
+      return false;
+    }
 
     await setTimeout(intervalMilliseconds);
   }
@@ -219,11 +239,15 @@ async function pollClickFirst(
   while (Date.now() - startedAt <= timeoutMilliseconds) {
     const clicked = await page.clickFirst(selectors);
 
-    if (clicked) return true;
+    if (clicked) {
+      return true;
+    }
 
     const timedOut = Date.now() - startedAt > timeoutMilliseconds;
 
-    if (timedOut) return false;
+    if (timedOut) {
+      return false;
+    }
 
     await setTimeout(intervalMilliseconds);
   }
@@ -243,11 +267,15 @@ async function pollPageFlag(
   while (Date.now() - startedAt <= timeoutMilliseconds) {
     const flag = await page.evaluate(readFlag);
 
-    if (flag == wanted) return true;
+    if (flag == wanted) {
+      return true;
+    }
 
     const timedOut = Date.now() - startedAt > timeoutMilliseconds;
 
-    if (timedOut) return false;
+    if (timedOut) {
+      return false;
+    }
 
     await setTimeout(intervalMilliseconds);
   }
@@ -319,7 +347,9 @@ async function confirmFlowDialog(
 ): Promise<void> {
   const confirmLabel = await page.evaluate(getFlowConfirmLabel);
 
-  if (confirmLabel.length == 0) return;
+  if (confirmLabel.length == 0) {
+    return;
+  }
 
   await clickFlowControl(page, confirmLabel);
 }
@@ -347,19 +377,23 @@ async function closeFlowPicker(
   isFlowPickerOpen: () => boolean,
   pressEscape: () => boolean,
 ): Promise<void> {
-  var attempt = 0;
+  let attempt = 0;
 
   while (attempt < pickerAttempts) {
     const open = await page.evaluate(isFlowPickerOpen);
 
-    if (open != true) return;
+    if (open != true) {
+      return;
+    }
 
     await page.evaluate(pressEscape);
     await setTimeout(pickerCloseMilliseconds);
 
     const stillOpen = await page.evaluate(isFlowPickerOpen);
 
-    if (stillOpen != true) return;
+    if (stillOpen != true) {
+      return;
+    }
 
     await page.clickText("Go Back");
     await setTimeout(pickerCloseMilliseconds);
@@ -373,7 +407,9 @@ async function openFramesMode(
 ): Promise<void> {
   const framesReady = await page.evaluate(isFramesComposerShown);
 
-  if (framesReady == true) return;
+  if (framesReady == true) {
+    return;
+  }
 
   const switched = await page.clickText("Agent");
 
@@ -404,10 +440,12 @@ async function openStartPicker(
 ): Promise<void> {
   const alreadyOpen = await page.evaluate(isFlowPickerOpen);
 
-  if (alreadyOpen == true) return;
+  if (alreadyOpen == true) {
+    return;
+  }
 
-  var attempt = 0;
-  var openedSlot = false;
+  let attempt = 0;
+  let openedSlot = false;
 
   while (attempt < pickerAttempts) {
     openedSlot = await page.clickText("Start");
@@ -428,7 +466,9 @@ async function openStartPicker(
       pollIntervalMilliseconds,
     );
 
-    if (opened) return;
+    if (opened) {
+      return;
+    }
 
     await setTimeout(pickerRetryMilliseconds);
     attempt += 1;
@@ -453,9 +493,9 @@ async function attachStartImage(
   }
 
   const labelPrefix = pickUploadStem(startImagePath);
-  var round = 0;
-  var clickCount = 0;
-  var assigned = false;
+  let round = 0;
+  let clickCount = 0;
+  let assigned = false;
 
   while (round < assignRounds) {
     const chosen = await pollClick(
@@ -523,7 +563,9 @@ async function closeFlowModelPopover(page: ChromeTab): Promise<void> {
     );
     const isPopoverShown = menuCount > 0 || familyButtonCount > 0;
 
-    if (isPopoverShown == false) return;
+    if (isPopoverShown == false) {
+      return;
+    }
 
     await page.pressEscape();
     await setTimeout(layerCloseMilliseconds);
@@ -543,9 +585,17 @@ async function openFlowModelFamilyMenu(
       'button[aria-label="Select model family"]',
     ]);
 
-    if (opened) return true;
-    if (isLiveFlow == false) return false;
-    if (Date.now() >= deadline) return false;
+    if (opened) {
+      return true;
+    }
+
+    if (isLiveFlow == false) {
+      return false;
+    }
+
+    if (Date.now() >= deadline) {
+      return false;
+    }
 
     await setTimeout(250);
   }
@@ -565,22 +615,37 @@ async function listShownModelChoices(
     const choices = pickFlowModelLabels(labels);
     const hasChoices = choices.length > 0;
 
-    if (hasChoices) return choices;
-    if (isLiveFlow == false) return choices;
-    if (Date.now() >= deadline) return choices;
+    if (hasChoices) {
+      return choices;
+    }
+
+    if (isLiveFlow == false) {
+      return choices;
+    }
+
+    if (Date.now() >= deadline) {
+      return choices;
+    }
 
     await setTimeout(250);
   }
 }
 
 function pickFlowModelLabels(labels: unknown): string[] {
-  if (Array.isArray(labels) == false) return [];
+  if (Array.isArray(labels) == false) {
+    return [];
+  }
 
   const choices: string[] = [];
 
   for (const label of labels) {
-    if (typeof label != "string") continue;
-    if (isFlowModelLabel(label) == false) continue;
+    if (typeof label != "string") {
+      continue;
+    }
+
+    if (isFlowModelLabel(label) == false) {
+      continue;
+    }
 
     choices.push(label);
   }
@@ -591,15 +656,41 @@ function pickFlowModelLabels(labels: unknown): string[] {
 function isFlowModelLabel(label: string): boolean {
   const folded = label.toLowerCase();
 
-  if (folded.includes("veo")) return true;
-  if (folded.includes("imagen")) return true;
-  if (folded.includes("nano banana")) return true;
-  if (folded.includes("nanobanana")) return true;
-  if (folded.includes("fast")) return true;
-  if (folded.includes("quality")) return true;
-  if (folded.includes("standard")) return true;
-  if (folded.includes("720p")) return true;
-  if (folded.includes("1080p")) return true;
+  if (folded.includes("veo")) {
+    return true;
+  }
+
+  if (folded.includes("imagen")) {
+    return true;
+  }
+
+  if (folded.includes("nano banana")) {
+    return true;
+  }
+
+  if (folded.includes("nanobanana")) {
+    return true;
+  }
+
+  if (folded.includes("fast")) {
+    return true;
+  }
+
+  if (folded.includes("quality")) {
+    return true;
+  }
+
+  if (folded.includes("standard")) {
+    return true;
+  }
+
+  if (folded.includes("720p")) {
+    return true;
+  }
+
+  if (folded.includes("1080p")) {
+    return true;
+  }
 
   return false;
 }
@@ -611,11 +702,15 @@ function findFlowModelLabel(
   const foldedWanted = wanted.toLowerCase();
 
   for (const choice of choices) {
-    if (choice.toLowerCase() == foldedWanted) return choice;
+    if (choice.toLowerCase() == foldedWanted) {
+      return choice;
+    }
   }
 
   for (const choice of choices) {
-    if (choice.toLowerCase().includes(foldedWanted)) return choice;
+    if (choice.toLowerCase().includes(foldedWanted)) {
+      return choice;
+    }
   }
 
   return null;
@@ -628,10 +723,10 @@ async function waitForFreshClip(
   getGenerationStatus: () => FlowGeneration,
 ): Promise<FlowClip> {
   const startedAt = Date.now();
-  var failingSince = 0;
-  var candidateId = "";
-  var candidateSince = 0;
-  var isKnown = false;
+  let failingSince = 0;
+  let candidateId = "";
+  let candidateSince = 0;
+  let isKnown = false;
 
   while (Date.now() - startedAt <= generationTimeoutMilliseconds) {
     const mediaUrl = await page.evaluate(getTopClipUrl);
@@ -640,7 +735,9 @@ async function waitForFreshClip(
     isKnown = false;
 
     for (const knownId of knownIds) {
-      if (knownId == topId) isKnown = true;
+      if (knownId == topId) {
+        isKnown = true;
+      }
     }
 
     const isFresh = topId.length > 0 && isKnown == false;
@@ -667,7 +764,9 @@ async function waitForFreshClip(
       isPastSettle;
 
     if (isFailedAfterSettle) {
-      if (failingSince == 0) failingSince = Date.now();
+      if (failingSince == 0) {
+        failingSince = Date.now();
+      }
 
       const failedTooLong =
         Date.now() - failingSince > failureConfirmMilliseconds;
@@ -681,7 +780,9 @@ async function waitForFreshClip(
 
     const timedOut = Date.now() - startedAt > generationTimeoutMilliseconds;
 
-    if (timedOut) break;
+    if (timedOut) {
+      break;
+    }
 
     await setTimeout(generationPollMilliseconds);
   }
@@ -703,7 +804,9 @@ async function waitForProjectLinks(
   while (isLiveFlow && Date.now() < deadline) {
     const hasProjects = projectLinks != null && projectLinks.length > 0;
 
-    if (hasProjects) break;
+    if (hasProjects) {
+      break;
+    }
 
     await setTimeout(250);
     projectLinks = await page.evaluate(listProjectLinks);
@@ -716,15 +819,21 @@ async function openGridProject(
   page: ChromeTab,
   listProjectLinks: () => FlowProjectLink[] | null,
 ): Promise<boolean> {
-  if (page.url().includes("/project/")) return false;
+  if (page.url().includes("/project/")) {
+    return false;
+  }
 
   const projectLinks = await page.evaluate(listProjectLinks);
 
-  if (projectLinks == null || projectLinks.length == 0) return false;
+  if (projectLinks == null || projectLinks.length == 0) {
+    return false;
+  }
 
   const firstProject = projectLinks[0];
 
-  if (firstProject == null || firstProject.href.length == 0) return false;
+  if (firstProject == null || firstProject.href.length == 0) {
+    return false;
+  }
 
   const address = new URL(firstProject.href, page.url()).href;
 
@@ -763,7 +872,9 @@ function isFlowUploadReady(fileName: string): boolean {
   const addMenu = document.querySelector("flow-add-menu-popover-content");
   const isAddMenuMissing = addMenu == null;
 
-  if (isAddMenuMissing) return false;
+  if (isAddMenuMissing) {
+    return false;
+  }
 
   const addMenuWords = addMenu.textContent ?? "";
   const isFileListed = addMenuWords.includes(fileName);
@@ -969,7 +1080,9 @@ async function generateFromPromptBox(
     for (const knownUrl of knownUrls) {
       const knownId = pickClipId(knownUrl);
 
-      if (knownId.length == 0) continue;
+      if (knownId.length == 0) {
+        continue;
+      }
 
       knownIds.push(knownId);
     }
@@ -1005,8 +1118,8 @@ export class GoogleFlow {
 
   async listClips(page: ChromeTab): Promise<FlowClip[]> {
     const startedAddress = page.url();
-    var mediaUrls = await page.evaluate(this.listClipMediaUrls);
-    var openedGridProject = false;
+    let mediaUrls = await page.evaluate(this.listClipMediaUrls);
+    let openedGridProject = false;
 
     if (mediaUrls == null && page.url().includes("flow.google.com")) {
       const deadline = Date.now() + FLOW_LIBRARY_WAIT_MILLISECONDS;
@@ -1036,7 +1149,9 @@ export class GoogleFlow {
     }
 
     if (mediaUrls == null) {
-      if (openedGridProject) await page.goto(startedAddress);
+      if (openedGridProject) {
+        await page.goto(startedAddress);
+      }
 
       throw new Error("Flow clip list is missing.");
     }
@@ -1062,7 +1177,9 @@ export class GoogleFlow {
       mediaIndex += 1;
     }
 
-    if (openedGridProject) await page.goto(startedAddress);
+    if (openedGridProject) {
+      await page.goto(startedAddress);
+    }
 
     return clips;
   }
@@ -1074,7 +1191,9 @@ export class GoogleFlow {
     const isGridNeeded = isLiveFlow && isOnProject;
 
     // A project page shows only its own sidebar links; the project grid lives on Flow home.
-    if (isGridNeeded) await page.goto(this.homeUrl);
+    if (isGridNeeded) {
+      await page.goto(this.homeUrl);
+    }
 
     let projectLinks: FlowProjectLink[] | null = null;
 
@@ -1085,7 +1204,9 @@ export class GoogleFlow {
         isLiveFlow,
       );
     } finally {
-      if (isGridNeeded) await page.goto(startedAddress);
+      if (isGridNeeded) {
+        await page.goto(startedAddress);
+      }
     }
 
     if (projectLinks == null) {
@@ -1100,13 +1221,17 @@ export class GoogleFlow {
       const isDuplicate = seenIds.has(projectId);
       const isSkipped = projectId.length == 0 || isDuplicate;
 
-      if (isSkipped) continue;
+      if (isSkipped) {
+        continue;
+      }
 
       seenIds.add(projectId);
 
       let title = collapsePageWords(projectLink.title);
 
-      if (title.length == 0) title = projectId;
+      if (title.length == 0) {
+        title = projectId;
+      }
 
       projects.push({
         id: projectId,
@@ -1121,7 +1246,9 @@ export class GoogleFlow {
   async chooseModel(page: ChromeTab, modelName: string): Promise<string> {
     const wanted = modelName.trim();
 
-    if (wanted.length == 0) throw new Error("Pass the model name.");
+    if (wanted.length == 0) {
+      throw new Error("Pass the model name.");
+    }
 
     const modelButtons = [
       'button[aria-label="Settings trigger"]',
@@ -1130,8 +1257,8 @@ export class GoogleFlow {
       'button:has-text("Veo")',
     ];
     const startedAddress = page.url();
-    var opened = false;
-    var openedGridProject = false;
+    let opened = false;
+    let openedGridProject = false;
     const isLiveFlow = page.url().includes("flow.google.com");
 
     // The model control lives on a project page, not on the project grid.
@@ -1139,8 +1266,11 @@ export class GoogleFlow {
       openedGridProject = await openGridProject(page, this.listProjectLinks);
     }
 
-    const deadline =
-      Date.now() + (isLiveFlow ? FLOW_LIBRARY_WAIT_MILLISECONDS : 0);
+    let deadline = Date.now();
+
+    if (isLiveFlow) {
+      deadline += FLOW_LIBRARY_WAIT_MILLISECONDS;
+    }
 
     // A popover left open by an earlier choice already shows the family button;
     // clicking the trigger again would close it.
@@ -1149,7 +1279,9 @@ export class GoogleFlow {
     );
     const isPopoverOpen = familyButtonCount > 0;
 
-    if (isPopoverOpen) opened = true;
+    if (isPopoverOpen) {
+      opened = true;
+    }
 
     while (opened == false) {
       const isOnProject = page.url().includes("/project/");
@@ -1160,9 +1292,17 @@ export class GoogleFlow {
 
       opened = await page.clickFirst(modelButtons);
 
-      if (opened) break;
-      if (isLiveFlow == false) break;
-      if (Date.now() >= deadline) break;
+      if (opened) {
+        break;
+      }
+
+      if (isLiveFlow == false) {
+        break;
+      }
+
+      if (Date.now() >= deadline) {
+        break;
+      }
 
       await setTimeout(300);
     }
@@ -1185,6 +1325,7 @@ export class GoogleFlow {
         isLiveFlow,
       );
       const chosen = findFlowModelLabel(wanted, choices);
+
       if (chosen == null) {
         throw new Error(
           `Flow: no model matches "${wanted}". Available: ${choices.join(", ")}`,
@@ -1201,8 +1342,13 @@ export class GoogleFlow {
 
       return chosen;
     } finally {
-      if (opened) await closeFlowModelPopover(page);
-      if (openedGridProject) await page.goto(startedAddress);
+      if (opened) {
+        await closeFlowModelPopover(page);
+      }
+
+      if (openedGridProject) {
+        await page.goto(startedAddress);
+      }
     }
   }
 
@@ -1240,10 +1386,12 @@ export class GoogleFlow {
     const knownClips = await this.listClips(page);
     const knownIds: string[] = [];
 
-    for (const knownClip of knownClips) knownIds.push(knownClip.id);
+    for (const knownClip of knownClips) {
+      knownIds.push(knownClip.id);
+    }
 
-    var attached = false;
-    var attempt = 0;
+    let attached = false;
+    let attempt = 0;
 
     while (attempt < attachAttempts && attached == false) {
       try {
@@ -1297,13 +1445,15 @@ export class GoogleFlow {
     if (clipId != null && clipId.length > 0) {
       clipIds.push(clipId);
     } else {
-      for (const clip of clips) clipIds.push(clip.id);
+      for (const clip of clips) {
+        clipIds.push(clip.id);
+      }
     }
 
     const savedPaths: string[] = [];
     const failures: string[] = [];
-    var status = 0;
-    var fileBase64 = "";
+    let status = 0;
+    let fileBase64 = "";
 
     for (const downloadingId of clipIds) {
       const clipUrl = createClipUrl(downloadingId);
@@ -1343,7 +1493,9 @@ export class GoogleFlow {
     if (failures.length == 1) {
       const onlyFailure = failures[0];
 
-      if (onlyFailure != null) throw new Error(onlyFailure);
+      if (onlyFailure != null) {
+        throw new Error(onlyFailure);
+      }
     }
 
     if (failures.length > 1) {
@@ -1404,8 +1556,8 @@ export class GoogleFlow {
 
   async listIngredients(page: ChromeTab): Promise<FlowIngredient[]> {
     const startedAddress = page.url();
-    var mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
-    var openedGridProject = false;
+    let mediaUrls = await page.evaluate(this.listIngredientMediaUrls);
+    let openedGridProject = false;
 
     if (mediaUrls == null && page.url().includes("flow.google.com")) {
       const deadline = Date.now() + FLOW_LIBRARY_WAIT_MILLISECONDS;
@@ -1435,7 +1587,9 @@ export class GoogleFlow {
     }
 
     if (mediaUrls == null) {
-      if (openedGridProject) await page.goto(startedAddress);
+      if (openedGridProject) {
+        await page.goto(startedAddress);
+      }
 
       throw new Error("Flow ingredient list is missing.");
     }
@@ -1461,7 +1615,9 @@ export class GoogleFlow {
       mediaIndex += 1;
     }
 
-    if (openedGridProject) await page.goto(startedAddress);
+    if (openedGridProject) {
+      await page.goto(startedAddress);
+    }
 
     return ingredients;
   }
@@ -1481,14 +1637,16 @@ export class GoogleFlow {
   }
 
   async clearIngredients(page: ChromeTab): Promise<number> {
-    var removed = 0;
-    var guard = 0;
+    let removed = 0;
+    let guard = 0;
 
     while (guard < clearIngredientLimit) {
       const ingredients = await this.listIngredients(page);
       const firstIngredient = ingredients[0];
 
-      if (firstIngredient == null) break;
+      if (firstIngredient == null) {
+        break;
+      }
 
       await this.removeIngredient(page, firstIngredient.id);
       removed += 1;
@@ -1505,7 +1663,7 @@ export class GoogleFlow {
     const editor = document.querySelector('[data-slate-editor="true"]');
     const videos = document.querySelectorAll("video");
     const mediaUrls: string[] = [];
-    var videoUrl = "";
+    let videoUrl = "";
 
     // The media library shows clips as images, not only as video tags.
     for (const image of document.querySelectorAll("img")) {
@@ -1514,16 +1672,22 @@ export class GoogleFlow {
       const isLibraryClip = videoUrl.includes("/asb/");
       const isRedirectClip = videoUrl.includes("getMediaUrlRedirect");
 
-      if (isLibraryClip == false && isRedirectClip == false) continue;
+      if (isLibraryClip == false && isRedirectClip == false) {
+        continue;
+      }
 
       mediaUrls.push(videoUrl);
     }
 
-    if (mediaUrls.length > 0) return mediaUrls;
+    if (mediaUrls.length > 0) {
+      return mediaUrls;
+    }
 
     const isStudioMissing = editor == null && videos.length == 0;
 
-    if (isStudioMissing) return null;
+    if (isStudioMissing) {
+      return null;
+    }
 
     for (const video of videos) {
       videoUrl = video.getAttribute("src") ?? "";
@@ -1531,7 +1695,9 @@ export class GoogleFlow {
       if (videoUrl.length == 0) {
         const mediaFile = video.querySelector("source");
 
-        if (mediaFile != null) videoUrl = mediaFile.getAttribute("src") ?? "";
+        if (mediaFile != null) {
+          videoUrl = mediaFile.getAttribute("src") ?? "";
+        }
       }
 
       mediaUrls.push(videoUrl);
@@ -1553,7 +1719,9 @@ export class GoogleFlow {
     const isStudioMissing =
       links.length == 0 && editor == null && onFlow == false;
 
-    if (isStudioMissing) return null;
+    if (isStudioMissing) {
+      return null;
+    }
 
     const projectLinks: FlowProjectLink[] = [];
 
@@ -1564,7 +1732,9 @@ export class GoogleFlow {
       const isOtherSite =
         link instanceof HTMLAnchorElement && link.hostname != location.hostname;
 
-      if (isSidebarLink || isOtherSite) continue;
+      if (isSidebarLink || isOtherSite) {
+        continue;
+      }
 
       // A project card keeps its name beside the link, not inside it.
       const card = link.closest("flow-project-card");
@@ -1572,7 +1742,9 @@ export class GoogleFlow {
       const href = link.getAttribute("href") ?? "";
       let title = link.textContent ?? "";
 
-      if (cardTitle != null) title = cardTitle;
+      if (cardTitle != null) {
+        title = cardTitle;
+      }
 
       projectLinks.push({ href, title });
     }
@@ -1594,7 +1766,9 @@ export class GoogleFlow {
       for (const promptImage of promptImages) {
         const promptUrl = promptImage.getAttribute("src") ?? "";
 
-        if (promptUrl.length == 0) continue;
+        if (promptUrl.length == 0) {
+          continue;
+        }
 
         promptUrls.push(promptUrl);
       }
@@ -1602,12 +1776,14 @@ export class GoogleFlow {
       return promptUrls;
     }
 
-    var root = document.querySelector('[data-slate-editor="true"]');
+    let root = document.querySelector('[data-slate-editor="true"]');
 
-    if (root == null) return null;
+    if (root == null) {
+      return null;
+    }
 
-    var climbed = 0;
-    var parent = root.parentElement;
+    let climbed = 0;
+    let parent = root.parentElement;
 
     // Six parents up from the Slate editor is the ingredient strip.
     while (climbed < 6 && parent != null) {
@@ -1618,8 +1794,8 @@ export class GoogleFlow {
 
     const images = root.querySelectorAll("img");
     const mediaUrls: string[] = [];
-    var alt = "";
-    var imageUrl = "";
+    let alt = "";
+    let imageUrl = "";
 
     for (const image of images) {
       alt = image.getAttribute("alt") ?? "";
@@ -1642,11 +1818,11 @@ export class GoogleFlow {
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const wanted = menuMark.label.toLowerCase();
     const hasClipId = menuMark.clipId.length > 0;
-    var root: ParentNode = document;
-    var tile: Element | null = null;
-    var videoUrl = "";
-    var climbed = 0;
-    var buttonLabel = "";
+    let root: ParentNode = document;
+    let tile: Element | null = null;
+    let videoUrl = "";
+    let climbed = 0;
+    let buttonLabel = "";
 
     if (hasClipId) {
       const videos = document.querySelectorAll("video");
@@ -1654,13 +1830,17 @@ export class GoogleFlow {
       for (const video of videos) {
         videoUrl = video.getAttribute("src") ?? "";
 
-        if (videoUrl.includes(menuMark.clipId) == false) continue;
+        if (videoUrl.includes(menuMark.clipId) == false) {
+          continue;
+        }
 
         tile = video;
         break;
       }
 
-      if (tile == null) return false;
+      if (tile == null) {
+        return false;
+      }
 
       climbed = 0;
 
@@ -1686,9 +1866,13 @@ export class GoogleFlow {
     for (const button of buttons) {
       buttonLabel = button.getAttribute("aria-label") ?? "";
 
-      if (buttonLabel.length == 0) buttonLabel = button.textContent ?? "";
+      if (buttonLabel.length == 0) {
+        buttonLabel = button.textContent ?? "";
+      }
 
-      if (buttonLabel.toLowerCase().includes(wanted) == false) continue;
+      if (buttonLabel.toLowerCase().includes(wanted) == false) {
+        continue;
+      }
 
       if (hasClipId) {
         button.setAttribute("data-bridge-kebab", "1");
@@ -1707,12 +1891,14 @@ export class GoogleFlow {
   ): boolean {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
-    var root = document.querySelector('[data-slate-editor="true"]');
+    let root = document.querySelector('[data-slate-editor="true"]');
 
-    if (root == null) return false;
+    if (root == null) {
+      return false;
+    }
 
-    var climbed = 0;
-    var parent = root.parentElement;
+    let climbed = 0;
+    let parent = root.parentElement;
 
     // Six parents up from the Slate editor is the ingredient strip.
     while (climbed < 6 && parent != null) {
@@ -1722,25 +1908,32 @@ export class GoogleFlow {
     }
 
     const images = root.querySelectorAll("img");
-    var image: Element | null = null;
-    var alt = "";
-    var imageUrl = "";
+    let image: Element | null = null;
+    let alt = "";
+    let imageUrl = "";
 
     for (const candidate of images) {
       alt = candidate.getAttribute("alt") ?? "";
       imageUrl = candidate.getAttribute("src") ?? "";
 
-      if (alt.toLowerCase().includes("in your collection") == false) continue;
-      if (imageUrl.includes(ingredientId) == false) continue;
+      if (alt.toLowerCase().includes("in your collection") == false) {
+        continue;
+      }
+
+      if (imageUrl.includes(ingredientId) == false) {
+        continue;
+      }
 
       image = candidate;
       break;
     }
 
-    if (image == null) return false;
+    if (image == null) {
+      return false;
+    }
 
-    var tile: Element | null = image;
-    var tileClimbed = 0;
+    let tile: Element | null = image;
+    let tileClimbed = 0;
 
     while (tileClimbed < 4 && tile.parentElement != null) {
       tile = tile.parentElement;
@@ -1754,12 +1947,14 @@ export class GoogleFlow {
     }
 
     const buttons = tile.querySelectorAll('button, [role="button"]');
-    var buttonLabel = "";
+    let buttonLabel = "";
 
     for (const button of buttons) {
       buttonLabel = button.textContent ?? "";
 
-      if (buttonLabel.toLowerCase().includes("cancel") == false) continue;
+      if (buttonLabel.toLowerCase().includes("cancel") == false) {
+        continue;
+      }
 
       button.setAttribute("data-bridge-ingredient-remove", "1");
 
@@ -1776,8 +1971,8 @@ export class GoogleFlow {
     const nodes = document.querySelectorAll(
       '[role="menuitem"], [role="option"]',
     );
-    var shownLabel = "";
-    var wasPreviousSpace = false;
+    let shownLabel = "";
+    let wasPreviousSpace = false;
 
     for (const node of nodes) {
       const spacedLabel = node.textContent ?? "";
@@ -1793,13 +1988,17 @@ export class GoogleFlow {
           continue;
         }
 
-        if (wasPreviousSpace) shownLabel += " ";
+        if (wasPreviousSpace) {
+          shownLabel += " ";
+        }
 
         wasPreviousSpace = false;
         shownLabel += character;
       }
 
-      if (shownLabel.length == 0) continue;
+      if (shownLabel.length == 0) {
+        continue;
+      }
 
       labels.push(shownLabel);
     }
@@ -1814,7 +2013,9 @@ export class GoogleFlow {
       '[role="alertdialog"], [role="dialog"]',
     );
 
-    if (dialog == null) return "";
+    if (dialog == null) {
+      return "";
+    }
 
     const confirmNames = [
       "Move to trash",
@@ -1825,13 +2026,15 @@ export class GoogleFlow {
       "Done",
     ];
     const buttons = dialog.querySelectorAll("button");
-    var buttonLabel = "";
+    let buttonLabel = "";
 
     for (const button of buttons) {
       buttonLabel = (button.textContent ?? "").trim();
 
       for (const confirmName of confirmNames) {
-        if (buttonLabel.endsWith(confirmName) == false) continue;
+        if (buttonLabel.endsWith(confirmName) == false) {
+          continue;
+        }
 
         return confirmName;
       }
@@ -1854,20 +2057,24 @@ export class GoogleFlow {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const nodes = document.querySelectorAll("div,button,span");
-    var ownWords = "";
+    let ownWords = "";
 
     for (const node of nodes) {
       ownWords = "";
 
       for (const child of node.childNodes) {
-        if (child.nodeType != Node.TEXT_NODE) continue;
+        if (child.nodeType != Node.TEXT_NODE) {
+          continue;
+        }
 
         ownWords += child.textContent ?? "";
       }
 
       ownWords = ownWords.trim();
 
-      if (ownWords == "End" || ownWords == "Start") return true;
+      if (ownWords == "End" || ownWords == "Start") {
+        return true;
+      }
     }
 
     return false;
@@ -1876,11 +2083,13 @@ export class GoogleFlow {
   readonly isFlowPickerOpen = function isFlowPickerOpen(): boolean {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
-    var pageCopy = "";
+    let pageCopy = "";
 
     // Only the words on screen show that the asset picker is open.
-    // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as the picker
-    if (document.body != null) pageCopy = document.body.innerText;
+    if (document.body != null) {
+      // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as the picker
+      pageCopy = document.body.innerText;
+    }
 
     // Visible copy that the asset picker is open. Example: "Upload media".
     return pageCopy.toLowerCase().includes("upload media");
@@ -1890,10 +2099,10 @@ export class GoogleFlow {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const images = document.querySelectorAll("img");
-    var imageUrl = "";
-    var width = 0;
-    var height = 0;
-    var top = 0;
+    let imageUrl = "";
+    let width = 0;
+    let height = 0;
+    let top = 0;
 
     for (const image of images) {
       const rect = image.getBoundingClientRect();
@@ -1903,10 +2112,21 @@ export class GoogleFlow {
       height = rect.height;
       top = rect.top;
 
-      if (imageUrl.includes("media.getMediaUrlRedirect") == false) continue;
-      if (width < 20 || width > 96) continue;
-      if (height > 96) continue;
-      if (top <= window.innerHeight * 0.4) continue;
+      if (imageUrl.includes("media.getMediaUrlRedirect") == false) {
+        continue;
+      }
+
+      if (width < 20 || width > 96) {
+        continue;
+      }
+
+      if (height > 96) {
+        continue;
+      }
+
+      if (top <= window.innerHeight * 0.4) {
+        continue;
+      }
 
       return true;
     }
@@ -1918,28 +2138,32 @@ export class GoogleFlow {
     // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
     // Keep every helper inline so no nested named function is rewritten during bundling.
     const videos = document.querySelectorAll("video");
-    var bestUrl = "";
-    var bestTop = 0;
-    var bestLeft = 0;
-    var found = false;
-    var videoUrl = "";
-    var top = 0;
-    var left = 0;
-    var width = 0;
+    let bestUrl = "";
+    let bestTop = 0;
+    let bestLeft = 0;
+    let found = false;
+    let videoUrl = "";
+    let top = 0;
+    let left = 0;
+    let width = 0;
 
     for (const video of videos) {
       const rect = video.getBoundingClientRect();
 
       width = rect.width;
 
-      if (width <= 100) continue;
+      if (width <= 100) {
+        continue;
+      }
 
       videoUrl = video.getAttribute("src") ?? "";
 
       if (videoUrl.length == 0) {
         const mediaFile = video.querySelector("source");
 
-        if (mediaFile != null) videoUrl = mediaFile.getAttribute("src") ?? "";
+        if (mediaFile != null) {
+          videoUrl = mediaFile.getAttribute("src") ?? "";
+        }
       }
 
       top = rect.top;
@@ -1948,7 +2172,9 @@ export class GoogleFlow {
       const isHigher = found == false || top < bestTop;
       const isFurtherLeft = top == bestTop && left < bestLeft;
 
-      if (isHigher == false && isFurtherLeft == false) continue;
+      if (isHigher == false && isFurtherLeft == false) {
+        continue;
+      }
 
       found = true;
       bestTop = top;
@@ -1956,18 +2182,24 @@ export class GoogleFlow {
       bestUrl = videoUrl;
     }
 
-    if (bestUrl.length > 0) return bestUrl;
+    if (bestUrl.length > 0) {
+      return bestUrl;
+    }
 
     for (const image of document.querySelectorAll("img")) {
       const rect = image.getBoundingClientRect();
 
       width = rect.width;
 
-      if (width <= 100) continue;
+      if (width <= 100) {
+        continue;
+      }
 
       videoUrl = image.getAttribute("src") ?? "";
 
-      if (videoUrl.includes("/asb/") == false) continue;
+      if (videoUrl.includes("/asb/") == false) {
+        continue;
+      }
 
       top = rect.top;
       left = rect.left;
@@ -1975,7 +2207,9 @@ export class GoogleFlow {
       const imageIsHigher = found == false || top < bestTop;
       const imageIsFurtherLeft = top == bestTop && left < bestLeft;
 
-      if (imageIsHigher == false && imageIsFurtherLeft == false) continue;
+      if (imageIsHigher == false && imageIsFurtherLeft == false) {
+        continue;
+      }
 
       found = true;
       bestTop = top;
@@ -1990,16 +2224,18 @@ export class GoogleFlow {
     function getGenerationStatus(): FlowGeneration {
       // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
       // Keep every helper inline so no nested named function is rewritten during bundling.
-      var pageCopy = "";
+      let pageCopy = "";
 
       // Only the words on screen show that a render is busy or failed.
-      // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as progress
-      if (document.body != null) pageCopy = document.body.innerText;
+      if (document.body != null) {
+        // biome-ignore lint/performance/useDomNodeTextContent: hidden nodes must not count as progress
+        pageCopy = document.body.innerText;
+      }
 
       // A progress percent on the page: one or two digits before "%", as a word of its own.
       // Example: "Rendering 12%" -> "12%". "123%" does not count.
-      var percent = "";
-      var percentSign = pageCopy.indexOf("%");
+      let percent = "";
+      let percentSign = pageCopy.indexOf("%");
 
       while (percentSign >= 0 && percent.length == 0) {
         let digitStart = percentSign;
@@ -2008,7 +2244,9 @@ export class GoogleFlow {
           const digit = pageCopy[digitStart - 1] ?? "";
           const isDigit = digit >= "0" && digit <= "9";
 
-          if (isDigit == false) break;
+          if (isDigit == false) {
+            break;
+          }
 
           digitStart -= 1;
         }
@@ -2023,7 +2261,9 @@ export class GoogleFlow {
         const isPercent =
           digitCount >= 1 && digitCount <= 2 && isWordBefore == false;
 
-        if (isPercent) percent = pageCopy.slice(digitStart, percentSign + 1);
+        if (isPercent) {
+          percent = pageCopy.slice(digitStart, percentSign + 1);
+        }
 
         percentSign = pageCopy.indexOf("%", percentSign + 1);
       }
@@ -2036,10 +2276,12 @@ export class GoogleFlow {
         "dreaming",
         "in progress",
       ];
-      var generating = percent.length > 0;
+      let generating = percent.length > 0;
 
       for (const phrase of busyPhrases) {
-        if (lowerCopy.includes(phrase)) generating = true;
+        if (lowerCopy.includes(phrase)) {
+          generating = true;
+        }
       }
 
       // A real failure banner, not a lone Failed label. Example: "generation failed".
@@ -2052,10 +2294,12 @@ export class GoogleFlow {
         "something went wrong",
         "an error occurred",
       ];
-      var failed = false;
+      let failed = false;
 
       for (const phrase of failurePhrases) {
-        if (lowerCopy.includes(phrase)) failed = true;
+        if (lowerCopy.includes(phrase)) {
+          failed = true;
+        }
       }
 
       return {
@@ -2073,11 +2317,13 @@ export class GoogleFlow {
     const clipReply = await fetch(clipUrl);
     const status = clipReply.status;
 
-    if (clipReply.ok == false) return { status, fileBase64: "" };
+    if (clipReply.ok == false) {
+      return { status, fileBase64: "" };
+    }
 
     const clipBuffer = await clipReply.arrayBuffer();
     const clipBytes = new Uint8Array(clipBuffer);
-    var binary = "";
+    let binary = "";
 
     for (const byte of clipBytes) {
       binary += String.fromCharCode(byte);

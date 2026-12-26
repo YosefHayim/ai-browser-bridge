@@ -12,7 +12,9 @@ describe("GrokProvider", () => {
   test("treats a sign-in link as signed out", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("/sign-in")) return 1;
+        if (selector.includes("/sign-in")) {
+          return 1;
+        }
 
         return 0;
       },
@@ -25,7 +27,9 @@ describe("GrokProvider", () => {
   test("treats the composer as signed in", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("Message Grok")) return 1;
+        if (selector.includes("Message Grok")) {
+          return 1;
+        }
 
         return 0;
       },

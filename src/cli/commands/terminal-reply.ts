@@ -16,19 +16,27 @@ export class TerminalReplyPrinter extends ReplyListener {
     this.terminalStream = process.stdout;
     this.waitingDots = waitingDots;
 
-    if (terminalStream != null) this.terminalStream = terminalStream;
+    if (terminalStream != null) {
+      this.terminalStream = terminalStream;
+    }
   }
 
   override async receive(reply: string): Promise<void> {
-    if (this.waitingDots != null) this.waitingDots.stop();
+    if (this.waitingDots != null) {
+      this.waitingDots.stop();
+    }
 
     const delta = getReplyDelta(this.shownReply, reply);
     const isReplacement = reply.startsWith(this.shownReply) == false;
     const isFirstReplyChunk = this.shownReply.length == 0;
 
-    if (isFirstReplyChunk) this.terminalStream.write("\n");
-    if (isReplacement && isFirstReplyChunk == false)
+    if (isFirstReplyChunk) {
       this.terminalStream.write("\n");
+    }
+
+    if (isReplacement && isFirstReplyChunk == false) {
+      this.terminalStream.write("\n");
+    }
 
     this.terminalStream.write(removeTerminalControls(delta));
     this.shownReply = reply;

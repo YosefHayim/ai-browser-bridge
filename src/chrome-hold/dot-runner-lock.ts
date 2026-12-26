@@ -44,12 +44,16 @@ export async function takeDotRunnerLock(
   for (let attempt = 0; attempt < attemptCount; attempt += 1) {
     const hasCreatedLock = await createLockFile(lockPath);
 
-    if (hasCreatedLock) return createLock(lockPath);
+    if (hasCreatedLock) {
+      return createLock(lockPath);
+    }
 
     const holder = await getHolder(lockPath);
 
     // The lock was let go between the two steps. Try to make it again.
-    if (holder == null) continue;
+    if (holder == null) {
+      continue;
+    }
 
     const isHolderAlive =
       holder.processId != null && isProcessAlive(holder.processId);
@@ -61,7 +65,9 @@ export async function takeDotRunnerLock(
       isLockFromBeforeBoot ||
       (isHolderAlive == false && isLockJustMade == false);
 
-    if (isLockStale == false) return null;
+    if (isLockStale == false) {
+      return null;
+    }
 
     // Two holds can both see the same stale lock. The slower one must not
     // delete the lock the faster one just made, so the lock is read again and
@@ -74,7 +80,9 @@ export async function takeDotRunnerLock(
       holderNow.processId == holder.processId &&
       holderNow.modifiedAt == holder.modifiedAt;
 
-    if (isSameLock == false) continue;
+    if (isSameLock == false) {
+      continue;
+    }
 
     await rm(lockPath, { force: true });
   }
@@ -97,7 +105,9 @@ async function createLockFile(lockPath: string): Promise<boolean> {
     const isLockTaken =
       error instanceof Error && "code" in error && error.code == "EEXIST";
 
-    if (isLockTaken) return false;
+    if (isLockTaken) {
+      return false;
+    }
 
     throw error;
   }
@@ -120,7 +130,9 @@ async function getHolder(lockPath: string): Promise<LockHolder | null> {
 
   let holderProcessId: number | null = null;
 
-  if (isProcessId) holderProcessId = processId;
+  if (isProcessId) {
+    holderProcessId = processId;
+  }
 
   return {
     processId: holderProcessId,
@@ -135,7 +147,9 @@ function createLock(lockPath: string): DotRunnerLock {
       const holder = await getHolder(lockPath);
       const isOurLock = holder?.processId == process.pid;
 
-      if (isOurLock) await rm(lockPath, { force: true });
+      if (isOurLock) {
+        await rm(lockPath, { force: true });
+      }
     },
   };
 }

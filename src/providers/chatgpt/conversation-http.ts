@@ -24,7 +24,9 @@ export function requireConversationHttp(
 ): void {
   const isMissing = conversationHttp.status == 404;
 
-  if (isMissing) throw new Error(`No conversation ${conversationId}.`);
+  if (isMissing) {
+    throw new Error(`No conversation ${conversationId}.`);
+  }
 
   const httpKind = pickHttpKind(conversationHttp.status);
 

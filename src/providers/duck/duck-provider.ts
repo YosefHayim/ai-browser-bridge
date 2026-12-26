@@ -61,7 +61,9 @@ export class DuckProvider implements ChatSite {
 
       const hasComposer = composerCount > 0;
 
-      if (hasComposer) return true;
+      if (hasComposer) {
+        return true;
+      }
 
       await setTimeout(settleDelayMilliseconds);
     }

@@ -37,7 +37,9 @@ export async function runProjects(
   const settings = await getSettings(flags);
   const isFilingChats = action.name == "file" && action.dryRun == false;
 
-  if (isFilingChats) process.once("SIGINT", pauseFiling);
+  if (isFilingChats) {
+    process.once("SIGINT", pauseFiling);
+  }
 
   const holdAnswer = await callThroughChromeHold({
     kind: "projects",
@@ -68,7 +70,9 @@ function pauseFiling(): void {
 export function pickScrollCount(scrollFlag: string | undefined): number {
   const isScrollFlagBlank = scrollFlag == null || scrollFlag.length == 0;
 
-  if (isScrollFlagBlank) return DEFAULT_CHAT_SCROLLS;
+  if (isScrollFlagBlank) {
+    return DEFAULT_CHAT_SCROLLS;
+  }
 
   const scrolls = Number(scrollFlag);
   const isWholeNumber = Number.isInteger(scrolls) && scrolls > 0;
@@ -98,7 +102,9 @@ export function pickProjectCommand(
   if (verb == "create") {
     const project = positionals.slice(1).join(" ").trim();
 
-    if (project.length == 0) throw new Error("Pass the project name.");
+    if (project.length == 0) {
+      throw new Error("Pass the project name.");
+    }
 
     return { name: "create", project, dryRun: false };
   }
@@ -122,7 +128,9 @@ export function pickProjectCommand(
     const title = positionals.slice(1).join(" ").trim();
     const action: ProjectAction = { name: "file", dryRun, scrolls };
 
-    if (title.length > 0) action.title = title;
+    if (title.length > 0) {
+      action.title = title;
+    }
 
     return action;
   }
@@ -157,7 +165,9 @@ function pickProjectReport(heldReport: unknown): ProjectReport {
   };
   const notice = Reflect.get(heldReport, "notice");
 
-  if (typeof notice == "string") projectReport.notice = notice;
+  if (typeof notice == "string") {
+    projectReport.notice = notice;
+  }
 
   return projectReport;
 }

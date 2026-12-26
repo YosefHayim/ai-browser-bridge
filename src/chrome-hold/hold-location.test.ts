@@ -49,6 +49,7 @@ describe("getChromeHoldLocation", () => {
     for (const holdLocation of holdLocations) {
       expect(holdLocation.socketPath).toBe(firstPath);
     }
+
     expect(bridgeFiles).toEqual(["hold-key"]);
   });
 

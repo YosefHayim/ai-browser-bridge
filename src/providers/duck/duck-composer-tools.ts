@@ -18,8 +18,13 @@ export async function chooseDuckTools(
   const isSearchOn = tools.search;
   const isImageOn = tools.image;
 
-  if (isSearchOn) await chooseDuckTool(page, "Web Search");
-  if (isImageOn) await chooseDuckTool(page, "Create Image");
+  if (isSearchOn) {
+    await chooseDuckTool(page, "Web Search");
+  }
+
+  if (isImageOn) {
+    await chooseDuckTool(page, "Create Image");
+  }
 }
 
 async function chooseDuckTool(
@@ -28,11 +33,15 @@ async function chooseDuckTool(
 ): Promise<void> {
   const already = await page.evaluate(getDuckToolChip, toolName);
 
-  if (already == "on") return;
+  if (already == "on") {
+    return;
+  }
 
   const opened = await page.clickFirst([toolsButton]);
 
-  if (opened == false) throw new Error("Could not open Duck.ai tools.");
+  if (opened == false) {
+    throw new Error("Could not open Duck.ai tools.");
+  }
 
   await setTimeout(300);
 
@@ -47,7 +56,9 @@ async function chooseDuckTool(
   while (Date.now() < deadline) {
     const duckToolChip = await page.evaluate(getDuckToolChip, toolName);
 
-    if (duckToolChip == "on") return;
+    if (duckToolChip == "on") {
+      return;
+    }
 
     await setTimeout(200);
   }
@@ -59,12 +70,17 @@ function getDuckToolChip(toolName: string): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const toolButtons = document.querySelectorAll("button");
-  var buttonName = "";
-  var wasPreviousSpace = false;
+  let buttonName = "";
+  let wasPreviousSpace = false;
 
   for (const toolButton of toolButtons) {
-    if (toolButton.getAttribute("role") == "menuitemradio") continue;
-    if (toolButton.closest("[role='menu']") != null) continue;
+    if (toolButton.getAttribute("role") == "menuitemradio") {
+      continue;
+    }
+
+    if (toolButton.closest("[role='menu']") != null) {
+      continue;
+    }
 
     const spacedButtonName = toolButton.textContent ?? "";
 
@@ -79,13 +95,17 @@ function getDuckToolChip(toolName: string): string {
         continue;
       }
 
-      if (wasPreviousSpace) buttonName += " ";
+      if (wasPreviousSpace) {
+        buttonName += " ";
+      }
 
       wasPreviousSpace = false;
       buttonName += character;
     }
 
-    if (buttonName == toolName) return "on";
+    if (buttonName == toolName) {
+      return "on";
+    }
   }
 
   return "missing";
@@ -95,8 +115,8 @@ function clickDuckTool(toolName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const menuChoices = document.querySelectorAll("[role='menuitemradio']");
-  var buttonName = "";
-  var wasPreviousSpace = false;
+  let buttonName = "";
+  let wasPreviousSpace = false;
 
   for (const menuChoice of menuChoices) {
     const spacedButtonName = menuChoice.textContent ?? "";
@@ -112,15 +132,25 @@ function clickDuckTool(toolName: string): boolean {
         continue;
       }
 
-      if (wasPreviousSpace) buttonName += " ";
+      if (wasPreviousSpace) {
+        buttonName += " ";
+      }
 
       wasPreviousSpace = false;
       buttonName += character;
     }
 
-    if (buttonName.startsWith(toolName) == false) continue;
-    if (menuChoice instanceof HTMLElement == false) continue;
-    if (menuChoice.getAttribute("aria-checked") == "true") return true;
+    if (buttonName.startsWith(toolName) == false) {
+      continue;
+    }
+
+    if (menuChoice instanceof HTMLElement == false) {
+      continue;
+    }
+
+    if (menuChoice.getAttribute("aria-checked") == "true") {
+      return true;
+    }
 
     menuChoice.click();
 

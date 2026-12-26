@@ -15,20 +15,24 @@ export async function deleteProject(
   const trimmedName = projectName.trim();
   const isNameBlank = trimmedName.length == 0;
 
-  if (isNameBlank) throw new Error("Pass the project name.");
+  if (isNameBlank) {
+    throw new Error("Pass the project name.");
+  }
 
   await page.goto(projectsAddress);
   await page.fill(['input[placeholder="Search projects"]'], trimmedName);
 
   const menuLabel = `Project actions for ${trimmedName}`;
-  var attempt = 0;
-  var opened = false;
+  let attempt = 0;
+  let opened = false;
 
   // The projects table mounts after the page paints, and search filters a long list.
   while (attempt < projectMenuAttempts) {
     opened = await page.evaluate(clickNamedControl, menuLabel);
 
-    if (opened == true) break;
+    if (opened == true) {
+      break;
+    }
 
     attempt += 1;
 
@@ -39,12 +43,16 @@ export async function deleteProject(
 
   const isProjectMissing = opened == false;
 
-  if (isProjectMissing) throw new Error(`No project ${trimmedName}.`);
+  if (isProjectMissing) {
+    throw new Error(`No project ${trimmedName}.`);
+  }
 
   const choseDelete = await page.clickText("Delete project");
   const isDeleteMissing = choseDelete == false;
 
-  if (isDeleteMissing) throw new Error(`No project ${trimmedName}.`);
+  if (isDeleteMissing) {
+    throw new Error(`No project ${trimmedName}.`);
+  }
 
   const confirmed = await page.evaluate(clickDialogDelete);
   const isConfirmationMissing = confirmed != true;
@@ -63,12 +71,19 @@ function clickNamedControl(label: string): boolean {
     let controlName = namedControl.getAttribute("aria-label") ?? "";
     const isControlNameBlank = controlName.length == 0;
 
-    if (isControlNameBlank) controlName = namedControl.textContent ?? "";
+    if (isControlNameBlank) {
+      controlName = namedControl.textContent ?? "";
+    }
 
     controlName = controlName.replaceAll("\n", " ").trim();
 
-    if (controlName != label) continue;
-    if (namedControl instanceof HTMLElement == false) continue;
+    if (controlName != label) {
+      continue;
+    }
+
+    if (namedControl instanceof HTMLElement == false) {
+      continue;
+    }
 
     namedControl.click();
 
@@ -90,14 +105,21 @@ function clickDialogDelete(): boolean {
       let buttonName = button.getAttribute("aria-label") ?? "";
       const isButtonNameBlank = buttonName.length == 0;
 
-      if (isButtonNameBlank) buttonName = button.textContent ?? "";
+      if (isButtonNameBlank) {
+        buttonName = button.textContent ?? "";
+      }
 
       buttonName = buttonName.replaceAll("\n", " ").trim();
 
       const isDeleteButton = buttonName.startsWith("Delete");
 
-      if (isDeleteButton == false) continue;
-      if (button instanceof HTMLElement == false) continue;
+      if (isDeleteButton == false) {
+        continue;
+      }
+
+      if (button instanceof HTMLElement == false) {
+        continue;
+      }
 
       button.click();
 

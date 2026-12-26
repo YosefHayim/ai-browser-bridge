@@ -35,7 +35,9 @@ class OpenTabsChrome implements AttachedChrome {
     isWantedUrl: (url: string) => boolean,
   ): Promise<ChromeTab | null> {
     for (const tab of this.tabs) {
-      if (isWantedUrl(tab.url())) return tab;
+      if (isWantedUrl(tab.url())) {
+        return tab;
+      }
     }
 
     return null;
@@ -76,11 +78,15 @@ function createChatTab(setup: ChatTabSetup): ChromeTab {
     async evaluate(browserFunction) {
       const isBannerRead = browserFunction.name == "getFailedReplyBanner";
 
-      if (isBannerRead) return (setup.banner ?? null) as never;
+      if (isBannerRead) {
+        return (setup.banner ?? null) as never;
+      }
 
       const isPromptCount = browserFunction.name == "countShownPrompts";
 
-      if (isPromptCount) return (setup.shownPromptCount ?? 1) as never;
+      if (isPromptCount) {
+        return (setup.shownPromptCount ?? 1) as never;
+      }
 
       return setup.savedChatAttempt as never;
     },
@@ -280,7 +286,9 @@ describe("getReplyStatus", () => {
       async evaluate(browserFunction) {
         const isPromptCount = browserFunction.name == "countShownPrompts";
 
-        if (isPromptCount) return null as never;
+        if (isPromptCount) {
+          return null as never;
+        }
 
         return createSavedChatAttempt("in_progress") as never;
       },

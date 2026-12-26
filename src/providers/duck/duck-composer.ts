@@ -17,23 +17,29 @@ export async function sendPrompt(
   const didFill = await page.fill(composerSelectors, prompt);
   const isComposerMissing = didFill == false;
 
-  if (isComposerMissing) throw new Error("Duck.ai composer was not found.");
+  if (isComposerMissing) {
+    throw new Error("Duck.ai composer was not found.");
+  }
 
   await setTimeout(300);
 
-  var attempt = 0;
+  let attempt = 0;
 
   while (attempt < 3) {
     const didSubmit = await page.clickFirst([askButton]);
     const remaining = await page.evaluate(hasComposerPrompt, prompt);
 
-    if (didSubmit && remaining != true) return;
+    if (didSubmit && remaining != true) {
+      return;
+    }
 
     attempt += 1;
 
     const canRetrySend = attempt < 3;
 
-    if (canRetrySend) await setTimeout(250);
+    if (canRetrySend) {
+      await setTimeout(250);
+    }
   }
 
   await page.pressEnter();
@@ -42,7 +48,9 @@ export async function sendPrompt(
 function hasComposerPrompt(prompt: string): boolean {
   const textarea = document.querySelector('textarea[name="user-prompt"]');
 
-  if (textarea instanceof HTMLTextAreaElement == false) return false;
+  if (textarea instanceof HTMLTextAreaElement == false) {
+    return false;
+  }
 
   return textarea.value.includes(prompt);
 }

@@ -18,7 +18,9 @@ export async function runStatus(): Promise<void> {
 }
 
 function pickDebugPortLabel(debugPortStatus: "ready" | "closed"): string {
-  if (debugPortStatus == "ready") return "reachable";
+  if (debugPortStatus == "ready") {
+    return "reachable";
+  }
 
   return "not running";
 }

@@ -14,32 +14,54 @@ export type SiteAskFlag =
   | "mode";
 
 export function canSiteUseAskFlag(id: SiteId, flag: SiteAskFlag): boolean {
-  if (flag == "model") return id != "deepseek";
-  if (flag == "reasoning") return id == "chatgpt" || id == "claude";
+  if (flag == "model") {
+    return id != "deepseek";
+  }
 
-  if (flag == "stop") return true;
+  if (flag == "reasoning") {
+    return id == "chatgpt" || id == "claude";
+  }
 
-  if (flag == "mode") return id == "arena";
+  if (flag == "stop") {
+    return true;
+  }
+
+  if (flag == "mode") {
+    return id == "arena";
+  }
 
   return canSiteUseTool(id, flag);
 }
 
 export function canSiteUseTool(id: SiteId, tool: SiteToolName): boolean {
-  if (id == "chatgpt") return true;
-  if (id == "claude") return tool == "file";
+  if (id == "chatgpt") {
+    return true;
+  }
+
+  if (id == "claude") {
+    return tool == "file";
+  }
+
   if (id == "gemini") {
     return tool == "file" || tool == "search" || tool == "image";
   }
-  if (id == "grok") return tool == "file" || tool == "image";
+
+  if (id == "grok") {
+    return tool == "file" || tool == "image";
+  }
+
   if (id == "perplexity") {
     return tool == "file" || tool == "search" || tool == "research";
   }
+
   if (id == "deepseek") {
     return tool == "file" || tool == "search" || tool == "research";
   }
+
   if (id == "duck") {
     return tool == "file" || tool == "search" || tool == "image";
   }
+
   if (id == "arena") {
     return tool == "file" || tool == "search" || tool == "image";
   }
@@ -53,8 +75,13 @@ export function refuseSiteTool(
   flag: SiteAskFlag,
   enabled: boolean,
 ): void {
-  if (enabled == false) return;
-  if (canSiteUseAskFlag(id, flag)) return;
+  if (enabled == false) {
+    return;
+  }
+
+  if (canSiteUseAskFlag(id, flag)) {
+    return;
+  }
 
   // A site with a model menu keeps its modes there, such as Grok's Fast and Expert.
   const canPickModel = flag == "mode" && canSiteUseAskFlag(id, "model");

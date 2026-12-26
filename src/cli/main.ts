@@ -44,7 +44,9 @@ async function main(): Promise<void> {
   const attachedFilePaths = invocation.flags.file;
 
   // An environment variable reaches the background helpers this command starts.
-  if (invocation.flags.show) process.env[SHOW_CHROME_VARIABLE] = "1";
+  if (invocation.flags.show) {
+    process.env[SHOW_CHROME_VARIABLE] = "1";
+  }
 
   if (attachedFilePaths != null) {
     await refuseSecretFiles(
@@ -163,7 +165,9 @@ function getReadline(): Interface {
 function reportFailure(error: unknown): void {
   let message = String(error);
 
-  if (error instanceof Error) message = error.message;
+  if (error instanceof Error) {
+    message = error.message;
+  }
 
   console.error(removeTerminalControls(message));
   process.exitCode = 1;

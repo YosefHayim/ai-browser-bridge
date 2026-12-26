@@ -26,11 +26,15 @@ export function createAnswer(
   const messageIds: string[] = [];
 
   for (const dotMessage of dotMessages) {
-    if (messageIds.length < largestMessageCount) messageIds.push(dotMessage.id);
+    if (messageIds.length < largestMessageCount) {
+      messageIds.push(dotMessage.id);
+    }
 
     const hasWords = dotMessage.words.trim().length > 0;
 
-    if (hasWords) messageWords.push(dotMessage.words);
+    if (hasWords) {
+      messageWords.push(dotMessage.words);
+    }
   }
 
   const joinedWords = messageWords.join("\n\n");

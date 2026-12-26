@@ -41,7 +41,9 @@ export const claude = new BrowserChat({
       for (const answerNode of answerNodes) {
         const insideUser = answerNode.closest('[data-testid="user-message"]');
 
-        if (insideUser != null) continue;
+        if (insideUser != null) {
+          continue;
+        }
 
         const parent = answerNode.parentElement;
 
@@ -52,7 +54,9 @@ export const claude = new BrowserChat({
         const reply = window.bridgeReadAnswerWords(answerNode);
         const isReplyBlank = reply.length == 0;
 
-        if (isReplyBlank) continue;
+        if (isReplyBlank) {
+          continue;
+        }
 
         replies.push(reply);
       }
@@ -66,17 +70,21 @@ export const claude = new BrowserChat({
       const turnNodes = document.querySelectorAll(
         '[data-testid="user-message"], .standard-markdown',
       );
-      var speaker = "";
+      let speaker = "";
 
       for (const turnNode of turnNodes) {
         const isUser = turnNode.getAttribute("data-testid") == "user-message";
         const insideUser = turnNode.closest('[data-testid="user-message"]');
 
-        if (isUser == false && insideUser != null) continue;
+        if (isUser == false && insideUser != null) {
+          continue;
+        }
 
         speaker = "Claude";
 
-        if (isUser) speaker = "You";
+        if (isUser) {
+          speaker = "You";
+        }
 
         turns.push({ speaker, text: window.bridgeReadAnswerWords(turnNode) });
       }
@@ -114,7 +122,9 @@ export const claude = new BrowserChat({
       for (const foundOption of foundChatNodes) {
         const hasConversationId = foundOption.id.startsWith(optionIdPrefix);
 
-        if (hasConversationId == false) continue;
+        if (hasConversationId == false) {
+          continue;
+        }
 
         const conversationId = foundOption.id.slice(optionIdPrefix.length);
         const titleNode = foundOption.querySelector(".truncate");

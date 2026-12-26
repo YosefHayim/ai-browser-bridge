@@ -19,8 +19,9 @@ afterEach(async () => {
   caller?.destroy();
   server?.close();
 
-  if (testFolder != null)
+  if (testFolder != null) {
     await rm(testFolder, { recursive: true, force: true });
+  }
 
   caller = null;
   server = null;

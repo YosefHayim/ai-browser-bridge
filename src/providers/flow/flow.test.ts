@@ -79,7 +79,9 @@ class ScriptedFlowPage implements ChromeTab {
 
     this.filled.push(prompt);
 
-    if (this.missingClick) return false;
+    if (this.missingClick) {
+      return false;
+    }
 
     return true;
   }
@@ -89,15 +91,30 @@ class ScriptedFlowPage implements ChromeTab {
 
     this.clicks.push(selector);
 
-    if (this.missingClick) return false;
+    if (this.missingClick) {
+      return false;
+    }
 
-    if (selector.includes("ingredient-remove")) this.removedIngredient = true;
-    if (selector.includes("Add ingredients")) this.isAddMenuOpen = true;
-    if (selector.includes("Add to prompt")) this.isAddMenuOpen = false;
-    if (selector.includes("Settings trigger")) this.isSettingsOpen = true;
+    if (selector.includes("ingredient-remove")) {
+      this.removedIngredient = true;
+    }
+
+    if (selector.includes("Add ingredients")) {
+      this.isAddMenuOpen = true;
+    }
+
+    if (selector.includes("Add to prompt")) {
+      this.isAddMenuOpen = false;
+    }
+
+    if (selector.includes("Settings trigger")) {
+      this.isSettingsOpen = true;
+    }
+
     if (selector.includes("Video") && this.isSettingsOpen) {
       this.isVideoChosen = true;
     }
+
     if (selector.includes("x1") && this.isVideoChosen) {
       this.isSingleChosen = true;
     }
@@ -117,7 +134,9 @@ class ScriptedFlowPage implements ChromeTab {
   async clickLabel(label: string): Promise<boolean> {
     this.clicks.push(label);
 
-    if (this.missingClick) return false;
+    if (this.missingClick) {
+      return false;
+    }
 
     return true;
   }
@@ -125,7 +144,9 @@ class ScriptedFlowPage implements ChromeTab {
   async clickText(label: string): Promise<boolean> {
     this.clicks.push(label);
 
-    if (this.missingClick) return false;
+    if (this.missingClick) {
+      return false;
+    }
 
     switch (label) {
       case "New project":
@@ -151,13 +172,17 @@ class ScriptedFlowPage implements ChromeTab {
   async hover(selector: string): Promise<boolean> {
     this.clicks.push(selector);
 
-    if (this.missingClick) return false;
+    if (this.missingClick) {
+      return false;
+    }
 
     return true;
   }
 
   async setInputFiles(): Promise<boolean> {
-    if (this.missingClick) return false;
+    if (this.missingClick) {
+      return false;
+    }
 
     return true;
   }
@@ -184,7 +209,9 @@ class ScriptedFlowPage implements ChromeTab {
       this.visits.push(argument);
     }
 
-    if (this.missingRead == functionName) return null as Expected;
+    if (this.missingRead == functionName) {
+      return null as Expected;
+    }
 
     switch (functionName) {
       case "listClipMediaUrls":
@@ -192,7 +219,9 @@ class ScriptedFlowPage implements ChromeTab {
       case "listProjectLinks":
         return projectLinks as Expected;
       case "listIngredientMediaUrls":
-        if (this.removedIngredient) return [] as Expected;
+        if (this.removedIngredient) {
+          return [] as Expected;
+        }
 
         return ingredientUrls as Expected;
       case "tagFlowControl":
@@ -420,7 +449,9 @@ describe("GoogleFlow", () => {
 
       expect(page.visits).toEqual([clipFileUrl]);
 
-      if (savedPath == null) throw new Error("Flow clip file was not saved.");
+      if (savedPath == null) {
+        throw new Error("Flow clip file was not saved.");
+      }
 
       const savedClip = await readFile(savedPath, "utf8");
 

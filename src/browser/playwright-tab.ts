@@ -66,7 +66,9 @@ export class PlaywrightTab implements ChromeTab {
     const locator = await this.findFirstUsable(selectors);
     const isComposerMissing = locator == null;
 
-    if (isComposerMissing) return false;
+    if (isComposerMissing) {
+      return false;
+    }
 
     await locator.fill(prompt);
     this.filledComposer = locator;
@@ -78,7 +80,9 @@ export class PlaywrightTab implements ChromeTab {
     const locator = await this.findFirstUsable(selectors);
     const isButtonMissing = locator == null;
 
-    if (isButtonMissing) return false;
+    if (isButtonMissing) {
+      return false;
+    }
 
     // The first visible Send button can be covered. Enter still submits the composer.
     const selectorClickTimeoutMilliseconds = 2_000;
@@ -117,7 +121,9 @@ export class PlaywrightTab implements ChromeTab {
       const locator = this.page.getByRole(role, { name: label, exact: false });
       const didClick = await this.clickVisible(locator);
 
-      if (didClick) return true;
+      if (didClick) {
+        return true;
+      }
     }
 
     return await this.clickVisible(
@@ -129,7 +135,9 @@ export class PlaywrightTab implements ChromeTab {
     const locator = this.page.locator(selector).first();
     const matchingCount = await locator.count();
 
-    if (matchingCount == 0) return false;
+    if (matchingCount == 0) {
+      return false;
+    }
 
     try {
       await locator.hover({ timeout: 2_000 });
@@ -149,7 +157,9 @@ export class PlaywrightTab implements ChromeTab {
     const locator = this.page.locator(selector).last();
     const matchingCount = await locator.count();
 
-    if (matchingCount == 0) return false;
+    if (matchingCount == 0) {
+      return false;
+    }
 
     await locator.setInputFiles([...paths]);
 
@@ -163,7 +173,9 @@ export class PlaywrightTab implements ChromeTab {
     const attachButton = await this.findFirstUsable(clickSelectors);
     const isAttachButtonMissing = attachButton == null;
 
-    if (isAttachButtonMissing) return false;
+    if (isAttachButtonMissing) {
+      return false;
+    }
 
     try {
       const [chooser] = await Promise.all([
@@ -186,7 +198,9 @@ export class PlaywrightTab implements ChromeTab {
       const locator = this.page.getByRole(role, { name: label, exact: true });
       const matchingCount = await locator.count();
 
-      if (matchingCount == 0) continue;
+      if (matchingCount == 0) {
+        continue;
+      }
 
       await locator.first().click({ timeout: 2_000 });
 
@@ -206,14 +220,19 @@ export class PlaywrightTab implements ChromeTab {
       pageArgument?: Argument,
     ) => Promise<Expected>;
 
-    if (argument === undefined) return await evaluate(browserFunction);
+    // biome-ignore lint/plugin: null is an argument the page can receive
+    if (argument === undefined) {
+      return await evaluate(browserFunction);
+    }
 
     return await evaluate(browserFunction, argument);
   }
 
   // A hidden bridge Chrome stays hidden; raising it would take the user's focus.
   async bringToFront(): Promise<void> {
-    if (isBridgeChromeShown() == false) return;
+    if (isBridgeChromeShown() == false) {
+      return;
+    }
 
     await this.page.bringToFront();
   }
@@ -234,10 +253,14 @@ export class PlaywrightTab implements ChromeTab {
     function listenToSocket(socket: WebSocket): void {
       const isWantedSocket = isSecureSocketOfHost(socket.url(), socketHost);
 
-      if (isWantedSocket == false) return;
+      if (isWantedSocket == false) {
+        return;
+      }
 
       function passFrame(frame: { payload: WebSocketFrame }): void {
-        if (hasStopped) return;
+        if (hasStopped) {
+          return;
+        }
 
         listener(frame.payload);
       }
@@ -278,7 +301,9 @@ export class PlaywrightTab implements ChromeTab {
 
       const isVisible = await candidate.isVisible();
 
-      if (isVisible == false) continue;
+      if (isVisible == false) {
+        continue;
+      }
 
       try {
         await candidate.click({ timeout: 2_000 });
@@ -308,7 +333,9 @@ export class PlaywrightTab implements ChromeTab {
 
         index += 1;
 
-        if (isVisible) return candidate;
+        if (isVisible) {
+          return candidate;
+        }
       }
     }
 
@@ -324,7 +351,9 @@ export function isSecureSocketOfHost(
 ): boolean {
   const canReadUrl = URL.canParse(socketUrl);
 
-  if (canReadUrl == false) return false;
+  if (canReadUrl == false) {
+    return false;
+  }
 
   const parsedUrl = new URL(socketUrl);
   const isSecureSocket = parsedUrl.protocol == "wss:";
@@ -335,7 +364,9 @@ export function isSecureSocketOfHost(
 // Playwright throws this when the page navigates during an evaluate call.
 // The page is still there, so the caller reads it again on the next poll.
 export function isNavigationError(error: unknown): boolean {
-  if (error instanceof Error == false) return false;
+  if (error instanceof Error == false) {
+    return false;
+  }
 
   return error.message.includes("Execution context was destroyed");
 }

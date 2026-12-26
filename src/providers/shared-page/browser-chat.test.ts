@@ -24,7 +24,9 @@ describe("chooseModel", () => {
       },
       async evaluate(browserFunction, argument) {
         if (browserFunction.name == "getListedModelNames") {
-          if (typeof argument == "string") listedSelectors.push(argument);
+          if (typeof argument == "string") {
+            listedSelectors.push(argument);
+          }
 
           return ["Opus", "Sonnet"] as never;
         }
@@ -85,7 +87,9 @@ describe("chooseModel", () => {
       },
       async evaluate(browserFunction, argument) {
         if (browserFunction.name == "getListedModelNames") {
-          if (typeof argument == "string") listedSelectors.push(argument);
+          if (typeof argument == "string") {
+            listedSelectors.push(argument);
+          }
 
           return ["GPT"] as never;
         }
@@ -189,12 +193,29 @@ describe("listed model menu", () => {
 function isListedModelClick(
   listedClick: unknown,
 ): listedClick is ListedModelClick {
-  if (listedClick == null) return false;
-  if (typeof listedClick != "object") return false;
-  if ("choiceName" in listedClick == false) return false;
-  if ("choiceSelector" in listedClick == false) return false;
-  if (typeof listedClick.choiceName != "string") return false;
-  if (typeof listedClick.choiceSelector != "string") return false;
+  if (listedClick == null) {
+    return false;
+  }
+
+  if (typeof listedClick != "object") {
+    return false;
+  }
+
+  if ("choiceName" in listedClick == false) {
+    return false;
+  }
+
+  if ("choiceSelector" in listedClick == false) {
+    return false;
+  }
+
+  if (typeof listedClick.choiceName != "string") {
+    return false;
+  }
+
+  if (typeof listedClick.choiceSelector != "string") {
+    return false;
+  }
 
   return true;
 }
@@ -337,7 +358,9 @@ describe("listConversations with the site search", () => {
       async count() {
         sidebarCheckCount += 1;
 
-        if (sidebarCheckCount < 3) return 0;
+        if (sidebarCheckCount < 3) {
+          return 0;
+        }
 
         return 1;
       },

@@ -11,7 +11,9 @@ export function pickPathSegment(
 
   const isMarkerMissing = markerIndex < 0;
 
-  if (isMarkerMissing) return undefined;
+  if (isMarkerMissing) {
+    return undefined;
+  }
 
   const start = markerIndex + marker.length;
   let end = start;
@@ -19,12 +21,16 @@ export function pickPathSegment(
   while (end < pageAddress.length) {
     const character = pageAddress[end];
 
-    if (character == "/" || character == "?" || character == "#") break;
+    if (character == "/" || character == "?" || character == "#") {
+      break;
+    }
 
     end += 1;
   }
 
-  if (end == start) return undefined;
+  if (end == start) {
+    return undefined;
+  }
 
   return decodeURIComponent(pageAddress.slice(start, end));
 }
@@ -35,13 +41,19 @@ export async function openChatAddress(
 ): Promise<void> {
   const isAlreadyOpen = page.url() == address;
 
-  if (isAlreadyOpen) return;
+  if (isAlreadyOpen) {
+    return;
+  }
 
   const hasQuery = page.url().startsWith(`${address}?`);
 
-  if (hasQuery) return;
+  if (hasQuery) {
+    return;
+  }
 
-  if (page.url().startsWith(`${address}#`)) return;
+  if (page.url().startsWith(`${address}#`)) {
+    return;
+  }
 
   await page.goto(address);
 }

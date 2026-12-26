@@ -31,7 +31,9 @@ export async function listConversations(
   for (const link of links) {
     const conversation = pickArenaConversation(link.href, link.title);
 
-    if (conversation == null) continue;
+    if (conversation == null) {
+      continue;
+    }
 
     conversations.push(conversation);
   }
@@ -44,9 +46,11 @@ export async function openConversation(
   conversationId?: string,
   startNew = false,
 ): Promise<void> {
-  var chatId = "";
+  let chatId = "";
 
-  if (conversationId != null) chatId = conversationId;
+  if (conversationId != null) {
+    chatId = conversationId;
+  }
 
   const isNewChat = startNew;
 
@@ -61,7 +65,9 @@ export async function openConversation(
   if (hasChatId) {
     const fromUrl = pickArenaConversationId(chatId);
 
-    if (fromUrl != null) chatId = fromUrl;
+    if (fromUrl != null) {
+      chatId = fromUrl;
+    }
 
     await openArenaChat(page, chatId);
     return;
@@ -69,7 +75,9 @@ export async function openConversation(
 
   const openId = pickArenaConversationId(page.url());
 
-  if (openId != null) return;
+  if (openId != null) {
+    return;
+  }
 
   await openChatAddress(page, NEW_CHAT_URL);
 }
@@ -82,7 +90,9 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
 
     const hasTurns = turns > 0;
 
-    if (hasTurns) return;
+    if (hasTurns) {
+      return;
+    }
   }
 
   // A direct load of /c/ stays on the loading skeleton. The booted app can open the chat.
@@ -90,7 +100,9 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
 
   const clicked = await clickArenaChat(page, chatId);
 
-  if (clicked == false) throw new Error("Arena chat was not found.");
+  if (clicked == false) {
+    throw new Error("Arena chat was not found.");
+  }
 
   await waitForArenaTurn(page);
 }
@@ -104,7 +116,9 @@ async function clickArenaChat(
   while (Date.now() < deadline) {
     const clicked = await page.evaluate(clickArenaSidebarChat, chatId);
 
-    if (clicked == true) return true;
+    if (clicked == true) {
+      return true;
+    }
 
     await setTimeout(300);
   }
@@ -117,13 +131,17 @@ async function openArenaApp(page: ChromeTab): Promise<void> {
 
   const hasComposer = composer > 0;
 
-  if (hasComposer) return;
+  if (hasComposer) {
+    return;
+  }
 
   const turns = await page.count("ol .prose");
 
   const hasTurns = turns > 0;
 
-  if (hasTurns) return;
+  if (hasTurns) {
+    return;
+  }
 
   await openChatAddress(page, NEW_CHAT_URL);
   await waitForArenaComposer(page);
@@ -137,7 +155,9 @@ async function waitForArenaComposer(page: ChromeTab): Promise<void> {
 
     const hasComposer = composer > 0;
 
-    if (hasComposer) return;
+    if (hasComposer) {
+      return;
+    }
 
     await setTimeout(300);
   }
@@ -151,7 +171,9 @@ async function waitForArenaSidebar(page: ChromeTab): Promise<void> {
 
     const hasChatLinks = links > 0;
 
-    if (hasChatLinks) return;
+    if (hasChatLinks) {
+      return;
+    }
 
     await setTimeout(300);
   }
@@ -165,7 +187,9 @@ async function waitForArenaTurn(page: ChromeTab): Promise<void> {
 
     const hasTurns = turns > 0;
 
-    if (hasTurns) return;
+    if (hasTurns) {
+      return;
+    }
 
     await setTimeout(300);
   }
@@ -177,12 +201,16 @@ export function pickArenaConversation(
 ): SidebarConversation | undefined {
   const fromUrl = pickArenaConversationId(href);
 
-  if (fromUrl == null) return undefined;
+  if (fromUrl == null) {
+    return undefined;
+  }
 
   const title = collapsePageWords(sidebarTitle);
   const isTitleMissing = title.length == 0;
 
-  if (isTitleMissing) return undefined;
+  if (isTitleMissing) {
+    return undefined;
+  }
 
   return {
     id: fromUrl,
@@ -205,8 +233,13 @@ function clickArenaSidebarChat(chatId: string): boolean {
   for (const chatLink of chatLinks) {
     const href = chatLink.getAttribute("href") ?? "";
 
-    if (href.includes(`/c/${chatId}`) == false) continue;
-    if (chatLink instanceof HTMLElement == false) continue;
+    if (href.includes(`/c/${chatId}`) == false) {
+      continue;
+    }
+
+    if (chatLink instanceof HTMLElement == false) {
+      continue;
+    }
 
     chatLink.click();
 

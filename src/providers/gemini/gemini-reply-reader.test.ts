@@ -15,14 +15,18 @@ function showGeminiResponses(shownResponses: readonly ShownResponse[]): void {
         words: shownResponse.words,
         parentElement: null,
         closest(selector: string) {
-          if (selector == "model-response") return responseNode;
+          if (selector == "model-response") {
+            return responseNode;
+          }
 
           return null;
         },
         querySelector(selector: string) {
           const isActionRow = selector == "message-actions";
 
-          if (isActionRow && shownResponse.hasActionRow) return {};
+          if (isActionRow && shownResponse.hasActionRow) {
+            return {};
+          }
 
           return null;
         },
@@ -60,7 +64,9 @@ describe("getGeminiReplies", () => {
         const isReaderInstall =
           browserFunction.name == "installAnswerWordsReader";
 
-        if (isReaderInstall) return undefined as never;
+        if (isReaderInstall) {
+          return undefined as never;
+        }
 
         return (await browserFunction(undefined as never)) as never;
       },

@@ -16,7 +16,9 @@ export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
     const tidyTurn = tidyAnswerWords(turn.text);
     const isEmpty = tidyTurn.length == 0;
 
-    if (isEmpty) continue;
+    if (isEmpty) {
+      continue;
+    }
 
     turns.push({ speaker: turn.speaker, text: tidyTurn });
   }
@@ -34,21 +36,30 @@ function getArenaTurns(): ListedTurn[] {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: ListedTurn[] = [];
   const proseNodes = document.querySelectorAll(".prose");
-  var speaker = "";
+  let speaker = "";
 
   for (const proseNode of proseNodes) {
-    if (proseNode.closest(".editor-content") != null) continue;
-    if (proseNode.closest("[role='dialog']") != null) continue;
+    if (proseNode.closest(".editor-content") != null) {
+      continue;
+    }
+
+    if (proseNode.closest("[role='dialog']") != null) {
+      continue;
+    }
 
     const parent = proseNode.parentElement;
 
-    if (parent != null && parent.closest(".prose") != null) continue;
+    if (parent != null && parent.closest(".prose") != null) {
+      continue;
+    }
 
     const proseBounds = proseNode.getBoundingClientRect();
 
     const isBoxHidden = proseBounds.width < 1 || proseBounds.height < 1;
 
-    if (isBoxHidden) continue;
+    if (isBoxHidden) {
+      continue;
+    }
 
     const isUser =
       proseNode.closest(".self-end") != null ||
@@ -56,7 +67,9 @@ function getArenaTurns(): ListedTurn[] {
 
     speaker = "Arena";
 
-    if (isUser) speaker = "You";
+    if (isUser) {
+      speaker = "You";
+    }
 
     turns.push({ speaker, text: window.bridgeReadAnswerWords(proseNode) });
   }

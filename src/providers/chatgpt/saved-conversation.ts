@@ -57,11 +57,15 @@ export async function getSavedThread(
   );
   const turns = pickSavedTurns(conversationFields);
 
-  if (chatTab == null) return turns;
+  if (chatTab == null) {
+    return turns;
+  }
 
   const failedReply = await getFailedReply(chatTab, false);
 
-  if (failedReply != null) addFailedReply(turns, failedReply);
+  if (failedReply != null) {
+    addFailedReply(turns, failedReply);
+  }
 
   return turns;
 }
@@ -100,12 +104,19 @@ export function pickSavedTurns(
     const role = pickRole(message);
     const isHidden = isHiddenMessage(message);
 
-    if (role == "system") continue;
-    if (role == "user" && isHidden) continue;
+    if (role == "system") {
+      continue;
+    }
+
+    if (role == "user" && isHidden) {
+      continue;
+    }
 
     if (role == "user") {
       // A newer prompt means the answer before it is over, whatever it ended on.
-      if (openAnswer != null) openAnswer.isReplying = false;
+      if (openAnswer != null) {
+        openAnswer.isReplying = false;
+      }
 
       addAnswerTurn(turns, openAnswer);
       openAnswer = undefined;
@@ -113,7 +124,9 @@ export function pickSavedTurns(
       const prompt = pickMessageWording(message);
       const hasPrompt = prompt.length > 0;
 
-      if (hasPrompt) turns.push({ speaker: "You", text: prompt });
+      if (hasPrompt) {
+        turns.push({ speaker: "You", text: prompt });
+      }
 
       continue;
     }
@@ -130,7 +143,9 @@ export function pickSavedTurns(
     const answerPart = pickShownAnswerWords(message);
     const hasAnswerPart = answerPart.length > 0;
 
-    if (hasAnswerPart) openAnswer.parts.push(answerPart);
+    if (hasAnswerPart) {
+      openAnswer.parts.push(answerPart);
+    }
 
     openAnswer.imageCount += countShownImages(message);
   }
@@ -151,10 +166,14 @@ export function pickNewestReply(
   for (const message of listBranchMessages(conversationFields)) {
     const role = pickRole(message);
 
-    if (role == "system") continue;
+    if (role == "system") {
+      continue;
+    }
 
     if (role == "user") {
-      if (isHiddenMessage(message)) continue;
+      if (isHiddenMessage(message)) {
+        continue;
+      }
 
       newestPrompt = pickMessageWording(message);
       answerMessages = [];
@@ -165,12 +184,16 @@ export function pickNewestReply(
     answerMessages.push(message);
   }
 
-  if (newestPrompt == null) return { kind: "no-prompt" };
+  if (newestPrompt == null) {
+    return { kind: "no-prompt" };
+  }
 
   const newestMessage = answerMessages.at(-1);
   const isWaiting = newestMessage == null || isAnswerStillComing(newestMessage);
 
-  if (isWaiting) return { kind: "waiting", prompt: newestPrompt };
+  if (isWaiting) {
+    return { kind: "waiting", prompt: newestPrompt };
+  }
 
   const answerParts: string[] = [];
   let imageCount = 0;
@@ -179,14 +202,18 @@ export function pickNewestReply(
     const answerPart = pickShownAnswerWords(message);
     const hasAnswerPart = answerPart.length > 0;
 
-    if (hasAnswerPart) answerParts.push(answerPart);
+    if (hasAnswerPart) {
+      answerParts.push(answerPart);
+    }
 
     imageCount += countShownImages(message);
   }
 
   const isImageOnlyAnswer = answerParts.length == 0 && imageCount > 0;
 
-  if (isImageOnlyAnswer) answerParts.push(describeImageAnswer(imageCount));
+  if (isImageOnlyAnswer) {
+    answerParts.push(describeImageAnswer(imageCount));
+  }
 
   return {
     kind: "done",
@@ -206,11 +233,15 @@ export function listVisiblePromptIds(
     const isVisiblePrompt =
       pickRole(message) == "user" && isHiddenMessage(message) == false;
 
-    if (isVisiblePrompt == false) continue;
+    if (isVisiblePrompt == false) {
+      continue;
+    }
 
     const promptId = pickStringField(Reflect.get(message, "id"));
 
-    if (promptId != null) promptIds.push(promptId);
+    if (promptId != null) {
+      promptIds.push(promptId);
+    }
   }
 
   return promptIds;
@@ -225,7 +256,9 @@ export async function findSavedConversationId(
   const isUnsavedConversation =
     isQueryGiven && query.trim().startsWith(unsavedConversationPrefix);
 
-  if (isUnsavedConversation) return query.trim();
+  if (isUnsavedConversation) {
+    return query.trim();
+  }
 
   if (isQueryGiven) {
     const exactConversationId = pickExactConversationId(query);
@@ -269,11 +302,15 @@ function listBranchMessages(
   while (nodeId != null) {
     const isLoop = seenNodeIds.has(nodeId);
 
-    if (isLoop) throw new Error("ChatGPT chat messages loop back.");
+    if (isLoop) {
+      throw new Error("ChatGPT chat messages loop back.");
+    }
 
     const isChainTooLong = seenNodeIds.size >= longestMessageChain;
 
-    if (isChainTooLong) throw new Error("ChatGPT chat has too many messages.");
+    if (isChainTooLong) {
+      throw new Error("ChatGPT chat has too many messages.");
+    }
 
     seenNodeIds.add(nodeId);
 
@@ -292,7 +329,9 @@ function listBranchMessages(
     const message: unknown = Reflect.get(node, "message");
     const hasMessage = typeof message == "object" && message != null;
 
-    if (hasMessage) newestFirst.push(message);
+    if (hasMessage) {
+      newestFirst.push(message);
+    }
 
     nodeId = pickStringField(Reflect.get(node, "parent"));
   }
@@ -304,7 +343,9 @@ function addAnswerTurn(
   turns: PageTurn[],
   openAnswer: GatheredAnswer | undefined,
 ): void {
-  if (openAnswer == null) return;
+  if (openAnswer == null) {
+    return;
+  }
 
   const isAnswerEmpty = openAnswer.parts.length == 0;
   const hasImages = openAnswer.imageCount > 0;
@@ -327,7 +368,9 @@ function addAnswerTurn(
     status: "done",
   };
 
-  if (openAnswer.isReplying) answerTurn.status = "replying";
+  if (openAnswer.isReplying) {
+    answerTurn.status = "replying";
+  }
 
   turns.push(answerTurn);
 }
@@ -338,15 +381,21 @@ function countShownImages(message: object): number {
   const isAnswerMessage =
     pickRole(message) != "user" && isHiddenMessage(message) == false;
 
-  if (isAnswerMessage == false) return 0;
+  if (isAnswerMessage == false) {
+    return 0;
+  }
 
   const messageWording: unknown = Reflect.get(message, "content");
 
-  if (typeof messageWording != "object" || messageWording == null) return 0;
+  if (typeof messageWording != "object" || messageWording == null) {
+    return 0;
+  }
 
   const parts: unknown = Reflect.get(messageWording, "parts");
 
-  if (Array.isArray(parts) == false) return 0;
+  if (Array.isArray(parts) == false) {
+    return 0;
+  }
 
   const filteringImageParts = parts.filter(isImageAssetPart);
 
@@ -356,7 +405,9 @@ function countShownImages(message: object): number {
 // Stands in for the words of an answer that is only images. The images
 // themselves are saved with bridge download.
 function describeImageAnswer(imageCount: number): string {
-  if (imageCount == 1) return "[1 image]";
+  if (imageCount == 1) {
+    return "[1 image]";
+  }
 
   return `[${imageCount} images]`;
 }
@@ -364,7 +415,9 @@ function describeImageAnswer(imageCount: number): string {
 function pickRole(message: object): string | undefined {
   const author: unknown = Reflect.get(message, "author");
 
-  if (typeof author != "object" || author == null) return undefined;
+  if (typeof author != "object" || author == null) {
+    return undefined;
+  }
 
   return pickStringField(Reflect.get(author, "role"));
 }
@@ -372,9 +425,11 @@ function pickRole(message: object): string | undefined {
 function isHiddenMessage(message: object): boolean {
   const metadata: unknown = Reflect.get(message, "metadata");
 
-  if (typeof metadata != "object" || metadata == null) return false;
+  if (typeof metadata != "object" || metadata == null) {
+    return false;
+  }
 
-  // Strict, so only a real true hides a message, not "1" or 1.
+  // biome-ignore lint/plugin: only a real true hides a message, not "1" or 1
   return Reflect.get(metadata, "is_visually_hidden_from_conversation") === true;
 }
 
@@ -385,17 +440,24 @@ function isAnswerStillComing(newestMessage: object): boolean {
   const messageStatus = pickStringField(Reflect.get(newestMessage, "status"));
   const isBeingWritten = messageStatus == "in_progress";
 
-  if (isBeingWritten) return true;
+  if (isBeingWritten) {
+    return true;
+  }
 
   const endTurn: unknown = Reflect.get(newestMessage, "end_turn");
-  // Strict, so only a real boolean counts, not "true" or 1.
+  // biome-ignore lint/plugin: only a real boolean counts, not "true" or 1
   const hasEndedTurn = endTurn === true;
 
-  if (hasEndedTurn) return false;
+  if (hasEndedTurn) {
+    return false;
+  }
 
+  // biome-ignore lint/plugin: only a real boolean counts, not "" or 0
   const hasPromisedMore = endTurn === false;
 
-  if (hasPromisedMore) return true;
+  if (hasPromisedMore) {
+    return true;
+  }
 
   return isStepBeforeAnswer(newestMessage);
 }
@@ -423,7 +485,9 @@ function pickShownAnswerWords(message: object): string {
     isHiddenMessage(message) == false &&
     isShownAnswerPart(message);
 
-  if (isShownWords == false) return "";
+  if (isShownWords == false) {
+    return "";
+  }
 
   return pickMessageWording(message);
 }
@@ -452,26 +516,36 @@ function pickWordingKind(message: object): string | undefined {
 function pickMessageWording(message: object): string {
   const messageWording: unknown = Reflect.get(message, "content");
 
-  if (typeof messageWording != "object" || messageWording == null) return "";
+  if (typeof messageWording != "object" || messageWording == null) {
+    return "";
+  }
 
   const wordingKind = pickWordingKind(message);
   const isWrittenWording =
     wordingKind == "text" || wordingKind == "multimodal_text";
 
-  if (isWrittenWording == false) return "";
+  if (isWrittenWording == false) {
+    return "";
+  }
 
   const parts: unknown = Reflect.get(messageWording, "parts");
 
-  if (Array.isArray(parts) == false) return "";
+  if (Array.isArray(parts) == false) {
+    return "";
+  }
 
   const writtenParts: string[] = [];
 
   for (const part of parts) {
-    if (typeof part != "string") continue;
+    if (typeof part != "string") {
+      continue;
+    }
 
     const isPartBlank = part.trim().length == 0;
 
-    if (isPartBlank) continue;
+    if (isPartBlank) {
+      continue;
+    }
 
     writtenParts.push(part);
   }
@@ -496,11 +570,15 @@ export async function getSavedAnswerProgress(
   );
 
   // A page with no chat in its address has no saved copy to ask.
-  if (conversationId == null) return "unknown";
+  if (conversationId == null) {
+    return "unknown";
+  }
 
   const isNotSavedYet = conversationId.startsWith(unsavedConversationPrefix);
 
-  if (isNotSavedYet) return "coming";
+  if (isNotSavedYet) {
+    return "coming";
+  }
 
   let attempt: ChatGptAttempt;
 
@@ -508,7 +586,9 @@ export async function getSavedAnswerProgress(
     attempt = await tryGetChatGpt(page, getConversationApiPath(conversationId));
   } catch (error: unknown) {
     // The tab moved on while the call ran, so the page is not quiet after all.
-    if (isNavigationError(error)) return "coming";
+    if (isNavigationError(error)) {
+      return "coming";
+    }
 
     throw error;
   }
@@ -529,12 +609,16 @@ function pickSavedAnswerProgress(
   // ChatGPT saves a new chat a moment after it starts the answer.
   const isNotSavedYet = conversationHttp.status == 404;
 
-  if (isNotSavedYet) return "coming";
+  if (isNotSavedYet) {
+    return "coming";
+  }
 
   const isSuccess =
     conversationHttp.status >= 200 && conversationHttp.status < 300;
 
-  if (isSuccess == false) return "unknown";
+  if (isSuccess == false) {
+    return "unknown";
+  }
 
   let newestReply: NewestReply;
 

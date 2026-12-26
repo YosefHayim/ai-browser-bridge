@@ -37,7 +37,7 @@ async function attachOneComposerFile(
   }
 
   const deadline = Date.now() + 2_000;
-  var isFileShown = false;
+  let isFileShown = false;
 
   while (Date.now() < deadline) {
     const attachedStatus = await page.evaluate(getAttachedFileStatus, fileName);
@@ -60,16 +60,19 @@ async function attachOneComposerFile(
     await setTimeout(200);
   }
 
-  if (isFileShown) return;
+  if (isFileShown) {
+    return;
+  }
 
   throw new Error(`${label} did not show the attached file.`);
 }
 
 function getAttachedFileStatus(fileName: string): string {
-  const pageRoot = document.body;
-  const pageWords = pageRoot == null ? "" : (pageRoot.textContent ?? "");
+  const pageWords = document.body?.textContent ?? "";
 
-  if (pageWords.includes("file type is not supported")) return "unsupported";
+  if (pageWords.includes("file type is not supported")) {
+    return "unsupported";
+  }
 
   if (pageWords.includes(fileName)) {
     return "shown";
@@ -80,7 +83,9 @@ function getAttachedFileStatus(fileName: string): string {
   for (const image of images) {
     const alt = image.getAttribute("alt") ?? "";
 
-    if (alt.includes(fileName)) return "shown";
+    if (alt.includes(fileName)) {
+      return "shown";
+    }
   }
 
   const labelNodes = document.querySelectorAll("[title], [aria-label]");
@@ -89,8 +94,13 @@ function getAttachedFileStatus(fileName: string): string {
     const title = labelNode.getAttribute("title") ?? "";
     const label = labelNode.getAttribute("aria-label") ?? "";
 
-    if (title.includes(fileName)) return "shown";
-    if (label.includes(fileName)) return "shown";
+    if (title.includes(fileName)) {
+      return "shown";
+    }
+
+    if (label.includes(fileName)) {
+      return "shown";
+    }
   }
 
   if (pageWords.includes("File too small")) {

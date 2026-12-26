@@ -138,7 +138,9 @@ describe("takeDotRunnerLock", () => {
     function checkWhileFasterHoldTakesOver(processId: number): boolean {
       const isStaleHolder = processId == 999999;
 
-      if (isStaleHolder == false) return true;
+      if (isStaleHolder == false) {
+        return true;
+      }
 
       writeFileSync(lockPath, "123456");
 

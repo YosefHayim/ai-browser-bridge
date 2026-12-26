@@ -17,7 +17,9 @@ export async function runChromeCommand(
 ): Promise<void> {
   const isStopCommand = positionals.length == 1 && positionals[0] == "stop";
 
-  if (isStopCommand == false) throw new Error("Use: bridge chrome stop");
+  if (isStopCommand == false) {
+    throw new Error("Use: bridge chrome stop");
+  }
 
   const portStatus = await getBridgePortStatus();
   const isChromeClosed = portStatus == "closed";

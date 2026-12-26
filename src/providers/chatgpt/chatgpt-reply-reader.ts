@@ -26,7 +26,9 @@ export async function getSettledReplies(page: ChromeTab): Promise<string[]> {
 
     const currentReplies = await getReplySnapshot(page);
 
-    if (currentReplies == null) continue;
+    if (currentReplies == null) {
+      continue;
+    }
 
     if (previousReplies == null) {
       previousReplies = currentReplies;
@@ -35,12 +37,16 @@ export async function getSettledReplies(page: ChromeTab): Promise<string[]> {
 
     const sameTurns = isSameReplyList(previousReplies, currentReplies);
 
-    if (sameTurns) return currentReplies;
+    if (sameTurns) {
+      return currentReplies;
+    }
 
     previousReplies = currentReplies;
   }
 
-  if (previousReplies == null) return [];
+  if (previousReplies == null) {
+    return [];
+  }
 
   return previousReplies;
 }
@@ -150,7 +156,9 @@ async function isStopButtonShown(page: ChromeTab): Promise<boolean> {
 
     return liveStatus.streaming;
   } catch (error) {
-    if (isNavigationError(error) == false) throw error;
+    if (isNavigationError(error) == false) {
+      throw error;
+    }
 
     return true;
   }
@@ -165,7 +173,9 @@ export async function getReplySnapshot(
 
     return replies.map(tidyAnswerWords);
   } catch (error) {
-    if (isNavigationError(error) == false) throw error;
+    if (isNavigationError(error) == false) {
+      throw error;
+    }
 
     return undefined;
   }
@@ -177,12 +187,16 @@ function pickExtendedReply(
 ): string | undefined {
   const hasNewTurn = replies.length > previousReplies.length;
 
-  if (hasNewTurn == false) return undefined;
+  if (hasNewTurn == false) {
+    return undefined;
+  }
 
   for (let index = 0; index < previousReplies.length; index += 1) {
     const sameTurn = replies[index] == previousReplies[index];
 
-    if (sameTurn == false) return undefined;
+    if (sameTurn == false) {
+      return undefined;
+    }
   }
 
   return replies.at(-1);
@@ -194,12 +208,16 @@ function isSameReplyList(
 ): boolean {
   const sameLength = earlierReplies.length == laterReplies.length;
 
-  if (sameLength == false) return false;
+  if (sameLength == false) {
+    return false;
+  }
 
   for (let index = 0; index < earlierReplies.length; index += 1) {
     const sameTurn = earlierReplies[index] == laterReplies[index];
 
-    if (sameTurn == false) return false;
+    if (sameTurn == false) {
+      return false;
+    }
   }
 
   return true;
@@ -210,11 +228,15 @@ async function sendGrowingReply(
   announcedReply: string,
   reply: string,
 ): Promise<string> {
-  if (listener == null) return reply;
+  if (listener == null) {
+    return reply;
+  }
 
   const isUnchanged = reply == announcedReply;
 
-  if (isUnchanged) return announcedReply;
+  if (isUnchanged) {
+    return announcedReply;
+  }
 
   await listener.receive(reply);
 
@@ -249,7 +271,9 @@ function getAssistantReplies(): string[] {
     const reply = window.bridgeReadAnswerWords(answerNode);
     const isReplyEmpty = reply.length == 0;
 
-    if (isReplyEmpty) continue;
+    if (isReplyEmpty) {
+      continue;
+    }
 
     replies.push(reply);
   }

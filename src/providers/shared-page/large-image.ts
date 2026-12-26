@@ -45,7 +45,9 @@ export async function waitForImageReply(
   const reply = await findNewReply(page, replyReader, previousReplies);
 
   if (imageWaitEnd == "answer-without-image") {
-    if (reply == null) throw new Error("The reply ended without a new image.");
+    if (reply == null) {
+      throw new Error("The reply ended without a new image.");
+    }
 
     throw new Error(
       `The reply ended without a new image. It said: ${reply.slice(0, longestQuotedReply)}`,
@@ -53,7 +55,9 @@ export async function waitForImageReply(
   }
 
   // Some sites show the image with no words at all.
-  if (reply == null) return "image";
+  if (reply == null) {
+    return "image";
+  }
 
   return reply;
 }
@@ -66,8 +70,13 @@ async function findNewReply(
   const replies = await replyReader.getReplies(page);
 
   for (const reply of replies) {
-    if (previousReplies.includes(reply)) continue;
-    if (isStatusReply(reply)) continue;
+    if (previousReplies.includes(reply)) {
+      continue;
+    }
+
+    if (isStatusReply(reply)) {
+      continue;
+    }
 
     return reply;
   }
@@ -97,7 +106,9 @@ async function waitForNewLargeImage(
     const imagesNow = await countLargeImages(page);
     const hasNewImage = imagesNow > imageWait.imagesBefore;
 
-    if (hasNewImage) return "new-image";
+    if (hasNewImage) {
+      return "new-image";
+    }
 
     const isAnswerCheckDue = clock.now() >= nextAnswerCheck;
 
@@ -108,7 +119,9 @@ async function waitForNewLargeImage(
 
       // Right after the send, the saved copy can still show the answer before
       // ours as over. Once it shows ours still coming, that grace is dropped.
-      if (answerProgress == "coming") paintDeadline = null;
+      if (answerProgress == "coming") {
+        paintDeadline = null;
+      }
 
       if (answerProgress == "over" && paintDeadline == null) {
         paintDeadline = clock.now() + imagePaintGraceMilliseconds;
@@ -118,7 +131,9 @@ async function waitForNewLargeImage(
     const isPaintGraceOver =
       paintDeadline != null && clock.now() >= paintDeadline;
 
-    if (isPaintGraceOver) return "answer-without-image";
+    if (isPaintGraceOver) {
+      return "answer-without-image";
+    }
 
     await clock.pause(imagePollMilliseconds);
   }
@@ -137,12 +152,16 @@ async function getAnswerProgress(
   replyReader: ReplyReader,
   page: ChromeTab,
 ): Promise<AnswerProgress> {
-  if (replyReader.isAnswerOver == null) return "unknown";
+  if (replyReader.isAnswerOver == null) {
+    return "unknown";
+  }
 
   try {
     const isAnswerOver = await replyReader.isAnswerOver(page);
 
-    if (isAnswerOver) return "over";
+    if (isAnswerOver) {
+      return "over";
+    }
 
     return "coming";
   } catch {
@@ -165,7 +184,9 @@ function describeWaitTime(timeoutMs: number): string {
 }
 
 function describeCount(count: number, unitName: string): string {
-  if (count == 1) return `1 ${unitName}`;
+  if (count == 1) {
+    return `1 ${unitName}`;
+  }
 
   return `${count} ${unitName}s`;
 }
@@ -173,8 +194,13 @@ function describeCount(count: number, unitName: string): string {
 function isStatusReply(reply: string): boolean {
   const lowered = reply.trim().toLocaleLowerCase();
 
-  if (lowered == "thinking") return true;
-  if (lowered == "searching the web") return true;
+  if (lowered == "thinking") {
+    return true;
+  }
+
+  if (lowered == "searching the web") {
+    return true;
+  }
 
   return false;
 }
@@ -204,17 +230,23 @@ function countLargeImagesInPage(side: number): number {
   for (const image of images) {
     const isInReply = image.closest(replyAreaSelector) != null;
 
-    if (isInReply == false) continue;
+    if (isInReply == false) {
+      continue;
+    }
 
     const isInUserTurn = image.closest(userTurnSelector) != null;
 
-    if (isInUserTurn) continue;
+    if (isInUserTurn) {
+      continue;
+    }
 
     const imageBounds = image.getBoundingClientRect();
     const isDisplayed = imageBounds.width >= side && imageBounds.height >= side;
     const isPainted = image.naturalWidth >= side && image.naturalHeight >= side;
 
-    if (isDisplayed && isPainted) count += 1;
+    if (isDisplayed && isPainted) {
+      count += 1;
+    }
   }
 
   return count;

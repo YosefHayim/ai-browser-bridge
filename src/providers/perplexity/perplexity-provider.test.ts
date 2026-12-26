@@ -12,7 +12,9 @@ describe("PerplexityProvider", () => {
   test("treats a sign-in button as signed out", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("Sign in")) return 1;
+        if (selector.includes("Sign in")) {
+          return 1;
+        }
 
         return 0;
       },
@@ -25,7 +27,9 @@ describe("PerplexityProvider", () => {
   test("treats the composer as signed in", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("Ask anything")) return 1;
+        if (selector.includes("Ask anything")) {
+          return 1;
+        }
 
         return 0;
       },

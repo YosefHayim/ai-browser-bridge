@@ -87,7 +87,9 @@ export async function runDesk(
 export function pickProjectDeleteWords(
   positionals: readonly string[],
 ): readonly string[] | undefined {
-  if (positionals[0] != "delete") return undefined;
+  if (positionals[0] != "delete") {
+    return undefined;
+  }
 
   return ["delete-project", ...positionals.slice(1)];
 }
@@ -109,7 +111,9 @@ export function pickConversationDeskWords(
     return ["move-conversation", ...positionals.slice(1)];
   }
 
-  if (verb == "loose") return ["list-loose", ...positionals.slice(1)];
+  if (verb == "loose") {
+    return ["list-loose", ...positionals.slice(1)];
+  }
 
   if (verb == "history") {
     return ["search-history", ...positionals.slice(1)];
@@ -132,7 +136,9 @@ export function pickTasksWords(
     return ["list-tasks"];
   }
 
-  if (verb == "create") return ["create-task", ...positionals.slice(1)];
+  if (verb == "create") {
+    return ["create-task", ...positionals.slice(1)];
+  }
 
   throw new Error("Use list or create.");
 }
@@ -196,8 +202,7 @@ export function pickSetupConnectorWords(
     throw new Error("Pass the connector name and address.");
   }
 
-  const lastWord = positionals[positionals.length - 1];
-  const connectorUrl = lastWord == null ? "" : lastWord.trim();
+  const connectorUrl = positionals.at(-1)?.trim() ?? "";
   const nameWords = positionals.slice(0, -1);
   const connectorName = nameWords.join(" ").trim();
   const isSetupMissing = connectorName.length == 0 || connectorUrl.length == 0;
@@ -209,7 +214,9 @@ export function pickSetupConnectorWords(
   const isWebAddress =
     connectorUrl.startsWith("https://") || connectorUrl.startsWith("http://");
 
-  if (isWebAddress == false) throw new Error("Pass the connector address.");
+  if (isWebAddress == false) {
+    throw new Error("Pass the connector address.");
+  }
 
   return { nameWords, connectorUrl };
 }

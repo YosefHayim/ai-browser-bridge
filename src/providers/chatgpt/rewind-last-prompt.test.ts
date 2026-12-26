@@ -77,7 +77,9 @@ function createRewindPage(
     async evaluate(browserFunction, argument) {
       const functionName = browserFunction.name;
 
-      if (functionName == "getLastUserPrompt") return "Draw a fox" as never;
+      if (functionName == "getLastUserPrompt") {
+        return "Draw a fox" as never;
+      }
 
       if (functionName == "getLastUserTurnSelector") {
         return '[data-testid="conversation-turn-3"]' as never;

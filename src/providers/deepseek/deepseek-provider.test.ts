@@ -29,7 +29,9 @@ describe("DeepSeekProvider", () => {
         return "https://chat.deepseek.com/";
       },
       async count(selector: string) {
-        if (selector.includes("Message DeepSeek")) return 1;
+        if (selector.includes("Message DeepSeek")) {
+          return 1;
+        }
 
         return 0;
       },

@@ -38,7 +38,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  for (const programId of startedProgramIds) stopLeftoverProgram(programId);
+  for (const programId of startedProgramIds) {
+    stopLeftoverProgram(programId);
+  }
+
   startedProgramIds = [];
   vi.useRealTimers();
   vi.unstubAllEnvs();
@@ -189,7 +192,9 @@ async function startNoticeServer(): Promise<NoticeServer> {
   const server = createServer(async function recordNotice(request, reply) {
     let noticeWording = "";
 
-    for await (const chunk of request) noticeWording += String(chunk);
+    for await (const chunk of request) {
+      noticeWording += String(chunk);
+    }
 
     const requestPath = new URL(request.url ?? "/", "http://127.0.0.1")
       .pathname;
@@ -383,7 +388,9 @@ async function waitForFile(filePath: string): Promise<void> {
 
       const hasContent = (await readFile(filePath, "utf8")).trim().length > 0;
 
-      if (hasContent) return;
+      if (hasContent) {
+        return;
+      }
 
       throw new Error("The file is still empty.");
     } catch {

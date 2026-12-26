@@ -16,7 +16,9 @@ export function getDotPageId(): string {
     '[data-sidebar-destination^="builtin:orbit:"]',
   );
 
-  if (dotButton == null) return "";
+  if (dotButton == null) {
+    return "";
+  }
 
   const destination = dotButton.getAttribute("data-sidebar-destination") ?? "";
 

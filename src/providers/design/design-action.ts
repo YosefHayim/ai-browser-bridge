@@ -144,7 +144,9 @@ export async function runDesignAction(page: ChromeTab, action: DesignAction) {
     case "list-projects": {
       const query = action.query;
 
-      if (query == null) return await design.listProjects(page);
+      if (query == null) {
+        return await design.listProjects(page);
+      }
 
       return await design.listProjects(page, query);
     }
@@ -153,8 +155,9 @@ export async function runDesignAction(page: ChromeTab, action: DesignAction) {
     case "choose-model": {
       const effort = action.effort;
 
-      if (effort == null)
+      if (effort == null) {
         return await design.chooseModel(page, action.modelName);
+      }
 
       return await design.chooseModel(page, action.modelName, effort);
     }
@@ -289,7 +292,9 @@ function pickProjectListAction(positionals: readonly string[]): DesignAction {
   const queryWords = positionals.slice(1);
   const isQueryMissing = queryWords.length == 0;
 
-  if (isQueryMissing) return { verb: "list-projects" };
+  if (isQueryMissing) {
+    return { verb: "list-projects" };
+  }
 
   // A blank query word is not a search. This verb has no other refusal sentence.
   const query = pickJoinedDesignWords(queryWords, unknownDesignVerbSentence);
@@ -317,7 +322,9 @@ function pickPresetChoice(
   );
   const effort = pickSuppliedPhrase(extras?.effort);
 
-  if (effort == null) return { verb: "choose-model", modelName: presetName };
+  if (effort == null) {
+    return { verb: "choose-model", modelName: presetName };
+  }
 
   return { verb: "choose-model", modelName: presetName, effort };
 }
@@ -347,18 +354,30 @@ function pickCreateAction(
       throw new Error("A template needs a prompt.");
     }
 
-    if (hasUploadPaths) throw new Error("A file needs a prompt.");
+    if (hasUploadPaths) {
+      throw new Error("A file needs a prompt.");
+    }
 
     return { verb: "create", projectName };
   }
 
   const created: DesignAction = { verb: "create", projectName, prompt };
 
-  if (created.verb != "create") return created;
+  if (created.verb != "create") {
+    return created;
+  }
 
-  if (template != null) created.template = template;
-  if (hasUploadPaths && uploadPaths != null) created.filePaths = uploadPaths;
-  if (waitMilliseconds != null) created.waitMilliseconds = waitMilliseconds;
+  if (template != null) {
+    created.template = template;
+  }
+
+  if (hasUploadPaths && uploadPaths != null) {
+    created.filePaths = uploadPaths;
+  }
+
+  if (waitMilliseconds != null) {
+    created.waitMilliseconds = waitMilliseconds;
+  }
 
   return created;
 }
@@ -383,16 +402,26 @@ function pickSendAction(
 
   const sent: DesignAction = { verb: "send", projectId, message };
 
-  if (sent.verb != "send") return sent;
+  if (sent.verb != "send") {
+    return sent;
+  }
 
   const conversationId = pickSuppliedPhrase(extras?.conversationId);
   const uploadPaths = extras?.filePaths;
   const hasUploadPaths = uploadPaths != null && uploadPaths.length > 0;
   const waitMilliseconds = pickSuppliedWait(extras?.waitMilliseconds);
 
-  if (conversationId != null) sent.conversationId = conversationId;
-  if (hasUploadPaths && uploadPaths != null) sent.filePaths = uploadPaths;
-  if (waitMilliseconds != null) sent.waitMilliseconds = waitMilliseconds;
+  if (conversationId != null) {
+    sent.conversationId = conversationId;
+  }
+
+  if (hasUploadPaths && uploadPaths != null) {
+    sent.filePaths = uploadPaths;
+  }
+
+  if (waitMilliseconds != null) {
+    sent.waitMilliseconds = waitMilliseconds;
+  }
 
   return sent;
 }
@@ -407,16 +436,22 @@ function pickConversationAction(positionals: readonly string[]): DesignAction {
   const projectId = pickDesignWord(positionals[1]);
   const isProjectIdBlank = projectId.length == 0;
 
-  if (isProjectIdBlank) throw new Error("Pass the project id.");
+  if (isProjectIdBlank) {
+    throw new Error("Pass the project id.");
+  }
 
   const isConversationIdOmitted = positionals.length == 2;
 
-  if (isConversationIdOmitted) return { verb: "conversation", projectId };
+  if (isConversationIdOmitted) {
+    return { verb: "conversation", projectId };
+  }
 
   const conversationId = pickDesignWord(positionals[2]);
   const isConversationIdBlank = conversationId.length == 0;
 
-  if (isConversationIdBlank) throw new Error("Pass one conversation id.");
+  if (isConversationIdBlank) {
+    throw new Error("Pass one conversation id.");
+  }
 
   return { verb: "conversation", projectId, conversationId };
 }
@@ -519,7 +554,9 @@ function pickDesignSystemsAction(positionals: readonly string[]): DesignAction {
   const projectId = pickDesignWord(positionals[1]);
   const isProjectIdBlank = projectId.length == 0;
 
-  if (isProjectIdBlank) throw new Error("Pass the project id.");
+  if (isProjectIdBlank) {
+    throw new Error("Pass the project id.");
+  }
 
   const designSystemIds = pickDesignPaths(
     positionals.slice(2),
@@ -548,11 +585,15 @@ function pickPutFilesAction(
   const projectId = pickLoneProjectId(positionals);
   const uploadPaths = extras?.filePaths;
 
-  if (uploadPaths == null) throw new Error("Pass the files with --file.");
+  if (uploadPaths == null) {
+    throw new Error("Pass the files with --file.");
+  }
 
   const isUploadListEmpty = uploadPaths.length == 0;
 
-  if (isUploadListEmpty) throw new Error("Pass the files with --file.");
+  if (isUploadListEmpty) {
+    throw new Error("Pass the files with --file.");
+  }
 
   return { verb: "put-files", projectId, filePaths: uploadPaths };
 }
@@ -643,12 +684,16 @@ function pickShareAction(positionals: readonly string[]): DesignAction {
 function pickLoneProjectId(positionals: readonly string[]): string {
   const isProjectIdCountWrong = positionals.length != 2;
 
-  if (isProjectIdCountWrong) throw new Error("Pass the project id.");
+  if (isProjectIdCountWrong) {
+    throw new Error("Pass the project id.");
+  }
 
   const projectId = pickDesignWord(positionals[1]);
   const isProjectIdBlank = projectId.length == 0;
 
-  if (isProjectIdBlank) throw new Error("Pass the project id.");
+  if (isProjectIdBlank) {
+    throw new Error("Pass the project id.");
+  }
 
   return projectId;
 }
@@ -656,7 +701,9 @@ function pickLoneProjectId(positionals: readonly string[]): string {
 function pickDesignWord(word: string | undefined): string {
   const isWordMissing = word == null;
 
-  if (isWordMissing) return "";
+  if (isWordMissing) {
+    return "";
+  }
 
   return word.trim();
 }
@@ -667,7 +714,9 @@ function pickJoinedDesignWords(
 ): string {
   const isNameMissing = words.length == 0;
 
-  if (isNameMissing) throw new Error(refusalSentence);
+  if (isNameMissing) {
+    throw new Error(refusalSentence);
+  }
 
   const trimmedWords: string[] = [];
 
@@ -675,7 +724,9 @@ function pickJoinedDesignWords(
     const trimmedWord = word.trim();
     const isWordBlank = trimmedWord.length == 0;
 
-    if (isWordBlank) throw new Error(refusalSentence);
+    if (isWordBlank) {
+      throw new Error(refusalSentence);
+    }
 
     trimmedWords.push(trimmedWord);
   }
@@ -693,7 +744,9 @@ function pickDesignPaths(
     const projectPath = pathWord.trim();
     const isProjectPathBlank = projectPath.length == 0;
 
-    if (isProjectPathBlank) throw new Error(refusalSentence);
+    if (isProjectPathBlank) {
+      throw new Error(refusalSentence);
+    }
 
     projectPaths.push(projectPath);
   }
@@ -704,10 +757,17 @@ function pickDesignPaths(
 function pickProjectRequest(action: DesignAction): DesignProjectRequest {
   const request: DesignProjectRequest = {};
 
-  if (action.verb != "create") return request;
+  if (action.verb != "create") {
+    return request;
+  }
 
-  if (action.template != null) request.template = action.template;
-  if (action.filePaths != null) request.filePaths = action.filePaths;
+  if (action.template != null) {
+    request.template = action.template;
+  }
+
+  if (action.filePaths != null) {
+    request.filePaths = action.filePaths;
+  }
 
   const waitMilliseconds = action.waitMilliseconds;
 
@@ -723,13 +783,17 @@ function pickProjectRequest(action: DesignAction): DesignProjectRequest {
 function pickTurnRequest(action: DesignAction): DesignTurnRequest {
   const request: DesignTurnRequest = {};
 
-  if (action.verb != "send") return request;
+  if (action.verb != "send") {
+    return request;
+  }
 
   if (action.conversationId != null) {
     request.conversationId = action.conversationId;
   }
 
-  if (action.filePaths != null) request.filePaths = action.filePaths;
+  if (action.filePaths != null) {
+    request.filePaths = action.filePaths;
+  }
 
   const waitMilliseconds = action.waitMilliseconds;
 
@@ -743,12 +807,16 @@ function pickTurnRequest(action: DesignAction): DesignTurnRequest {
 }
 
 function pickSuppliedWait(waitMilliseconds: number | undefined): number | null {
-  if (waitMilliseconds == null) return null;
+  if (waitMilliseconds == null) {
+    return null;
+  }
 
   const isWaitUnusable =
     Number.isFinite(waitMilliseconds) == false || waitMilliseconds < 0;
 
-  if (isWaitUnusable) throw new Error("Pass a timeout in milliseconds.");
+  if (isWaitUnusable) {
+    throw new Error("Pass a timeout in milliseconds.");
+  }
 
   return waitMilliseconds;
 }
@@ -756,11 +824,15 @@ function pickSuppliedWait(waitMilliseconds: number | undefined): number | null {
 function pickSuppliedPhrase(phrase: string | undefined): string | null {
   const isPhraseMissing = phrase == null;
 
-  if (isPhraseMissing) return null;
+  if (isPhraseMissing) {
+    return null;
+  }
 
   const isPhraseEmpty = phrase.length == 0;
 
-  if (isPhraseEmpty) return null;
+  if (isPhraseEmpty) {
+    return null;
+  }
 
   return phrase;
 }

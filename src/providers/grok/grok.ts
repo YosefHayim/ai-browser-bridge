@@ -38,15 +38,18 @@ export const grok = new BrowserChat({
       const messageNodes = document.querySelectorAll(
         '[data-testid="assistant-message"]',
       );
-      var reply = "";
-      var messageChildTestId = "";
-      var replyLabel = "";
+      let reply = "";
+      let messageChildTestId = "";
+      let replyLabel = "";
 
       for (const messageNode of messageNodes) {
         const footer = messageNode.nextElementSibling;
 
         // The action row arrives when the answer is finished, not while Grok is thinking.
-        if (footer == null) continue;
+        if (footer == null) {
+          continue;
+        }
+
         if (footer.getAttribute("data-testid") != "response-footer-actions") {
           continue;
         }
@@ -57,13 +60,23 @@ export const grok = new BrowserChat({
         for (const messageChild of messageNode.children) {
           messageChildTestId = messageChild.getAttribute("data-testid") ?? "";
 
-          if (messageChild.tagName == "H2") continue;
-          if (messageChildTestId == "conversation-trace-slot") continue;
-          if (messageChildTestId == "response-footer-actions") continue;
+          if (messageChild.tagName == "H2") {
+            continue;
+          }
+
+          if (messageChildTestId == "conversation-trace-slot") {
+            continue;
+          }
+
+          if (messageChildTestId == "response-footer-actions") {
+            continue;
+          }
 
           const hasReplyWords = reply.length > 0;
 
-          if (hasReplyWords) reply += "\n";
+          if (hasReplyWords) {
+            reply += "\n";
+          }
 
           reply += window.bridgeReadAnswerWords(messageChild);
         }
@@ -72,7 +85,9 @@ export const grok = new BrowserChat({
 
         const isReplyBlank = reply.length == 0;
 
-        if (isReplyBlank) continue;
+        if (isReplyBlank) {
+          continue;
+        }
 
         // These labels sit in the answer slot before the words arrive.
         replyLabel = reply.toLowerCase();
@@ -81,8 +96,13 @@ export const grok = new BrowserChat({
           replyLabel = replyLabel.slice(0, -1);
         }
 
-        if (replyLabel == "reconnecting") continue;
-        if (replyLabel == "thinking") continue;
+        if (replyLabel == "reconnecting") {
+          continue;
+        }
+
+        if (replyLabel == "thinking") {
+          continue;
+        }
 
         replies.push(reply);
       }
@@ -96,9 +116,9 @@ export const grok = new BrowserChat({
       const messageNodes = document.querySelectorAll(
         '[data-testid="user-message"], [data-testid="assistant-message"]',
       );
-      var speaker = "";
-      var turnWords = "";
-      var messageChildTestId = "";
+      let speaker = "";
+      let turnWords = "";
+      let messageChildTestId = "";
 
       for (const messageNode of messageNodes) {
         const isUser =
@@ -106,7 +126,9 @@ export const grok = new BrowserChat({
         const footer = messageNode.nextElementSibling;
 
         if (isUser == false) {
-          if (footer == null) continue;
+          if (footer == null) {
+            continue;
+          }
 
           if (footer.getAttribute("data-testid") != "response-footer-actions") {
             continue;
@@ -119,14 +141,27 @@ export const grok = new BrowserChat({
         for (const messageChild of messageNode.children) {
           messageChildTestId = messageChild.getAttribute("data-testid") ?? "";
 
-          if (messageChild.tagName == "H2") continue;
-          if (messageChildTestId == "conversation-trace-slot") continue;
-          if (messageChildTestId == "user-message-actions") continue;
-          if (messageChildTestId == "response-footer-actions") continue;
+          if (messageChild.tagName == "H2") {
+            continue;
+          }
+
+          if (messageChildTestId == "conversation-trace-slot") {
+            continue;
+          }
+
+          if (messageChildTestId == "user-message-actions") {
+            continue;
+          }
+
+          if (messageChildTestId == "response-footer-actions") {
+            continue;
+          }
 
           const hasTurnWords = turnWords.length > 0;
 
-          if (hasTurnWords) turnWords += "\n";
+          if (hasTurnWords) {
+            turnWords += "\n";
+          }
 
           turnWords += window.bridgeReadAnswerWords(messageChild);
         }
@@ -153,8 +188,9 @@ export const grok = new BrowserChat({
         const buttons = document.querySelectorAll("button");
 
         for (const button of buttons) {
-          if (button.getAttribute("aria-label") == "Image options")
+          if (button.getAttribute("aria-label") == "Image options") {
             return "shown";
+          }
         }
 
         return "missing";

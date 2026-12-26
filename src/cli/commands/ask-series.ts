@@ -74,7 +74,9 @@ export async function runAskSeries(
   const series = await loadPromptSeries(listPath);
 
   for (const seriesPrompt of series.prompts) {
-    if (seriesPrompt.filePaths == null) continue;
+    if (seriesPrompt.filePaths == null) {
+      continue;
+    }
 
     await refuseSecretFiles(
       seriesPrompt.filePaths,
@@ -93,7 +95,9 @@ export async function runAskSeries(
     throw new Error("Pass either --new or --conversation.");
   }
 
-  if (flags.startNew) await rm(progressPath, { force: true });
+  if (flags.startNew) {
+    await rm(progressPath, { force: true });
+  }
 
   const progress = await loadSeriesProgress(progressPath);
   const hasSavedConversation = progress.conversationId != null;
@@ -134,8 +138,8 @@ export async function runAskSeries(
     promptText: string,
   ): Promise<string> {
     const target = pickSeriesTarget(flags, seriesPrompt);
-    var conversationId: string | undefined;
-    var startNew = false;
+    let conversationId: string | undefined;
+    let startNew = false;
 
     if (progress.conversationId != null) {
       conversationId = progress.conversationId;
@@ -357,7 +361,9 @@ async function saveLabeledImages(
   for (const [imageIndex, savedPath] of savedPaths.entries()) {
     const fileName = fileNames[imageIndex];
 
-    if (fileName == null) continue;
+    if (fileName == null) {
+      continue;
+    }
 
     const labeledPath = resolve(download.folder, fileName);
 
@@ -401,7 +407,9 @@ async function downloadImagesWhenReady(
     } catch (error) {
       const isPastDeadline = Date.now() >= deadline;
 
-      if (isPastDeadline) throw error;
+      if (isPastDeadline) {
+        throw error;
+      }
 
       await setTimeout(imagePollMilliseconds);
     }
@@ -420,14 +428,18 @@ export function pickSavedFilePaths(
     for (const savedFile of heldMessage) {
       const isFileFields = typeof savedFile == "object" && savedFile != null;
 
-      if (isFileFields == false) continue;
+      if (isFileFields == false) {
+        continue;
+      }
 
       const savedId = Reflect.get(savedFile, "id");
       const savedPath = Reflect.get(savedFile, "filePath");
       const hasNamedPath =
         typeof savedId == "string" && typeof savedPath == "string";
 
-      if (hasNamedPath) savedPathById.set(savedId, savedPath);
+      if (hasNamedPath) {
+        savedPathById.set(savedId, savedPath);
+      }
     }
   }
 
@@ -450,8 +462,13 @@ function pickImageCount(
   flags: CliOptionValues,
   seriesPrompt: SeriesPrompt,
 ): number {
-  if (seriesPrompt.imageCount != null) return seriesPrompt.imageCount;
-  if (flags.image == true) return 1;
+  if (seriesPrompt.imageCount != null) {
+    return seriesPrompt.imageCount;
+  }
+
+  if (flags.image == true) {
+    return 1;
+  }
 
   return 0;
 }
@@ -510,7 +527,7 @@ export function pickProgressPath(repoPath: string, listPath: string): string {
 export async function loadSeriesProgress(
   progressPath: string,
 ): Promise<SeriesProgress> {
-  var savedProgress = "";
+  let savedProgress = "";
 
   try {
     savedProgress = await readFile(progressPath, "utf8");
@@ -525,7 +542,7 @@ export async function loadSeriesProgress(
     };
   }
 
-  var savedFields: unknown;
+  let savedFields: unknown;
 
   try {
     savedFields = JSON.parse(savedProgress);
@@ -583,12 +600,16 @@ function pickSavedProgress(savedFields: object): SeriesProgress {
       typeof reply == "string" &&
       Array.isArray(files);
 
-    if (isFinishedPrompt == false) throw createProgressFailure();
+    if (isFinishedPrompt == false) {
+      throw createProgressFailure();
+    }
 
     const filePaths: string[] = [];
 
     for (const filePath of files) {
-      if (typeof filePath != "string") throw createProgressFailure();
+      if (typeof filePath != "string") {
+        throw createProgressFailure();
+      }
 
       filePaths.push(filePath);
     }
@@ -649,7 +670,9 @@ export async function createBridgeFolderIgnore(
     const isAlreadyWritten =
       error instanceof Error && Reflect.get(error, "code") == "EEXIST";
 
-    if (isAlreadyWritten) return;
+    if (isAlreadyWritten) {
+      return;
+    }
 
     throw error;
   }
@@ -658,7 +681,7 @@ export async function createBridgeFolderIgnore(
 export async function loadPromptSeries(
   listPath: string,
 ): Promise<PromptSeries> {
-  var listedSeries: unknown;
+  let listedSeries: unknown;
 
   try {
     listedSeries = JSON.parse(await readFile(listPath, "utf8"));
@@ -697,7 +720,9 @@ function pickOptionalWords(
   listedWords: unknown,
   fieldName: string,
 ): string | null {
-  if (listedWords == null) return null;
+  if (listedWords == null) {
+    return null;
+  }
 
   const hasWords =
     typeof listedWords == "string" && listedWords.trim().length > 0;
@@ -789,7 +814,9 @@ function pickSeriesPrompt(
 
 // Labels become file names, so only letters, digits, - and _ are allowed.
 export function isSafeFileLabel(label: string): boolean {
-  if (label.length == 0) return false;
+  if (label.length == 0) {
+    return false;
+  }
 
   for (const character of label) {
     const isLetter =
@@ -798,7 +825,9 @@ export function isSafeFileLabel(label: string): boolean {
     const isDigit = character >= "0" && character <= "9";
     const isJoiner = character == "-" || character == "_";
 
-    if (isLetter || isDigit || isJoiner) continue;
+    if (isLetter || isDigit || isJoiner) {
+      continue;
+    }
 
     return false;
   }
@@ -810,7 +839,9 @@ function pickPromptFilePaths(
   listedPaths: unknown,
   promptNumber: number,
 ): readonly string[] | null {
-  if (listedPaths == null) return null;
+  if (listedPaths == null) {
+    return null;
+  }
 
   if (Array.isArray(listedPaths) == false) {
     throw new Error(
@@ -832,7 +863,9 @@ function pickPromptFilePaths(
     filePaths.push(resolve(filePath));
   }
 
-  if (filePaths.length == 0) return null;
+  if (filePaths.length == 0) {
+    return null;
+  }
 
   return filePaths;
 }
@@ -841,7 +874,9 @@ function pickPromptImageCount(
   listedCount: unknown,
   promptNumber: number,
 ): number | null {
-  if (listedCount == null) return null;
+  if (listedCount == null) {
+    return null;
+  }
 
   const isImageCount =
     typeof listedCount == "number" &&

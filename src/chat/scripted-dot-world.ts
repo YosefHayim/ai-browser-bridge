@@ -59,9 +59,13 @@ export class SteppedDotClock implements ReplyClock {
   }
 
   async pause(milliseconds: number, stopSignal?: AbortSignal): Promise<void> {
-    if (stopSignal != null) return new Promise<void>(function neverEnd() {});
+    if (stopSignal != null) {
+      return new Promise<void>(function neverEnd() {});
+    }
 
-    if (this.pauseGate != null) await this.pauseGate;
+    if (this.pauseGate != null) {
+      await this.pauseGate;
+    }
 
     this.onPause?.();
     this.pauses.push(milliseconds);
@@ -79,13 +83,17 @@ export class SteppedDotClock implements ReplyClock {
           return event.at <= target;
         })
         .sort(function compareDueEvents(first, second) {
-          if (first.at != second.at) return first.at - second.at;
+          if (first.at != second.at) {
+            return first.at - second.at;
+          }
 
           return first.order - second.order;
         });
       const nextEvent = dueEvents[0];
 
-      if (nextEvent == null) return;
+      if (nextEvent == null) {
+        return;
+      }
 
       this.events.splice(this.events.indexOf(nextEvent), 1);
       this.currentTime = Math.max(this.currentTime, nextEvent.at);
@@ -104,7 +112,9 @@ export class ScriptedDotWorld {
 
   constructor() {
     this.clock.onPause = () => {
-      if (this.isInLane) this.hasWaitedInLane = true;
+      if (this.isInLane) {
+        this.hasWaitedInLane = true;
+      }
     };
   }
 
@@ -174,9 +184,13 @@ export class ScriptedDotWorld {
   }
 
   sendFrame(frame: string): void {
-    if (this.isSocketDead) return;
+    if (this.isSocketDead) {
+      return;
+    }
 
-    for (const listener of [...this.activeListeners]) listener(frame);
+    for (const listener of [...this.activeListeners]) {
+      listener(frame);
+    }
   }
 
   sendInProgress(): void {
@@ -244,7 +258,9 @@ export class ScriptedDotWorld {
         world.currentUrl = url;
         world.isSocketDead = false;
 
-        if (world.serverFrame != null) world.sendFrame(world.serverFrame);
+        if (world.serverFrame != null) {
+          world.sendFrame(world.serverFrame);
+        }
 
         world.onReload?.();
       },
@@ -261,7 +277,9 @@ export class ScriptedDotWorld {
         world.clickTimes.push(world.clock.now());
         world.onSend(world, world.lastTypedPrompt);
 
-        if (world.clickThrows) throw new Error("The click timed out.");
+        if (world.clickThrows) {
+          throw new Error("The click timed out.");
+        }
 
         return true;
       },
@@ -348,7 +366,9 @@ export class ScriptedDotWorld {
 
     const roomPath = `/backend-api/messaging/rooms/${testDotIds.roomId}`;
 
-    if (apiPath == roomPath) return this.answerJson({ id: testDotIds.roomId });
+    if (apiPath == roomPath) {
+      return this.answerJson({ id: testDotIds.roomId });
+    }
 
     if (apiPath.startsWith(`${roomPath}/messages`)) {
       return this.answerMessageList(apiPath);
@@ -363,7 +383,9 @@ export class ScriptedDotWorld {
 
     const scriptedAttempt = this.listAttempts.shift();
 
-    if (scriptedAttempt != null) return scriptedAttempt;
+    if (scriptedAttempt != null) {
+      return scriptedAttempt;
+    }
 
     const query = new URL(apiPath, "https://chatgpt.com").searchParams;
     const beforeId = query.get("before");
@@ -384,7 +406,9 @@ export class ScriptedDotWorld {
     const firstMessage = pageMessages[0];
     let prevCursor: string | null = null;
 
-    if (pageStart > 0 && firstMessage != null) prevCursor = firstMessage.id;
+    if (pageStart > 0 && firstMessage != null) {
+      prevCursor = firstMessage.id;
+    }
 
     return this.answerJson({
       items: pageMessages,

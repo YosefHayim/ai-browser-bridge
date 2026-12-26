@@ -68,7 +68,9 @@ export async function downloadConversationFiles(
     filesRequest.attachmentIds,
   );
 
-  if (chosen.length == 0) return [];
+  if (chosen.length == 0) {
+    return [];
+  }
 
   await mkdir(folder, { recursive: true });
 
@@ -100,7 +102,9 @@ export async function waitForGeneratedImages(
       throw new Error("Could not find generated images on this ChatGPT page.");
     }
 
-    if (shown.length >= imageCount) return;
+    if (shown.length >= imageCount) {
+      return;
+    }
 
     await setTimeout(generatedImagePollMilliseconds);
   }
@@ -114,7 +118,9 @@ function chooseConversationFiles(
   discovered: readonly ConversationFile[],
   attachmentIds: readonly string[] | undefined,
 ): ConversationFile[] {
-  if (attachmentIds == null) return [...discovered];
+  if (attachmentIds == null) {
+    return [...discovered];
+  }
 
   const chosen: ConversationFile[] = [];
 
@@ -136,7 +142,9 @@ function findConversationFile(
   attachmentId: string,
 ): ConversationFile | undefined {
   for (const conversationFile of discovered) {
-    if (conversationFile.id == attachmentId) return conversationFile;
+    if (conversationFile.id == attachmentId) {
+      return conversationFile;
+    }
   }
 
   return undefined;
@@ -192,21 +200,29 @@ export function pickFileExtension(fileBytes: Buffer): string {
   const isPng =
     fileBytes[0] == 0x89 && fileBytes.toString("latin1", 1, 4) == "PNG";
 
-  if (isPng) return ".png";
+  if (isPng) {
+    return ".png";
+  }
 
   const isJpeg =
     fileBytes[0] == 0xff && fileBytes[1] == 0xd8 && fileBytes[2] == 0xff;
 
-  if (isJpeg) return ".jpg";
+  if (isJpeg) {
+    return ".jpg";
+  }
 
   const isWebp =
     firstFour == "RIFF" && fileBytes.toString("latin1", 8, 12) == "WEBP";
 
-  if (isWebp) return ".webp";
+  if (isWebp) {
+    return ".webp";
+  }
 
   const isGif = firstFour == "GIF8";
 
-  if (isGif) return ".gif";
+  if (isGif) {
+    return ".gif";
+  }
 
   return ".bin";
 }
@@ -282,9 +298,9 @@ function pickNumberedConversationFiles(
   pendingFiles: readonly PendingConversationFile[],
 ): ConversationFile[] {
   const conversationFiles: ConversationFile[] = [];
-  var userImageCount = 0;
-  var assistantImageCount = 0;
-  var fileLabel = "";
+  let userImageCount = 0;
+  let assistantImageCount = 0;
+  let fileLabel = "";
 
   for (const pendingFile of pendingFiles) {
     if (pendingFile.speaker == "user") {
@@ -332,7 +348,9 @@ function listImagePointers(nodeFields: unknown): PendingConversationFile[] {
 
   const listedParts = Reflect.get(partsField, "parts");
 
-  if (Array.isArray(listedParts) == false) return [];
+  if (Array.isArray(listedParts) == false) {
+    return [];
+  }
 
   const createTime = pickCreateTime(messageFields);
   const speaker = pickSpeaker(messageFields);
@@ -341,7 +359,9 @@ function listImagePointers(nodeFields: unknown): PendingConversationFile[] {
   for (const partFields of listedParts) {
     const fileId = pickImageFileId(partFields);
 
-    if (fileId == null) continue;
+    if (fileId == null) {
+      continue;
+    }
 
     pendingFiles.push({ createTime, speaker, fileId });
   }
@@ -352,7 +372,9 @@ function listImagePointers(nodeFields: unknown): PendingConversationFile[] {
 function pickCreateTime(messageFields: object): number {
   const createTime = Reflect.get(messageFields, "create_time");
 
-  if (typeof createTime != "number") return 0;
+  if (typeof createTime != "number") {
+    return 0;
+  }
 
   return createTime;
 }
@@ -370,14 +392,21 @@ function pickSpeaker(messageFields: object): string {
 
   const speaker = pickStringField(Reflect.get(authorFields, "role"));
 
-  if (speaker == "user") return "user";
+  if (speaker == "user") {
+    return "user";
+  }
 
   return "assistant";
 }
 
 function pickImageFileId(partFields: unknown): string | undefined {
-  if (typeof partFields != "object" || partFields == null) return undefined;
-  if (isImageAssetPart(partFields) == false) return undefined;
+  if (typeof partFields != "object" || partFields == null) {
+    return undefined;
+  }
+
+  if (isImageAssetPart(partFields) == false) {
+    return undefined;
+  }
 
   const assetPointer = pickStringField(
     Reflect.get(partFields, "asset_pointer"),
@@ -395,12 +424,16 @@ function pickFileId(assetPointer: string): string {
   const knownSchemes = ["file-service://", "sediment://"];
 
   for (const scheme of knownSchemes) {
-    if (assetPointer.startsWith(scheme) == false) continue;
+    if (assetPointer.startsWith(scheme) == false) {
+      continue;
+    }
 
     const fileId = assetPointer.slice(scheme.length);
     const hasFileId = fileId.length > 0;
 
-    if (hasFileId) return fileId;
+    if (hasFileId) {
+      return fileId;
+    }
   }
 
   throw new Error("ChatGPT image pointer has an unknown scheme.");
@@ -428,12 +461,14 @@ function listGeneratedImageLabels(): string[] | "missing" {
   // The thumbnail strip lists every generated image once. A lone preview uses the estuary image.
   const pageElement = document.body;
 
-  if (pageElement == null) return "missing";
+  if (pageElement == null) {
+    return "missing";
+  }
 
   const strip = document.querySelector(
     '[role="group"][aria-label="Generated images"]',
   );
-  var imageNodes: Element[] = [];
+  let imageNodes: Element[] = [];
 
   if (strip != null) {
     imageNodes = Array.from(strip.querySelectorAll("img"));
@@ -446,13 +481,18 @@ function listGeneratedImageLabels(): string[] | "missing" {
   }
 
   const labels: string[] = [];
-  var label = "";
+  let label = "";
 
   for (const imageNode of imageNodes) {
     label = imageNode.getAttribute("alt") ?? "";
 
-    if (label.length == 0) label = imageNode.getAttribute("src") ?? "";
-    if (label.length == 0) continue;
+    if (label.length == 0) {
+      label = imageNode.getAttribute("src") ?? "";
+    }
+
+    if (label.length == 0) {
+      continue;
+    }
 
     labels.push(label);
   }

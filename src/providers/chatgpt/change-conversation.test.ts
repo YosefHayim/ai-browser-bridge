@@ -238,7 +238,9 @@ function createChatGptReplyTab(
 
       httpIndex += 1;
 
-      if (httpReply == null) throw new Error("No scripted ChatGPT reply.");
+      if (httpReply == null) {
+        throw new Error("No scripted ChatGPT reply.");
+      }
 
       return { kind: "answered", http: httpReply } as never;
     },
@@ -302,17 +304,23 @@ function createFullHistoryReply(start: number): ChatGptHttp {
 }
 
 function pickAskedCall(argument: unknown): string | undefined {
-  if (typeof argument != "object" || argument == null) return undefined;
+  if (typeof argument != "object" || argument == null) {
+    return undefined;
+  }
 
   const method = Reflect.get(argument, "method");
   const apiPath = Reflect.get(argument, "apiPath");
   const isApiCall = typeof method == "string" && typeof apiPath == "string";
 
-  if (isApiCall == false) return undefined;
+  if (isApiCall == false) {
+    return undefined;
+  }
 
   const callMessage = Reflect.get(argument, "bodyText");
 
-  if (typeof callMessage != "string") return `${method} ${apiPath}`;
+  if (typeof callMessage != "string") {
+    return `${method} ${apiPath}`;
+  }
 
   return `${method} ${apiPath} ${callMessage}`;
 }

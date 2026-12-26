@@ -49,11 +49,15 @@ export class ArenaProvider implements ChatSite {
 
       const hasComposer = composerCount > 0;
 
-      if (hasComposer) return true;
+      if (hasComposer) {
+        return true;
+      }
 
       const loggedOut = await page.evaluate(isArenaLoginShowing);
 
-      if (loggedOut == true) return false;
+      if (loggedOut == true) {
+        return false;
+      }
 
       await setTimeout(settleDelayMilliseconds);
     }
@@ -105,8 +109,8 @@ function isArenaLoginShowing(): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const loginControls = document.querySelectorAll("button, a");
-  var controlName = "";
-  var wasPreviousSpace = false;
+  let controlName = "";
+  let wasPreviousSpace = false;
 
   for (const loginControl of loginControls) {
     const spacedControlName = loginControl.textContent ?? "";
@@ -122,15 +126,25 @@ function isArenaLoginShowing(): boolean {
         continue;
       }
 
-      if (wasPreviousSpace) controlName += " ";
+      if (wasPreviousSpace) {
+        controlName += " ";
+      }
 
       wasPreviousSpace = false;
       controlName += character;
     }
 
-    if (controlName == "Log In") return true;
-    if (controlName == "Log in") return true;
-    if (controlName == "Sign up for free") return true;
+    if (controlName == "Log In") {
+      return true;
+    }
+
+    if (controlName == "Log in") {
+      return true;
+    }
+
+    if (controlName == "Sign up for free") {
+      return true;
+    }
   }
 
   return false;

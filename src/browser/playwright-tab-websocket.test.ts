@@ -29,7 +29,9 @@ function createTab(page: FakePage): PlaywrightTab {
 function listenOnTab(tab: PlaywrightTab, heard: Array<string | Buffer>) {
   const listen = tab.onWebSocketFrame;
 
-  if (listen == null) throw new Error("The tab cannot listen.");
+  if (listen == null) {
+    throw new Error("The tab cannot listen.");
+  }
 
   return listen.call(tab, "ws.chatgpt.com", function keepFrame(frame) {
     heard.push(frame);

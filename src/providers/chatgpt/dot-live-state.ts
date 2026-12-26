@@ -50,14 +50,18 @@ export function parseDotFrame(
   const frameBytes = getFrameBytes(frame);
   const isFrameTooLarge = frameBytes > largestFrameBytes;
 
-  if (isFrameTooLarge) return [];
+  if (isFrameTooLarge) {
+    return [];
+  }
 
   const frameWords = String(frame);
   const isLiveRoomFrame = frameWords.includes(liveRoomMarker);
   const isHeartbeatFrame = frameWords.includes(heartbeatMarker);
   const isFrameWeRead = isLiveRoomFrame || isHeartbeatFrame;
 
-  if (isFrameWeRead == false) return [];
+  if (isFrameWeRead == false) {
+    return [];
+  }
 
   let frameFields: unknown;
 
@@ -70,14 +74,18 @@ export function parseDotFrame(
   // The page sends an array of events. A single event is read the same way.
   let frameEvents: unknown[] = [frameFields];
 
-  if (Array.isArray(frameFields)) frameEvents = frameFields;
+  if (Array.isArray(frameFields)) {
+    frameEvents = frameFields;
+  }
 
   const hearings: DotFrameHearing[] = [];
 
   for (const frameEvent of frameEvents) {
     const hearing = parseDotEvent(frameEvent, roomId);
 
-    if (hearing != null) hearings.push(hearing);
+    if (hearing != null) {
+      hearings.push(hearing);
+    }
   }
 
   return hearings;
@@ -94,13 +102,17 @@ function parseDotEvent(
     return pickHeartbeat(roomMessage, roomId);
   }
 
-  if (messageType != liveRoomType) return null;
+  if (messageType != liveRoomType) {
+    return null;
+  }
 
   const liveStatus = pickOwnField(roomMessage, "payload");
   const statusType = pickOwnField(liveStatus, "type");
   const isDotRoom = pickOwnField(liveStatus, "room_id") == roomId;
 
-  if (isDotRoom == false) return null;
+  if (isDotRoom == false) {
+    return null;
+  }
 
   const revision = pickWholeNumber(pickOwnField(liveStatus, "revision"));
 
@@ -111,14 +123,18 @@ function parseDotEvent(
     };
   }
 
-  if (statusType != liveStatusType) return null;
+  if (statusType != liveStatusType) {
+    return null;
+  }
 
   // Dot has one thread. Only the first one is read, so a later thread of the
   // room can never end a turn that is not Dot's.
   const listedThreads = pickOwnField(liveStatus, "threads");
   const hasThreads = Array.isArray(listedThreads) && listedThreads.length > 0;
 
-  if (hasThreads == false) return null;
+  if (hasThreads == false) {
+    return null;
+  }
 
   const firstThread: unknown = listedThreads[0];
   const turnStatusWords = pickOwnField(firstThread, "turn_status");
@@ -149,32 +165,45 @@ function pickHeartbeat(
   const heartbeatFields = pickOwnField(roomMessage, "payload");
   const isDotRoom = pickOwnField(heartbeatFields, "room_id") == roomId;
 
-  if (isDotRoom == false) return null;
+  if (isDotRoom == false) {
+    return null;
+  }
 
   return { kind: "heartbeat" };
 }
 
 function getFrameBytes(frame: WebSocketFrame): number {
-  if (typeof frame == "string") return Buffer.byteLength(frame);
+  if (typeof frame == "string") {
+    return Buffer.byteLength(frame);
+  }
 
   return frame.byteLength;
 }
 
 function pickTurnStatus(turnStatusWords: string): DotTurnStatus {
-  if (turnStatusWords == "in_progress") return "in_progress";
-  if (turnStatusWords == "completed") return "completed";
+  if (turnStatusWords == "in_progress") {
+    return "in_progress";
+  }
+
+  if (turnStatusWords == "completed") {
+    return "completed";
+  }
 
   return "other";
 }
 
 function pickBoolean(candidate: unknown): boolean | null {
-  if (typeof candidate == "boolean") return candidate;
+  if (typeof candidate == "boolean") {
+    return candidate;
+  }
 
   return null;
 }
 
 function pickWholeNumber(candidate: unknown): number | null {
-  if (Number.isInteger(candidate) == false) return null;
+  if (Number.isInteger(candidate) == false) {
+    return null;
+  }
 
   return Number(candidate);
 }

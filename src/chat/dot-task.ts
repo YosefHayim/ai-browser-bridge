@@ -141,7 +141,9 @@ export class DotLiveWatcher {
   }
 
   stop(): void {
-    if (this.stopListening == null) return;
+    if (this.stopListening == null) {
+      return;
+    }
 
     this.stopListening();
     this.stopListening = null;
@@ -180,7 +182,9 @@ export class DotLiveWatcher {
     const lastChange = this.changes[this.changes.length - 1];
     const isNewSignal = lastChange == null || lastChange.signal != signal;
 
-    if (isNewSignal == false) return;
+    if (isNewSignal == false) {
+      return;
+    }
 
     this.changes.push({
       sequence: this.sequence,
@@ -188,7 +192,9 @@ export class DotLiveWatcher {
       signal,
     });
 
-    if (this.changes.length > largestChangeCount) this.changes.shift();
+    if (this.changes.length > largestChangeCount) {
+      this.changes.shift();
+    }
   }
 }
 
@@ -275,7 +281,9 @@ export async function waitForDotPageId(
     const dotPageId = await page.evaluate(getDotPageId);
     const hasDotPageId = dotPageIdPattern.test(dotPageId);
 
-    if (hasDotPageId) return dotPageId;
+    if (hasDotPageId) {
+      return dotPageId;
+    }
 
     await clock.pause(DOT_POLL_MILLISECONDS);
   }
@@ -305,7 +313,9 @@ async function waitForDotComposer(
     const composerCount = await page.count(DOT_COMPOSER_SELECTOR);
     const hasComposer = composerCount > 0;
 
-    if (hasComposer) return;
+    if (hasComposer) {
+      return;
+    }
 
     await clock.pause(DOT_POLL_MILLISECONDS);
   }
@@ -365,7 +375,9 @@ export async function waitUntilDotIdle(
     await clock.pause(WAIT_POLL_MILLISECONDS);
   }
 
-  if (watcher.sequence == 0) return "unknown";
+  if (watcher.sequence == 0) {
+    return "unknown";
+  }
 
   return "busy";
 }
@@ -399,7 +411,9 @@ async function reloadDotPage(session: DotSession): Promise<void> {
 // Types the prompt into Dot's message box and presses Send. Nothing here says
 // whether Dot took it. The room does.
 async function sendDotPrompt(page: ChromeTab, prompt: string): Promise<void> {
-  if (page.bringToFront != null) await page.bringToFront();
+  if (page.bringToFront != null) {
+    await page.bringToFront();
+  }
 
   const didFill = await page.fill([DOT_COMPOSER_SELECTOR], prompt);
 
@@ -446,14 +460,18 @@ export async function runDotTask(
       return sendDotPrompt(session.tab, prompt);
     });
   } catch (error: unknown) {
-    if (isDotSignedOutError(error)) throw error;
+    if (isDotSignedOutError(error)) {
+      throw error;
+    }
 
     hasSendFailed = true;
   }
 
   let ourMessageWait = OUR_MESSAGE_WAIT_MILLISECONDS;
 
-  if (hasSendFailed) ourMessageWait = SEND_CHECK_WAIT_MILLISECONDS;
+  if (hasSendFailed) {
+    ourMessageWait = SEND_CHECK_WAIT_MILLISECONDS;
+  }
 
   const ourMessage = await waitForOurMessage(
     session,
@@ -495,7 +513,9 @@ export async function watchDotTask(
     settings.clock,
   );
   const ourMessage = messages.find(function isOurSentMessage(message) {
-    if (message.isOurs == false) return false;
+    if (message.isOurs == false) {
+      return false;
+    }
 
     if (knownMessage.ourMessageId != null) {
       return message.id == knownMessage.ourMessageId;
@@ -548,17 +568,26 @@ async function waitForOurMessage(
       clock,
     );
     const ourMessage = messages.find(function isNewPromptOfOurs(message) {
-      if (message.isOurs == false) return false;
-      if (earlierIds.has(message.id)) return false;
+      if (message.isOurs == false) {
+        return false;
+      }
+
+      if (earlierIds.has(message.id)) {
+        return false;
+      }
 
       return isPromptShown(message.words, prompt);
     });
 
-    if (ourMessage != null) return ourMessage;
+    if (ourMessage != null) {
+      return ourMessage;
+    }
 
     const isWaitOver = clock.now() >= deadline;
 
-    if (isWaitOver) return null;
+    if (isWaitOver) {
+      return null;
+    }
 
     await clock.pause(WAIT_POLL_MILLISECONDS);
   }
@@ -649,7 +678,9 @@ async function waitForDotTurnEnd(
         settings,
       );
 
-      if (answer != null) return { kind: "done", answer };
+      if (answer != null) {
+        return { kind: "done", answer };
+      }
     }
 
     await clock.pause(WAIT_POLL_MILLISECONDS);
@@ -693,7 +724,9 @@ export function findTurnEnding(
       lastHeartbeatAt != null &&
       now - lastHeartbeatAt < RECENT_HEARTBEAT_MILLISECONDS;
 
-    if (hasCompleted && isHeartbeatRecent == false) return "ended";
+    if (hasCompleted && isHeartbeatRecent == false) {
+      return "ended";
+    }
 
     const latestTurn = watcher.latestTurn;
     const isTurnInProgress = latestTurn != null && isTurnRunning(latestTurn);
@@ -701,7 +734,9 @@ export function findTurnEnding(
     const quietSince = Math.max(firstWorkAt, watcher.lastHeartbeatAt ?? 0);
     const isHeartbeatQuiet = now - quietSince >= QUIET_HEARTBEAT_MILLISECONDS;
 
-    if (isTurnInProgress == false && isHeartbeatQuiet) return "ended";
+    if (isTurnInProgress == false && isHeartbeatQuiet) {
+      return "ended";
+    }
 
     return "working";
   }
@@ -712,7 +747,9 @@ export function findTurnEnding(
   const canAcceptMissedStart =
     mayMissStart && isLatestOver && hasHeardSignalAfterSend;
 
-  if (canAcceptMissedStart) return "maybe-ended";
+  if (canAcceptMissedStart) {
+    return "maybe-ended";
+  }
 
   return "working";
 }
@@ -733,13 +770,17 @@ async function readAnswerIfFinished(
   );
   const newestDotMessage = dotMessages[dotMessages.length - 1];
 
-  if (newestDotMessage == null) return null;
+  if (newestDotMessage == null) {
+    return null;
+  }
 
   if (turnEnding == "maybe-ended") {
     const newestAge = settings.clock.now() - newestDotMessage.createdAt;
     const isNewestRecent = newestAge < MISSED_START_GRACE_MILLISECONDS;
 
-    if (isNewestRecent) return null;
+    if (isNewestRecent) {
+      return null;
+    }
   }
 
   return createAnswer(dotMessages, session.pageUrl);
@@ -783,7 +824,9 @@ async function readStableDotMessages(
       .join("\n");
     const isSameAsBefore = readKey == previousKey;
 
-    if (isSameAsBefore) return dotMessages;
+    if (isSameAsBefore) {
+      return dotMessages;
+    }
 
     previousKey = readKey;
 
@@ -815,7 +858,9 @@ async function listMessagesWithRetry(
       const isSignedOut = isDotSignedOutError(error);
       const hasTriedEnough = attemptNumber >= largestListRetryCount;
 
-      if (isSignedOut || hasTriedEnough) throw error;
+      if (isSignedOut || hasTriedEnough) {
+        throw error;
+      }
 
       await clock.pause(LIST_RETRY_MILLISECONDS);
     }

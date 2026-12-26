@@ -69,7 +69,11 @@ export function getBridgeChromeCommand(
 ): BridgeChromeCommand {
   if (platform == "darwin") {
     // -g keeps the current app in front, -j starts Chrome hidden.
-    const openFlags = isShown ? "-na" : "-gjna";
+    let openFlags = "-gjna";
+
+    if (isShown) {
+      openFlags = "-na";
+    }
 
     return {
       command: "open",
@@ -92,7 +96,9 @@ export async function getBridgePortStatus(
   const endpoint = `http://127.0.0.1:${launch.port}`;
   const ready = await launch.isVersionReady(endpoint);
 
-  if (ready) return "ready";
+  if (ready) {
+    return "ready";
+  }
 
   return "closed";
 }
@@ -106,7 +112,9 @@ export async function openBridgeChrome(
 
   const alreadyOpen = await launch.isVersionReady(endpoint);
 
-  if (alreadyOpen) return endpoint;
+  if (alreadyOpen) {
+    return endpoint;
+  }
 
   const chromeArguments = listBridgeChromeArguments(
     launch.profileRoot,
@@ -124,7 +132,9 @@ export async function openBridgeChrome(
 
     const opened = await launch.isVersionReady(endpoint);
 
-    if (opened) return endpoint;
+    if (opened) {
+      return endpoint;
+    }
   }
 
   throw new Error("The bridge Chrome did not open its debugging port.");
@@ -167,7 +177,9 @@ function findChromeExecutable(): string {
   const candidates = listChromeExecutablePaths(process.platform, process.env);
 
   for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
+    if (existsSync(candidate)) {
+      return candidate;
+    }
   }
 
   throw new Error("Google Chrome was not found.");

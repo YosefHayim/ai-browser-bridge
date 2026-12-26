@@ -26,7 +26,9 @@ describe("ArenaProvider", () => {
   test("treats the Chat composer as signed in", async () => {
     const page = createIdleTab({
       async count(selector: string) {
-        if (selector.includes("[contenteditable='true']")) return 1;
+        if (selector.includes("[contenteditable='true']")) {
+          return 1;
+        }
 
         return 0;
       },
@@ -90,7 +92,9 @@ describe("ArenaProvider", () => {
         const isSecurityCheckQuestion =
           browserFunction.name == "isArenaSecurityCheckShowing";
 
-        if (isSecurityCheckQuestion) return true as never;
+        if (isSecurityCheckQuestion) {
+          return true as never;
+        }
 
         return false as never;
       },

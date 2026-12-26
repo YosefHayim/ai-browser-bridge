@@ -49,7 +49,9 @@ describe("attachAskFile", () => {
         async setInputFiles(_selector, paths) {
           attempts += 1;
 
-          if (attempts == 1) return false;
+          if (attempts == 1) {
+            return false;
+          }
 
           return paths[0] == filePath;
         },
@@ -127,7 +129,9 @@ describe("attachAskFile", () => {
         checkCount += 1;
 
         // The tile shows on the fourth look after the file is set.
-        if (checkCount == 4) composer.tileCount = 1;
+        if (checkCount == 4) {
+          composer.tileCount = 1;
+        }
 
         return browserFunction(argument as never) as never;
       },
@@ -185,7 +189,9 @@ function stubComposerPage(shownWords: string): ComposerPage {
     querySelectorAll(selector: string) {
       const isTileQuery = selector.includes("group/composer-attachment");
 
-      if (isTileQuery) return { length: composer.tileCount };
+      if (isTileQuery) {
+        return { length: composer.tileCount };
+      }
 
       return [];
     },
@@ -197,7 +203,9 @@ function stubComposerPage(shownWords: string): ComposerPage {
 function createComposerTab(composer: ComposerPage): ChromeTab {
   return createIdleTab({
     async setInputFiles() {
-      if (composer.addsTileOnAttach) composer.tileCount += 1;
+      if (composer.addsTileOnAttach) {
+        composer.tileCount += 1;
+      }
 
       return true;
     },
@@ -245,7 +253,9 @@ function collectAttachedFiles(attached: string[]): ChromeTab["setInputFiles"] {
   return async (_selector, paths) => {
     const filePath = paths[0];
 
-    if (filePath != null) attached.push(filePath);
+    if (filePath != null) {
+      attached.push(filePath);
+    }
 
     return true;
   };

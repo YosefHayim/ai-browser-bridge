@@ -164,8 +164,13 @@ describe("runDotTask", () => {
     };
     // The status frame comes before the last bubble reaches the message list.
     world.beforeListCall = function holdBackLastBubble() {
-      if (hasCompleted == false) return;
-      if (hasServedFirstReadAfterCompleted) return;
+      if (hasCompleted == false) {
+        return;
+      }
+
+      if (hasServedFirstReadAfterCompleted) {
+        return;
+      }
 
       hasServedFirstReadAfterCompleted = true;
       world.after(1_000, () => world.addDotMessage("The last bubble."));
@@ -980,7 +985,9 @@ describe("openDotSession", () => {
       browserFunction: (argument: Argument) => Expected | Promise<Expected>,
       argument?: Argument,
     ): Promise<Expected> {
-      if (browserFunction.name == "isHumanCheckShown") return true as Expected;
+      if (browserFunction.name == "isHumanCheckShown") {
+        return true as Expected;
+      }
 
       return await scriptedEvaluate(browserFunction, argument);
     };
@@ -1004,7 +1011,9 @@ function createSidebarReader(sidebarId: string): ChromeTab["evaluate"] {
   return async function readSidebar<Argument, Expected>(
     browserFunction: (argument: Argument) => Expected | Promise<Expected>,
   ): Promise<Expected> {
-    if (browserFunction.name == "isHumanCheckShown") return false as Expected;
+    if (browserFunction.name == "isHumanCheckShown") {
+      return false as Expected;
+    }
 
     return sidebarId as Expected;
   };

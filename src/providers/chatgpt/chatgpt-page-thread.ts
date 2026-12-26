@@ -29,9 +29,12 @@ export async function getPageThread(page: ChromeTab): Promise<PageTurn[]> {
       text: tidyAnswerWords(pageTurn.text),
     });
   }
+
   const failedReply = await getFailedReply(page, false);
 
-  if (failedReply != null) addFailedReply(turns, failedReply);
+  if (failedReply != null) {
+    addFailedReply(turns, failedReply);
+  }
 
   return turns;
 }
@@ -86,7 +89,9 @@ export function addFailedReply(
 }
 
 export function describePageThread(turns: readonly PageTurn[]): string {
-  if (turns.length == 0) return "No thread on this page.\n";
+  if (turns.length == 0) {
+    return "No thread on this page.\n";
+  }
 
   let printedThread = "";
 
@@ -116,17 +121,26 @@ function getPageTurns(): PageTurn[] {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turns: PageTurn[] = [];
   const units = document.querySelectorAll("[data-content-search-unit-key]");
-  var speaker = "";
-  var answerWords = "";
-  var messageNode: Element | null = null;
+  let speaker = "";
+  let answerWords = "";
+  let messageNode: Element | null = null;
 
   for (const unit of units) {
     const key = unit.getAttribute("data-content-search-unit-key") ?? "";
 
     speaker = "";
-    if (key.endsWith(":user")) speaker = "You";
-    if (key.endsWith(":assistant")) speaker = "ChatGPT";
-    if (speaker.length == 0) continue;
+
+    if (key.endsWith(":user")) {
+      speaker = "You";
+    }
+
+    if (key.endsWith(":assistant")) {
+      speaker = "ChatGPT";
+    }
+
+    if (speaker.length == 0) {
+      continue;
+    }
 
     messageNode = null;
 
@@ -155,7 +169,9 @@ function getPageTurns(): PageTurn[] {
 
     const isTurnBlank = answerWords.length == 0;
 
-    if (isTurnBlank) continue;
+    if (isTurnBlank) {
+      continue;
+    }
 
     turns.push({ speaker, text: answerWords });
   }

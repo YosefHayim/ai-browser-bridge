@@ -35,7 +35,9 @@ describe("waitForReply while Claude writes a code block", () => {
         }
 
         if (browserFunction.name == "countVisibleStopButtons") {
-          if (isStopButtonShown) return 1 as never;
+          if (isStopButtonShown) {
+            return 1 as never;
+          }
 
           return 0 as never;
         }

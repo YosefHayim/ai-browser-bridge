@@ -78,13 +78,17 @@ class ScriptedProjectPage implements ChromeTab {
   private takeNextAnswer(): boolean {
     const lastIndex = this.answers.length - 1;
 
-    if (lastIndex < 0) return false;
+    if (lastIndex < 0) {
+      return false;
+    }
 
     const answer = this.answers[Math.min(this.answerIndex, lastIndex)];
 
     this.answerIndex += 1;
 
-    if (answer == null) return false;
+    if (answer == null) {
+      return false;
+    }
 
     return answer;
   }

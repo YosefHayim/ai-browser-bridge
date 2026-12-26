@@ -214,7 +214,9 @@ export class BrowserChat implements ChatSite {
     for (const link of links) {
       const conversation = this.pickConversationFromLink(link.href, link.title);
 
-      if (conversation == null) continue;
+      if (conversation == null) {
+        continue;
+      }
 
       conversations.push(conversation);
     }
@@ -294,7 +296,9 @@ export class BrowserChat implements ChatSite {
 
     const isAlreadyOpen = this.isConversationAlreadyOpen(page);
 
-    if (isAlreadyOpen) return;
+    if (isAlreadyOpen) {
+      return;
+    }
 
     await openChatAddress(page, this.address.newChatUrl);
   }
@@ -303,7 +307,9 @@ export class BrowserChat implements ChatSite {
     for (const marker of this.address.conversationMarkers) {
       const conversationId = pickPathSegment(conversationUrl, marker);
 
-      if (conversationId != null) return conversationId;
+      if (conversationId != null) {
+        return conversationId;
+      }
     }
 
     return undefined;
@@ -315,12 +321,16 @@ export class BrowserChat implements ChatSite {
   ): SidebarConversation | undefined {
     const fromUrl = this.pickConversationId(href);
 
-    if (fromUrl == null) return undefined;
+    if (fromUrl == null) {
+      return undefined;
+    }
 
     const title = collapsePageWords(sidebarTitle);
     const isTitleMissing = title.length == 0;
 
-    if (isTitleMissing) return undefined;
+    if (isTitleMissing) {
+      return undefined;
+    }
 
     return {
       id: fromUrl,
@@ -354,7 +364,9 @@ export class BrowserChat implements ChatSite {
 
     const didSubmit = await page.clickFirst(sendSelectors);
 
-    if (didSubmit == false) await page.pressEnter();
+    if (didSubmit == false) {
+      await page.pressEnter();
+    }
   }
 
   async isSignedIn(page: ChromeTab): Promise<boolean> {
@@ -365,24 +377,34 @@ export class BrowserChat implements ChatSite {
     while (keepLooking) {
       const isSignedOutAddress = this.isSignedOutAddress(page);
 
-      if (isSignedOutAddress) return false;
+      if (isSignedOutAddress) {
+        return false;
+      }
 
       const loggedOutCount = await this.countSignedOut(page);
       const composerCount = await page.count(this.signIn.readySelector);
       const isReady = loggedOutCount == 0 && composerCount > 0;
 
-      if (isReady) return true;
+      if (isReady) {
+        return true;
+      }
 
       // A login control is already on the page. Waiting will not sign the user in.
-      if (loggedOutCount > 0) return false;
+      if (loggedOutCount > 0) {
+        return false;
+      }
 
       const isImmediateCheck = waitMilliseconds == 0;
 
-      if (isImmediateCheck) return false;
+      if (isImmediateCheck) {
+        return false;
+      }
 
       keepLooking = Date.now() < deadline;
 
-      if (keepLooking) await setTimeout(300);
+      if (keepLooking) {
+        await setTimeout(300);
+      }
     }
 
     return false;
@@ -418,7 +440,9 @@ export class BrowserChat implements ChatSite {
       const tidyTurn = tidyAnswerWords(turn.text);
       const isEmpty = tidyTurn.length == 0;
 
-      if (isEmpty) continue;
+      if (isEmpty) {
+        continue;
+      }
 
       turns.push({ speaker: turn.speaker, text: tidyTurn });
     }
@@ -453,14 +477,18 @@ export class BrowserChat implements ChatSite {
   async chooseTools(page: ChromeTab, asked: AskTools): Promise<void> {
     const tools = this.tools;
 
-    if (tools == null) return;
+    if (tools == null) {
+      return;
+    }
 
     const toggles = tools.toggles ?? [];
 
     for (const toggle of toggles) {
       const isRequested = asked[toggle.askedFlag] == true;
 
-      if (isRequested == false) continue;
+      if (isRequested == false) {
+        continue;
+      }
 
       await this.confirmToggle(page, toggle);
     }
@@ -481,12 +509,16 @@ export class BrowserChat implements ChatSite {
 
     const menuCheck = tools.menuCheck;
 
-    if (menuCheck == null) return;
+    if (menuCheck == null) {
+      return;
+    }
 
     for (const menuChoice of menuCheck.choices) {
       const isRequested = asked[menuChoice.askedFlag] == true;
 
-      if (isRequested == false) continue;
+      if (isRequested == false) {
+        continue;
+      }
 
       await this.chooseMenuCheck(page, menuCheck, menuChoice);
     }
@@ -496,7 +528,9 @@ export class BrowserChat implements ChatSite {
     const fileSelector = this.tools?.fileSelector;
     const menuCheck = this.tools?.menuCheck;
 
-    if (fileSelector == null) return;
+    if (fileSelector == null) {
+      return;
+    }
 
     if (menuCheck == null) {
       throw new Error(`${this.label} file field has no tools menu.`);
@@ -505,7 +539,9 @@ export class BrowserChat implements ChatSite {
     const fileFieldCount = await page.count(fileSelector);
     const hasFileField = fileFieldCount > 0;
 
-    if (hasFileField) return;
+    if (hasFileField) {
+      return;
+    }
 
     await this.setMenuOpen(page, menuCheck, true);
 
@@ -515,7 +551,9 @@ export class BrowserChat implements ChatSite {
       const laterCount = await page.count(fileSelector);
       const isFileFieldShown = laterCount > 0;
 
-      if (isFileFieldShown) return;
+      if (isFileFieldShown) {
+        return;
+      }
 
       await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
     }
@@ -525,7 +563,9 @@ export class BrowserChat implements ChatSite {
     const fileSelector = this.tools?.fileSelector;
     const menuCheck = this.tools?.menuCheck;
 
-    if (fileSelector == null) return;
+    if (fileSelector == null) {
+      return;
+    }
 
     if (menuCheck == null) {
       throw new Error(`${this.label} file field has no tools menu.`);
@@ -535,14 +575,18 @@ export class BrowserChat implements ChatSite {
 
     const stillOpen = await page.evaluate(menuCheck.isOpen);
 
-    if (stillOpen == false) return;
+    if (stillOpen == false) {
+      return;
+    }
 
     await page.evaluate(menuCheck.pressEscape);
   }
 
   private pickAddressMarker(conversationId: string): string {
     for (const marker of this.address.conversationMarkers) {
-      if (conversationId.includes(marker)) return marker;
+      if (conversationId.includes(marker)) {
+        return marker;
+      }
     }
 
     const defaultMarker = this.address.conversationMarkers[0];
@@ -569,7 +613,9 @@ export class BrowserChat implements ChatSite {
   private isSignedOutAddress(page: ChromeTab): boolean {
     const marker = this.signIn.signedOutUrlMarker;
 
-    if (marker == null) return false;
+    if (marker == null) {
+      return false;
+    }
 
     return page.url().includes(marker);
   }
@@ -577,7 +623,9 @@ export class BrowserChat implements ChatSite {
   private async countSignedOut(page: ChromeTab): Promise<number> {
     const selector = this.signIn.signedOutSelector;
 
-    if (selector == null) return 0;
+    if (selector == null) {
+      return 0;
+    }
 
     return await page.count(selector);
   }
@@ -588,7 +636,9 @@ export class BrowserChat implements ChatSite {
   ): Promise<void> {
     const toggleStatus = await page.evaluate(toggle.getStatus, toggle.label);
 
-    if (toggleStatus == "on") return;
+    if (toggleStatus == "on") {
+      return;
+    }
 
     const clickInPage = toggle.clickInPage;
     let clicked = false;
@@ -609,7 +659,9 @@ export class BrowserChat implements ChatSite {
 
     const laterStatus = await page.evaluate(toggle.getStatus, toggle.label);
 
-    if (laterStatus == "on") return;
+    if (laterStatus == "on") {
+      return;
+    }
 
     throw new Error(
       `Could not see ${toggle.label} turned on for ${this.label}.`,
@@ -622,7 +674,9 @@ export class BrowserChat implements ChatSite {
   ): Promise<void> {
     const alreadyShown = await page.evaluate(imagePoll.isShown);
 
-    if (alreadyShown == "shown") return;
+    if (alreadyShown == "shown") {
+      return;
+    }
 
     const deadline = Date.now() + imagePoll.clickWaitMilliseconds;
     let clicked = false;
@@ -646,7 +700,9 @@ export class BrowserChat implements ChatSite {
     while (Date.now() < confirmDeadline) {
       const imageChoice = await page.evaluate(imagePoll.isShown);
 
-      if (imageChoice == "shown") return;
+      if (imageChoice == "shown") {
+        return;
+      }
 
       await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
     }
@@ -682,14 +738,18 @@ export class BrowserChat implements ChatSite {
 
       const researchChip = await page.evaluate(researchMenu.getChip);
 
-      if (researchChip == "shown") isChipShown = true;
+      if (researchChip == "shown") {
+        isChipShown = true;
+      }
 
       await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
     }
 
     await this.throwWhenResearchUpgradeIsOpen(page, researchMenu);
 
-    if (isChipShown) return;
+    if (isChipShown) {
+      return;
+    }
 
     throw new Error(
       `Could not see ${researchMenu.choiceLabel} on the ${this.label} composer.`,
@@ -702,7 +762,9 @@ export class BrowserChat implements ChatSite {
   ): Promise<void> {
     const upgrade = await page.evaluate(researchMenu.getUpgrade);
 
-    if (upgrade != "open") return;
+    if (upgrade != "open") {
+      return;
+    }
 
     await page.clickFirst([researchMenu.closeSelector]);
 
@@ -761,7 +823,9 @@ export class BrowserChat implements ChatSite {
     while (Date.now() < deadline) {
       const menuStatus = await page.evaluate(menuCheck.getCheck, label);
 
-      if (menuStatus != "missing") return;
+      if (menuStatus != "missing") {
+        return;
+      }
 
       await setTimeout(TOOL_SHOWN_PAUSE_MILLISECONDS);
     }
@@ -774,11 +838,15 @@ export class BrowserChat implements ChatSite {
   ): Promise<void> {
     const isOpen = await page.evaluate(menuCheck.isOpen);
 
-    if (isOpen == shouldOpen) return;
+    if (isOpen == shouldOpen) {
+      return;
+    }
 
     const clicked = await page.evaluate(menuCheck.clickMenu);
 
-    if (clicked == true) return;
+    if (clicked == true) {
+      return;
+    }
 
     throw new Error(`Could not open the ${this.label} tools menu.`);
   }
@@ -795,10 +863,10 @@ const LOCKED_CHOICE_SUFFIX = " (locked)";
 export function getListedModelNames(choiceSelector: string): string[] {
   const names: string[] = [];
   const choiceNodes = document.querySelectorAll(choiceSelector);
-  var shownName = "";
-  var wasPreviousSpace = false;
-  var choiceWords = "";
-  var childWords = "";
+  let shownName = "";
+  let wasPreviousSpace = false;
+  let choiceWords = "";
+  let childWords = "";
 
   for (const choiceNode of choiceNodes) {
     choiceWords = choiceNode.textContent ?? "";
@@ -811,11 +879,15 @@ export function getListedModelNames(choiceSelector: string): string[] {
 
       childWords = "";
 
-      if (nameChild != null) childWords = nameChild.textContent ?? "";
+      if (nameChild != null) {
+        childWords = nameChild.textContent ?? "";
+      }
 
       const isChildBlank = childWords.trim().length == 0;
 
-      if (isChildBlank == false) choiceWords = childWords;
+      if (isChildBlank == false) {
+        choiceWords = childWords;
+      }
     }
 
     shownName = "";
@@ -829,7 +901,9 @@ export function getListedModelNames(choiceSelector: string): string[] {
         continue;
       }
 
-      if (wasPreviousSpace) shownName += " ";
+      if (wasPreviousSpace) {
+        shownName += " ";
+      }
 
       wasPreviousSpace = false;
       shownName += character;
@@ -855,8 +929,13 @@ export function getListedModelNames(choiceSelector: string): string[] {
 
     const isShownNameBlank = shownName.length == 0;
 
-    if (isShownNameBlank) continue;
-    if (names.includes(shownName)) continue;
+    if (isShownNameBlank) {
+      continue;
+    }
+
+    if (names.includes(shownName)) {
+      continue;
+    }
 
     names.push(shownName);
   }
@@ -868,10 +947,10 @@ export function getListedModelNames(choiceSelector: string): string[] {
 // Keep every helper inline so no nested named function is rewritten during bundling.
 export function clickListedModel(listedClick: ListedModelClick): boolean {
   const choiceNodes = document.querySelectorAll(listedClick.choiceSelector);
-  var shownName = "";
-  var wasPreviousSpace = false;
-  var choiceWords = "";
-  var childWords = "";
+  let shownName = "";
+  let wasPreviousSpace = false;
+  let choiceWords = "";
+  let childWords = "";
 
   for (const choiceNode of choiceNodes) {
     choiceWords = choiceNode.textContent ?? "";
@@ -883,11 +962,15 @@ export function clickListedModel(listedClick: ListedModelClick): boolean {
 
       childWords = "";
 
-      if (nameChild != null) childWords = nameChild.textContent ?? "";
+      if (nameChild != null) {
+        childWords = nameChild.textContent ?? "";
+      }
 
       const isChildBlank = childWords.trim().length == 0;
 
-      if (isChildBlank == false) choiceWords = childWords;
+      if (isChildBlank == false) {
+        choiceWords = childWords;
+      }
     }
 
     shownName = "";
@@ -901,7 +984,9 @@ export function clickListedModel(listedClick: ListedModelClick): boolean {
         continue;
       }
 
-      if (wasPreviousSpace) shownName += " ";
+      if (wasPreviousSpace) {
+        shownName += " ";
+      }
 
       wasPreviousSpace = false;
       shownName += character;
@@ -925,8 +1010,13 @@ export function clickListedModel(listedClick: ListedModelClick): boolean {
       }
     }
 
-    if (shownName != listedClick.choiceName) continue;
-    if (choiceNode instanceof HTMLElement == false) continue;
+    if (shownName != listedClick.choiceName) {
+      continue;
+    }
+
+    if (choiceNode instanceof HTMLElement == false) {
+      continue;
+    }
 
     choiceNode.click();
 
@@ -943,12 +1033,14 @@ export async function chooseListedModel(
   choiceName: string,
 ): Promise<void> {
   const openDeadline = Date.now() + 3_000;
-  var opened = false;
+  let opened = false;
 
   while (Date.now() < openDeadline) {
     opened = await page.clickFirst(menu.openSelectors);
 
-    if (opened) break;
+    if (opened) {
+      break;
+    }
 
     await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
   }
@@ -961,15 +1053,17 @@ export async function chooseListedModel(
   // after the first one. Read until the asked name shows, or the wait ends.
   const readDeadline = Date.now() + 2_000;
   const lockedChoiceName = `${choiceName.trim()}${LOCKED_CHOICE_SUFFIX}`;
-  var names = await page.evaluate(menu.getNames, menu.choiceSelector);
-  var choices = pickMenuNames(names);
-  var chosenName = pickListedMenuName(choices, choiceName);
-  var lockedName = pickListedMenuName(choices, lockedChoiceName);
+  let names = await page.evaluate(menu.getNames, menu.choiceSelector);
+  let choices = pickMenuNames(names);
+  let chosenName = pickListedMenuName(choices, choiceName);
+  let lockedName = pickListedMenuName(choices, lockedChoiceName);
 
   while (Date.now() < readDeadline) {
     const isAskedNameShown = chosenName != null || lockedName != null;
 
-    if (isAskedNameShown) break;
+    if (isAskedNameShown) {
+      break;
+    }
 
     await setTimeout(MODEL_LIST_PAUSE_MILLISECONDS);
     names = await page.evaluate(menu.getNames, menu.choiceSelector);
@@ -985,7 +1079,7 @@ export async function chooseListedModel(
   }
 
   const available = choices.join(", ");
-  var isLockedChoice = lockedName != null;
+  let isLockedChoice = lockedName != null;
 
   if (chosenName != null && chosenName.endsWith(LOCKED_CHOICE_SUFFIX)) {
     isLockedChoice = true;
@@ -1028,7 +1122,9 @@ export async function chooseListedModel(
 
   const selectedSelector = menu.selectedSelector;
 
-  if (selectedSelector == null || selectedSelector.length == 0) return;
+  if (selectedSelector == null || selectedSelector.length == 0) {
+    return;
+  }
 
   await confirmListedModel(
     page,
@@ -1055,7 +1151,9 @@ export async function confirmListedModel(
     const shown = await page.evaluate(getControlLabel, selectedSelector);
     const showsChosenName = labelShowsChoice(shown, chosenName);
 
-    if (showsChosenName) return;
+    if (showsChosenName) {
+      return;
+    }
 
     if (choiceSelector != null && choiceSelector.length > 0) {
       const checked = await page.evaluate(isCheckedListedChoice, {
@@ -1063,7 +1161,9 @@ export async function confirmListedModel(
         choiceName: chosenName,
       });
 
-      if (checked == true) return;
+      if (checked == true) {
+        return;
+      }
     }
 
     if (Date.now() >= deadline) {
@@ -1075,19 +1175,28 @@ export async function confirmListedModel(
 }
 
 function labelShowsChoice(shown: unknown, chosenName: string): boolean {
-  if (typeof shown != "string") return false;
+  if (typeof shown != "string") {
+    return false;
+  }
 
   const label = collapsePageWords(shown).toLocaleLowerCase();
   const wanted = chosenName.toLocaleLowerCase();
   const isLabelBlank = label.length == 0;
 
-  if (isLabelBlank) return false;
-  if (label.includes(wanted)) return true;
+  if (isLabelBlank) {
+    return false;
+  }
+
+  if (label.includes(wanted)) {
+    return true;
+  }
 
   // The button can show a shorter name than the menu, such as "6 Luna".
   const isLabelLongEnough = label.length >= 3;
 
-  if (isLabelLongEnough && wanted.includes(label)) return true;
+  if (isLabelLongEnough && wanted.includes(label)) {
+    return true;
+  }
 
   return false;
 }
@@ -1097,7 +1206,9 @@ export function getControlLabel(selector: string): string {
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const control = document.querySelector(selector);
 
-  if (control == null) return "";
+  if (control == null) {
+    return "";
+  }
 
   return control.textContent ?? "";
 }
@@ -1106,10 +1217,10 @@ export function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const choiceNodes = document.querySelectorAll(listedClick.choiceSelector);
-  var shownName = "";
-  var wasPreviousSpace = false;
-  var choiceWords = "";
-  var childWords = "";
+  let shownName = "";
+  let wasPreviousSpace = false;
+  let choiceWords = "";
+  let childWords = "";
 
   for (const choiceNode of choiceNodes) {
     choiceWords = choiceNode.textContent ?? "";
@@ -1120,11 +1231,15 @@ export function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
 
       childWords = "";
 
-      if (nameChild != null) childWords = nameChild.textContent ?? "";
+      if (nameChild != null) {
+        childWords = nameChild.textContent ?? "";
+      }
 
       const isChildBlank = childWords.trim().length == 0;
 
-      if (isChildBlank == false) choiceWords = childWords;
+      if (isChildBlank == false) {
+        choiceWords = childWords;
+      }
     }
 
     shownName = "";
@@ -1138,7 +1253,9 @@ export function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
         continue;
       }
 
-      if (wasPreviousSpace) shownName += " ";
+      if (wasPreviousSpace) {
+        shownName += " ";
+      }
 
       wasPreviousSpace = false;
       shownName += character;
@@ -1162,15 +1279,25 @@ export function isCheckedListedChoice(listedClick: ListedModelClick): boolean {
       }
     }
 
-    if (shownName != listedClick.choiceName) continue;
+    if (shownName != listedClick.choiceName) {
+      continue;
+    }
 
     const checked = choiceNode.getAttribute("aria-checked");
     const selected = choiceNode.getAttribute("aria-selected");
     const checkedMark = choiceNode.getAttribute("data-state");
 
-    if (checked == "true") return true;
-    if (selected == "true") return true;
-    if (checkedMark == "checked") return true;
+    if (checked == "true") {
+      return true;
+    }
+
+    if (selected == "true") {
+      return true;
+    }
+
+    if (checkedMark == "checked") {
+      return true;
+    }
   }
 
   return false;
@@ -1183,7 +1310,9 @@ export function pickListedMenuName(
   const wanted = requested.trim().toLocaleLowerCase();
 
   for (const choice of choices) {
-    if (choice.toLocaleLowerCase() == wanted) return choice;
+    if (choice.toLocaleLowerCase() == wanted) {
+      return choice;
+    }
   }
 
   // "Sonnet" means "Sonnet 5.5" when the page shows no other Sonnet.
@@ -1194,7 +1323,9 @@ export function pickListedMenuName(
   );
   const isOneChoiceNamed = choicesStartingWithName.length == 1;
 
-  if (isOneChoiceNamed) return choicesStartingWithName[0];
+  if (isOneChoiceNamed) {
+    return choicesStartingWithName[0];
+  }
 
   return undefined;
 }
@@ -1210,7 +1341,9 @@ async function waitForSearchBox(
     const searchBoxCount = await page.count(searchBoxSelector);
     const isSearchBoxShown = searchBoxCount > 0;
 
-    if (isSearchBoxShown) return;
+    if (isSearchBoxShown) {
+      return;
+    }
 
     await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
   }
@@ -1228,7 +1361,9 @@ async function waitForSidebarLinks(
     const chatLinkCount = await page.count(sidebarSelector);
     const isSidebarDrawn = chatLinkCount > 0;
 
-    if (isSidebarDrawn) break;
+    if (isSidebarDrawn) {
+      break;
+    }
 
     await setTimeout(SEARCH_SETTLE_PAUSE_MILLISECONDS);
   }
@@ -1243,7 +1378,9 @@ async function waitForSidebarLinks(
 
     links = nextLinks;
 
-    if (isSettled) break;
+    if (isSettled) {
+      break;
+    }
   }
 
   return links;
@@ -1274,7 +1411,9 @@ async function waitForSettledLinks(
 
     foundLinks = nextLinks;
 
-    if (isSettled) break;
+    if (isSettled) {
+      break;
+    }
   }
 
   return foundLinks;
@@ -1296,17 +1435,26 @@ export async function stopOpenReply(
 const NON_MODEL_MENU_ROWS = ["Effort", "More models"];
 
 export function pickMenuNames(names: unknown): string[] {
-  if (Array.isArray(names) == false) return [];
+  if (Array.isArray(names) == false) {
+    return [];
+  }
 
   const choices: string[] = [];
 
   for (const modelName of names) {
-    if (typeof modelName != "string") continue;
+    if (typeof modelName != "string") {
+      continue;
+    }
 
     const isModelNameBlank = modelName.length == 0;
 
-    if (isModelNameBlank) continue;
-    if (NON_MODEL_MENU_ROWS.includes(modelName)) continue;
+    if (isModelNameBlank) {
+      continue;
+    }
+
+    if (NON_MODEL_MENU_ROWS.includes(modelName)) {
+      continue;
+    }
 
     choices.push(modelName);
   }
@@ -1325,7 +1473,9 @@ export function getSidebarLinks(sidebarSelector: string): SidebarLink[] {
     const title = chatLink.textContent ?? "";
     const isHrefBlank = href.length == 0;
 
-    if (isHrefBlank) continue;
+    if (isHrefBlank) {
+      continue;
+    }
 
     links.push({ href, title });
   }

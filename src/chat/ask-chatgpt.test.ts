@@ -170,7 +170,9 @@ describe("askChatGpt", () => {
       function passTurn() {
         const sentTab = chat.lastPage;
 
-        if (sentTab == null) throw new Error("No tab got the prompt.");
+        if (sentTab == null) {
+          throw new Error("No tab got the prompt.");
+        }
 
         passedAddresses.push(sentTab.url());
       },
@@ -240,7 +242,9 @@ class ScriptedChat implements ChatGptPage {
     conversationId?: string,
     startNew?: boolean,
   ): Promise<void> {
-    if (conversationId != null) this.opened.push(conversationId);
+    if (conversationId != null) {
+      this.opened.push(conversationId);
+    }
 
     await openConversation(page, conversationId, startNew);
   }
@@ -254,7 +258,9 @@ class ScriptedChat implements ChatGptPage {
 
     const addressAfterSend = this.addressAfterSend;
 
-    if (addressAfterSend != null) await page.goto(addressAfterSend);
+    if (addressAfterSend != null) {
+      await page.goto(addressAfterSend);
+    }
 
     this.lastPage = page;
 
@@ -278,7 +284,9 @@ class ScriptedChat implements ChatGptPage {
     _page: ChromeTab,
     menu: ComposerMenu,
   ): Promise<string[]> {
-    if (menu == "model") return this.models;
+    if (menu == "model") {
+      return this.models;
+    }
 
     return this.reasoningLevels;
   }
@@ -290,7 +298,9 @@ class ScriptedChat implements ChatGptPage {
   ): Promise<void> {
     let choices = this.reasoningLevels;
 
-    if (menu == "model") choices = this.models;
+    if (menu == "model") {
+      choices = this.models;
+    }
 
     const chosenChoice = requireComposerChoice(menu, choiceName, choices);
 

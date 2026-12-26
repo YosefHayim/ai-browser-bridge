@@ -42,6 +42,7 @@ export async function openConversation(
   startNew = false,
 ): Promise<void> {
   const homeAddress = "https://chatgpt.com/";
+
   if (startNew) {
     await openFreshConversation(page, homeAddress);
     return;
@@ -58,7 +59,9 @@ export async function openConversation(
   // The open browser Conversation is the thread. Leave it in place.
   const isOpenConversation = page.url().includes("/c/");
 
-  if (isOpenConversation) return;
+  if (isOpenConversation) {
+    return;
+  }
 
   await openAddress(page, homeAddress);
 }
@@ -79,7 +82,9 @@ function getConversationLinks(): SidebarConversation[] {
     const id = pathParts.at(-1) ?? "";
     const isIdMissing = id.length == 0;
 
-    if (isIdMissing) continue;
+    if (isIdMissing) {
+      continue;
+    }
 
     // Collapsed DOM whitespace keeps sidebar titles stable.
     // "Bridge\n  notes" becomes "Bridge notes".
@@ -95,14 +100,19 @@ function getConversationLinks(): SidebarConversation[] {
         continue;
       }
 
-      if (wasPreviousSpace) title += " ";
+      if (wasPreviousSpace) {
+        title += " ";
+      }
 
       wasPreviousSpace = false;
       title += character;
     }
+
     const isTitleMissing = title.length == 0;
 
-    if (isTitleMissing) continue;
+    if (isTitleMissing) {
+      continue;
+    }
 
     const absoluteHref = new URL(href, location.origin).toString();
 
@@ -129,11 +139,15 @@ async function openFreshConversation(
 
   const stillOpen = pickConversationIdFromUrl(page.url()) != null;
 
-  if (stillOpen) await openAddress(page, homeAddress);
+  if (stillOpen) {
+    await openAddress(page, homeAddress);
+  }
 
   const blank = await waitForBlankChat(page);
 
-  if (blank) return;
+  if (blank) {
+    return;
+  }
 
   throw new Error(
     "New chat stayed on an existing conversation. Nothing was sent.",
@@ -144,13 +158,18 @@ function clickExactNewChat(wantedName: string): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const newChatControls = document.querySelectorAll("a, button");
-  var shownName = "";
+  let shownName = "";
 
   for (const newChatControl of newChatControls) {
     shownName = newChatControl.getAttribute("aria-label") ?? "";
 
-    if (shownName != wantedName) continue;
-    if (newChatControl instanceof HTMLElement) newChatControl.click();
+    if (shownName != wantedName) {
+      continue;
+    }
+
+    if (newChatControl instanceof HTMLElement) {
+      newChatControl.click();
+    }
 
     return true;
   }
@@ -159,16 +178,20 @@ function clickExactNewChat(wantedName: string): boolean {
 }
 
 async function waitForBlankChat(page: ChromeTab): Promise<boolean> {
-  var attempt = 0;
+  let attempt = 0;
 
   while (attempt < 8) {
     const conversationId = pickConversationIdFromUrl(page.url());
 
-    if (conversationId == null) return true;
+    if (conversationId == null) {
+      return true;
+    }
 
     attempt += 1;
 
-    if (attempt == 8) return false;
+    if (attempt == 8) {
+      return false;
+    }
 
     await setTimeout(250);
   }
@@ -179,7 +202,9 @@ async function waitForBlankChat(page: ChromeTab): Promise<boolean> {
 async function openAddress(page: ChromeTab, address: string): Promise<void> {
   const isAlreadyOpen = isMatchingAddress(page.url(), address);
 
-  if (isAlreadyOpen) return;
+  if (isAlreadyOpen) {
+    return;
+  }
 
   await page.goto(address);
 }
@@ -190,18 +215,29 @@ export function findConversationId(
 ): string {
   const trimmed = query.trim();
 
-  if (trimmed.length == 0) throw new Error("Pass a conversation id or title.");
+  if (trimmed.length == 0) {
+    throw new Error("Pass a conversation id or title.");
+  }
 
   const idInUrl = pickConversationIdFromUrl(trimmed);
 
-  if (idInUrl != null) return idInUrl;
-
-  for (const conversation of conversations) {
-    if (conversation.id == trimmed) return conversation.id;
+  if (idInUrl != null) {
+    return idInUrl;
   }
 
-  if (isConversationUuid(trimmed)) return trimmed;
-  if (isLongOpaqueConversationId(trimmed)) return trimmed;
+  for (const conversation of conversations) {
+    if (conversation.id == trimmed) {
+      return conversation.id;
+    }
+  }
+
+  if (isConversationUuid(trimmed)) {
+    return trimmed;
+  }
+
+  if (isLongOpaqueConversationId(trimmed)) {
+    return trimmed;
+  }
 
   const ranked = rankConversations(conversations, trimmed);
 
@@ -211,18 +247,33 @@ export function findConversationId(
 
   const best = ranked[0];
 
-  if (best == null) throw new Error(`No conversation matches "${trimmed}".`);
+  if (best == null) {
+    throw new Error(`No conversation matches "${trimmed}".`);
+  }
 
   const second = ranked[1];
-  var bestScore = 0;
-  var secondScore = -1;
+  let bestScore = 0;
+  let secondScore = -1;
 
-  if (best.score != null) bestScore = best.score;
-  if (second != null && second.score != null) secondScore = second.score;
+  if (best.score != null) {
+    bestScore = best.score;
+  }
 
-  if (bestScore >= 2_000 && secondScore < 2_000) return best.id;
-  if (bestScore >= 1_000 && secondScore < 1_000) return best.id;
-  if (second == null) return best.id;
+  if (second != null && second.score != null) {
+    secondScore = second.score;
+  }
+
+  if (bestScore >= 2_000 && secondScore < 2_000) {
+    return best.id;
+  }
+
+  if (bestScore >= 1_000 && secondScore < 1_000) {
+    return best.id;
+  }
+
+  if (second == null) {
+    return best.id;
+  }
 
   throw new Error(describeCloseMatches(trimmed, ranked));
 }
@@ -235,7 +286,9 @@ function describeCloseMatches(
   let shownCount = 0;
 
   for (const conversation of ranked) {
-    if (shownCount == 8) break;
+    if (shownCount == 8) {
+      break;
+    }
 
     const score = conversation.score ?? 0;
 
@@ -252,7 +305,9 @@ function isConversationUuid(conversationId: string): boolean {
   const groups = conversationId.split("-");
   const lengths = [8, 4, 4, 4, 12];
 
-  if (groups.length != lengths.length) return false;
+  if (groups.length != lengths.length) {
+    return false;
+  }
 
   let index = 0;
 
@@ -260,9 +315,17 @@ function isConversationUuid(conversationId: string): boolean {
     const group = groups[index];
     const length = lengths[index];
 
-    if (group == null || length == null) return false;
-    if (group.length != length) return false;
-    if (isOnlyHexDigits(group) == false) return false;
+    if (group == null || length == null) {
+      return false;
+    }
+
+    if (group.length != length) {
+      return false;
+    }
+
+    if (isOnlyHexDigits(group) == false) {
+      return false;
+    }
 
     index += 1;
   }
@@ -308,7 +371,9 @@ export function pickExactConversationId(askedChat: string): string | undefined {
 function isLongOpaqueConversationId(conversationId: string): boolean {
   const isIdTooShort = conversationId.length < 20;
 
-  if (isIdTooShort) return false;
+  if (isIdTooShort) {
+    return false;
+  }
 
   for (const character of conversationId) {
     const digit = character >= "0" && character <= "9";
@@ -316,7 +381,9 @@ function isLongOpaqueConversationId(conversationId: string): boolean {
     const lower = character >= "a" && character <= "z";
     const mark = character == "_" || character == "-";
 
-    if (digit || upper || lower || mark) continue;
+    if (digit || upper || lower || mark) {
+      continue;
+    }
 
     return false;
   }
@@ -328,14 +395,18 @@ function isLongOpaqueConversationId(conversationId: string): boolean {
 function isOnlyHexDigits(hexGroup: string): boolean {
   const isHexGroupEmpty = hexGroup.length == 0;
 
-  if (isHexGroupEmpty) return false;
+  if (isHexGroupEmpty) {
+    return false;
+  }
 
   for (const character of hexGroup) {
     const digit = character >= "0" && character <= "9";
     const lower = character.toLowerCase();
     const letter = lower >= "a" && lower <= "f";
 
-    if (digit == false && letter == false) return false;
+    if (digit == false && letter == false) {
+      return false;
+    }
   }
 
   return true;
@@ -344,11 +415,15 @@ function isOnlyHexDigits(hexGroup: string): boolean {
 function isMatchingAddress(currentUrl: string, address: string): boolean {
   const isExact = currentUrl == address;
 
-  if (isExact) return true;
+  if (isExact) {
+    return true;
+  }
 
   const hasQuery = currentUrl.startsWith(`${address}?`);
 
-  if (hasQuery) return true;
+  if (hasQuery) {
+    return true;
+  }
 
   return currentUrl.startsWith(`${address}#`);
 }
