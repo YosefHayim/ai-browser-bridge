@@ -65,6 +65,30 @@ describe("GoogleFlow", () => {
     }
   });
 
+  test("downloadClips keeps the earlier file when a clip is saved again", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "flow-clips-"));
+
+    try {
+      const page = new ScriptedFlowPage();
+      const firstPaths = await flow.downloadClips(page, directory, "clip-one");
+
+      page.fileBase64 = "eW8=";
+
+      const secondPaths = await flow.downloadClips(page, directory, "clip-one");
+
+      expect(firstPaths).toEqual([join(directory, "clip-one.mp4")]);
+      expect(secondPaths).toEqual([join(directory, "clip-one-2.mp4")]);
+      await expect(
+        readFile(join(directory, "clip-one.mp4"), "utf8"),
+      ).resolves.toBe("hi");
+      await expect(
+        readFile(join(directory, "clip-one-2.mp4"), "utf8"),
+      ).resolves.toBe("yo");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   test("downloadClips never saves a clip outside the chosen folder", async () => {
     const parentDirectory = await mkdtemp(join(tmpdir(), "flow-clips-"));
     const directory = join(parentDirectory, "clips");

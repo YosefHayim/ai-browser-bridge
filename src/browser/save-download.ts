@@ -2,9 +2,10 @@
 // Bridge attaches to Chrome without changing its download settings, so this
 // changes them for one download and then puts Chrome's own setting back.
 
-import { access, rename } from "node:fs/promises";
-import { basename, extname, join } from "node:path";
+import { rename } from "node:fs/promises";
+import { basename, join } from "node:path";
 import type { CDPSession } from "playwright-core";
+import { reserveFreeFilePath } from "@/common/free-file-path.ts";
 
 const DOWNLOAD_WAIT_MILLISECONDS = 120_000;
 
@@ -29,7 +30,8 @@ export async function saveNextDownload(
       waitForDownload(chromeSession),
       startDownload(),
     ]);
-    const savedPath = await findFreePath(directory, download.fileName);
+    const wantedPath = join(directory, download.fileName);
+    const savedPath = await reserveFreeFilePath(wantedPath);
 
     await rename(join(directory, download.temporaryName), savedPath);
 
@@ -82,35 +84,4 @@ function waitForDownload(chromeSession: CDPSession): Promise<FinishedDownload> {
       },
     );
   });
-}
-
-// Never replaces a file that is already there: "deck.zip", then "deck-2.zip".
-async function findFreePath(
-  directory: string,
-  fileName: string,
-): Promise<string> {
-  const extension = extname(fileName);
-  const nameWithoutExtension = basename(fileName, extension);
-  let freePath = join(directory, fileName);
-  let copyNumber = 2;
-
-  while (await isPathTaken(freePath)) {
-    freePath = join(
-      directory,
-      `${nameWithoutExtension}-${copyNumber}${extension}`,
-    );
-    copyNumber += 1;
-  }
-
-  return freePath;
-}
-
-async function isPathTaken(path: string): Promise<boolean> {
-  try {
-    await access(path);
-
-    return true;
-  } catch {
-    return false;
-  }
 }

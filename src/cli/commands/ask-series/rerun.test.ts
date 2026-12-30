@@ -2,11 +2,13 @@
 // ChatGPT draws a picture for every prompt it gets, so sending one twice costs the user.
 
 import {
+  link,
   mkdir,
   mkdtemp,
   readdir,
   readFile,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -180,6 +182,73 @@ describe("an ask-series that saves images", () => {
       "draw the cover",
       "draw page one",
     ]);
+  });
+
+  test("keeps the earlier pictures when the list is drawn again", async () => {
+    const imageFolder = join(userFolder, "images");
+
+    await runBookSeries();
+    await writeFile(join(imageFolder, "cover.png"), "picture of the first run");
+    await runBookSeries(imageFolder, ["--new"]);
+
+    expect(await readdir(imageFolder)).toEqual([
+      "cover-2.png",
+      "cover.png",
+      "page-1-2.png",
+      "page-1.png",
+    ]);
+    expect(await readFile(join(imageFolder, "cover.png"), "utf8")).toBe(
+      "picture of the first run",
+    );
+    expect(await readFile(join(imageFolder, "cover-2.png"), "utf8")).toBe(
+      "image-1",
+    );
+  });
+
+  test("keeps a picture whose label is the name it was downloaded as", async () => {
+    await writeFile(
+      join(userFolder, "book.json"),
+      JSON.stringify([{ label: "image-1", prompt: "draw the cover" }]),
+    );
+    await runBookSeries();
+
+    expect(await readdir(join(userFolder, "images"))).toEqual(["image-1.png"]);
+  });
+
+  test("never writes over saved progress, so a stop halfway keeps it", async () => {
+    const progressPath = getProgressPath(
+      userFolder,
+      join(userFolder, "book.json"),
+    );
+    const earlierProgressPath = join(userFolder, "earlier-progress.json");
+
+    isImageSavingBroken = true;
+
+    await expect(runBookSeries()).rejects.toThrow("HTTP 500");
+
+    const earlierProgress = await readFile(progressPath, "utf8");
+
+    // A second name for the same file shows whether the next save writes into it.
+    await link(progressPath, earlierProgressPath);
+    isImageSavingBroken = false;
+    await runBookSeries();
+
+    expect(await readFile(earlierProgressPath, "utf8")).toBe(earlierProgress);
+  });
+
+  test("lets only its owner read the saved replies", async () => {
+    const progressPath = getProgressPath(
+      userFolder,
+      join(userFolder, "book.json"),
+    );
+
+    await runBookSeries();
+
+    const isWindows = process.platform == "win32";
+
+    if (isWindows == false) {
+      expect((await stat(progressPath)).mode & 0o777).toBe(0o600);
+    }
   });
 
   test("keeps the saved progress when --new is refused next to --conversation", async () => {

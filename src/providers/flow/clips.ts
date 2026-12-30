@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
+import { reserveFreeFilePath } from "@/common/free-file-path.ts";
 import {
   clickFlowControl,
   confirmFlowDialog,
@@ -136,14 +137,17 @@ export async function downloadClips(
     }
 
     // The clip id comes from a page address, so it must not name a path outside the folder.
-    const savedPath = findPathInsideFolder(directory, `${downloadingId}.mp4`);
+    const wantedPath = findPathInsideFolder(directory, `${downloadingId}.mp4`);
 
-    if (savedPath == null) {
+    if (wantedPath == null) {
       failures.push(`Flow clip id is not a safe file name: ${downloadingId}`);
       continue;
     }
 
     await mkdir(directory, { recursive: true });
+
+    const savedPath = await reserveFreeFilePath(wantedPath);
+
     await writeFile(savedPath, Buffer.from(fileBase64, "base64"));
     savedPaths.push(savedPath);
   }
