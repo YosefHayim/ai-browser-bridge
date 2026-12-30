@@ -1,9 +1,16 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { flow } from "./flow.ts";
 import { ScriptedFlowPage } from "./scripted-flow-page.ts";
+
+// Writing is real unless a test makes one write fail.
+vi.mock(import("node:fs/promises"), async (importOriginal) => {
+  const filesModule = await importOriginal();
+
+  return { ...filesModule, writeFile: vi.fn(filesModule.writeFile) };
+});
 
 const clipFileUrl =
   "https://labs.google/fx/api/trpc/media.getMediaUrlRedirect?name=clip-one";
@@ -60,6 +67,49 @@ describe("GoogleFlow", () => {
       await expect(
         flow.downloadClips(missing, directory, "missing-clip"),
       ).rejects.toThrow("Flow clip download failed (404) for missing-clip");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("downloadClips keeps the earlier file when a clip is saved again", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "flow-clips-"));
+
+    try {
+      const page = new ScriptedFlowPage();
+      const firstPaths = await flow.downloadClips(page, directory, "clip-one");
+
+      page.fileBase64 = "eW8=";
+
+      const secondPaths = await flow.downloadClips(page, directory, "clip-one");
+
+      expect(firstPaths).toEqual([join(directory, "clip-one.mp4")]);
+      expect(secondPaths).toEqual([join(directory, "clip-one-2.mp4")]);
+      await expect(
+        readFile(join(directory, "clip-one.mp4"), "utf8"),
+      ).resolves.toBe("hi");
+      await expect(
+        readFile(join(directory, "clip-one-2.mp4"), "utf8"),
+      ).resolves.toBe("yo");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("downloadClips leaves no empty file when writing the clip fails", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "flow-clips-"));
+
+    try {
+      const page = new ScriptedFlowPage();
+
+      vi.mocked(writeFile).mockRejectedValueOnce(
+        new Error("The disk is full."),
+      );
+
+      await expect(
+        flow.downloadClips(page, directory, "clip-one"),
+      ).rejects.toThrow("The disk is full.");
+      await expect(readdir(directory)).resolves.toEqual([]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

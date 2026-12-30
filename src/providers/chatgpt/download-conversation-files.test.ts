@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { createIdleTab, createPageFramesTab } from "../../browser/idle-tab.ts";
 import { parseChatAction, runChatAction } from "./chat-actions.ts";
@@ -10,6 +10,13 @@ import {
   downloadConversationFiles,
   waitForGeneratedImages,
 } from "./download-conversation-files.ts";
+
+// Writing is real unless a test makes one write fail.
+vi.mock(import("node:fs/promises"), async (importOriginal) => {
+  const filesModule = await importOriginal();
+
+  return { ...filesModule, writeFile: vi.fn(filesModule.writeFile) };
+});
 
 const namedConversationId = "11111111-2222-4333-8444-555555555555";
 const dotPageUrl = "https://chatgpt.com/dots/dot-1";
@@ -71,6 +78,141 @@ describe("downloadConversationFiles", () => {
       await expect(readFile(join(directory, "image-1.webp"))).resolves.toEqual(
         webpBytes,
       );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("keeps a picture already in the folder and saves beside it", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));
+
+    try {
+      await writeFile(
+        join(directory, "image-1.webp"),
+        "picture of another chat",
+      );
+
+      const saved = await downloadConversationFiles(
+        createConversationPage([], conversationMessage),
+        { conversationId: "kept", directory },
+      );
+
+      expect(saved).toEqual([
+        { id: "image-1", filePath: join(directory, "image-1-2.webp") },
+      ]);
+      await expect(
+        readFile(join(directory, "image-1.webp"), "utf8"),
+      ).resolves.toBe("picture of another chat");
+      await expect(
+        readFile(join(directory, "image-1-2.webp")),
+      ).resolves.toEqual(webpBytes);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("gives two downloads at the same moment their own files", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));
+    const filesRequest = { conversationId: "kept", directory };
+
+    try {
+      await Promise.all([
+        downloadConversationFiles(
+          createConversationPage([], conversationMessage),
+          filesRequest,
+        ),
+        downloadConversationFiles(
+          createConversationPage([], conversationMessage),
+          filesRequest,
+        ),
+      ]);
+
+      const savedNames = await readdir(directory);
+
+      expect(savedNames.sort()).toEqual(["image-1-2.webp", "image-1.webp"]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  // ask-series retries the whole download, so a saved first picture would pile up as copies.
+  test("saves no picture when a later one cannot be fetched", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));
+    const twoImagesMessage = JSON.stringify({
+      mapping: {
+        "node-1": {
+          message: {
+            content: {
+              parts: [
+                {
+                  content_type: "image_asset_pointer",
+                  asset_pointer: "file-service://file-abc",
+                },
+                {
+                  content_type: "image_asset_pointer",
+                  asset_pointer: "file-service://file-def",
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    const calls: string[] = [];
+    const page = createConversationPage(calls, twoImagesMessage);
+    const failingPage = createIdleTab({
+      url: page.url,
+      async evaluate(browserFunction, argument) {
+        const fetchedCount = calls.filter(function isFileLink(call) {
+          return call.startsWith("https://");
+        }).length;
+
+        if (
+          browserFunction.name == "fetchConversationFile" &&
+          fetchedCount == 1
+        ) {
+          throw new Error("ChatGPT file download failed with HTTP 500");
+        }
+
+        return await page.evaluate(browserFunction, argument);
+      },
+    });
+
+    try {
+      await expect(
+        downloadConversationFiles(failingPage, {
+          conversationId: "kept",
+          directory,
+        }),
+      ).rejects.toThrow("HTTP 500");
+      await expect(readdir(directory)).resolves.toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("removes only its own file when writing the picture fails", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "bridge-chat-files-"));
+
+    try {
+      await writeFile(
+        join(directory, "image-1.webp"),
+        "picture of another chat",
+      );
+      vi.mocked(writeFile).mockRejectedValueOnce(
+        new Error("The disk is full."),
+      );
+
+      await expect(
+        downloadConversationFiles(
+          createConversationPage([], conversationMessage),
+          { conversationId: "kept", directory },
+        ),
+      ).rejects.toThrow("The disk is full.");
+      await expect(readdir(directory)).resolves.toEqual(["image-1.webp"]);
+      await expect(
+        readFile(join(directory, "image-1.webp"), "utf8"),
+      ).resolves.toBe("picture of another chat");
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

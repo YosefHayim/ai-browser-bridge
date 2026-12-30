@@ -6,6 +6,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { getErrorReason } from "@/common/error-reason.ts";
 import { isMissingFile } from "@/common/is-missing-file.ts";
+import { writePrivateFile } from "@/common/private-file.ts";
 import type { PromptSeries, SeriesPrompt } from "./load-prompts.ts";
 
 interface FinishedPrompt {
@@ -207,7 +208,10 @@ export async function saveSeriesProgress(
 ): Promise<void> {
   await mkdir(dirname(progressPath), { recursive: true });
   await createBridgeFolderIgnore(dirname(dirname(progressPath)));
-  await writeFile(progressPath, `${JSON.stringify(progress, null, 2)}\n`);
+  await writePrivateFile(
+    progressPath,
+    `${JSON.stringify(progress, null, 2)}\n`,
+  );
 }
 
 // Saved replies can hold private text, so the .bridge folder keeps itself out of Git

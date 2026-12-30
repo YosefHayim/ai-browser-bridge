@@ -198,6 +198,16 @@ export class DotQueue {
     await this.saveTask(task);
   }
 
+  // A failed task stops the queue. The pause is saved first: a crash between
+  // the two saves then leaves the task as it was behind a pause, never a failed
+  // task in a queue that goes on.
+  async failTaskAndPause(taskId: string, error: string): Promise<void> {
+    await this.pause(
+      `Dot task ${taskId} failed: ${error} Run bridge dot resume to go on with the next task.`,
+    );
+    await this.markFailed(taskId, error);
+  }
+
   // Only a task that was never sent can be taken back.
   async removeTask(taskId: string): Promise<void> {
     this.requireTask(taskId, ["queued"]);
@@ -279,10 +289,7 @@ export class DotQueue {
         continue;
       }
 
-      task.status = "failed";
-      task.times.endedAt = this.clock.now();
-      task.progress.error = interruptedSendError;
-      await this.saveTask(task);
+      await this.failTaskAndPause(task.id, interruptedSendError);
     }
   }
 

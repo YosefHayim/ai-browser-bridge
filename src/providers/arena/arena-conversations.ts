@@ -96,7 +96,9 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
   }
 
   // A direct load of /c/ stays on the loading skeleton. The booted app can open the chat.
-  await openArenaApp(page);
+  // Loading an empty new chat first removes the messages of the previous chat.
+  await page.goto(NEW_CHAT_URL);
+  await waitForArenaComposer(page);
 
   const clicked = await clickArenaChat(page, chatId);
 
@@ -104,7 +106,7 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
     throw new Error("Arena chat was not found.");
   }
 
-  await waitForArenaTurn(page);
+  await waitForOpenedChat(page, chatId);
 }
 
 async function clickArenaChat(
@@ -124,27 +126,6 @@ async function clickArenaChat(
   }
 
   return false;
-}
-
-async function openArenaApp(page: ChromeTab): Promise<void> {
-  const composer = await page.count(ARENA_COMPOSER_SELECTOR);
-
-  const hasComposer = composer > 0;
-
-  if (hasComposer) {
-    return;
-  }
-
-  const turns = await page.count("ol .prose");
-
-  const hasTurns = turns > 0;
-
-  if (hasTurns) {
-    return;
-  }
-
-  await openChatAddress(page, NEW_CHAT_URL);
-  await waitForArenaComposer(page);
 }
 
 async function waitForArenaComposer(page: ChromeTab): Promise<void> {
@@ -179,20 +160,24 @@ async function waitForArenaSidebar(page: ChromeTab): Promise<void> {
   }
 }
 
-async function waitForArenaTurn(page: ChromeTab): Promise<void> {
+async function waitForOpenedChat(
+  page: ChromeTab,
+  chatId: string,
+): Promise<void> {
   const deadline = Date.now() + 8_000;
 
   while (Date.now() < deadline) {
+    const openChatId = parseArenaConversationId(page.url());
     const turns = await page.count("ol .prose");
 
-    const hasTurns = turns > 0;
-
-    if (hasTurns) {
+    if (openChatId == chatId && turns > 0) {
       return;
     }
 
     await setTimeout(300);
   }
+
+  throw new Error("The Arena chat did not open. Nothing was sent.");
 }
 
 export function parseArenaConversation(

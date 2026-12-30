@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { createIdleTab } from "@/browser/idle-tab.ts";
+import { createIdleTab, createPausingAnswerTab } from "@/browser/idle-tab.ts";
+import { arena } from "./arena-provider.ts";
 import { waitForReply } from "./arena-reply-reader.ts";
 
 interface ArenaPagePlayback {
@@ -73,5 +74,33 @@ describe("waitForReply", () => {
     const reply = await waitForReply(page, ["older"], 2_000);
 
     expect(reply).toBe("ready");
+  });
+
+  test("stops at a failure shown right after sending", async () => {
+    const failure = "Something went wrong while generating the response.";
+    const page = createArenaTab({
+      replyFrames: [["older"]],
+      failureFrames: [null, failure],
+    });
+    const failureBeforeSend = await arena.getFailure(page);
+
+    await expect(
+      waitForReply(page, ["older"], 2_000, undefined, failureBeforeSend),
+    ).rejects.toThrow(`Arena failed: ${failure}`);
+  });
+
+  test("returns the whole answer when it pauses while Stop shows", async () => {
+    const page = createPausingAnswerTab('button[aria-label="Stop generation"]');
+    const reply = await waitForReply(page, [], 10_000);
+
+    expect(reply).toBe("Part one. Part two.");
+  }, 15_000);
+
+  test("an answer still showing Stop at the time limit is an error", async () => {
+    const page = createPausingAnswerTab('button[aria-label="Stop generation"]');
+
+    await expect(waitForReply(page, [], 1_500)).rejects.toThrow(
+      "The reply was not finished: 9 characters so far.",
+    );
   });
 });

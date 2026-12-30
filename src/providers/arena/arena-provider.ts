@@ -14,16 +14,20 @@ import {
 import { ARENA_COMPOSER_SELECTOR, sendPrompt } from "./arena-composer.ts";
 import { listConversations, openConversation } from "./arena-conversations.ts";
 import { getPageThread } from "./arena-page-thread.ts";
-import { getFinishedReplies, waitForReply } from "./arena-reply-reader.ts";
+import {
+  arenaStopControl,
+  getFailure,
+  getFinishedReplies,
+  waitForReply,
+} from "./arena-reply-reader.ts";
 import { chooseArenaModel } from "./model-menu.ts";
-
-const arenaStopControl = 'button[aria-label="Stop generation"]';
 
 export class ArenaProvider implements ChatSite {
   readonly homeUrl = "https://arena.ai/code/direct";
   readonly id: SiteId;
   readonly label: string;
   readonly getReplies = getFinishedReplies;
+  readonly getFailure = getFailure;
   readonly getThread = getPageThread;
   readonly openConversation: typeof openConversation;
   readonly listConversations: typeof listConversations;
