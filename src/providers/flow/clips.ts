@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
-import { reserveFreeFilePath } from "@/common/free-file-path.ts";
+import { saveAsNewFile } from "@/common/save-as-new-file.ts";
 import {
   clickFlowControl,
   confirmFlowDialog,
@@ -146,9 +146,14 @@ export async function downloadClips(
 
     await mkdir(directory, { recursive: true });
 
-    const savedPath = await reserveFreeFilePath(wantedPath);
+    const clipBytes = Buffer.from(fileBase64, "base64");
+    const savedPath = await saveAsNewFile(
+      wantedPath,
+      async function writeClip(freePath) {
+        await writeFile(freePath, clipBytes);
+      },
+    );
 
-    await writeFile(savedPath, Buffer.from(fileBase64, "base64"));
     savedPaths.push(savedPath);
   }
 

@@ -5,7 +5,7 @@
 import { rename } from "node:fs/promises";
 import { basename, join } from "node:path";
 import type { CDPSession } from "playwright-core";
-import { reserveFreeFilePath } from "@/common/free-file-path.ts";
+import { saveAsNewFile } from "@/common/save-as-new-file.ts";
 
 const DOWNLOAD_WAIT_MILLISECONDS = 120_000;
 
@@ -30,12 +30,15 @@ export async function saveNextDownload(
       waitForDownload(chromeSession),
       startDownload(),
     ]);
+    const temporaryPath = join(directory, download.temporaryName);
     const wantedPath = join(directory, download.fileName);
-    const savedPath = await reserveFreeFilePath(wantedPath);
 
-    await rename(join(directory, download.temporaryName), savedPath);
-
-    return savedPath;
+    return await saveAsNewFile(
+      wantedPath,
+      async function moveDownload(freePath) {
+        await rename(temporaryPath, freePath);
+      },
+    );
   } finally {
     await chromeSession.send("Browser.setDownloadBehavior", {
       behavior: "default",

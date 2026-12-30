@@ -1,9 +1,16 @@
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { flow } from "./flow.ts";
 import { ScriptedFlowPage } from "./scripted-flow-page.ts";
+
+// Writing is real unless a test makes one write fail.
+vi.mock(import("node:fs/promises"), async (importOriginal) => {
+  const filesModule = await importOriginal();
+
+  return { ...filesModule, writeFile: vi.fn(filesModule.writeFile) };
+});
 
 const clipFileUrl =
   "https://labs.google/fx/api/trpc/media.getMediaUrlRedirect?name=clip-one";
@@ -84,6 +91,25 @@ describe("GoogleFlow", () => {
       await expect(
         readFile(join(directory, "clip-one-2.mp4"), "utf8"),
       ).resolves.toBe("yo");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("downloadClips leaves no empty file when writing the clip fails", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "flow-clips-"));
+
+    try {
+      const page = new ScriptedFlowPage();
+
+      vi.mocked(writeFile).mockRejectedValueOnce(
+        new Error("The disk is full."),
+      );
+
+      await expect(
+        flow.downloadClips(page, directory, "clip-one"),
+      ).rejects.toThrow("The disk is full.");
+      await expect(readdir(directory)).resolves.toEqual([]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

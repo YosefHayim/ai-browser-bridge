@@ -6,7 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
-import { reserveFreeFilePath } from "@/common/free-file-path.ts";
+import { saveAsNewFile } from "@/common/save-as-new-file.ts";
 import { getChatGpt, getHttpKind } from "./chatgpt-api.ts";
 import { getConversationFields } from "./conversation-http.ts";
 import {
@@ -205,9 +205,12 @@ async function saveConversationFile(
   const extension = detectFileExtension(fetchedFile.fileBytes);
   const fileName = `${fetchedFile.id}${extension}`;
   const wantedPath = requireConversationFilePath(folder, fileName);
-  const filePath = await reserveFreeFilePath(wantedPath);
-
-  await writeFile(filePath, fetchedFile.fileBytes);
+  const filePath = await saveAsNewFile(
+    wantedPath,
+    async function writeImage(freePath) {
+      await writeFile(freePath, fetchedFile.fileBytes);
+    },
+  );
 
   return { id: fetchedFile.id, filePath };
 }

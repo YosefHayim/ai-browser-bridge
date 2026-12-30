@@ -215,6 +215,24 @@ describe("an ask-series that saves images", () => {
     expect(await readdir(join(userFolder, "images"))).toEqual(["image-1.png"]);
   });
 
+  test("leaves no empty picture when naming it fails", async () => {
+    const imageFolder = join(userFolder, "images");
+
+    await mkdir(imageFolder);
+    vi.mocked(callBackgroundChrome).mockImplementation(async () => {
+      // The download is reported, but no file is there to rename.
+      const missingPath = join(imageFolder, "image-1.png");
+
+      return {
+        startedProcess: false,
+        unparsedAnswer: [{ id: "image-1", filePath: missingPath }],
+      };
+    });
+
+    await expect(runBookSeries()).rejects.toThrow("its images were not saved");
+    expect(await readdir(imageFolder)).toEqual([]);
+  });
+
   test("never writes over saved progress, so a stop halfway keeps it", async () => {
     const progressPath = getProgressPath(
       userFolder,
