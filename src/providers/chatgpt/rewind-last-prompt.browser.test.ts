@@ -145,6 +145,7 @@ describe.skipIf(hasChrome == false)("rewindLastPrompt in Chrome", () => {
 
             message.querySelector("button")?.addEventListener("click", () => {
               const sent = document.createElement("li");
+              // biome-ignore lint/performance/useDomNodeTextContent: the rendered text keeps the line breaks
               let editedWords = editBox?.innerText;
 
               if (editBox instanceof HTMLTextAreaElement) {
@@ -202,7 +203,7 @@ describe.skipIf(hasChrome == false)("rewindLastPrompt in Chrome", () => {
       rewindLastPrompt(new PlaywrightTab(page), "Draw a wolf"),
     ).rejects.toThrow("The edit box did not open. Nothing was sent.");
 
-    expect(await page.locator("#email").innerText()).toBe("Dear Dana");
+    expect(await page.locator("#email").textContent()).toBe("Dear Dana");
   }, 20_000);
 
   test("never clicks a Send button outside the edited message", async () => {
