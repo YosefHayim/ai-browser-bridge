@@ -1,6 +1,17 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { flow } from "./flow.ts";
 import { ScriptedFlowPage } from "./scripted-flow-page.ts";
+
+vi.mock(import("node:timers/promises"), async (importOriginal) => {
+  const timersModule = await importOriginal();
+
+  return {
+    ...timersModule,
+    setTimeout: vi.fn(
+      async () => {},
+    ) as unknown as typeof timersModule.setTimeout,
+  };
+});
 
 describe("GoogleFlow", () => {
   test("listProjects reads project links and errors when the studio is missing", async () => {

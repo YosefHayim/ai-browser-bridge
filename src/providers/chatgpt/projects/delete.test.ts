@@ -63,6 +63,31 @@ describe("deleteProject", () => {
     expect(page.projects).toEqual([]);
   });
 
+  test("does not trust a list that lost the other projects too", async () => {
+    const page = new ScriptedProjectsPage([
+      { id: "g-p-notes", name: "Bridge notes" },
+      { id: "g-p-bridge", name: "Bridge" },
+    ]);
+
+    page.losesListAfterChange = true;
+
+    await expect(deleteProject(page, "Bridge")).rejects.toThrow(
+      "ChatGPT did not confirm that the project Bridge was deleted.",
+    );
+  });
+
+  test("says the delete was sent when the list cannot be read afterwards", async () => {
+    const page = new ScriptedProjectsPage([
+      { id: "g-p-bridge", name: "Bridge" },
+    ]);
+
+    page.listStatusAfterChange = 429;
+
+    await expect(deleteProject(page, "Bridge")).rejects.toThrow(
+      "The change was sent, but it could not be checked. Look in ChatGPT before you repeat it.",
+    );
+  });
+
   test("fails when ChatGPT keeps the project", async () => {
     const page = new ScriptedProjectsPage([
       { id: "g-p-bridge", name: "Bridge" },

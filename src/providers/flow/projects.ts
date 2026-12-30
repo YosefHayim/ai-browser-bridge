@@ -5,7 +5,7 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import {
   clickFlowControl,
-  confirmFlowDialog,
+  clickFlowDelete,
   openProjectMenu,
   submitFlowRename,
 } from "./controls.ts";
@@ -140,14 +140,40 @@ export async function renameProject(
 
 export async function deleteProject(page: ChromeTab): Promise<void> {
   const projectId = requireOpenProjectId(page);
+  const earlierProjects = await listProjects(page);
+  const earlierProjectIds = earlierProjects.map(function toId(project) {
+    return project.id;
+  });
 
   await openProjectMenu(page);
-  await clickFlowControl(page, "Delete");
-
-  const hasConfirmed = await confirmFlowDialog(page);
+  await clickFlowDelete(page, "Delete");
 
   // Flow sends the delete after the click, and leaving the page could stop it.
   await setTimeout(deleteSettleMilliseconds);
+
+  const isProjectGone = await waitForProjectToLeave(
+    page,
+    projectId,
+    earlierProjectIds,
+  );
+
+  if (isProjectGone == false) {
+    throw new Error(
+      "Flow did not confirm that the project was deleted. Look in Flow before you repeat it.",
+    );
+  }
+}
+
+// A list that is empty or half loaded proves nothing, so the project has to be
+// in the earlier list, and all the others have to be in the new one.
+async function waitForProjectToLeave(
+  page: ChromeTab,
+  projectId: string,
+  earlierProjectIds: string[],
+): Promise<boolean> {
+  if (earlierProjectIds.includes(projectId) == false) {
+    return false;
+  }
 
   let attempt = 0;
 
@@ -155,21 +181,22 @@ export async function deleteProject(page: ChromeTab): Promise<void> {
     await page.goto(FLOW_HOME_URL);
 
     const projects = await listProjects(page);
-    const isStillListed = projects.some(function isDeletedProject(project) {
-      return project.id == projectId;
+    const listedIds = projects.map(function toId(project) {
+      return project.id;
     });
-    // An empty list can also mean that the page has not loaded yet.
-    const canTrustList = projects.length > 0 || hasConfirmed;
+    const missingIds = earlierProjectIds.filter(function isMissing(earlierId) {
+      return listedIds.includes(earlierId) == false;
+    });
 
-    if (isStillListed == false && canTrustList) {
-      return;
+    if (missingIds.length == 1 && missingIds[0] == projectId) {
+      return true;
     }
 
     await setTimeout(deleteSettleMilliseconds);
     attempt += 1;
   }
 
-  throw new Error("Flow did not confirm that the project was deleted.");
+  return false;
 }
 
 // Flow's home page has menus too, and they belong to projects nobody named.

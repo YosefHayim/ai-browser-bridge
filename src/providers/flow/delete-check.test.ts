@@ -52,7 +52,7 @@ describe("deleteClip", () => {
 
     await flow.deleteClip(page, "clip-one");
 
-    expect(page.clicks).toContain("Confirm");
+    expect(page.clicks).toContain('[data-bridge-confirm="1"]');
   });
 
   test("is done without a window when the clip is gone", async () => {
@@ -84,7 +84,7 @@ describe("deleteProject", () => {
 
     await flow.deleteProject(page);
 
-    expect(page.clicks).toContain("Confirm");
+    expect(page.clicks).toContain('[data-bridge-confirm="1"]');
   });
 
   test("fails when the project is still in the list", async () => {
@@ -97,11 +97,10 @@ describe("deleteProject", () => {
     );
   });
 
-  test("does not trust an empty project list when nothing was confirmed", async () => {
+  test("does not trust a list that lost the other projects too", async () => {
     const page = new ScriptedFlowPage();
 
-    page.asksToConfirmDelete = false;
-    page.isProjectListEmpty = true;
+    page.hasSecondProject = true;
 
     await expect(flow.deleteProject(page)).rejects.toThrow(
       "Flow did not confirm that the project was deleted.",

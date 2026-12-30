@@ -7,6 +7,9 @@ import type { ChatProject } from "./action.ts";
 export class ScriptedProjectsPage implements ChromeTab {
   projects: ChatProject[];
   refusesChanges = false;
+  losesListAfterChange = false;
+  listStatusAfterChange = 200;
+  private hasSentChange = false;
   readsBeforeConfirmWindow = 0;
   private openedProjectId = "";
   private typedName = "";
@@ -99,7 +102,10 @@ export class ScriptedProjectsPage implements ChromeTab {
       case "sendChatGptAttempt":
         return {
           kind: "answered",
-          http: { status: 200, bodyText: this.describeProjectList() },
+          http: {
+            status: this.getListStatus(),
+            bodyText: this.describeProjectList(),
+          },
         } as Expected;
       default:
         throw new Error(`No script for ${browserFunction.name}`);
@@ -151,6 +157,8 @@ export class ScriptedProjectsPage implements ChromeTab {
       return false;
     }
 
+    this.hasSentChange = true;
+
     if (this.refusesChanges) {
       return true;
     }
@@ -164,7 +172,19 @@ export class ScriptedProjectsPage implements ChromeTab {
     return true;
   }
 
+  private getListStatus(): number {
+    if (this.hasSentChange) {
+      return this.listStatusAfterChange;
+    }
+
+    return 200;
+  }
+
   private describeProjectList(): string {
+    if (this.hasSentChange && this.losesListAfterChange) {
+      return JSON.stringify({ items: [] });
+    }
+
     const listedProjects = this.projects.map(function toListed(project) {
       return { gizmo: { id: project.id, display: { name: project.name } } };
     });

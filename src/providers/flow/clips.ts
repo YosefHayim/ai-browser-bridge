@@ -6,12 +6,18 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
 import {
   clickFlowControl,
-  confirmFlowDialog,
+  clickFlowDelete,
+  listShownClipIds,
   openClipMenu,
   submitFlowRename,
   waitForClipToLeave,
 } from "./controls.ts";
-import { clipAddress, createClipUrl, parseClipId } from "./media-address.ts";
+import {
+  clipAddress,
+  createClipUrl,
+  parseClipId,
+  parseProjectId,
+} from "./media-address.ts";
 import {
   FLOW_LIBRARY_WAIT_MILLISECONDS,
   openFirstProject,
@@ -178,15 +184,26 @@ export async function deleteClip(
   page: ChromeTab,
   clipId: string,
 ): Promise<void> {
-  await openClipMenu(page, clipId);
-  await clickFlowControl(page, "Move to trash");
-  await confirmFlowDialog(page);
+  const projectId = parseProjectId(page.url());
+  const earlierClipIds = await listShownClipIds(page);
+  const otherClipIds = earlierClipIds.filter(
+    function isOtherClip(earlierClipId) {
+      return earlierClipId != clipId;
+    },
+  );
 
-  const isClipGone = await waitForClipToLeave(page, clipId);
+  await openClipMenu(page, clipId);
+  await clickFlowDelete(page, "Move to trash");
+
+  const isClipGone = await waitForClipToLeave(page, {
+    clipId,
+    otherClipIds,
+    projectId,
+  });
 
   if (isClipGone == false) {
     throw new Error(
-      `Flow did not confirm that the clip ${clipId} was deleted.`,
+      `Flow did not confirm that the clip ${clipId} was deleted. Look in Flow before you repeat it.`,
     );
   }
 }

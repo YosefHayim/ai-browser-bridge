@@ -51,7 +51,8 @@ export class ScriptedFlowPage implements ChromeTab {
   asksToConfirmDelete = true;
   readsBeforeConfirmWindow = 0;
   refusesDelete = false;
-  isProjectListEmpty = false;
+  // With a second project, the list comes back empty after the delete.
+  hasSecondProject = false;
   private isDeleteAsked = false;
   private isDeleted = false;
   private currentUrl: string;
@@ -71,11 +72,7 @@ export class ScriptedFlowPage implements ChromeTab {
     this.currentUrl = url;
   }
 
-  async count(selector: string): Promise<number> {
-    if (selector.includes("clip-one") && this.isDeleted == false) {
-      return 1;
-    }
-
+  async count(): Promise<number> {
     return 0;
   }
 
@@ -98,6 +95,10 @@ export class ScriptedFlowPage implements ChromeTab {
 
     if (this.missingClick) {
       return false;
+    }
+
+    if (selector.includes("data-bridge-confirm")) {
+      this.finishDelete();
     }
 
     if (selector.includes("ingredient-remove")) {
@@ -178,9 +179,6 @@ export class ScriptedFlowPage implements ChromeTab {
         }
 
         break;
-      case "Confirm":
-        this.finishDelete();
-        break;
     }
 
     return true;
@@ -245,8 +243,16 @@ export class ScriptedFlowPage implements ChromeTab {
         return true as Expected;
       case "tagIngredientRemove":
         return true as Expected;
-      case "getFlowConfirmLabel":
-        return this.getConfirmLabel() as Expected;
+      case "listMediaUrls":
+        if (this.isDeleted) {
+          return [] as Expected;
+        }
+
+        return clipUrls as Expected;
+      case "markEarlierDialogs":
+        return true as Expected;
+      case "tagFlowConfirm":
+        return this.isConfirmWindowShown() as Expected;
       case "pressEscape":
         return true as Expected;
       case "isFramesComposerShown":
@@ -291,23 +297,27 @@ export class ScriptedFlowPage implements ChromeTab {
     }
   }
 
-  private getConfirmLabel(): string {
+  private isConfirmWindowShown(): boolean {
     if (this.isDeleteAsked == false || this.asksToConfirmDelete == false) {
-      return "";
+      return false;
     }
 
     if (this.readsBeforeConfirmWindow > 0) {
       this.readsBeforeConfirmWindow -= 1;
 
-      return "";
+      return false;
     }
 
-    return "Confirm";
+    return true;
   }
 
   private listShownProjectLinks(): { href: string; title: string }[] {
-    if (this.isProjectListEmpty) {
+    if (this.hasSecondProject && this.isDeleted) {
       return [];
+    }
+
+    if (this.hasSecondProject) {
+      return [...projectLinks, ...projectLinksAfterDelete];
     }
 
     if (this.isDeleted) {

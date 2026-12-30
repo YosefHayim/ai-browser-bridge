@@ -87,6 +87,14 @@ export async function findProjectId(
   projectName: string,
 ): Promise<string> {
   const projects = await listProjects(page);
+
+  return requireProjectId(projects, projectName);
+}
+
+export function requireProjectId(
+  projects: ChatProject[],
+  projectName: string,
+): string {
   const namedProjects = projects.filter(function hasExactName(project) {
     return project.name == projectName;
   });
@@ -111,7 +119,7 @@ export async function waitForProjectChange(
   let attempt = 0;
 
   while (attempt < changeCheckAttempts) {
-    const projects = await listProjects(page);
+    const projects = await listProjectsAfterChange(page);
 
     if (hasChanged(projects)) {
       return true;
@@ -122,6 +130,19 @@ export async function waitForProjectChange(
   }
 
   return false;
+}
+
+async function listProjectsAfterChange(
+  page: ChromeTab,
+): Promise<ChatProject[]> {
+  try {
+    return await listProjects(page);
+  } catch (error) {
+    throw new Error(
+      "The change was sent, but it could not be checked. Look in ChatGPT before you repeat it.",
+      { cause: error },
+    );
+  }
 }
 
 export async function listLooseChats(
