@@ -7,6 +7,7 @@ import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
 import { callBackgroundChrome } from "@/background-chrome/send-call.ts";
 import type { CliOptionValues } from "@/cli/parse-args.ts";
 import type { ResolvedSettings } from "@/cli/settings.ts";
+import { saveAsNewFile } from "@/common/save-as-new-file.ts";
 import type { SeriesPrompt } from "./load-prompts.ts";
 
 // Image downloads retry while ChatGPT is still adding the image to the conversation.
@@ -84,9 +85,21 @@ export async function saveLabeledImages(
       continue;
     }
 
-    const labeledPath = resolve(download.folder, fileName);
+    const wantedPath = resolve(download.folder, fileName);
 
-    await rename(savedPath, labeledPath);
+    // A label such as "image-1" can be the name the file already has.
+    if (wantedPath == savedPath) {
+      files.push(savedPath);
+      continue;
+    }
+
+    const labeledPath = await saveAsNewFile(
+      wantedPath,
+      async function nameImage(freePath) {
+        await rename(savedPath, freePath);
+      },
+    );
+
     files.push(labeledPath);
   }
 
