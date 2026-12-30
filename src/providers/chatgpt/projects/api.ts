@@ -22,6 +22,8 @@ const projectListPath = "/backend-api/gizmos/snorlax/sidebar";
 const conversationListLimit = 100;
 const listPauseMilliseconds = 300;
 const maxListPages = 50;
+const changeCheckAttempts = 10;
+const changeCheckPauseMilliseconds = 1_000;
 
 export function hasMoreChatPages(
   chatsOnPageCount: number,
@@ -78,6 +80,48 @@ export async function listProjects(page: ChromeTab): Promise<ChatProject[]> {
   }
 
   throw new Error(`ChatGPT project list had more than ${maxListPages} pages.`);
+}
+
+export async function findProjectId(
+  page: ChromeTab,
+  projectName: string,
+): Promise<string> {
+  const projects = await listProjects(page);
+  const namedProjects = projects.filter(function hasExactName(project) {
+    return project.name == projectName;
+  });
+  const namedProject = namedProjects[0];
+
+  if (namedProject == null) {
+    throw new Error(`No project ${projectName}.`);
+  }
+
+  if (namedProjects.length > 1) {
+    throw new Error(`Several projects are named ${projectName}.`);
+  }
+
+  return namedProject.id;
+}
+
+// ChatGPT's list can show a change a moment after the click.
+export async function waitForProjectChange(
+  page: ChromeTab,
+  hasChanged: (projects: ChatProject[]) => boolean,
+): Promise<boolean> {
+  let attempt = 0;
+
+  while (attempt < changeCheckAttempts) {
+    const projects = await listProjects(page);
+
+    if (hasChanged(projects)) {
+      return true;
+    }
+
+    await setTimeout(changeCheckPauseMilliseconds);
+    attempt += 1;
+  }
+
+  return false;
 }
 
 export async function listLooseChats(

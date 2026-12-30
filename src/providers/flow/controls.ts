@@ -8,6 +8,8 @@ const projectMenuSelector = '[data-bridge-more="1"]';
 const renameFieldSelector = 'input[aria-label="Editable text"]';
 const menuSettleMilliseconds = 400;
 const renameSettleMilliseconds = 1_000;
+const confirmWindowMilliseconds = 5_000;
+const clipLeaveMilliseconds = 8_000;
 export const pickerOpenMilliseconds = 4_000;
 export const uploadReadyMilliseconds = 90_000;
 export const pollIntervalMilliseconds = 400;
@@ -169,14 +171,44 @@ export async function openProjectMenu(page: ChromeTab): Promise<void> {
   }
 }
 
-export async function confirmFlowDialog(page: ChromeTab): Promise<void> {
-  const confirmLabel = await page.evaluate(getFlowConfirmLabel);
+// Returns false when no confirm window came. Flow may not always ask, so the
+// caller then looks whether the clip or the project is gone.
+export async function confirmFlowDialog(page: ChromeTab): Promise<boolean> {
+  const deadline = Date.now() + confirmWindowMilliseconds;
 
-  if (confirmLabel.length == 0) {
-    return;
+  while (Date.now() < deadline) {
+    const confirmLabel = await page.evaluate(getFlowConfirmLabel);
+
+    if (confirmLabel.length > 0) {
+      await clickFlowControl(page, confirmLabel);
+
+      return true;
+    }
+
+    await setTimeout(pollIntervalMilliseconds);
   }
 
-  await clickFlowControl(page, confirmLabel);
+  return false;
+}
+
+export async function waitForClipToLeave(
+  page: ChromeTab,
+  clipId: string,
+): Promise<boolean> {
+  const deadline = Date.now() + clipLeaveMilliseconds;
+
+  while (Date.now() < deadline) {
+    // The library shows a clip as a picture or as a video.
+    const shownCount = await page.count(`[src*="${clipId}"]`);
+
+    if (shownCount == 0) {
+      return true;
+    }
+
+    await setTimeout(pollIntervalMilliseconds);
+  }
+
+  return false;
 }
 
 export async function submitFlowRename(

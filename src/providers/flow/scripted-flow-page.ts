@@ -19,6 +19,10 @@ const projectLinks = [
   },
 ];
 
+const projectLinksAfterDelete = [
+  { href: "/fx/tools/flow/project/proj-two", title: "Dog film" },
+];
+
 const ingredientUrls = [
   "/fx/api/trpc/media.getMediaUrlRedirect?name=ing-a",
   "/fx/api/trpc/media.getMediaUrlRedirect?name=ing-a",
@@ -44,6 +48,12 @@ export class ScriptedFlowPage implements ChromeTab {
   isSingleChosen = false;
   isSettingsOpen = false;
   readonly chosenFiles: string[] = [];
+  asksToConfirmDelete = true;
+  readsBeforeConfirmWindow = 0;
+  refusesDelete = false;
+  isProjectListEmpty = false;
+  private isDeleteAsked = false;
+  private isDeleted = false;
   private currentUrl: string;
 
   constructor(
@@ -61,7 +71,11 @@ export class ScriptedFlowPage implements ChromeTab {
     this.currentUrl = url;
   }
 
-  async count(): Promise<number> {
+  async count(selector: string): Promise<number> {
+    if (selector.includes("clip-one") && this.isDeleted == false) {
+      return 1;
+    }
+
     return 0;
   }
 
@@ -155,6 +169,18 @@ export class ScriptedFlowPage implements ChromeTab {
       case "Add to Prompt":
         this.pickerOpen = false;
         break;
+      case "Move to trash":
+      case "Delete":
+        this.isDeleteAsked = true;
+
+        if (this.asksToConfirmDelete == false) {
+          this.finishDelete();
+        }
+
+        break;
+      case "Confirm":
+        this.finishDelete();
+        break;
     }
 
     return true;
@@ -208,7 +234,7 @@ export class ScriptedFlowPage implements ChromeTab {
       case "listClipMediaUrls":
         return clipUrls as Expected;
       case "listProjectLinks":
-        return projectLinks as Expected;
+        return this.listShownProjectLinks() as Expected;
       case "listIngredientMediaUrls":
         if (this.removedIngredient) {
           return [] as Expected;
@@ -220,7 +246,7 @@ export class ScriptedFlowPage implements ChromeTab {
       case "tagIngredientRemove":
         return true as Expected;
       case "getFlowConfirmLabel":
-        return "" as Expected;
+        return this.getConfirmLabel() as Expected;
       case "pressEscape":
         return true as Expected;
       case "isFramesComposerShown":
@@ -258,4 +284,36 @@ export class ScriptedFlowPage implements ChromeTab {
   }
 
   async close(): Promise<void> {}
+
+  private finishDelete(): void {
+    if (this.refusesDelete == false) {
+      this.isDeleted = true;
+    }
+  }
+
+  private getConfirmLabel(): string {
+    if (this.isDeleteAsked == false || this.asksToConfirmDelete == false) {
+      return "";
+    }
+
+    if (this.readsBeforeConfirmWindow > 0) {
+      this.readsBeforeConfirmWindow -= 1;
+
+      return "";
+    }
+
+    return "Confirm";
+  }
+
+  private listShownProjectLinks(): { href: string; title: string }[] {
+    if (this.isProjectListEmpty) {
+      return [];
+    }
+
+    if (this.isDeleted) {
+      return projectLinksAfterDelete;
+    }
+
+    return projectLinks;
+  }
 }

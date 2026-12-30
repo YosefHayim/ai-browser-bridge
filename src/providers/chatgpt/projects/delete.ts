@@ -3,9 +3,11 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { findProjectId, waitForProjectChange } from "./api.ts";
 
 const projectsAddress = "https://chatgpt.com/projects";
 const projectMenuAttempts = 20;
+const confirmWindowAttempts = 20;
 const projectMenuPauseMilliseconds = 250;
 
 export async function deleteProject(
@@ -47,6 +49,8 @@ export async function deleteProject(
     throw new Error(`No project ${trimmedName}.`);
   }
 
+  const projectId = await findProjectId(page, trimmedName);
+
   const choseDelete = await page.clickText("Delete project");
   const isDeleteMissing = choseDelete == false;
 
@@ -54,12 +58,43 @@ export async function deleteProject(
     throw new Error(`No project ${trimmedName}.`);
   }
 
-  const confirmed = await page.evaluate(clickDialogDelete);
-  const isConfirmationMissing = confirmed != true;
+  const confirmed = await waitAndConfirmDelete(page);
 
-  if (isConfirmationMissing) {
+  if (confirmed == false) {
     throw new Error(`Could not delete project ${trimmedName}.`);
   }
+
+  const isDeleted = await waitForProjectChange(
+    page,
+    function hasLeftList(projects) {
+      return projects.every(function isOtherProject(project) {
+        return project.id != projectId;
+      });
+    },
+  );
+
+  if (isDeleted == false) {
+    throw new Error(
+      `ChatGPT did not confirm that the project ${trimmedName} was deleted.`,
+    );
+  }
+}
+
+async function waitAndConfirmDelete(page: ChromeTab): Promise<boolean> {
+  let attempt = 0;
+
+  while (attempt < confirmWindowAttempts) {
+    const confirmed = await page.evaluate(clickDialogDelete);
+
+    if (confirmed) {
+      return true;
+    }
+
+    await setTimeout(projectMenuPauseMilliseconds);
+    attempt += 1;
+  }
+
+  return false;
 }
 
 function clickNamedControl(label: string): boolean {

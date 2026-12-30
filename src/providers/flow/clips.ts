@@ -9,6 +9,7 @@ import {
   confirmFlowDialog,
   openClipMenu,
   submitFlowRename,
+  waitForClipToLeave,
 } from "./controls.ts";
 import { clipAddress, createClipUrl, parseClipId } from "./media-address.ts";
 import {
@@ -180,6 +181,14 @@ export async function deleteClip(
   await openClipMenu(page, clipId);
   await clickFlowControl(page, "Move to trash");
   await confirmFlowDialog(page);
+
+  const isClipGone = await waitForClipToLeave(page, clipId);
+
+  if (isClipGone == false) {
+    throw new Error(
+      `Flow did not confirm that the clip ${clipId} was deleted.`,
+    );
+  }
 }
 
 export async function addClipToScene(

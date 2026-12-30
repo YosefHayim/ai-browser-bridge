@@ -2,6 +2,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { findProjectId, listProjects, waitForProjectChange } from "./api.ts";
 
 export async function createProject(
   page: ChromeTab,
@@ -11,6 +12,11 @@ export async function createProject(
   await page.goto("https://chatgpt.com/projects");
   await page.hover('[data-testid="sidebar-item-projects"]');
   await waitForProjectsPage(page);
+
+  const earlierProjects = await listProjects(page);
+  const earlierProjectIds = earlierProjects.map(function toId(project) {
+    return project.id;
+  });
 
   const opened = await page.clickFirst([
     'button[aria-label="Add new project"]',
@@ -96,6 +102,22 @@ export async function createProject(
   if (saved == false) {
     throw new Error("Could not create the ChatGPT project.");
   }
+
+  // An older project can have the same name, so only a new id counts.
+  const isCreated = await waitForProjectChange(
+    page,
+    function hasNewProject(projects) {
+      return projects.some(function isNewProject(project) {
+        const isOlder = earlierProjectIds.includes(project.id);
+
+        return project.name == projectName && isOlder == false;
+      });
+    },
+  );
+
+  if (isCreated == false) {
+    throw new Error(`ChatGPT did not confirm the new project ${projectName}.`);
+  }
 }
 
 export async function renameProject(
@@ -112,6 +134,8 @@ export async function renameProject(
   if (opened == false) {
     throw new Error(`Could not find the ChatGPT project ${project}.`);
   }
+
+  const projectId = await findProjectId(page, project);
 
   const settings = await page.clickText("Project settings");
 
@@ -133,6 +157,19 @@ export async function renameProject(
 
   if (saved == false) {
     throw new Error("Could not save the ChatGPT project name.");
+  }
+
+  const isRenamed = await waitForProjectChange(
+    page,
+    function hasNextName(projects) {
+      return projects.some(function isRenamedProject(listedProject) {
+        return listedProject.id == projectId && listedProject.name == nextName;
+      });
+    },
+  );
+
+  if (isRenamed == false) {
+    throw new Error(`ChatGPT did not confirm the new name of ${project}.`);
   }
 }
 
@@ -248,7 +285,7 @@ async function openProjectActions(
     attempt += 1;
   }
 
-  return await page.clickText(project);
+  return false;
 }
 
 function clickNamedControl(label: string): boolean {

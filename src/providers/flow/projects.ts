@@ -12,6 +12,8 @@ import {
 import { FLOW_HOME_URL, parseProjectId } from "./media-address.ts";
 
 export const FLOW_LIBRARY_WAIT_MILLISECONDS = 8_000;
+const deleteSettleMilliseconds = 1_500;
+const deletedProjectAttempts = 3;
 
 interface FlowProject {
   id: string;
@@ -129,15 +131,56 @@ export async function renameProject(
   page: ChromeTab,
   nextName: string,
 ): Promise<void> {
+  requireOpenProjectId(page);
+
   await openProjectMenu(page);
   await clickFlowControl(page, "Rename");
   await submitFlowRename(page, nextName);
 }
 
 export async function deleteProject(page: ChromeTab): Promise<void> {
+  const projectId = requireOpenProjectId(page);
+
   await openProjectMenu(page);
   await clickFlowControl(page, "Delete");
-  await confirmFlowDialog(page);
+
+  const hasConfirmed = await confirmFlowDialog(page);
+
+  // Flow sends the delete after the click, and leaving the page could stop it.
+  await setTimeout(deleteSettleMilliseconds);
+
+  let attempt = 0;
+
+  while (attempt < deletedProjectAttempts) {
+    await page.goto(FLOW_HOME_URL);
+
+    const projects = await listProjects(page);
+    const isStillListed = projects.some(function isDeletedProject(project) {
+      return project.id == projectId;
+    });
+    // An empty list can also mean that the page has not loaded yet.
+    const canTrustList = projects.length > 0 || hasConfirmed;
+
+    if (isStillListed == false && canTrustList) {
+      return;
+    }
+
+    await setTimeout(deleteSettleMilliseconds);
+    attempt += 1;
+  }
+
+  throw new Error("Flow did not confirm that the project was deleted.");
+}
+
+// Flow's home page has menus too, and they belong to projects nobody named.
+function requireOpenProjectId(page: ChromeTab): string {
+  const projectId = parseProjectId(page.url());
+
+  if (projectId.length == 0) {
+    throw new Error("Open the project in Flow first. Nothing was changed.");
+  }
+
+  return projectId;
 }
 
 function listProjectLinks(): FlowProjectLink[] | null {
