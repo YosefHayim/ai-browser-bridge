@@ -6,6 +6,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
+import { saveAsNewFile } from "@/common/save-as-new-file.ts";
 import { getChatGpt, getHttpKind } from "./chatgpt-api.ts";
 import { getConversationFields } from "./conversation-http.ts";
 import {
@@ -37,10 +38,9 @@ interface PendingConversationFile {
   fileId: string;
 }
 
-interface ConversationFileDownload {
-  folder: string;
-  conversationId: string;
-  conversationFile: ConversationFile;
+interface FetchedConversationFile {
+  id: string;
+  fileBytes: Buffer;
 }
 
 // Image generation can pause between tiles. Main stops that wait after 45 seconds.
@@ -74,14 +74,24 @@ export async function downloadConversationFiles(
 
   await mkdir(folder, { recursive: true });
 
-  const savedFiles: SavedConversationFile[] = [];
+  // Every file is fetched before the first one is saved. A retry after a failed
+  // fetch then leaves no extra copies behind.
+  const fetchedFiles: FetchedConversationFile[] = [];
 
   for (const conversationFile of chosen) {
-    const savedFile = await saveConversationFile(page, {
-      folder,
+    const fetchedFile = await fetchFileBytes(
+      page,
       conversationId,
       conversationFile,
-    });
+    );
+
+    fetchedFiles.push(fetchedFile);
+  }
+
+  const savedFiles: SavedConversationFile[] = [];
+
+  for (const fetchedFile of fetchedFiles) {
+    const savedFile = await saveConversationFile(folder, fetchedFile);
 
     savedFiles.push(savedFile);
   }
@@ -150,14 +160,11 @@ function findConversationFile(
   return undefined;
 }
 
-async function saveConversationFile(
+async function fetchFileBytes(
   page: ChromeTab,
-  download: ConversationFileDownload,
-): Promise<SavedConversationFile> {
-  const folder = download.folder;
-  const conversationId = download.conversationId;
-  const conversationFile = download.conversationFile;
-
+  conversationId: string,
+  conversationFile: ConversationFile,
+): Promise<FetchedConversationFile> {
   const apiPath = createFileDownloadPath(
     conversationId,
     conversationFile.fileId,
@@ -188,13 +195,24 @@ async function saveConversationFile(
     );
   }
 
-  const fileBytes = Buffer.from(byteNumbers);
-  const fileName = `${conversationFile.id}${detectFileExtension(fileBytes)}`;
-  const filePath = requireConversationFilePath(folder, fileName);
+  return { id: conversationFile.id, fileBytes: Buffer.from(byteNumbers) };
+}
 
-  await writeFile(filePath, fileBytes);
+async function saveConversationFile(
+  folder: string,
+  fetchedFile: FetchedConversationFile,
+): Promise<SavedConversationFile> {
+  const extension = detectFileExtension(fetchedFile.fileBytes);
+  const fileName = `${fetchedFile.id}${extension}`;
+  const wantedPath = requireConversationFilePath(folder, fileName);
+  const filePath = await saveAsNewFile(
+    wantedPath,
+    async function writeImage(freePath) {
+      await writeFile(freePath, fetchedFile.fileBytes);
+    },
+  );
 
-  return { id: conversationFile.id, filePath };
+  return { id: fetchedFile.id, filePath };
 }
 
 // ChatGPT serves images as PNG, JPEG, WebP or GIF. The first bytes say which.
