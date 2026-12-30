@@ -1,6 +1,6 @@
 # Commands
 
-Every `bridge` command, with its options and limits. New here? Start with the [README](https://github.com/YosefHayim/ai-browser-bridge#readme).
+The `bridge` commands, with their options and limits. New here? Start with the [README](https://github.com/YosefHayim/ai-browser-bridge#readme).
 
 `bridge --help` lists the commands in the terminal, and `bridge <command> --help` explains one. Add `--json` for output a script can read.
 
@@ -70,13 +70,14 @@ Asks a list of prompts, up to four at once, and prints `{ label, provider, ok, r
 
 - A task takes `label`, `prompt`, `provider`, `new`, `conversation`, `model`, `reasoning`, `filePaths`, `search` and `research`.
 - New ChatGPT tasks get their own tabs, so up to three ChatGPT chats reply at once.
-- `--out <folder>` saves each reply as `<folder>/<label>.md` and prints a short summary. **An existing file with that name is overwritten.** A label uses letters, digits, spaces, `-` and `_`.
+- `--out <folder>` saves each reply as `<folder>/<label>.md` and prints `{ label, provider, ok, file, conversationUrl, error }` for each. **An existing file with that name is overwritten.** A label uses letters, digits, spaces, `-` and `_`.
 - `--detach` sends the ChatGPT tasks and prints `{ label, conversation, url }` for each.
 
 ### `ask-series <list.json>`
 
 Asks a list of `{ label, prompt }` ChatGPT prompts in order, in one chat. Made for sets of images.
 
+- The list is `[{ label, prompt, filePaths, images }]` or `{ project, intro, prompts }`. `project` files the chat there at the end.
 - Run it again and it goes on after the last finished prompt. `--new` starts over.
 - `--image --out <folder>` saves each image under its label. It waits up to 20 minutes for each one.
 
@@ -111,7 +112,8 @@ bridge wait "$id" --timeout 1800000 --out answer.md
 | 124       | The time is up. Run it again. |
 | 1         | Anything else.                |
 
-- `--on-done <program>` runs a program when the answer is ready. It gets `BRIDGE_CONVERSATION`, `BRIDGE_STATUS` and `BRIDGE_ANSWER_PATH`, and runs without a shell. Give it a full path. It is stopped after 5 minutes (SIGTERM, then SIGKILL 5 seconds later). Programs it starts are not stopped.
+- `--timeout <ms>` is how long to wait. The default is 30 minutes.
+- `--on-done <program>` runs a program when the wait ends, also after a failure or a timeout. It gets `BRIDGE_CONVERSATION`, `BRIDGE_STATUS` and `BRIDGE_ANSWER_PATH`, and runs without a shell. Give it a full path. It is stopped after 5 minutes (SIGTERM, then SIGKILL 5 seconds later). Programs it starts are not stopped.
 - `--webhook <https url>` posts `{ conversation, status, answerPath }`. `answerPath` is the full path on this computer. `--webhook-answer` adds the answer itself.
 - Put a secret webhook address in `BRIDGE_WEBHOOK_URL`, so it never shows on a command line. The background Chrome process and the `--on-done` program don't get it.
 - Pass the same options to `ask --detach` to wait in the background. That writes a log to `~/.ai-browser-bridge/wait-logs/`, readable only by you. A log keeps the answer and is never deleted for you.
@@ -125,6 +127,8 @@ Clicks Retry on a failed ChatGPT reply in its open tab, then waits for the new a
 ## Chats and projects
 
 ### `conversations`
+
+Listing and searching work on every chat site, with `--provider`. The other actions are ChatGPT only.
 
 ```bash
 bridge conversations --fuzzy "invoice"            # list or search
@@ -153,14 +157,14 @@ Lists ChatGPT projects. Also `create <name>`, `rename <name> <new name>` and `de
 
 Dot is ChatGPT's always-on assistant, for Pro accounts. Bridge keeps a queue of prompts for it.
 
-| Command              | What it does                                                                                              |
-| -------------------- | --------------------------------------------------------------------------------------------------------- |
-| `dot add "<prompt>"` | Saves a task and prints `{ task, position }`.                                                             |
-| `dot wait <task>`    | Prints the answer when Dot is done. Takes `--out`, `--on-done`, `--webhook` and `--timeout`, like `wait`. |
-| `dot list`           | Shows every task.                                                                                         |
-| `dot remove <task>`  | Removes a task that was not sent yet.                                                                     |
-| `dot clear`          | Deletes finished tasks.                                                                                   |
-| `dot resume`         | Goes on after a failure paused the queue.                                                                 |
+| Command              | What it does                                                                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `dot add "<prompt>"` | Saves a task and prints `{ task, position }`.                                                                                  |
+| `dot wait <task>`    | Prints the answer when Dot is done. Takes `--out`, `--on-done`, `--webhook` and `--timeout` (2 hours by default), like `wait`. |
+| `dot list`           | Shows every task.                                                                                                              |
+| `dot remove <task>`  | Removes a task that was not sent yet.                                                                                          |
+| `dot clear`          | Deletes finished tasks.                                                                                                        |
+| `dot resume`         | Goes on after a failure paused the queue.                                                                                      |
 
 - `ask --dot "<prompt>"` adds a task and waits for it. With `--detach` it only adds it. The reply buttons Dot shows come back as `choices`.
 - `ask --dot` refuses `--new`, `--conversation`, the model and tool options, and other sites.
@@ -171,24 +175,27 @@ Dot is ChatGPT's always-on assistant, for Pro accounts. Bridge keeps a queue of 
 
 ## More of ChatGPT
 
-| Command                                   | What it does                                                  |
-| ----------------------------------------- | ------------------------------------------------------------- |
-| `tasks`, `tasks create <words>`           | Lists or creates scheduled tasks.                             |
-| `download <folder> --conversation <id>`   | Saves the images of a chat. Add image ids to save only those. |
-| `download wait <count>`, `download clear` | Waits for files, or takes the files out of the message box.   |
-| `rewind ["new prompt"]`                   | Sends your last prompt again, or a new one in its place.      |
-| `connector <name>`                        | Turns on a connector for the next ask.                        |
+| Command                                               | What it does                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------- |
+| `tasks`, `tasks create "<title>" "<when>" "<prompt>"` | Lists or creates scheduled tasks.                             |
+| `download <folder> --conversation <id>`               | Saves the images of a chat. Add image ids to save only those. |
+| `download wait <count>`, `download clear`             | Waits for files, or takes the files out of the message box.   |
+| `rewind ["new prompt"]`                               | Sends your last prompt again, or a new one in its place.      |
+| `connector <name>`                                    | Turns on a connector for the next ask.                        |
+
+On Claude and Grok, `connector --provider <site> <name> <address>` sets up a connector instead.
 
 ## Google Flow and Claude Design
 
 ```bash
 bridge flow list-projects
-bridge flow generate "a paper boat on a calm lake"
+bridge flow generate "the boat drifts away" --file ./boat.png   # needs a start image
 bridge flow list-clips
 bridge flow download ./clips
 
 bridge design list
 bridge design create "a pricing page for a bakery"
+bridge design open <design>
 bridge design send <design> "make the title smaller"
 bridge design export <design> pdf ./out          # html, pdf, png or zip
 ```
@@ -221,6 +228,7 @@ The bridge Chrome runs hidden. To see it, run `bridge chrome stop`, and then any
 | Arena             | `arena`      | `--model`, `--mode`, `--file` (png, jpg, webp), `--search` or `--image` |
 
 - On Claude, `--reasoning` picks the Effort level (Low, Medium, High, Extra, Max). It stays set on your account until you change it.
+- On Grok, `--model` picks the mode, such as Auto, Fast, Expert or Heavy.
 - On Gemini, a choice listed with "(locked)" can't be used on your account.
 - On Arena, `--mode` is `direct` (the default), `battle`, `side-by-side` or `agent`.
 
@@ -228,7 +236,7 @@ The bridge Chrome runs hidden. To see it, run `bridge chrome stop`, and then any
 
 - The bridge Chrome listens for DevTools on `127.0.0.1:9333`. **Any program running as your user can control it and the sites you signed in to there**, so use bridge only on a computer you trust.
 - `--cdp-url` takes only a local address: `127.0.0.1`, `localhost` or `[::1]`.
-- `~/.ai-browser-bridge` holds the Chrome profile, and the socket and key of the background Chrome process. It is created readable only by your user.
+- `~/.ai-browser-bridge` holds the Chrome profile (`chrome-profile`), and the socket and key of the background Chrome process. It is created readable only by your user.
 - A background process (`hold-chrome`) keeps Chrome connected. Commands talk to it over a local socket, or a named pipe on Windows, and first check that it can prove it has the key in `hold-key`. On Windows, file modes don't limit other users, so this depends on your user profile folder being closed to them, as it is by default.
 - `--file` refuses paths that look like keys or credentials, such as `~/.ssh`, `~/.aws`, `.env` and `*.pem`. So do the file paths in `ask-many` and `ask-series` lists. `--allow-secret-file` sends one anyway. The check looks at names and folders only, so a renamed secret still gets through.
 - `thread --out` saves a file readable only by you. On Windows it takes the permissions of its folder.
