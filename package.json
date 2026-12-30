@@ -1,7 +1,7 @@
 {
   "name": "ai-browser-bridge",
-  "version": "0.15.6",
-  "description": "Drive the chat sites you are signed in to in Chrome from the terminal: ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek, Duck.ai, Arena, Google Flow, and Claude Design.",
+  "version": "0.15.7",
+  "description": "Let your coding agent ask the ChatGPT, Claude and Gemini accounts you already pay for. One command for ten AI sites, through your own signed-in Chrome, without an API key.",
   "type": "module",
   "packageManager": "pnpm@12.17.0",
   "engines": {
