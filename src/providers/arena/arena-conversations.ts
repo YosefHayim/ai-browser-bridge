@@ -104,7 +104,7 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
     throw new Error("Arena chat was not found.");
   }
 
-  await waitForArenaTurn(page);
+  await waitForOpenedChat(page, chatId);
 }
 
 async function clickArenaChat(
@@ -179,20 +179,26 @@ async function waitForArenaSidebar(page: ChromeTab): Promise<void> {
   }
 }
 
-async function waitForArenaTurn(page: ChromeTab): Promise<void> {
+// The messages of the previous chat stay on the page for a moment after the
+// click, so the address must name the asked chat too.
+async function waitForOpenedChat(
+  page: ChromeTab,
+  chatId: string,
+): Promise<void> {
   const deadline = Date.now() + 8_000;
 
   while (Date.now() < deadline) {
+    const openChatId = parseArenaConversationId(page.url());
     const turns = await page.count("ol .prose");
 
-    const hasTurns = turns > 0;
-
-    if (hasTurns) {
+    if (openChatId == chatId && turns > 0) {
       return;
     }
 
     await setTimeout(300);
   }
+
+  throw new Error("The Arena chat did not open. Nothing was sent.");
 }
 
 export function parseArenaConversation(

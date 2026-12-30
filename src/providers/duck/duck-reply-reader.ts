@@ -8,6 +8,8 @@ import {
   waitForSettledReply,
 } from "@/providers/shared/settled-replies.ts";
 
+export const duckStopControl = 'button[aria-label="Stop generating"]';
+
 export function getFinishedReplies(page: ChromeTab): Promise<string[]> {
   return getSettledReplies(page, getDuckReplies);
 }
@@ -25,6 +27,8 @@ export function waitForReply(
     timeoutMs,
     listener,
     "Duck.ai",
+    undefined,
+    [duckStopControl],
   );
 }
 

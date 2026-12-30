@@ -1,5 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { createPageFramesTab } from "@/browser/idle-tab.ts";
+import {
+  createPageFramesTab,
+  createPausingAnswerTab,
+} from "@/browser/idle-tab.ts";
 import { waitForReply } from "./duck-reply-reader.ts";
 
 describe("waitForReply", () => {
@@ -13,4 +16,11 @@ describe("waitForReply", () => {
 
     expect(reply).toBe("ready");
   });
+
+  test("returns the whole answer when it pauses while Stop shows", async () => {
+    const page = createPausingAnswerTab('button[aria-label="Stop generating"]');
+    const reply = await waitForReply(page, [], 10_000);
+
+    expect(reply).toBe("Part one. Part two.");
+  }, 15_000);
 });

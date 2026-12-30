@@ -4,9 +4,12 @@
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import type { ReplyListener } from "@/chat/reply-listener.ts";
 import {
+  getPageFailure,
   getSettledReplies,
   waitForSettledReply,
 } from "@/providers/shared/settled-replies.ts";
+
+export const arenaStopControl = 'button[aria-label="Stop generation"]';
 
 export function getFinishedReplies(page: ChromeTab): Promise<string[]> {
   return getSettledReplies(page, getArenaReplies);
@@ -17,6 +20,7 @@ export function waitForReply(
   previousReplies: readonly string[],
   timeoutMs: number,
   listener?: ReplyListener,
+  failureBeforeSend?: string | null,
 ): Promise<string> {
   return waitForSettledReply(
     page,
@@ -25,8 +29,13 @@ export function waitForReply(
     timeoutMs,
     listener,
     "Arena",
-    { getInPage: getArenaFailure },
+    { getInPage: getArenaFailure, shownBeforeSend: failureBeforeSend },
+    [arenaStopControl],
   );
+}
+
+export function getFailure(page: ChromeTab): Promise<string | null> {
+  return getPageFailure(page, getArenaFailure);
 }
 
 function getArenaFailure(): string | null {

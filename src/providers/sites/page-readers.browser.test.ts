@@ -339,13 +339,13 @@ describe.skipIf(hasChrome == false)("page readers", () => {
       await page.setContent(`
         <div data-testid="ChatsList">
           <div role="button">TypeScript basics for work</div>
-          <div role="button" onclick="document.querySelector('p').textContent = 'opened'">
+          <div role="button" onclick="document.querySelector('[data-testid=user-message]').innerHTML = '<p>opened</p>'">
             TypeScript generics
             explained
           </div>
           <div role="button"><span>My iPhone battery question</span><span>Today</span></div>
         </div>
-        <div data-testid="user-message"><p>Hello</p></div>`);
+        <div data-testid="user-message"></div>`);
 
       const conversations = await listConversations(tab);
       const titles = conversations.map(function getTitle(conversation) {
@@ -371,22 +371,70 @@ describe.skipIf(hasChrome == false)("page readers", () => {
 
     try {
       await page.setContent(`
+        <button>New Chat</button>
         <div data-testid="ChatsList"><div role="button">Harbor notes</div></div>
         <div data-testid="user-message"><p>Another chat</p></div>`);
+      // Each click draws its own chat a moment later, as Duck.ai does.
       await page.evaluate(function drawChatAfterClick() {
-        document.addEventListener("click", function drawLater() {
-          setTimeout(function drawNamedChat() {
-            const prompt = document.querySelector("p");
+        document.addEventListener("click", function drawLater(click) {
+          setTimeout(function drawClickedChat() {
+            const openChat = document.querySelector(
+              '[data-testid="user-message"]',
+            );
 
-            if (prompt != null) {
-              prompt.textContent = "Harbor notes";
+            if (openChat == null) {
+              return;
             }
+
+            if (click.target instanceof HTMLButtonElement) {
+              openChat.innerHTML = "";
+              return;
+            }
+
+            openChat.innerHTML = "<p>Harbor notes</p>";
           }, 700);
         });
       });
       await openConversation(new PlaywrightTab(page), "Harbor notes");
 
       expect(await page.locator("p").textContent()).toBe("Harbor notes");
+    } finally {
+      await page.close();
+    }
+  });
+
+  test("stops when a click on the Duck.ai title leaves the open chat there", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(`
+        <button onclick="document.querySelector('p').textContent = 'Another chat, still writing'">New Chat</button>
+        <div data-testid="ChatsList"><div role="button">Harbor notes</div></div>
+        <div data-testid="user-message"><p>Another chat</p></div>`);
+
+      await expect(
+        openConversation(new PlaywrightTab(page), "Harbor notes"),
+      ).rejects.toThrow("The Duck.ai chat did not open. Nothing was sent.");
+    } finally {
+      await page.close();
+    }
+  }, 15_000);
+
+  test("opens a renamed Duck.ai chat that is already the open one", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(`
+        <button onclick="document.querySelector('main').textContent = ''">New Chat</button>
+        <div data-testid="ChatsList">
+          <div role="button" onclick="document.querySelector('main').innerHTML = document.querySelector('template').innerHTML">Harbor notes</div>
+        </div>
+        <template><div data-testid="user-message"><p>First words</p></div></template>
+        <main><div data-testid="user-message"><p>First words</p></div></main>`);
+
+      await openConversation(new PlaywrightTab(page), "Harbor notes");
+
+      expect(await page.locator("main p").textContent()).toBe("First words");
     } finally {
       await page.close();
     }

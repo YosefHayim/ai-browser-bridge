@@ -1,5 +1,6 @@
 // Attaches local files to the open composer, one after the next.
-// The page's file input can stay hidden. Each name must show before the next file.
+// The page's file input can stay hidden. The page must show each name once more
+// than before, and only then comes the next file.
 
 import { access } from "node:fs/promises";
 import { basename } from "node:path";
@@ -30,6 +31,7 @@ async function attachOneComposerFile(
   }
 
   const fileName = basename(filePath);
+  const earlierMentions = await page.evaluate(countFileMentions, fileName);
   const attached = await page.setInputFiles(fileFieldSelector, [filePath]);
 
   if (attached == false) {
@@ -37,46 +39,43 @@ async function attachOneComposerFile(
   }
 
   const deadline = Date.now() + 2_000;
-  let isFileShown = false;
 
   while (Date.now() < deadline) {
-    const attachedStatus = await page.evaluate(getAttachedFileStatus, fileName);
+    const mentions = await page.evaluate(countFileMentions, fileName);
 
-    if (attachedStatus == "shown") {
-      isFileShown = true;
-      break;
-    }
-
-    if (attachedStatus == "too-small") {
-      throw new Error(`${label} rejected the file because it is too small.`);
-    }
-
-    if (attachedStatus == "unsupported") {
+    if (mentions.unsupportedNotices > earlierMentions.unsupportedNotices) {
       throw new Error(
         `${label} rejected this file type. Attach a PNG, JPG, WebP, GIF, or PDF.`,
       );
     }
 
-    await setTimeout(200);
-  }
+    if (mentions.tooSmallNotices > earlierMentions.tooSmallNotices) {
+      throw new Error(`${label} rejected the file because it is too small.`);
+    }
 
-  if (isFileShown) {
-    return;
+    if (mentions.fileNames > earlierMentions.fileNames) {
+      return;
+    }
+
+    await setTimeout(200);
   }
 
   throw new Error(`${label} did not show the attached file.`);
 }
 
-function getAttachedFileStatus(fileName: string): string {
+// An old message can name the same file or talk about a refused one. Only a
+// mention that was not there before the file was set is about this file.
+interface FileMentions {
+  fileNames: number;
+  unsupportedNotices: number;
+  tooSmallNotices: number;
+}
+
+function countFileMentions(fileName: string): FileMentions {
+  // Playwright serializes this function into the page, so it stays self-contained.
   const pageWords = document.body?.textContent ?? "";
-
-  if (pageWords.includes("file type is not supported")) {
-    return "unsupported";
-  }
-
-  if (pageWords.includes(fileName)) {
-    return "shown";
-  }
+  // Splitting at the name gives one more part than there are names.
+  let fileNames = pageWords.split(fileName).length - 1;
 
   const images = document.querySelectorAll("img");
 
@@ -84,7 +83,7 @@ function getAttachedFileStatus(fileName: string): string {
     const alt = image.getAttribute("alt") ?? "";
 
     if (alt.includes(fileName)) {
-      return "shown";
+      fileNames += 1;
     }
   }
 
@@ -94,18 +93,15 @@ function getAttachedFileStatus(fileName: string): string {
     const title = labelNode.getAttribute("title") ?? "";
     const label = labelNode.getAttribute("aria-label") ?? "";
 
-    if (title.includes(fileName)) {
-      return "shown";
-    }
-
-    if (label.includes(fileName)) {
-      return "shown";
+    if (title.includes(fileName) || label.includes(fileName)) {
+      fileNames += 1;
     }
   }
 
-  if (pageWords.includes("File too small")) {
-    return "too-small";
-  }
-
-  return "missing";
+  return {
+    fileNames,
+    unsupportedNotices:
+      pageWords.split("file type is not supported").length - 1,
+    tooSmallNotices: pageWords.split("File too small").length - 1,
+  };
 }

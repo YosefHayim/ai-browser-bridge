@@ -3,7 +3,6 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import type { PageTurn } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import {
   openChatAddress,
   parsePathSegment,
@@ -11,10 +10,15 @@ import {
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import { rankConversations } from "@/providers/shared/rank-conversation-titles.ts";
 import type { SidebarConversation } from "@/providers/sites/chat-site.ts";
-import { getPageThread } from "./duck-page-thread.ts";
 
 const NEW_CHAT_URL = "https://duck.ai/chat";
+const CHAT_NOT_OPEN_MESSAGE =
+  "The Duck.ai chat did not open. Nothing was sent.";
 const duckSidebarSelector = "[data-testid='ChatsList'] [role='button']";
+const duckTurnSelector = [
+  '[data-testid="user-message"] p',
+  'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
+].join(", ");
 // The sidebar is drawn a moment after the page opens.
 const SIDEBAR_WAIT_MILLISECONDS = 8_000;
 
@@ -77,13 +81,19 @@ export async function openConversation(
     if (chatAddress != null) {
       await openChatAddress(page, chatAddress);
       await waitForDuckTurn(page);
+
+      const askedChatId = parseDuckConversationId(chatAddress);
+      const openChatId = parseDuckConversationId(page.url());
+
+      if (openChatId != askedChatId) {
+        throw new Error(CHAT_NOT_OPEN_MESSAGE);
+      }
+
       return;
     }
 
-    const earlierTurns = await getPageThread(page);
-
     await openListedChat(page, conversationId);
-    await waitForListedChat(page, conversationId, earlierTurns);
+    await waitForDuckTurn(page);
     return;
   }
 
@@ -136,6 +146,8 @@ async function openListedChat(page: ChromeTab, title: string): Promise<void> {
     );
   }
 
+  await leaveOpenChat(page);
+
   const clicked = await page.evaluate(clickSidebarChat, {
     chatSelector: duckSidebarSelector,
     rowWords: namedChat.rowWords,
@@ -146,28 +158,30 @@ async function openListedChat(page: ChromeTab, title: string): Promise<void> {
   }
 }
 
-// The chat that was open stays on the page for a moment after the click. The
-// named chat is there once the turns change, or when its title, which is its
-// first prompt, was already the one shown.
-async function waitForListedChat(
-  page: ChromeTab,
-  title: string,
-  earlierTurns: readonly PageTurn[],
-): Promise<void> {
+// The sidebar gives a title and no chat id, so the page cannot say which chat
+// it shows. An empty new chat first means the next messages are the named chat's.
+async function leaveOpenChat(page: ChromeTab): Promise<void> {
+  const openTurns = await page.count(duckTurnSelector);
+
+  if (openTurns == 0) {
+    return;
+  }
+
+  await page.evaluate(clickNewDuckChat);
+
   const deadline = Date.now() + 8_000;
 
   while (Date.now() < deadline) {
-    const shownTurns = await getPageThread(page);
-    const firstPrompt = collapsePageWords(shownTurns[0]?.text ?? "");
-    const hasChanged =
-      JSON.stringify(shownTurns) != JSON.stringify(earlierTurns);
+    const remainingTurns = await page.count(duckTurnSelector);
 
-    if (shownTurns.length > 0 && (hasChanged || firstPrompt == title)) {
+    if (remainingTurns == 0) {
       return;
     }
 
     await setTimeout(300);
   }
+
+  throw new Error(CHAT_NOT_OPEN_MESSAGE);
 }
 
 function getSidebarChatsInPage(chatSelector: string): SidebarChat[] {
@@ -379,14 +393,10 @@ export function isDuckChromeLabel(title: string): boolean {
 }
 
 async function waitForDuckTurn(page: ChromeTab): Promise<void> {
-  const turnSelector = [
-    '[data-testid="user-message"] p',
-    'div[id*="-assistant-message-"]:not([id^="heading-"]) .space-y-4',
-  ].join(", ");
   const deadline = Date.now() + 8_000;
 
   while (Date.now() < deadline) {
-    const turnCount = await page.count(turnSelector);
+    const turnCount = await page.count(duckTurnSelector);
 
     const hasTurns = turnCount > 0;
 
@@ -396,6 +406,8 @@ async function waitForDuckTurn(page: ChromeTab): Promise<void> {
 
     await setTimeout(300);
   }
+
+  throw new Error(CHAT_NOT_OPEN_MESSAGE);
 }
 
 function clickNewDuckChat(): boolean {

@@ -19,9 +19,11 @@ import {
 import { sendPrompt } from "./duck-composer.ts";
 import { listConversations, openConversation } from "./duck-conversations.ts";
 import { getPageThread } from "./duck-page-thread.ts";
-import { getFinishedReplies, waitForReply } from "./duck-reply-reader.ts";
-
-const duckStopControl = 'button[aria-label="Stop generating"]';
+import {
+  duckStopControl,
+  getFinishedReplies,
+  waitForReply,
+} from "./duck-reply-reader.ts";
 
 const duckModelMenu: ListedChoiceMenu = {
   selectedSelector: '[data-testid="model-picker-button"]',
