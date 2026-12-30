@@ -19,6 +19,10 @@ const projectLinks = [
   },
 ];
 
+const projectLinksAfterDelete = [
+  { href: "/fx/tools/flow/project/proj-two", title: "Dog film" },
+];
+
 const ingredientUrls = [
   "/fx/api/trpc/media.getMediaUrlRedirect?name=ing-a",
   "/fx/api/trpc/media.getMediaUrlRedirect?name=ing-a",
@@ -44,6 +48,13 @@ export class ScriptedFlowPage implements ChromeTab {
   isSingleChosen = false;
   isSettingsOpen = false;
   readonly chosenFiles: string[] = [];
+  asksToConfirmDelete = true;
+  readsBeforeConfirmWindow = 0;
+  refusesDelete = false;
+  // With a second project, the list comes back empty after the delete.
+  hasSecondProject = false;
+  private isDeleteAsked = false;
+  private isDeleted = false;
   private currentUrl: string;
 
   constructor(
@@ -84,6 +95,10 @@ export class ScriptedFlowPage implements ChromeTab {
 
     if (this.missingClick) {
       return false;
+    }
+
+    if (selector.includes("data-bridge-confirm")) {
+      this.finishDelete();
     }
 
     if (selector.includes("ingredient-remove")) {
@@ -155,6 +170,15 @@ export class ScriptedFlowPage implements ChromeTab {
       case "Add to Prompt":
         this.pickerOpen = false;
         break;
+      case "Move to trash":
+      case "Delete":
+        this.isDeleteAsked = true;
+
+        if (this.asksToConfirmDelete == false) {
+          this.finishDelete();
+        }
+
+        break;
     }
 
     return true;
@@ -208,7 +232,7 @@ export class ScriptedFlowPage implements ChromeTab {
       case "listClipMediaUrls":
         return clipUrls as Expected;
       case "listProjectLinks":
-        return projectLinks as Expected;
+        return this.listShownProjectLinks() as Expected;
       case "listIngredientMediaUrls":
         if (this.removedIngredient) {
           return [] as Expected;
@@ -219,8 +243,16 @@ export class ScriptedFlowPage implements ChromeTab {
         return true as Expected;
       case "tagIngredientRemove":
         return true as Expected;
-      case "getFlowConfirmLabel":
-        return "" as Expected;
+      case "listMediaUrls":
+        if (this.isDeleted) {
+          return [] as Expected;
+        }
+
+        return clipUrls as Expected;
+      case "markEarlierDialogs":
+        return true as Expected;
+      case "tagFlowConfirm":
+        return this.isConfirmWindowShown() as Expected;
       case "pressEscape":
         return true as Expected;
       case "isFramesComposerShown":
@@ -258,4 +290,40 @@ export class ScriptedFlowPage implements ChromeTab {
   }
 
   async close(): Promise<void> {}
+
+  private finishDelete(): void {
+    if (this.refusesDelete == false) {
+      this.isDeleted = true;
+    }
+  }
+
+  private isConfirmWindowShown(): boolean {
+    if (this.isDeleteAsked == false || this.asksToConfirmDelete == false) {
+      return false;
+    }
+
+    if (this.readsBeforeConfirmWindow > 0) {
+      this.readsBeforeConfirmWindow -= 1;
+
+      return false;
+    }
+
+    return true;
+  }
+
+  private listShownProjectLinks(): { href: string; title: string }[] {
+    if (this.hasSecondProject && this.isDeleted) {
+      return [];
+    }
+
+    if (this.hasSecondProject) {
+      return [...projectLinks, ...projectLinksAfterDelete];
+    }
+
+    if (this.isDeleted) {
+      return projectLinksAfterDelete;
+    }
+
+    return projectLinks;
+  }
 }

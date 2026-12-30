@@ -2,24 +2,31 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { parseClipId, parseProjectId } from "./media-address.ts";
 
+const confirmSelector = '[data-bridge-confirm="1"]';
+const projectMenuAttempts = 20;
 const clipMenuSelector = '[data-bridge-kebab="1"]';
 const projectMenuSelector = '[data-bridge-more="1"]';
 const renameFieldSelector = 'input[aria-label="Editable text"]';
 const menuSettleMilliseconds = 400;
 const renameSettleMilliseconds = 1_000;
+const confirmWindowMilliseconds = 5_000;
+const clipLeaveMilliseconds = 8_000;
 export const pickerOpenMilliseconds = 4_000;
 export const uploadReadyMilliseconds = 90_000;
 export const pollIntervalMilliseconds = 400;
 export const uploadPollMilliseconds = 1_200;
 
 interface FlowMenuMark {
-  clipId: string;
+  clipUrl: string;
   label: string;
 }
 
-function getClipTileSelector(clipId: string): string {
-  return `video[src*="${clipId}"]`;
+interface DeletedClip {
+  clipId: string;
+  otherClipIds: string[];
+  projectId: string;
 }
 
 export async function clickFlowControl(
@@ -119,7 +126,16 @@ export async function openClipMenu(
   page: ChromeTab,
   clipId: string,
 ): Promise<void> {
-  const hovered = await page.hover(getClipTileSelector(clipId));
+  const videoUrls = await page.evaluate(listMediaUrls, "video");
+  const clipUrl = videoUrls.find(function hasExactClipId(videoUrl) {
+    return parseClipId(videoUrl) == clipId;
+  });
+
+  if (clipUrl == null) {
+    throw new Error(`Flow clip not found: ${clipId}`);
+  }
+
+  const hovered = await page.hover(`video[src="${clipUrl}"]`);
 
   if (hovered == false) {
     throw new Error(`Flow clip not found: ${clipId}`);
@@ -128,7 +144,7 @@ export async function openClipMenu(
   await setTimeout(menuSettleMilliseconds);
 
   const tagged = await page.evaluate(tagFlowControl, {
-    clipId,
+    clipUrl,
     label: "more",
   });
 
@@ -144,39 +160,93 @@ export async function openClipMenu(
 }
 
 export async function openProjectMenu(page: ChromeTab): Promise<void> {
-  const tagged = await page.evaluate(tagFlowControl, {
-    clipId: "",
-    label: "more options",
-  });
+  let attempt = 0;
 
-  if (tagged != true) {
-    throw new Error("Flow control not found: more options");
+  // The page can still be loading, and a redraw can remove the mark.
+  while (attempt < projectMenuAttempts) {
+    // A clip has a "More options" button too, so only the full label counts.
+    const tagged = await page.evaluate(tagFlowControl, {
+      clipUrl: "",
+      label: "more options for the project",
+    });
+
+    if (tagged == true) {
+      const opened = await page.clickFirst([projectMenuSelector]);
+
+      if (opened) {
+        return;
+      }
+    }
+
+    await setTimeout(pollIntervalMilliseconds);
+    attempt += 1;
   }
 
-  // The mark can disappear when the page redraws before the click.
-  let opened = await page.clickFirst([projectMenuSelector]);
+  throw new Error("Flow control not found: more options for the project");
+}
 
-  if (opened == false) {
-    opened = await page.clickText("More options for the project");
-  }
+// Clicks a delete control and confirms it, only in a window that opened after
+// the click. Flow may not always ask, so the caller checks what is gone.
+export async function clickFlowDelete(
+  page: ChromeTab,
+  label: string,
+): Promise<void> {
+  await page.evaluate(markEarlierDialogs);
+  await clickFlowControl(page, label);
 
-  if (opened == false) {
-    opened = await page.clickText("More options");
-  }
+  const deadline = Date.now() + confirmWindowMilliseconds;
 
-  if (opened == false) {
-    throw new Error("Flow control not found: more options");
+  while (Date.now() < deadline) {
+    const tagged = await page.evaluate(tagFlowConfirm);
+
+    if (tagged) {
+      const confirmed = await page.clickFirst([confirmSelector]);
+
+      if (confirmed) {
+        return;
+      }
+    }
+
+    await setTimeout(pollIntervalMilliseconds);
   }
 }
 
-export async function confirmFlowDialog(page: ChromeTab): Promise<void> {
-  const confirmLabel = await page.evaluate(getFlowConfirmLabel);
+// The library shows a clip as a picture or as a video.
+export async function listShownClipIds(page: ChromeTab): Promise<string[]> {
+  const mediaUrls = await page.evaluate(listMediaUrls, "img, video, source");
+  const mediaIds = mediaUrls.map(parseClipId);
 
-  if (confirmLabel.length == 0) {
-    return;
+  return mediaIds.filter(function isClipId(mediaId) {
+    return mediaId.length > 0;
+  });
+}
+
+// A page that redraws shows no clips for a moment, so the other clips have to
+// be there before the missing one counts as deleted.
+export async function waitForClipToLeave(
+  page: ChromeTab,
+  deletedClip: DeletedClip,
+): Promise<boolean> {
+  const deadline = Date.now() + clipLeaveMilliseconds;
+
+  while (Date.now() < deadline) {
+    const shownClipIds = await listShownClipIds(page);
+    const hasOtherClips = deletedClip.otherClipIds.every(
+      function isStillShown(otherClipId) {
+        return shownClipIds.includes(otherClipId);
+      },
+    );
+    const isSameProject = parseProjectId(page.url()) == deletedClip.projectId;
+    const isClipShown = shownClipIds.includes(deletedClip.clipId);
+
+    if (isClipShown == false && hasOtherClips && isSameProject) {
+      return true;
+    }
+
+    await setTimeout(pollIntervalMilliseconds);
   }
 
-  await clickFlowControl(page, confirmLabel);
+  return false;
 }
 
 export async function submitFlowRename(
@@ -200,20 +270,20 @@ function tagFlowControl(menuMark: FlowMenuMark): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const wanted = menuMark.label.toLowerCase();
-  const hasClipId = menuMark.clipId.length > 0;
+  const isClipMenu = menuMark.clipUrl.length > 0;
   let root: ParentNode = document;
   let tile: Element | null = null;
   let videoUrl = "";
   let climbed = 0;
   let buttonLabel = "";
 
-  if (hasClipId) {
+  if (isClipMenu) {
     const videos = document.querySelectorAll("video");
 
     for (const video of videos) {
       videoUrl = video.getAttribute("src") ?? "";
 
-      if (videoUrl.includes(menuMark.clipId) == false) {
+      if (videoUrl != menuMark.clipUrl) {
         continue;
       }
 
@@ -257,7 +327,7 @@ function tagFlowControl(menuMark: FlowMenuMark): boolean {
       continue;
     }
 
-    if (hasClipId) {
+    if (isClipMenu) {
       button.setAttribute("data-bridge-kebab", "1");
     } else {
       button.setAttribute("data-bridge-more", "1");
@@ -269,41 +339,76 @@ function tagFlowControl(menuMark: FlowMenuMark): boolean {
   return false;
 }
 
-function getFlowConfirmLabel(): string {
+function listMediaUrls(selector: string): string[] {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const dialog = document.querySelector(
+  const mediaUrls: string[] = [];
+
+  for (const media of document.querySelectorAll(selector)) {
+    mediaUrls.push(media.getAttribute("src") ?? "");
+  }
+
+  return mediaUrls;
+}
+
+function markEarlierDialogs(): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const dialogs = document.querySelectorAll(
     '[role="alertdialog"], [role="dialog"]',
   );
 
-  if (dialog == null) {
-    return "";
+  for (const dialog of dialogs) {
+    dialog.removeAttribute("data-bridge-earlier-dialog");
+
+    // A closed window can stay in the page, and Flow can open it later.
+    if (dialog.checkVisibility()) {
+      dialog.setAttribute("data-bridge-earlier-dialog", "1");
+    }
   }
 
+  return true;
+}
+
+function tagFlowConfirm(): boolean {
+  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
+  // Keep every helper inline so no nested named function is rewritten during bundling.
+  const dialogs = document.querySelectorAll(
+    '[role="alertdialog"], [role="dialog"]',
+  );
   const confirmNames = [
     "Move to trash",
     "Delete project",
     "Delete",
     "Remove",
     "Confirm",
-    "Done",
   ];
-  const buttons = dialog.querySelectorAll("button");
-  let buttonLabel = "";
 
-  for (const button of buttons) {
-    buttonLabel = (button.textContent ?? "").trim();
+  for (const oldMark of document.querySelectorAll("[data-bridge-confirm]")) {
+    oldMark.removeAttribute("data-bridge-confirm");
+  }
 
-    for (const confirmName of confirmNames) {
-      if (buttonLabel.endsWith(confirmName) == false) {
-        continue;
+  for (const dialog of dialogs) {
+    const isEarlier = dialog.hasAttribute("data-bridge-earlier-dialog");
+
+    if (isEarlier || dialog.checkVisibility() == false) {
+      continue;
+    }
+
+    for (const button of dialog.querySelectorAll("button")) {
+      const buttonLabel = (button.textContent ?? "").trim();
+
+      for (const confirmName of confirmNames) {
+        if (buttonLabel.endsWith(confirmName)) {
+          button.setAttribute("data-bridge-confirm", "1");
+
+          return true;
+        }
       }
-
-      return confirmName;
     }
   }
 
-  return "";
+  return false;
 }
 
 export function pressEscape(): boolean {

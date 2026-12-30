@@ -1,6 +1,7 @@
 // Adds a custom connector in Claude settings or on Grok's connector page.
 // ChatGPT still turns a connector on inside a chat. That stays a chat action.
 
+import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 
 const CLAUDE_ACCOUNT_MENU = '[data-testid="user-menu-button"]';
@@ -11,6 +12,9 @@ const CLAUDE_URL_FIELD = 'input[placeholder="Remote MCP server URL"]';
 const CONNECTOR_CLOSE = '[role="dialog"] button[aria-label="Close"]';
 const GROK_CONNECTORS_URL = "https://grok.com/connectors";
 const GROK_HOME_URL = "https://grok.com/";
+
+const addedConnectorAttempts = 20;
+const addedConnectorPauseMilliseconds = 500;
 
 const SUBMIT_BUTTONS = [
   'button:text-is("Add")',
@@ -62,7 +66,7 @@ export async function setupClaudeConnector(
     throw new Error("Claude: Connectors was not found.");
   }
 
-  const alreadyListed = await page.evaluate(isPhraseOnPage, connectorName);
+  const alreadyListed = await page.evaluate(isConnectorListed, [connectorName]);
 
   if (alreadyListed == true) {
     return { ready: true };
@@ -98,7 +102,12 @@ export async function setupClaudeConnector(
     throw new Error("Claude: Add was not found.");
   }
 
-  await page.clickFirst(CONFIRM_BUTTONS);
+  const isAdded = await confirmAndWaitForConnector(page, [connectorName]);
+
+  if (isAdded == false) {
+    throw new Error(`Claude did not confirm that ${connectorName} was added.`);
+  }
+
   await page.clickFirst([CONNECTOR_CLOSE]);
 
   return { ready: true };
@@ -111,11 +120,10 @@ export async function setupGrokConnector(
 ): Promise<{ ready: true }> {
   await page.goto(GROK_CONNECTORS_URL);
 
+  // Grok's installed row shows the server host, not only the typed name.
   const connectorHost = parseConnectorHost(connectorUrl);
-  const alreadyListed = await page.evaluate(isConnectorOnPage, {
-    connectorName,
-    connectorHost,
-  });
+  const connectorLabels = [connectorName, connectorHost, connectorUrl];
+  const alreadyListed = await page.evaluate(isConnectorListed, connectorLabels);
 
   if (alreadyListed == true) {
     await page.goto(GROK_HOME_URL);
@@ -153,10 +161,42 @@ export async function setupGrokConnector(
     throw new Error("Grok: Add was not found.");
   }
 
-  await page.clickFirst(CONFIRM_BUTTONS);
+  const isAdded = await confirmAndWaitForConnector(page, connectorLabels);
+
+  if (isAdded == false) {
+    throw new Error(`Grok did not confirm that ${connectorName} was added.`);
+  }
+
   await page.goto(GROK_HOME_URL);
 
   return { ready: true };
+}
+
+// The confirm window can come late or not at all, so each look at the list
+// first tries to confirm.
+async function confirmAndWaitForConnector(
+  page: ChromeTab,
+  connectorLabels: string[],
+): Promise<boolean> {
+  let attempt = 0;
+  let hasConfirmed = false;
+
+  while (attempt < addedConnectorAttempts) {
+    if (hasConfirmed == false) {
+      hasConfirmed = await page.clickFirst(CONFIRM_BUTTONS);
+    }
+
+    const isListed = await page.evaluate(isConnectorListed, connectorLabels);
+
+    if (isListed) {
+      return true;
+    }
+
+    await setTimeout(addedConnectorPauseMilliseconds);
+    attempt += 1;
+  }
+
+  return false;
 }
 
 function parseConnectorHost(connectorUrl: string): string {
@@ -173,30 +213,28 @@ function parseConnectorHost(connectorUrl: string): string {
   }
 }
 
-function isPhraseOnPage(phrase: string): boolean {
+// A connector row shows its name as a text of its own. A sentence that only
+// mentions the name, or a chat with that title in the sidebar, does not count.
+function isConnectorListed(connectorLabels: string[]): boolean {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
-  const pageCopy = document.body?.textContent ?? "";
+  let settingsElements = document.querySelectorAll('[role="dialog"] *');
 
-  return pageCopy.includes(phrase);
-}
-
-function isConnectorOnPage(sought: {
-  connectorName: string;
-  connectorHost: string;
-}): boolean {
-  // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
-  // Keep every helper inline so no nested named function is rewritten during bundling.
-  // Grok's installed row shows the server host, not only the typed name.
-  const pageCopy = document.body?.textContent ?? "";
-
-  if (pageCopy.includes(sought.connectorName)) {
-    return true;
+  if (settingsElements.length == 0) {
+    settingsElements = document.querySelectorAll("body *");
   }
 
-  if (sought.connectorHost.length == 0) {
-    return false;
+  for (const settingsElement of settingsElements) {
+    if (settingsElement.closest("nav, aside") != null) {
+      continue;
+    }
+
+    const shownWords = (settingsElement.textContent ?? "").trim();
+
+    if (shownWords.length > 0 && connectorLabels.includes(shownWords)) {
+      return true;
+    }
   }
 
-  return pageCopy.includes(sought.connectorHost);
+  return false;
 }

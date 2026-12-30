@@ -5,13 +5,15 @@ import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { collapsePageWords } from "@/providers/shared/page-text.ts";
 import {
   clickFlowControl,
-  confirmFlowDialog,
+  clickFlowDelete,
   openProjectMenu,
   submitFlowRename,
 } from "./controls.ts";
 import { FLOW_HOME_URL, parseProjectId } from "./media-address.ts";
 
 export const FLOW_LIBRARY_WAIT_MILLISECONDS = 8_000;
+const deleteSettleMilliseconds = 1_500;
+const deletedProjectAttempts = 3;
 
 interface FlowProject {
   id: string;
@@ -129,15 +131,83 @@ export async function renameProject(
   page: ChromeTab,
   nextName: string,
 ): Promise<void> {
+  requireOpenProjectId(page);
+
   await openProjectMenu(page);
   await clickFlowControl(page, "Rename");
   await submitFlowRename(page, nextName);
 }
 
 export async function deleteProject(page: ChromeTab): Promise<void> {
+  const projectId = requireOpenProjectId(page);
+  const earlierProjects = await listProjects(page);
+  const earlierProjectIds = earlierProjects.map(function toId(project) {
+    return project.id;
+  });
+
   await openProjectMenu(page);
-  await clickFlowControl(page, "Delete");
-  await confirmFlowDialog(page);
+  await clickFlowDelete(page, "Delete");
+
+  // Flow sends the delete after the click, and leaving the page could stop it.
+  await setTimeout(deleteSettleMilliseconds);
+
+  const isProjectGone = await waitForProjectToLeave(
+    page,
+    projectId,
+    earlierProjectIds,
+  );
+
+  if (isProjectGone == false) {
+    throw new Error(
+      "Flow did not confirm that the project was deleted. Look in Flow before you repeat it.",
+    );
+  }
+}
+
+// A list that is empty or half loaded proves nothing, so the project has to be
+// in the earlier list, and all the others have to be in the new one.
+async function waitForProjectToLeave(
+  page: ChromeTab,
+  projectId: string,
+  earlierProjectIds: string[],
+): Promise<boolean> {
+  if (earlierProjectIds.includes(projectId) == false) {
+    return false;
+  }
+
+  let attempt = 0;
+
+  while (attempt < deletedProjectAttempts) {
+    await page.goto(FLOW_HOME_URL);
+
+    const projects = await listProjects(page);
+    const listedIds = projects.map(function toId(project) {
+      return project.id;
+    });
+    const missingIds = earlierProjectIds.filter(function isMissing(earlierId) {
+      return listedIds.includes(earlierId) == false;
+    });
+
+    if (missingIds.length == 1 && missingIds[0] == projectId) {
+      return true;
+    }
+
+    await setTimeout(deleteSettleMilliseconds);
+    attempt += 1;
+  }
+
+  return false;
+}
+
+// Flow's home page has menus too, and they belong to projects nobody named.
+function requireOpenProjectId(page: ChromeTab): string {
+  const projectId = parseProjectId(page.url());
+
+  if (projectId.length == 0) {
+    throw new Error("Open the project in Flow first. Nothing was changed.");
+  }
+
+  return projectId;
 }
 
 function listProjectLinks(): FlowProjectLink[] | null {
