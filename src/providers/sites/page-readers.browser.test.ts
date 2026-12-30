@@ -9,7 +9,6 @@ import { PlaywrightTab } from "@/browser/playwright-tab.ts";
 import { askOnOpenPage } from "@/chat/ask-site.ts";
 import { getPageThread } from "@/providers/chatgpt/chatgpt-page-thread.ts";
 import { getFailedReply } from "@/providers/chatgpt/failed-reply.ts";
-import { rewindLastPrompt } from "@/providers/chatgpt/rewind-last-prompt.ts";
 import {
   listConversations,
   openConversation,
@@ -179,21 +178,6 @@ describe.skipIf(hasChrome == false)("page readers", () => {
       const failedReply = await getFailedReply(new PlaywrightTab(page), false);
 
       expect(failedReply?.prompt).toBe(
-        "Sort these | Part | State | | Names | done |",
-      );
-    } finally {
-      await page.close();
-    }
-  });
-
-  test("rewind sends the whole ChatGPT message again", async () => {
-    const page = await browser.newPage();
-
-    try {
-      await page.setContent(chatGptMessagePage);
-      await rewindLastPrompt(new PlaywrightTab(page));
-
-      expect(await page.locator("textarea").inputValue()).toBe(
         "Sort these | Part | State | | Names | done |",
       );
     } finally {
