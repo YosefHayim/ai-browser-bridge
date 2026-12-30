@@ -182,11 +182,8 @@ export class DotTaskRunner {
       return true;
     }
 
-    await queue.markFailed(taskId, ending.error);
     await queue.setNextSendAt(this.tools.clock.now() + pacing);
-    await queue.pause(
-      `Dot task ${taskId} failed: ${ending.error} Run bridge dot resume to go on with the next task.`,
-    );
+    await queue.failTaskAndPause(taskId, ending.error);
 
     return false;
   }
