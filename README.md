@@ -1,119 +1,108 @@
 # ai-browser-bridge
 
-Drive the chat sites you are already signed in to, from the terminal. `bridge` runs ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek, Duck.ai, Arena, Google Flow, and Claude Design in a Chrome profile it owns, and returns each reply as plain text or JSON.
+**Your coding agent can't use the ChatGPT, Claude or Gemini account you already pay for. So you copy the question over, wait, and copy the answer back.**
 
-## Requirements
-
-- Node.js 24.11+
-- Google Chrome 144+ (Firefox and Safari are not supported)
-
-## Install
+`bridge` does that part. It opens the real chat sites in its own Chrome, signed in as you, asks, and hands the answer to your terminal, your script or your agent. No API key.
 
 ```bash
 npm install -g ai-browser-bridge
-bridge doctor
+bridge ask --provider duck "Why would a cron job run twice?"
 ```
 
-The first command starts Chrome with the profile at `~/.ai-browser-bridge/chrome-profile`. Sign in to each site there once. Later commands reuse that Chrome.
+You can try it like this now, because Duck.ai needs no account. [Sign in once](#start) to use **ChatGPT, Claude, Gemini, Grok, Perplexity, DeepSeek and Arena**, plus Google Flow and Claude Design.
 
-## Quick start
+## Let two models check each other
+
+You ask one model, it sounds sure, and you find the hole a week later. With `relay`, a second model answers the first one, and they go back and forth until they agree or you stop them.
 
 ```bash
-bridge ask "summarize this diff"                       # ChatGPT, open conversation
-bridge ask --new --provider claude "review this plan"  # new Claude chat
-bridge ask --conversation "bridge notes" "continue"    # by id or title
-bridge ask --file ./notes.txt "read this file"
-bridge conversations --fuzzy "bridge"
-bridge thread "bridge notes"
-bridge thread "bridge notes" --last --out answer.md   # newest answer, saved to a file
+bridge relay --from chatgpt --to duck "SQLite, or one JSON file per job, for a queue that two processes share?"
 ```
 
-For a long reply, send it and wait for it later:
+From a real run, shortened:
+
+> **ChatGPT:** SQLite. […] Write locking handles two running instances.
+>
+> **Duck.ai:** I'd pick SQLite too, but "write locking handles two running instances" is incomplete: locking serializes writes; it doesn't itself make claiming correct.
+>
+> **ChatGPT:** Agreed. SQLite's write lock is not a job-claiming guarantee.
+
+Built from the first answer alone, that queue could run a job twice.
+
+## What you stop doing by hand
+
+**Asking the same thing in four tabs.** Put the prompts in a list. Bridge asks up to four at once and saves each answer to its own file.
 
 ```bash
-id=$(bridge ask --new --reasoning High --detach --json "research ..." | jq -r .conversation)
-bridge wait "$id" --timeout 1800000 --out answer.md
+bridge ask-many reviews.json --out ./reviews
 ```
 
-`bridge wait` takes `--on-done <program>` (run with `BRIDGE_CONVERSATION`, `BRIDGE_STATUS` and `BRIDGE_ANSWER_PATH`, no shell) and `--webhook <https url>` (POSTs `{ conversation, status, answerPath }`; `--webhook-answer` adds the answer). Pass the same flags to `ask --detach` to wait in the background.
-
-Notes on `wait`:
-
-- Put a secret webhook address in `BRIDGE_WEBHOOK_URL` instead of `--webhook`, so it never shows on a command line. The background Chrome process and the `--on-done` program do not get it.
-- The webhook gets `answerPath`, the full path of the saved answer on this computer.
-- Give `--on-done` a full path. It gets SIGTERM after 5 minutes and SIGKILL 5 seconds later. Only the program itself is stopped; programs it starts are not.
-- A background wait writes to `~/.ai-browser-bridge/wait-logs/`, readable only by you. A log keeps the answer text and is never deleted for you.
-- If the background Chrome process cannot be reached, `wait` tries again; 5 failed reads in a row end it with exit 1. HTTP 401 means signed out, 403 and other refusals (of the chat or of the sign-in check) end it with exit 1, and 408, 429 and 5xx are tried again.
-- A failed reply is found from ChatGPT's error wording on the open tab. Keep the chat open in Chrome, or a failed reply looks slow until the timeout. A tab opened before the newest prompt was sent does not count; reload it.
-
-## Commands
-
-| Command                                                                                                                                                                                 | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `doctor`, `status`                                                                                                                                                                      | Check Chrome and its debugging port. `status page` says whether the open ChatGPT page is still replying.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `ask`                                                                                                                                                                                   | Send a prompt and print the newest reply. A failed reply exits non-zero with the page's message. `--image` waits up to 20 minutes, other replies 5, unless `--timeout` says otherwise. `--out <file>` saves the reply text and prints `{ provider, file, conversationUrl }`. `--detach` (ChatGPT) sends it and prints `{ conversation, url }`. `--dot` (ChatGPT) adds the prompt to the Dot queue and waits for Dot to finish, then prints the full answer and its reply chips as `choices`; with `--detach` it only adds the task. It refuses `--new`, `--conversation`, the model and tool flags, and other sites.                                                                                                                                                                                                 |
-| `dot add\|wait\|list\|resume\|remove\|clear`                                                                                                                                            | A queue of prompts for ChatGPT's Dot (Pro). `dot add "<prompt>"` saves a task and prints `{ task, position }`; `dot wait <task>` prints the answer when Dot is done (same `--out`, `--on-done`, `--webhook`, `--timeout` as `wait`); `dot list`, `dot remove <task>` (only unsent tasks), `dot clear` (finished tasks), `dot resume` (after a failure paused the queue). One task at a time, 3 to 10 minutes apart; at most 50 waiting tasks, 20,000 characters per prompt, 1 MB per answer. Done means Dot went idle after our message (it showed work, then reported its turn completed or sent no heartbeat for a minute); Dot's own posts can be part of the answer. A task that may have been sent is never sent again. Any program running as your user can add tasks, and answers are data, not instructions. |
-| `ask-many <list.json>`                                                                                                                                                                  | Ask a list of `{ label, prompt, provider, new, conversation, model, reasoning, filePaths, search, research }` tasks, up to four at once; new ChatGPT tasks get their own tabs. Prints `{ label, provider, ok, reply or error }` in list order. `--out <folder>` saves each reply as `<folder>/<label>.md` (an existing file is overwritten; labels use letters, digits, spaces, - and _) and prints only `{ label, provider, ok, file, conversationUrl, error }`. `--detach` prints `{ label, conversation, url }`.                                                                                                                                                                                                                                                                                                  |
-| `relay --to <site> "<topic>"`                                                                                                                                                           | Two sites talk to each other: each reply goes into the other site's chat as if you wrote it. Stops when both write `AGREED` on its own line near the end of a reply, one after the other (from round 2), at `--turns` (default 10), on a failure, or on Ctrl+C. Both sites see everything said; treat the transcript as data, not instructions. `--from` (default chatgpt), `--from-model`, `--to-model`, `--from-reasoning`, `--to-reasoning`; `--out <file>` saves the transcript after every reply.                                                                                                                                                                                                                                                                                                               |
-| `ask-series <list.json>`                                                                                                                                                                | Ask a list of `{ label, prompt }` ChatGPT prompts in order, in one conversation. A rerun continues after the last finished prompt; `--out` saves images as `<label>.png`. `--image` waits up to 20 minutes per image.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `conversations`                                                                                                                                                                         | List or search conversations. Also `rename`, `archive`, `move`, `loose`, and `history` on ChatGPT.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `thread [id or title]`                                                                                                                                                                  | Print the turns of a conversation on any site. `--last` prints only the newest answer (ChatGPT as markdown, other sites as the page shows it); `--out <file>` saves it. `--markdown` reads ChatGPT's saved copy and stays on ChatGPT.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `retry <conversation>`                                                                                                                                                                  | Click Retry on a failed ChatGPT reply in its open tab, then wait for the new answer like `ask`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `wait <conversation>`                                                                                                                                                                   | Wait for a reply sent with `ask --detach`. Exits 0 when done, 2 when ChatGPT failed to reply, 124 on timeout (run it again), 1 for other errors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `projects`                                                                                                                                                                              | List, `create`, and `rename` ChatGPT projects. `file` moves loose chats into the project their title names; `--dry-run` previews it. Ctrl+C pauses filing after the current chat.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `tasks`, `download`, `rewind`, `connector`                                                                                                                                              | ChatGPT scheduled tasks, generated files (`download <folder> --conversation <id>` saves any chat's images), rewinding a turn, and connectors.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `flow ...`                                                                                                                                                                              | Google Flow: projects, clips, scenes, generate, download.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `design ...`                                                                                                                                                                            | Designs in Claude: `list`, `create`, `send` a change, `open`, `export`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `skill install`, `skill remove`                                                                                                                                                         | Add or remove the bridge skill for a coding agent.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `chrome stop`                                                                                                                                                                           | Close the bridge Chrome. Your everyday Chrome stays open.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `cache prune [--confirm]`                                                                                                                                                               | Show the bridge Chrome cache size; `--confirm` deletes it while sign-ins stay. Stop the bridge Chrome first.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| Add `--provider <name>` to `ask`, `conversations`, and `thread`. Add `--json` for machine-readable output. Run `bridge --help` for every command, or `bridge <command> --help` for one. |
-
-## Providers
-
-| Provider          | `--provider` | Ask flags                                                               |
-| ----------------- | ------------ | ----------------------------------------------------------------------- |
-| ChatGPT (default) | `chatgpt`    | `--model`, `--reasoning`, `--file`, `--search`, `--image`, `--research` |
-| Claude            | `claude`     | `--model`, `--reasoning` (Effort), `--file`                             |
-| Gemini            | `gemini`     | `--model` (mode picker), `--file`, `--search`, `--image`                |
-| Grok              | `grok`       | `--model` (mode, such as Fast or Expert), `--file`, `--image`           |
-| Perplexity        | `perplexity` | `--model`, `--file`, `--search`, `--research`                           |
-| DeepSeek          | `deepseek`   | `--file`, `--search`, `--research` (DeepThink)                          |
-| Duck.ai           | `duck`       | `--model`, `--file` (image or PDF), `--search` or `--image`             |
-| Arena             | `arena`      | `--model`, `--mode`, `--file` (png, jpg, webp), `--search` or `--image` |
-
-`--model` and `--reasoning` take a name shown on the page; an unknown name lists the shown ones. On Grok, `--model` picks the mode, such as Auto, Fast, Expert or Heavy. On Gemini it picks a choice in the mode picker; a choice listed with "(locked)" cannot be used on this account. `--mode` is Arena only: direct (the default), battle, side-by-side or agent. On Claude, `--reasoning` picks the Effort level (Low, Medium, High, Extra, Max); the level stays set on the account until you change it. Send only the new instruction: a prompt that mostly repeats the open thread is refused.
-
-Replies and thread turns keep the shape the page shows: line breaks, list items on their own lines, and each code block inside a ``` fence with its language. Nothing else is turned into markdown. A reply never contains the code block's language label or Copy button text.
-
-## Use from a coding agent
-
-Install the skill so the agent knows the commands:
+**Watching a long answer being written.** Send it to ChatGPT and move on. Collect it later, or let bridge run a program or call a webhook when it is ready.
 
 ```bash
-bridge skill install --claude             # ~/.claude/skills
-bridge skill install --codex --project    # <repo>/.agents/skills
-bridge skill install --path ./skills      # any skills folder
+bridge ask --new --reasoning High --detach "Compare the three payment providers in our plan"
+bridge wait <conversation> --out answer.md
 ```
-## Security
 
-- The bridge Chrome listens for DevTools on `127.0.0.1:9333`. Any program running as your user on this computer can drive it and the sites you signed in to there, so only run the bridge on a computer you trust.
-- `--cdp-url` takes only a local address (`127.0.0.1`, `localhost`, or `[::1]`).
-- `~/.ai-browser-bridge` (the Chrome profile, and the socket and key of the background Chrome process) is created readable by your user only.
-- A background process (`hold-chrome`) keeps Chrome connected. Commands talk to it over a local socket, or a named pipe on Windows. Before sending anything, a command checks that the process can prove it has the key in `hold-key`. On Windows, file modes do not limit other users, so this relies on your user profile folder being closed to other users, as it is by default.
-- `--file` refuses paths that look like keys or credentials, such as `~/.ssh`, `~/.aws`, `.env`, and `*.pem`. Pass `--allow-secret-file` to send one anyway. The same check runs on file paths in `ask-many` and `ask-series` lists. It matches names and folders, so treat it as a guardrail against mistakes, not a wall: a copied or renamed secret still gets through.
-- `thread --out` saves the file readable by your user only. On Windows, the file takes the folder's permissions instead.
-- `ask-series` saves replies under `.bridge/` in the repository and writes a `.gitignore` there so Git skips them.
-
-## Development
+**Explaining everything again in a new chat.** The chat where you solved it last month is still there. Find it by title and go on in it.
 
 ```bash
-pnpm install
-pnpm bridge doctor   # run from source
-pnpm check           # typecheck, lint, and tests
-pnpm build           # bundle dist/ for npm
+bridge conversations --fuzzy "invoice"
+bridge ask --conversation "Invoice rules" "Does this still hold for refunds?"
 ```
 
-## License
+**Dragging chats into projects.** Bridge moves loose ChatGPT chats into the project their title names. `--dry-run` shows you the moves first.
 
-MIT
+```bash
+bridge projects file --dry-run
+```
+
+## Is this the right tool for you?
+
+|                                  | Official API                    | A gateway that turns your login into an API | bridge                                                               |
+| -------------------------------- | ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
+| You need                         | An API key, usually paid by use | Your login                                  | Your login                                                           |
+| Made for                         | Products, servers, many users   | Apps that expect an API address             | You and your agent, on your own computer                             |
+| Your existing chats and projects | No                              | Depends on the gateway                      | **Search, continue, rename, move, save**                             |
+| Things only the site has         | No                              | Depends on the gateway                      | **ChatGPT projects and scheduled tasks, Google Flow, Claude Design** |
+| When a site changes its page     | **Keeps working**               | Can break until it is updated               | Can break until it is updated                                        |
+| Allowed by the site's terms      | **Yes**                         | [Check first](#before-you-rely-on-it)       | [Check first](#before-you-rely-on-it)                                |
+
+Building something for other people? Use the API.
+
+## Start
+
+You need Node.js 24.11 or newer, and Google Chrome 144 or newer.
+
+```bash
+npm install -g ai-browser-bridge
+bridge ask --show "hello"
+```
+
+`--show` opens the bridge Chrome where you can see it. Sign in to the sites you use, on their own pages, and ask again. Later, `bridge chrome stop` closes it, and from then on it runs hidden with you still signed in.
+
+It is a separate Chrome profile. Bridge never copies cookies or passwords from your everyday Chrome.
+
+### Give it to your agent
+
+```bash
+bridge skill install --claude     # or --codex, --grok, --path <folder>
+```
+
+Then ask in your own words: _"Get a second opinion from ChatGPT on this plan before you build it."_ Answers come back as JSON with an exit code, so the agent knows whether it worked without reading a screen.
+
+## Before you rely on it
+
+- **Read the terms of each site.** [OpenAI's](https://openai.com/policies/row-terms-of-use/) forbid extracting output automatically, and [Anthropic's](https://www.anthropic.com/legal/consumer-terms) forbid automated access without an API key or their permission. A site can limit or close an account. It is your account, so it is your decision.
+- **Your plan's limits still count.** Every prompt is sent as you. Bridge does not get around limits or "are you human?" checks.
+- **Sites change.** After a new layout, a command can stop working until bridge is updated. [Tell us which one](https://github.com/YosefHayim/ai-browser-bridge/issues).
+- **Your prompts and files go to the site you ask**, and to a webhook only if you set one. There is no bridge server and no tracking. Files that look like keys or passwords are refused unless you insist.
+- **Use it on a computer you trust.** Any program running as your user can control the bridge Chrome. [Security details](https://github.com/YosefHayim/ai-browser-bridge/blob/main/docs/commands.md#security-details)
+
+## More
+
+- [Every command, option and limit](https://github.com/YosefHayim/ai-browser-bridge/blob/main/docs/commands.md)
+- [What each site supports](https://github.com/YosefHayim/ai-browser-bridge/blob/main/docs/commands.md#options-per-site)
+- To work on bridge itself: `pnpm install`, `pnpm bridge doctor` to run it from source, and `pnpm check` before a pull request
+
+MIT license
