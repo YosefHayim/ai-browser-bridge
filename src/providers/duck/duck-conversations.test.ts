@@ -51,6 +51,27 @@ describe("openConversation", () => {
     expect(page.visits).toEqual([`https://duck.ai/chat?chatID=${chatId}`]);
   });
 
+  test("stops when the chat with this id shows no messages", async () => {
+    const page = new VisitingPage("https://example.com/");
+    const chatId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+    await expect(openConversation(page, chatId, false)).rejects.toThrow(
+      "The Duck.ai chat did not open. Nothing was sent.",
+    );
+  }, 15_000);
+
+  test("stops when Duck.ai opens another chat than the one with this id", async () => {
+    const page = new VisitingPage("https://example.com/");
+    const chatId = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+
+    page.userMessages = 1;
+    page.redirectUrl = "https://duck.ai/chat?chatID=another";
+
+    await expect(openConversation(page, chatId, false)).rejects.toThrow(
+      "The Duck.ai chat did not open. Nothing was sent.",
+    );
+  });
+
   test("clicks New Chat when this tab already has a turn", async () => {
     const page = new VisitingPage("https://duck.ai/chat");
 
@@ -66,6 +87,7 @@ class VisitingPage implements ChromeTab {
   readonly visits: string[] = [];
   readonly evaluated: string[] = [];
   userMessages = 0;
+  redirectUrl = "";
   private currentUrl: string;
 
   constructor(currentUrl: string) {
@@ -79,6 +101,10 @@ class VisitingPage implements ChromeTab {
   async goto(url: string): Promise<void> {
     this.visits.push(url);
     this.currentUrl = url;
+
+    if (this.redirectUrl.length > 0) {
+      this.currentUrl = this.redirectUrl;
+    }
   }
 
   async count(selector: string): Promise<number> {

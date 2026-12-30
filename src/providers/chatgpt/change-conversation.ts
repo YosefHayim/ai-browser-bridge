@@ -3,7 +3,7 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
-import { runProjectAction } from "@/providers/chatgpt/projects/run-action.ts";
+import { findProjectId } from "@/providers/chatgpt/projects/api.ts";
 import { getChatGpt, getHttpKind, patchChatGpt } from "./chatgpt-api.ts";
 import {
   getConversationApiPath,
@@ -178,40 +178,6 @@ export async function searchConversationHistory(
   }
 
   return foundConversations;
-}
-
-async function findProjectId(
-  page: ChromeTab,
-  projectName: string,
-): Promise<string> {
-  const projectReport = await runProjectAction(page, {
-    name: "list",
-    dryRun: true,
-  });
-  const projectIds: string[] = [];
-
-  for (const project of projectReport.projects) {
-    if (project.name != projectName) {
-      continue;
-    }
-
-    projectIds.push(project.id);
-  }
-
-  const projectId = projectIds[0];
-  const isProjectMissing = projectId == null;
-
-  if (isProjectMissing) {
-    throw new Error(`No project ${projectName}.`);
-  }
-
-  const hasSeveralProjects = projectIds.length > 1;
-
-  if (hasSeveralProjects) {
-    throw new Error(`Several projects are named ${projectName}.`);
-  }
-
-  return projectId;
 }
 
 // ChatGPT returns at most 100 conversations per request.

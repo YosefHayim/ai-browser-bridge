@@ -3,9 +3,11 @@
 
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
+import { listProjects, requireProjectId, waitForProjectChange } from "./api.ts";
 
 const projectsAddress = "https://chatgpt.com/projects";
 const projectMenuAttempts = 20;
+const confirmWindowAttempts = 20;
 const projectMenuPauseMilliseconds = 250;
 
 export async function deleteProject(
@@ -47,6 +49,9 @@ export async function deleteProject(
     throw new Error(`No project ${trimmedName}.`);
   }
 
+  const earlierProjects = await listProjects(page);
+  const projectId = requireProjectId(earlierProjects, trimmedName);
+
   const choseDelete = await page.clickText("Delete project");
   const isDeleteMissing = choseDelete == false;
 
@@ -54,12 +59,52 @@ export async function deleteProject(
     throw new Error(`No project ${trimmedName}.`);
   }
 
-  const confirmed = await page.evaluate(clickDialogDelete);
-  const isConfirmationMissing = confirmed != true;
+  const confirmed = await waitAndConfirmDelete(page);
 
-  if (isConfirmationMissing) {
+  if (confirmed == false) {
     throw new Error(`Could not delete project ${trimmedName}.`);
   }
+
+  // A list that is empty or half loaded proves nothing, so all the other
+  // projects have to be in it.
+  const isDeleted = await waitForProjectChange(
+    page,
+    function isOnlyThisProjectGone(projects) {
+      const listedIds = projects.map(function toId(project) {
+        return project.id;
+      });
+      const missingProjects = earlierProjects.filter(
+        function isMissing(earlierProject) {
+          return listedIds.includes(earlierProject.id) == false;
+        },
+      );
+
+      return missingProjects.length == 1 && missingProjects[0]?.id == projectId;
+    },
+  );
+
+  if (isDeleted == false) {
+    throw new Error(
+      `ChatGPT did not confirm that the project ${trimmedName} was deleted.`,
+    );
+  }
+}
+
+async function waitAndConfirmDelete(page: ChromeTab): Promise<boolean> {
+  let attempt = 0;
+
+  while (attempt < confirmWindowAttempts) {
+    const confirmed = await page.evaluate(clickDialogDelete);
+
+    if (confirmed) {
+      return true;
+    }
+
+    await setTimeout(projectMenuPauseMilliseconds);
+    attempt += 1;
+  }
+
+  return false;
 }
 
 function clickNamedControl(label: string): boolean {

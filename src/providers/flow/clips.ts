@@ -4,13 +4,21 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { ChromeTab } from "@/browser/playwright-tab.ts";
 import { findPathInsideFolder } from "@/common/folder-path.ts";
+import { saveAsNewFile } from "@/common/save-as-new-file.ts";
 import {
   clickFlowControl,
-  confirmFlowDialog,
+  clickFlowDelete,
+  listShownClipIds,
   openClipMenu,
   submitFlowRename,
+  waitForClipToLeave,
 } from "./controls.ts";
-import { clipAddress, createClipUrl, parseClipId } from "./media-address.ts";
+import {
+  clipAddress,
+  createClipUrl,
+  parseClipId,
+  parseProjectId,
+} from "./media-address.ts";
 import {
   FLOW_LIBRARY_WAIT_MILLISECONDS,
   openFirstProject,
@@ -136,15 +144,23 @@ export async function downloadClips(
     }
 
     // The clip id comes from a page address, so it must not name a path outside the folder.
-    const savedPath = findPathInsideFolder(directory, `${downloadingId}.mp4`);
+    const wantedPath = findPathInsideFolder(directory, `${downloadingId}.mp4`);
 
-    if (savedPath == null) {
+    if (wantedPath == null) {
       failures.push(`Flow clip id is not a safe file name: ${downloadingId}`);
       continue;
     }
 
     await mkdir(directory, { recursive: true });
-    await writeFile(savedPath, Buffer.from(fileBase64, "base64"));
+
+    const clipBytes = Buffer.from(fileBase64, "base64");
+    const savedPath = await saveAsNewFile(
+      wantedPath,
+      async function writeClip(freePath) {
+        await writeFile(freePath, clipBytes);
+      },
+    );
+
     savedPaths.push(savedPath);
   }
 
@@ -177,9 +193,28 @@ export async function deleteClip(
   page: ChromeTab,
   clipId: string,
 ): Promise<void> {
+  const projectId = parseProjectId(page.url());
+  const earlierClipIds = await listShownClipIds(page);
+  const otherClipIds = earlierClipIds.filter(
+    function isOtherClip(earlierClipId) {
+      return earlierClipId != clipId;
+    },
+  );
+
   await openClipMenu(page, clipId);
-  await clickFlowControl(page, "Move to trash");
-  await confirmFlowDialog(page);
+  await clickFlowDelete(page, "Move to trash");
+
+  const isClipGone = await waitForClipToLeave(page, {
+    clipId,
+    otherClipIds,
+    projectId,
+  });
+
+  if (isClipGone == false) {
+    throw new Error(
+      `Flow did not confirm that the clip ${clipId} was deleted. Look in Flow before you repeat it.`,
+    );
+  }
 }
 
 export async function addClipToScene(

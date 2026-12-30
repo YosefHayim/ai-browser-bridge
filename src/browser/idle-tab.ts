@@ -165,3 +165,36 @@ export function createPageFramesTab(
     },
   });
 }
+
+// Plays back an answer that pauses for 3 seconds in the middle. The site's Stop
+// button shows during the pause, and is gone once the whole answer is there.
+export function createPausingAnswerTab(stopSelector: string): ChromeTab {
+  const answerEnd = Date.now() + 3_000;
+
+  return createIdleTab({
+    async evaluate(browserFunction, argument) {
+      const isWriting = Date.now() < answerEnd;
+
+      if (browserFunction.name == "countVisibleStopButtons") {
+        const isStopAsked =
+          Array.isArray(argument) && argument.includes(stopSelector);
+
+        if (isWriting && isStopAsked) {
+          return 1 as never;
+        }
+
+        return 0 as never;
+      }
+
+      if (browserFunction.name == "getArenaFailure") {
+        return null as never;
+      }
+
+      if (isWriting) {
+        return ["Part one."] as never;
+      }
+
+      return ["Part one. Part two."] as never;
+    },
+  });
+}

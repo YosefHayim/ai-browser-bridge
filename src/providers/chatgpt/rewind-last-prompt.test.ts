@@ -8,12 +8,7 @@ describe("rewindLastPrompt", () => {
 
     await rewindLastPrompt(createRewindPage(steps, "clicked"), "Draw a wolf");
 
-    expect(steps).toEqual([
-      'hover [data-testid="conversation-turn-3"]',
-      "edit",
-      "fill Draw a wolf",
-      "submit",
-    ]);
+    expect(steps).toEqual(["hover", "edit", "fill Draw a wolf", "submit"]);
   });
 
   test("resends the same prompt when no replacement is given", async () => {
@@ -21,12 +16,7 @@ describe("rewindLastPrompt", () => {
 
     await rewindLastPrompt(createRewindPage(steps, "clicked"));
 
-    expect(steps).toEqual([
-      'hover [data-testid="conversation-turn-3"]',
-      "edit",
-      "fill Draw a fox",
-      "submit",
-    ]);
+    expect(steps).toEqual(["hover", "edit", "submit"]);
   });
 
   test("waits for the send button after the prompt is filled", async () => {
@@ -38,7 +28,7 @@ describe("rewindLastPrompt", () => {
     );
 
     expect(steps).toEqual([
-      'hover [data-testid="conversation-turn-3"]',
+      "hover",
       "edit",
       "fill Draw a wolf",
       "submit",
@@ -54,10 +44,7 @@ describe("rewindLastPrompt", () => {
     ).rejects.toThrow(
       "Could not find ChatGPT edit button for the last user message.",
     );
-    expect(steps).toEqual([
-      'hover [data-testid="conversation-turn-3"]',
-      "edit",
-    ]);
+    expect(steps).toEqual(["hover", "edit"]);
   });
 });
 
@@ -69,32 +56,31 @@ function createRewindPage(
   let submitIndex = 0;
 
   return createIdleTab({
-    async hover(selector) {
-      steps.push(`hover ${selector}`);
+    async hover() {
+      steps.push("hover");
 
       return true;
     },
-    async evaluate(browserFunction, argument) {
+    async fill(_selectors, prompt) {
+      steps.push(`fill ${prompt}`);
+
+      return true;
+    },
+    async evaluate(browserFunction) {
       const functionName = browserFunction.name;
 
       if (functionName == "getLastUserPrompt") {
         return "Draw a fox" as never;
       }
 
-      if (functionName == "getLastUserTurnSelector") {
-        return '[data-testid="conversation-turn-3"]' as never;
+      if (functionName == "markLastUserTurn" || functionName == "markEditBox") {
+        return "marked" as never;
       }
 
       if (functionName == "clickLastUserEdit") {
         steps.push("edit");
 
         return editStep as never;
-      }
-
-      if (functionName == "fillRewindEditor" && typeof argument == "string") {
-        steps.push(`fill ${argument}`);
-
-        return "filled" as never;
       }
 
       if (functionName == "clickRewindSubmit") {

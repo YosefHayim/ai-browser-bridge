@@ -104,17 +104,20 @@ export function requireDotTaskId(
   return taskId;
 }
 
+export interface DotStatusReading {
+  readStatus: ReplyStatusReader;
+  getFinishedAnswer(): DotAnswer | null;
+  getLastSeenStatus(): DotStatusAnswer | null;
+}
+
 // Reads where one task stands from the background process, which answers from
 // memory. The answer of a done task is kept, so ask --dot can print its chips
 // and address.
 export function createDotStatusReader(
   address: ChromeAddress,
   taskId: string,
-): {
-  readStatus: ReplyStatusReader;
-  getFinishedAnswer(): DotAnswer | null;
-} {
-  let finishedAnswer: DotAnswer | null = null;
+): DotStatusReading {
+  let lastSeenStatus: DotStatusAnswer | null = null;
 
   async function readStatus(stopSignal: AbortSignal): Promise<ReplyStatus> {
     const unparsedAnswer = await callDotQueue(
@@ -124,8 +127,9 @@ export function createDotStatusReader(
     );
     const statusAnswer = parseDotStatusAnswer(unparsedAnswer);
 
-    if (statusAnswer.kind == "task") {
-      finishedAnswer = statusAnswer.answer;
+    // A busy queue says nothing about the task, so what was seen before stays.
+    if (statusAnswer.kind != "busy") {
+      lastSeenStatus = statusAnswer;
     }
 
     return getReplyStatusOfDotTask(statusAnswer);
@@ -134,7 +138,14 @@ export function createDotStatusReader(
   return {
     readStatus,
     getFinishedAnswer() {
-      return finishedAnswer;
+      if (lastSeenStatus?.kind == "task") {
+        return lastSeenStatus.answer;
+      }
+
+      return null;
+    },
+    getLastSeenStatus() {
+      return lastSeenStatus;
     },
   };
 }

@@ -593,6 +593,35 @@ describe("DotQueueRunner after a restart", () => {
     expect(world.clickTimes).toHaveLength(0);
   });
 
+  test("sends nothing after a send cut off by a crash, until resume", async () => {
+    const world = createIdleWorld();
+    const queue = await DotQueue.open(queueFolder, world.clock);
+    const cutOffTask = (await queue.addTask(prompt, {})).task;
+    const laterTask = (await queue.addTask("a later prompt", {})).task;
+
+    await queue.markSending(cutOffTask);
+
+    const runner = createRunner(world);
+
+    playWork(world, "Later answer.");
+    await runner.resumeWatching();
+
+    // A status call is a command that waits, so only the pause holds it back.
+    expect(await getStatus(runner, laterTask)).toMatchObject({
+      kind: "task",
+      status: "queued",
+      queuePaused: true,
+    });
+    await runner.waitForIdle();
+
+    expect(world.clickTimes).toHaveLength(0);
+
+    await runner.answerDotCall({ name: "resume" }, {});
+    await runner.waitForIdle();
+
+    expect(world.typedPrompts).toEqual(["a later prompt"]);
+  });
+
   test("starts nothing and takes no lock when no task was ever queued", async () => {
     const world = createIdleWorld();
     const runner = createRunner(world);
