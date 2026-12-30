@@ -112,14 +112,19 @@ function describeQueuedPrompt(
   taskId: string,
   lastSeenStatus: DotStatusAnswer | null,
 ): string {
+  // dot clear also removes tasks that were sent, so dot list cannot tell.
   if (lastSeenStatus?.kind == "missing") {
-    return `Your prompt was Dot task ${taskId}. Run bridge dot list before you send it again.`;
+    return `Your prompt was Dot task ${taskId}, which may already have been sent. Do not send it again before you look in Dot itself.`;
   }
 
-  let whereItIs = `Your prompt waits as Dot task ${taskId}.`;
+  let whereItIs = `Your prompt is Dot task ${taskId}, which may have been sent.`;
   let nextCommand = `bridge dot wait ${taskId}`;
 
   if (lastSeenStatus?.kind == "task") {
+    if (lastSeenStatus.status == "queued") {
+      whereItIs = `Your prompt waits as Dot task ${taskId}.`;
+    }
+
     if (lastSeenStatus.status == "done") {
       whereItIs = `Your prompt was Dot task ${taskId}, which is done.`;
     }

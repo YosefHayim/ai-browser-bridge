@@ -113,21 +113,33 @@ describe("ask --dot after the prompt is queued", () => {
     );
   });
 
-  test("names the waiting task when the connection is lost", async () => {
+  test("names the task, without saying it waits, when the connection is lost", async () => {
     background.readStatus = async function loseTheConnection() {
       throw new Error("connect ECONNREFUSED");
     };
 
     expect(await askDot()).toBe(
-      `Error: connect ECONNREFUSED\nYour prompt waits as Dot task ${taskId}. Do not send it again. Run bridge dot wait ${taskId}.`,
+      `Error: connect ECONNREFUSED\nYour prompt is Dot task ${taskId}, which may have been sent. Do not send it again. Run bridge dot wait ${taskId}.`,
     );
   });
 
-  test("names the waiting task when Dot does not finish in time", async () => {
+  test("says a task Dot works on may have been sent when the time runs out", async () => {
     answerWithTask({ status: "working" });
 
     expect(await askDot({ timeout: "1" })).toBe(
-      `Error: Dot did not finish in time.\nYour prompt waits as Dot task ${taskId}. Do not send it again. Run bridge dot wait ${taskId}.`,
+      `Error: Dot did not finish in time.\nYour prompt is Dot task ${taskId}, which may have been sent. Do not send it again. Run bridge dot wait ${taskId}.`,
+    );
+  });
+
+  test("does not say a task being sent waits while the pause is saved", async () => {
+    answerWithTask({
+      status: "sending",
+      queuePaused: true,
+      pauseReason: "Dot task 9c1b failed.",
+    });
+
+    expect(await askDot()).toBe(
+      `Error: The Dot queue is paused: Dot task 9c1b failed.\nYour prompt is Dot task ${taskId}, which may have been sent. Do not send it again. Run bridge dot resume.`,
     );
   });
 
@@ -170,19 +182,19 @@ describe("ask --dot after the prompt is queued", () => {
     );
   });
 
-  test("does not say a removed task still waits", async () => {
+  test("says a removed task may have been sent, and to look in Dot first", async () => {
     background.readStatus = async function findNoTask() {
       return { kind: "missing" };
     };
 
     expect(await askDot()).toContain(
-      `\nYour prompt was Dot task ${taskId}. Run bridge dot list before you send it again.`,
+      `\nYour prompt was Dot task ${taskId}, which may already have been sent. Do not send it again before you look in Dot itself.`,
     );
   });
 
   test("says not to send it again when the detached wait does not start", async () => {
     expect(await askDot({ detach: true, onDone: "notify" })).toBe(
-      `Error: The background wait did not start (spawn failed).\nYour prompt waits as Dot task ${taskId}. Do not send it again. Run bridge dot wait ${taskId}.`,
+      `Error: The background wait did not start (spawn failed).\nYour prompt is Dot task ${taskId}, which may have been sent. Do not send it again. Run bridge dot wait ${taskId}.`,
     );
   });
 });
