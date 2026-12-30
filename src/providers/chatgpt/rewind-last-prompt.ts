@@ -9,6 +9,20 @@ const editButtonSettleMilliseconds = 300;
 const editBoxTimeoutMilliseconds = 5_000;
 const editBoxPollMilliseconds = 250;
 
+// A turn can hold the answer too, and an answer can have its own Edit button,
+// text box or Send button. Rewind never uses those.
+const answerSelector = [
+  '[data-message-author-role="assistant"]',
+  '[data-conversation-role="assistant"]',
+  '[data-content-search-unit-key$=":assistant"]',
+].join(", ");
+
+// Functions that run in the page cannot read answerSelector, so it is passed in.
+interface MarkedTurn {
+  rewindMark: string;
+  answerSelector: string;
+}
+
 export async function rewindLastPrompt(
   page: ChromeTab,
   replacement?: string,
@@ -33,17 +47,19 @@ export async function rewindLastPrompt(
     throwRewindFailure(markStep);
   }
 
+  const markedTurn: MarkedTurn = { rewindMark, answerSelector };
+
   await page.hover(`[data-bridge-rewind-turn="${rewindMark}"]`);
   await setTimeout(editButtonSettleMilliseconds);
 
-  const editStep = await page.evaluate(clickLastUserEdit, rewindMark);
+  const editStep = await page.evaluate(clickLastUserEdit, markedTurn);
 
   if (editStep != "clicked") {
     throwRewindFailure(editStep);
   }
 
   await setTimeout(editButtonSettleMilliseconds);
-  await waitForEditBox(page, rewindMark);
+  await waitForEditBox(page, markedTurn);
 
   if (newPrompt.length > 0) {
     const editBoxSelector = `[data-bridge-rewind-edit-box="${rewindMark}"]`;
@@ -54,13 +70,13 @@ export async function rewindLastPrompt(
     }
   }
 
-  let submitStep = await page.evaluate(clickRewindSubmit, rewindMark);
+  let submitStep = await page.evaluate(clickRewindSubmit, markedTurn);
   let submitAttempt = 0;
 
   // The edit form paints Send after the prompt is filled.
   while (submitStep == "missing-submit" && submitAttempt < 5) {
     await setTimeout(editButtonSettleMilliseconds);
-    submitStep = await page.evaluate(clickRewindSubmit, rewindMark);
+    submitStep = await page.evaluate(clickRewindSubmit, markedTurn);
     submitAttempt += 1;
   }
 
@@ -71,12 +87,12 @@ export async function rewindLastPrompt(
 
 async function waitForEditBox(
   page: ChromeTab,
-  rewindMark: string,
+  markedTurn: MarkedTurn,
 ): Promise<void> {
   const deadline = Date.now() + editBoxTimeoutMilliseconds;
 
   while (Date.now() < deadline) {
-    const editBoxStep = await page.evaluate(markEditBox, rewindMark);
+    const editBoxStep = await page.evaluate(markEditBox, markedTurn);
 
     if (editBoxStep == "marked") {
       return;
@@ -162,11 +178,11 @@ function markLastUserTurn(rewindMark: string): string {
   return "marked";
 }
 
-function clickLastUserEdit(rewindMark: string): string {
+function clickLastUserEdit(markedTurn: MarkedTurn): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll<HTMLElement>(
-    `[data-bridge-rewind-turn="${rewindMark}"] button`,
+    `[data-bridge-rewind-turn="${markedTurn.rewindMark}"] button`,
   );
   let editButton: HTMLElement | null = null;
   let hiddenEditButton: HTMLElement | null = null;
@@ -184,7 +200,9 @@ function clickLastUserEdit(rewindMark: string): string {
       buttonTitle == "Edit message" ||
       buttonWords == "Edit";
 
-    if (isEditButton == false) {
+    const answer = button.closest(markedTurn.answerSelector);
+
+    if (isEditButton == false || answer != null) {
       continue;
     }
 
@@ -216,11 +234,11 @@ function clickLastUserEdit(rewindMark: string): string {
 
 // Looks only inside the marked turn. The rest of the page holds the normal
 // message box, and filling that one would send a new message.
-function markEditBox(rewindMark: string): string {
+function markEditBox(markedTurn: MarkedTurn): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const turn = document.querySelector(
-    `[data-bridge-rewind-turn="${rewindMark}"]`,
+    `[data-bridge-rewind-turn="${markedTurn.rewindMark}"]`,
   );
 
   if (turn == null) {
@@ -232,15 +250,15 @@ function markEditBox(rewindMark: string): string {
   );
 
   for (const textBox of textBoxes) {
-    // The turn can hold the answer too, and an answer can have a text box.
-    const answer = textBox.closest(
-      '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
-    );
+    const answer = textBox.closest(markedTurn.answerSelector);
     const isVisible =
       textBox.offsetParent != null || textBox.getClientRects().length > 0;
 
     if (answer == null && isVisible) {
-      textBox.setAttribute("data-bridge-rewind-edit-box", rewindMark);
+      textBox.setAttribute(
+        "data-bridge-rewind-edit-box",
+        markedTurn.rewindMark,
+      );
 
       return "marked";
     }
@@ -249,11 +267,11 @@ function markEditBox(rewindMark: string): string {
   return "missing-edit-box";
 }
 
-function clickRewindSubmit(rewindMark: string): string {
+function clickRewindSubmit(markedTurn: MarkedTurn): string {
   // Playwright serializes this function into the page, where tsx's __name helper is unavailable.
   // Keep every helper inline so no nested named function is rewritten during bundling.
   const buttons = document.querySelectorAll<HTMLButtonElement>(
-    `[data-bridge-rewind-turn="${rewindMark}"] button`,
+    `[data-bridge-rewind-turn="${markedTurn.rewindMark}"] button`,
   );
 
   for (const button of buttons) {
@@ -275,10 +293,7 @@ function clickRewindSubmit(rewindMark: string): string {
       continue;
     }
 
-    // The turn can hold the answer too, and an answer can have a Send button.
-    const answer = button.closest(
-      '[data-message-author-role="assistant"], [data-content-search-unit-key$=":assistant"]',
-    );
+    const answer = button.closest(markedTurn.answerSelector);
     const isVisible =
       button.offsetParent != null || button.getClientRects().length > 0;
 

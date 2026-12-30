@@ -42,12 +42,21 @@ interface ChatPage {
   editBoxHtml: string;
   // Null when the edit box never opens.
   editBoxDelayMilliseconds: number | null;
+  // The attribute that says this part of the turn is the answer.
+  answerMark: string;
   answerHtml: string;
 }
+
+const answerMarks = [
+  'data-content-search-unit-key="2:1:assistant"',
+  'data-message-author-role="assistant"',
+  'data-conversation-role="assistant"',
+];
 
 const quickChatPage: ChatPage = {
   editBoxHtml: textareaEditBox,
   editBoxDelayMilliseconds: 0,
+  answerMark: 'data-content-search-unit-key="2:1:assistant"',
   answerHtml: "Sorted.",
 };
 
@@ -91,7 +100,7 @@ describe.skipIf(hasChrome == false)("rewindLastPrompt in Chrome", () => {
           </div>
           <button aria-label="Edit message">Edit</button>
         </div>
-        <div data-content-search-unit-key="2:1:assistant">${chatPage.answerHtml}</div>
+        <div ${chatPage.answerMark}>${chatPage.answerHtml}</div>
       </div>
       <textarea id="message-box">An unsent draft</textarea>
       <button id="message-box-send" data-testid="send-button">Send</button>
@@ -206,24 +215,57 @@ describe.skipIf(hasChrome == false)("rewindLastPrompt in Chrome", () => {
     expect(await page.locator("#email").textContent()).toBe("Dear Dana");
   }, 20_000);
 
-  test("never clicks a Send button outside the edited message", async () => {
-    await openChat({
-      ...quickChatPage,
-      answerHtml: "<button onclick=\"this.id = 'clicked'\">Send</button>",
-    });
-    await page.evaluate(function hideSendOfEditBox() {
-      const style = document.createElement("style");
+  test.each(answerMarks)(
+    "never clicks a Send button outside the edited message, answer marked %s",
+    async (answerMark) => {
+      await openChat({
+        ...quickChatPage,
+        answerMark,
+        answerHtml: "<button onclick=\"this.id = 'clicked'\">Send</button>",
+      });
+      await page.addStyleTag({
+        content: "#message textarea ~ button { display: none; }",
+      });
 
-      style.textContent = "#message textarea ~ button { display: none; }";
-      document.head.append(style);
-    });
+      await expect(
+        rewindLastPrompt(new PlaywrightTab(page), "Draw a wolf"),
+      ).rejects.toThrow("Could not find submit button for edited prompt.");
+
+      expect(await listSentMessages()).toEqual([]);
+      expect(await page.locator("#clicked").count()).toBe(0);
+    },
+    20_000,
+  );
+
+  test.each(answerMarks)(
+    "uses the hidden Edit of the message, not a visible one in the answer marked %s",
+    async (answerMark) => {
+      await openChat({
+        ...quickChatPage,
+        answerMark,
+        answerHtml:
+          '<button aria-label="Edit image" onclick="this.id = \'clicked\'">Edit</button>',
+      });
+      await page.addStyleTag({
+        content: '[aria-label="Edit message"] { display: none; }',
+      });
+
+      await rewindLastPrompt(new PlaywrightTab(page), "Draw a wolf");
+
+      expect(await listSentMessages()).toEqual(["edited message: Draw a wolf"]);
+      expect(await page.locator("#clicked").count()).toBe(0);
+    },
+    20_000,
+  );
+
+  test("sends nothing in a chat without a message of yours", async () => {
+    await page.setContent("<textarea>An unsent draft</textarea>");
 
     await expect(
       rewindLastPrompt(new PlaywrightTab(page), "Draw a wolf"),
-    ).rejects.toThrow("Could not find submit button for edited prompt.");
+    ).rejects.toThrow("No user message found to rewind.");
 
-    expect(await listSentMessages()).toEqual([]);
-    expect(await page.locator("#clicked").count()).toBe(0);
+    expect(await page.locator("textarea").inputValue()).toBe("An unsent draft");
   }, 20_000);
 
   test.each([
