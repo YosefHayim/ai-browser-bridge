@@ -3,7 +3,10 @@
 // shares with it.
 
 import { readChromeAddress } from "@/background-chrome/chrome-address.ts";
-import { parseAddedDotTaskAnswer } from "@/background-chrome/dot/call.ts";
+import {
+  type DotStatusAnswer,
+  parseAddedDotTaskAnswer,
+} from "@/background-chrome/dot/call.ts";
 import { callDotQueue } from "@/background-chrome/send-call.ts";
 import type { ChatReply } from "@/chat/ask-chatgpt.ts";
 import {
@@ -27,6 +30,7 @@ import { readTimeout } from "../ask/timeout.ts";
 import { type WaitEnding, waitForReply } from "../wait.ts";
 import {
   createDotStatusReader,
+  type DotStatusReading,
   defaultDotWaitTimeoutMilliseconds,
 } from "./wait.ts";
 
@@ -77,25 +81,70 @@ export async function runDotAsk(
 
   const settings = await getSettings(flags);
   const addedTask = await addDotTask(settings, prompt);
-  const reply = await waitForDotReply(settings, addedTask.task, timeoutMs);
+  const statusReading = createDotStatusReader(
+    readChromeAddress(settings, "chatgpt"),
+    addedTask.task,
+  );
 
-  if (answerPath == null) {
-    console.log(JSON.stringify(reply, null, 2));
-    return;
+  // The prompt is in the queue from here on, so every error must say so.
+  try {
+    const reply = await waitForDotReply(statusReading, timeoutMs);
+
+    if (answerPath == null) {
+      console.log(JSON.stringify(reply, null, 2));
+      return;
+    }
+
+    await saveAskReply(reply, answerPath);
+  } catch (error: unknown) {
+    const reason = getErrorReason(error);
+    const queuedPromptAdvice = describeQueuedPrompt(
+      addedTask.task,
+      statusReading.getLastSeenStatus(),
+    );
+
+    throw new Error(`${reason}\n${queuedPromptAdvice}`, { cause: error });
+  }
+}
+
+// Tells where a queued prompt is and what to run next, so it is not sent twice.
+function describeQueuedPrompt(
+  taskId: string,
+  lastSeenStatus: DotStatusAnswer | null,
+): string {
+  // dot clear also removes tasks that were sent, so dot list cannot tell.
+  if (lastSeenStatus?.kind == "missing") {
+    return `Your prompt was Dot task ${taskId}, which may already have been sent. Do not send it again before you look in Dot itself.`;
   }
 
-  await saveAskReply(reply, answerPath);
+  let whereItIs = `Your prompt is Dot task ${taskId}, which may have been sent.`;
+  let nextCommand = `bridge dot wait ${taskId}`;
+
+  if (lastSeenStatus?.kind == "task") {
+    if (lastSeenStatus.status == "queued") {
+      whereItIs = `Your prompt waits as Dot task ${taskId}.`;
+    }
+
+    if (lastSeenStatus.status == "done") {
+      whereItIs = `Your prompt was Dot task ${taskId}, which is done.`;
+    }
+
+    if (lastSeenStatus.status == "failed") {
+      whereItIs = `Your prompt was Dot task ${taskId}, which failed.`;
+    }
+
+    if (lastSeenStatus.queuePaused && lastSeenStatus.status != "done") {
+      nextCommand = "bridge dot resume";
+    }
+  }
+
+  return `${whereItIs} Do not send it again. Run ${nextCommand}.`;
 }
 
 async function waitForDotReply(
-  settings: ResolvedSettings,
-  taskId: string,
+  statusReading: DotStatusReading,
   timeoutMs: number,
 ): Promise<ChatReply> {
-  const statusReading = createDotStatusReader(
-    readChromeAddress(settings, "chatgpt"),
-    taskId,
-  );
   const waitingDots = new WaitingDots();
   let waitEnding: WaitEnding;
 
@@ -116,9 +165,7 @@ async function waitForDotReply(
   }
 
   if (waitEnding.kind == "timeout") {
-    throw new Error(
-      `Dot did not finish in time. Dot task ${taskId} stays in the queue. Run bridge dot wait ${taskId}.`,
-    );
+    throw new Error("Dot did not finish in time.");
   }
 
   const finishedAnswer = statusReading.getFinishedAnswer();
@@ -191,8 +238,10 @@ async function runDetachedDotAsk(
 
     const reason = removeTerminalControls(getErrorReason(error));
 
+    const queuedPromptAdvice = describeQueuedPrompt(addedTask.task, null);
+
     throw new Error(
-      `The task was queued, but the background wait did not start (${reason}). Run bridge dot wait ${addedTask.task}.`,
+      `The background wait did not start (${reason}).\n${queuedPromptAdvice}`,
       { cause: error },
     );
   }

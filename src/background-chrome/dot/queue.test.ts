@@ -11,7 +11,7 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { parseDotTaskFile } from "@/background-chrome/dot/parse-task-file.ts";
 import {
   DotQueue,
@@ -38,10 +38,31 @@ const answer: DotAnswer = {
   pageUrl: "https://chatgpt.com/dots/x",
 };
 
+// How many saves still reach the disk before the process "crashes".
+const disk = vi.hoisted(function allowEverySave() {
+  return { savesLeft: Number.POSITIVE_INFINITY };
+});
+
+vi.mock("@/common/private-file.ts", async function crashWhenAsked(loadReal) {
+  const real = await loadReal<typeof import("@/common/private-file.ts")>();
+
+  return {
+    async writePrivateFile(filePath: string, fileWords: string) {
+      if (disk.savesLeft == 0) {
+        throw new Error("The process stopped.");
+      }
+
+      disk.savesLeft -= 1;
+      await real.writePrivateFile(filePath, fileWords);
+    },
+  };
+});
+
 beforeEach(async () => {
   testFolder = await mkdtemp(join(tmpdir(), "bridge-dot-queue-"));
   queueFolder = join(testFolder, "dot-queue");
   currentTime = 1_000_000;
+  disk.savesLeft = Number.POSITIVE_INFINITY;
 });
 
 afterEach(async () => {
@@ -252,6 +273,39 @@ describe("DotQueue transitions", () => {
     await queue.markFailed(task, "e".repeat(5_000));
 
     expect(queue.getTask(task)?.progress.error).toHaveLength(500);
+  });
+});
+
+describe("DotQueue after a send cut off by a crash", () => {
+  test("marks the task failed and pauses the queue until resume", async () => {
+    const queue = await openQueue();
+    const { task } = await queue.addTask("prompt", {});
+
+    await queue.markSending(task);
+
+    const reopened = await openQueue();
+
+    expect(reopened.getTask(task)?.status).toBe("failed");
+    expect(reopened.getSettings().isPaused).toBe(true);
+    expect(reopened.getSettings().pauseReason).toContain(
+      `Dot task ${task} failed`,
+    );
+    expect((await openQueue()).getSettings().isPaused).toBe(true);
+  });
+
+  test("stays paused when the process crashes again between the two saves", async () => {
+    const queue = await openQueue();
+    const { task } = await queue.addTask("prompt", {});
+
+    await queue.markSending(task);
+    disk.savesLeft = 1;
+    await expect(openQueue()).rejects.toThrow("The process stopped.");
+    disk.savesLeft = Number.POSITIVE_INFINITY;
+
+    const reopened = await openQueue();
+
+    expect(reopened.getTask(task)?.status).toBe("failed");
+    expect(reopened.getSettings().isPaused).toBe(true);
   });
 });
 
