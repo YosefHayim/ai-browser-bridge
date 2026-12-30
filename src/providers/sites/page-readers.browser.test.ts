@@ -337,6 +337,7 @@ describe.skipIf(hasChrome == false)("page readers", () => {
 
     try {
       await page.setContent(`
+        <button>New Chat</button>
         <div data-testid="ChatsList">
           <div role="button">TypeScript basics for work</div>
           <div role="button" onclick="document.querySelector('[data-testid=user-message]').innerHTML = '<p>opened</p>'">
@@ -402,6 +403,46 @@ describe.skipIf(hasChrome == false)("page readers", () => {
       await page.close();
     }
   });
+
+  test("a previous Duck.ai chat that is drawn late never counts as the named one", async () => {
+    const page = await browser.newPage();
+
+    try {
+      await page.setContent(`
+        <button>New Chat</button>
+        <div data-testid="ChatsList"><div role="button">Harbor notes</div></div>
+        <main></main>`);
+      await page.evaluate(function drawChats() {
+        const openChat = document.querySelector("main");
+
+        if (openChat == null) {
+          return;
+        }
+
+        const previousChatTimer = setTimeout(function drawPreviousChat() {
+          openChat.innerHTML =
+            '<div data-testid="user-message"><p>Another chat</p></div>';
+        }, 1_000);
+
+        document.addEventListener("click", function openClickedChat(click) {
+          if (click.target instanceof HTMLButtonElement) {
+            clearTimeout(previousChatTimer);
+            return;
+          }
+
+          setTimeout(function drawNamedChat() {
+            openChat.innerHTML =
+              '<div data-testid="user-message"><p>Harbor notes</p></div>';
+          }, 2_500);
+        });
+      });
+      await openConversation(new PlaywrightTab(page), "Harbor notes");
+
+      expect(await page.locator("p").textContent()).toBe("Harbor notes");
+    } finally {
+      await page.close();
+    }
+  }, 15_000);
 
   test("stops when a click on the Duck.ai title leaves the open chat there", async () => {
     const page = await browser.newPage();

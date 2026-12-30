@@ -96,7 +96,9 @@ async function openArenaChat(page: ChromeTab, chatId: string): Promise<void> {
   }
 
   // A direct load of /c/ stays on the loading skeleton. The booted app can open the chat.
-  await openArenaApp(page);
+  // Loading an empty new chat first removes the messages of the previous chat.
+  await page.goto(NEW_CHAT_URL);
+  await waitForArenaComposer(page);
 
   const clicked = await clickArenaChat(page, chatId);
 
@@ -124,27 +126,6 @@ async function clickArenaChat(
   }
 
   return false;
-}
-
-async function openArenaApp(page: ChromeTab): Promise<void> {
-  const composer = await page.count(ARENA_COMPOSER_SELECTOR);
-
-  const hasComposer = composer > 0;
-
-  if (hasComposer) {
-    return;
-  }
-
-  const turns = await page.count("ol .prose");
-
-  const hasTurns = turns > 0;
-
-  if (hasTurns) {
-    return;
-  }
-
-  await openChatAddress(page, NEW_CHAT_URL);
-  await waitForArenaComposer(page);
 }
 
 async function waitForArenaComposer(page: ChromeTab): Promise<void> {
@@ -179,8 +160,6 @@ async function waitForArenaSidebar(page: ChromeTab): Promise<void> {
   }
 }
 
-// The messages of the previous chat stay on the page for a moment after the
-// click, so the address must name the asked chat too.
 async function waitForOpenedChat(
   page: ChromeTab,
   chatId: string,

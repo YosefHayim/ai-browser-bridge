@@ -23,4 +23,12 @@ describe("waitForReply", () => {
 
     expect(reply).toBe("Part one. Part two.");
   }, 15_000);
+
+  test("an answer still showing Stop at the time limit is an error", async () => {
+    const page = createPausingAnswerTab('button[aria-label="Stop generating"]');
+
+    await expect(waitForReply(page, [], 1_500)).rejects.toThrow(
+      "The reply was not finished: 9 characters so far.",
+    );
+  });
 });

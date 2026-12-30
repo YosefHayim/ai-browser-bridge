@@ -160,14 +160,13 @@ async function openListedChat(page: ChromeTab, title: string): Promise<void> {
 
 // The sidebar gives a title and no chat id, so the page cannot say which chat
 // it shows. An empty new chat first means the next messages are the named chat's.
+// A page with no messages can still be loading its last chat, so it leaves too.
 async function leaveOpenChat(page: ChromeTab): Promise<void> {
-  const openTurns = await page.count(duckTurnSelector);
+  const clicked = await page.evaluate(clickNewDuckChat);
 
-  if (openTurns == 0) {
-    return;
+  if (clicked == false) {
+    throw new Error("Duck.ai new chat was not found.");
   }
-
-  await page.evaluate(clickNewDuckChat);
 
   const deadline = Date.now() + 8_000;
 

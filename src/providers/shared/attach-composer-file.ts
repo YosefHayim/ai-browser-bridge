@@ -60,6 +60,12 @@ async function attachOneComposerFile(
     await setTimeout(200);
   }
 
+  if (earlierMentions.fileNames > 0) {
+    throw new Error(
+      `${label} did not show the attached file. The page already named it before, so ${fileName} may already be attached. Remove it from the message box, then ask again.`,
+    );
+  }
+
   throw new Error(`${label} did not show the attached file.`);
 }
 

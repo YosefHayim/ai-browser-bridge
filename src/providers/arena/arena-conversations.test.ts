@@ -36,8 +36,30 @@ describe("openConversation", () => {
     await openConversation(page, undefined, true);
     await openConversation(page, "kept", false);
 
-    expect(page.visits).toEqual(["https://arena.ai/code/direct"]);
+    expect(page.visits).toEqual([
+      "https://arena.ai/code/direct",
+      "https://arena.ai/code/direct",
+    ]);
     expect(page.evaluated).toEqual(["clickArenaSidebarChat"]);
+  });
+
+  test("stays in the named chat when it is already open", async () => {
+    const page = new VisitingPage("https://arena.ai/c/kept");
+
+    await openConversation(page, "kept", false);
+
+    expect(page.visits).toEqual([]);
+    expect(page.evaluated).toEqual([]);
+  });
+
+  test("waits for the named chat's messages when its address changes first", async () => {
+    const page = new VisitingPage("https://arena.ai/c/previous");
+
+    page.messagesDelayMilliseconds = 700;
+
+    await openConversation(page, "kept", false);
+
+    expect(page.shownMessagesUrl()).toBe("https://arena.ai/c/kept");
   });
 
   test("waits while the previous chat is still the open one", async () => {
@@ -65,6 +87,7 @@ class VisitingPage implements ChromeTab {
   readonly visits: string[] = [];
   readonly evaluated: string[] = [];
   openDelayMilliseconds = 0;
+  messagesDelayMilliseconds = 0;
   private currentUrl: string;
   private clickedUrl = "";
   private openTime = Number.POSITIVE_INFINITY;
@@ -86,7 +109,22 @@ class VisitingPage implements ChromeTab {
     this.currentUrl = url;
   }
 
-  async count(): Promise<number> {
+  // The address of the chat whose messages are on the page right now.
+  shownMessagesUrl(): string {
+    if (Date.now() >= this.openTime + this.messagesDelayMilliseconds) {
+      return this.clickedUrl;
+    }
+
+    return this.currentUrl;
+  }
+
+  async count(selector: string): Promise<number> {
+    const isMessageCount = selector == "ol .prose";
+
+    if (isMessageCount && this.shownMessagesUrl().includes("/c/") == false) {
+      return 0;
+    }
+
     return 1;
   }
 

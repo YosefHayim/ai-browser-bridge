@@ -134,6 +134,18 @@ describe("attachComposerFile", () => {
     ).rejects.toThrow("Claude did not show the attached file.");
   });
 
+  test("says the file may already be attached when the page already named it", async () => {
+    chatPage.labels = ["Remove bridge-harbor.txt"];
+
+    const page = createChatTab(function replaceSameFile() {
+      chatPage.labels = ["Remove bridge-harbor.txt"];
+    });
+
+    await expect(
+      attachComposerFile(page, [harborPath], "Claude"),
+    ).rejects.toThrow("bridge-harbor.txt may already be attached");
+  });
+
   test("accepts a file whose name an old message already says", async () => {
     chatPage.words = "Please read bridge-harbor.txt";
 
